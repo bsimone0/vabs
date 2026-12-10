@@ -1,0 +1,10 @@
+# Leggero (va bene anche con 4-8 GB di RAM): nessun modello locale obbligatorio, nessun tokenizer pesante.
+openai>=1.50,<3        # SDK OpenAI (client per tutti i provider compatibili)
+httpx>=0.27,<1            # timeout/trasporto (già dipendenza di openai, esplicitata)
+python-dotenv>=1.0,<2     # caricamento .env
+rich>=13.7,<16             # rendering terminale (pannelli, syntax highlight, diff)
+textual>=0.80,<9          # TUI stile V.A.B.S (Step 4)
+pathspec>=0.12,<2         # matcher .agentignore con sintassi gitignore (Step 2)
+psutil>=5.9,<8            # monitor RAM/CPU nel pannello di stato
+cryptography>=42,<52      # chiavi cifrate della chiavetta portatile (vabs/vault.py)
+piper-tts>=1.3,<2   # voce che risponde: sintesi locale, voci italiane gratuite

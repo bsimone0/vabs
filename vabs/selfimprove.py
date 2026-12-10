@@ -1,0 +1,408 @@
+"""
+vabs/selfimprove.py — Auto-miglioramento SICURO: tutto ciò che cambia è DATO (providers.json), mai codice, e ogni modifica
+richiede la tua conferma. Nessuna di queste funzioni consuma token (tranne i ping di verifica, 1 richiesta minima ciascuno).
+
+  tune      legge logs/router_events.jsonl e propone un ordine migliore dei provider (tasso di successo, poi latenza)
+  maintain  confronta i modelli configurati con il catalogo reale del provider, fa un ping, propone sostituti gratuiti
+  discover PROVA i modelli del catalogo non ancora usati: gratuito? veloce? usa gli strumenti? → propone i buoni
+            (un 429 «limit: 0» = non gratuito; un 429 di quota finita NON è un modello rotto: prima /maintain lo sostituiva)
+  rows      trasforma i pivot registrati (agent_pivots.jsonl / PIVOT del router) in righe per la tabella del README (sez. 7)
+Ogni modifica applicata passa dal FreeGuard (un candidato non gratuito viene scartato prima di essere salvato).
+"""
+from __future__ import annotations
+
+import difflib
+import json
+import re
+import statistics
+import time
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .providers import BUILTIN, TASKS, load_config, save_config
+
+__all__ = ["read_events", "propose_order", "local_providers", "refresh_from_catalog", "discover", "discover_due", "DISCOVER_FILE", "apply_order", "ModelCheck", "check_models", "candidates", "apply_models", "strategy_rows"]
+
+_NOT_PROVIDER_FAULT = ("contesto", "tool non supportati", "errore BadRequestError")   # un 400 è una richiesta sbagliata di V.A.B.S
+_UNUSABLE = re.compile(r"embed|whisper|tts|guard|moderat|rerank|audio|transcri|image|imagen|veo|dall|vision-only|live|robotics|orpheus|speech|playai|safety|nemoguard|clip|detector|retriever|gliner|pii|calibration|translate|decider", re.I)
+
+
+# ---------------------------------------------------------------------- riordino provider
+def read_events(path: str | Path, days: float = 14.0) -> list[dict[str, Any]]:
+    p = Path(path)
+    out: list[dict[str, Any]] = []
+    cutoff = time.time() - days * 86400
+    for f in (p.with_suffix(".jsonl.1"), p):
+        try:
+            lines = f.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for ln in lines:
+            try:
+                rec = json.loads(ln)
+                ts = time.mktime(time.strptime(rec["ts"], "%Y-%m-%dT%H:%M:%S"))
+            except (ValueError, KeyError, OverflowError):
+                continue
+            if ts >= cutoff:
+                out.append(rec)
+    return out
+
+
+def provider_stats(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    st: dict[str, dict[str, Any]] = defaultdict(lambda: {"ok": 0, "fail": 0, "ms": []})
+    for e in events:
+        prov = str(e.get("slot", "")).split("/")[0]
+        if not prov:
+            continue
+        if e.get("event") == "ok":
+            st[prov]["ok"] += 1
+            if isinstance(e.get("ms"), int):
+                st[prov]["ms"].append(e["ms"])
+        elif e.get("event") in ("failure", "PIVOT", "PAID") and not str(e.get("reason", "")).startswith(_NOT_PROVIDER_FAULT):
+            st[prov]["fail"] += 1
+    return st
+
+
+def local_providers(router: Any) -> set[str]:
+    """Provider sul PC (Ollama): ripiego lento e debole, mai davanti ai remoti nel riordino."""
+    from .providers import is_local_url
+    return {s.provider.name for s in getattr(router, "slots", []) if is_local_url(s.provider.base_url)}
+
+
+def propose_order(events: list[dict[str, Any]], current: dict[str, list[str]], min_samples: int = 8,
+                  local: set[str] | frozenset[str] = frozenset({"ollama"})) -> tuple[dict[str, list[str]], list[str]]:
+    """Riordina SOLO i provider remoti con dati sufficienti, mantenendo le posizioni occupate dagli altri (locali compresi:
+    /tune metteva ollama 3B primo perché sbagliava meno). Il task 'fast' resta com'è."""
+    st = provider_stats(events)
+    measured = {p: s for p, s in st.items() if s["ok"] + s["fail"] >= min_samples and p not in local}
+    notes = [f"{p}: {s['ok']} ok, {s['fail']} errori, latenza mediana {int(statistics.median(s['ms'])) if s['ms'] else '?'} ms"
+             for p, s in sorted(st.items())]
+
+    def score(p: str) -> tuple[float, float]:
+        s = measured[p]
+        return (-(s["ok"] / (s["ok"] + s["fail"])), statistics.median(s["ms"]) if s["ms"] else 1e9)
+
+    new = {k: list(v) for k, v in current.items()}
+    for task in ("smart", "long"):
+        order = new.get(task, [])
+        idx = [i for i, p in enumerate(order) if p in measured]
+        for i, p in zip(idx, sorted((order[i] for i in idx), key=score)):
+            order[i] = p
+    return new, notes
+
+
+def apply_order(home: str | Path, order: dict[str, list[str]]) -> None:
+    cfg = load_config(home)
+    cfg["task_order"] = {t: order[t] for t in TASKS if t in order}
+    save_config(home, cfg)
+
+
+# ---------------------------------------------------------------------- manutenzione modelli
+@dataclass
+class ModelCheck:
+    provider: str
+    model: str
+    in_catalog: bool | None      # None = catalogo non disponibile
+    ping_ok: bool | None
+    detail: str = ""
+
+    @property
+    def limited(self) -> bool:
+        """Ping fallito solo per la quota (429): il modello funziona, oggi ha finito le richieste gratuite."""
+        return self.ping_ok is False and self.detail.startswith("429")
+
+    @property
+    def broken(self) -> bool:
+        return self.in_catalog is False or (self.ping_ok is False and not self.limited)
+
+
+async def check_models(router: Any, ping: bool = True) -> tuple[list[ModelCheck], dict[str, list[str]]]:
+    """-> (esiti per modello, catalogo per provider). Con ping=True 1 richiesta minima per ogni modello configurato."""
+    catalogs: dict[str, list[str]] = {}
+    for key_tag, ids in (await router.list_models()).items():
+        prov = key_tag.split("#")[0]
+        if ids and not str(ids[0]).startswith("errore"):
+            catalogs.setdefault(prov, [])
+            catalogs[prov] += [i.removeprefix("models/") for i in ids]
+    pings: dict[str, tuple[bool, str]] = {}
+    if ping:
+        for label, ok, info in await router.ping(every_model=True):
+            pings[label] = (ok, info)
+    out = []
+    for spec, models in router.active_providers():
+        cat = catalogs.get(spec.name)
+        for m in models:
+            p = pings.get(f"{spec.name}/{m}")
+            out.append(ModelCheck(spec.name, m, (m in cat) if cat else None, p[0] if p else None, p[1] if p else ""))
+    return out, catalogs
+
+
+def candidates(provider: str, dead: str, catalog: list[str], current: list[str], pattern: str = "", n: int = 5) -> list[str]:
+    pool = [m for m in dict.fromkeys(catalog) if m not in current and not _UNUSABLE.search(m) and (not pattern or re.search(pattern, m))]
+    return sorted(pool, key=lambda m: -difflib.SequenceMatcher(None, dead.lower(), m.lower()).ratio())[:n]
+
+
+async def apply_models(router: Any, free: Any, provider: str, models: list[str]) -> list[str]:
+    """Salva i modelli di un provider, ricarica e ri-verifica: se il FreeGuard protesta, ripristina tutto.
+    Se esiste <PROVIDER>_MODELS (in .env o nell'ambiente) ha la precedenza su providers.json: viene aggiornata anch'essa."""
+    import os
+    from .config import atomic_write, remove_env_var, set_env_var
+    cfg = load_config(router.home)
+    before = json.loads(json.dumps(cfg))
+    entries = [e for e in cfg["providers"] if e.get("name") != provider]
+    prev = next((e for e in cfg["providers"] if e.get("name") == provider), None)
+    if prev is None and provider in BUILTIN:
+        prev = {"name": provider}
+    if prev is None:
+        raise ValueError(f"provider sconosciuto: {provider}")
+    prev["models"] = models
+    cfg["providers"] = entries + [prev]
+
+    var = f"{provider.upper()}_MODELS"
+    env_before = router.env_path.read_text(encoding="utf-8") if router.env_path.exists() else None
+    os_before = os.environ.get(var)
+    save_config(router.home, cfg)
+    if os_before:
+        set_env_var(router.env_path, var, ",".join(models))
+        os.environ[var] = ",".join(models)
+    router.reload()
+    bad = free.refresh() if free else []
+    if bad:
+        save_config(router.home, before)
+        if os_before:
+            os.environ[var] = os_before
+            if env_before is None:
+                remove_env_var(router.env_path, var)
+            else:
+                atomic_write(router.env_path, env_before)
+        router.reload()
+        return ["annullato: il FreeGuard ha respinto la modifica:\n" + free.format(bad)]
+    return [f"{provider}: modelli = {', '.join(models)}"]
+
+
+# ---------------------------------------------------------------------- storico strategie
+def strategy_rows(pivot_log: str | Path, router_log: str | Path | None = None) -> list[str]:
+    rows: list[str] = []
+    try:
+        for ln in Path(pivot_log).read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            lines = [x.lstrip("- ").strip() for x in str(r.get("attempts", "")).splitlines() if x.strip()]
+            first = lines[0].split(" → ")[0][:90] if lines else "?"
+            last_err = lines[-1].split(" → ")[-1][:100] if lines else "?"
+            rows.append(f"| {str(r.get('ts', ''))[:10]} | {first.replace('|', '/')} | 4 fallimenti: {last_err.replace('|', '/')} | (da compilare) |")
+    except OSError:
+        pass
+    if router_log:
+        for e in read_events(router_log, days=365):
+            if e.get("event") == "PIVOT":
+                rows.append(f"| {str(e.get('ts', ''))[:10]} | slot {e.get('slot', '?')} | {str(e.get('last', e.get('reason', '')))[:100].replace('|', '/')} | fallback su altri slot |")
+    return rows
+
+
+def _models_of(router: Any, provider: str) -> list[str]:
+    return next((list(ms) for spec, ms in router.active_providers() if spec.name == provider), [])
+
+
+async def maintain(router: Any, free: Any, apply: bool = False, data: Path | None = None) -> list[str]:
+    """Controlla ogni modello configurato (catalogo + ping). Con apply=True sostituisce quelli rotti con il primo candidato
+    gratuito che risponde; ogni modifica è verificata dal FreeGuard e ripristinata se non va."""
+    checks, catalogs = await check_models(router, ping=True)
+    lines: list[str] = []
+    for c in checks:
+        extra = "" if c.in_catalog is not False else " (non più nel catalogo)"
+        if c.limited:
+            extra += " (quota gratuita finita per ora: funziona, non va sostituito)"
+        elif c.ping_ok is False:
+            extra += f" (ping fallito: {c.detail[:80]})"
+        lines.append(f"{'✗' if c.broken else ('⏳' if c.limited else '✓')} {c.provider}/{c.model}{extra}")
+    broken = [c for c in checks if c.broken]
+    lines += await discover(router, free, data, apply=apply)
+    if not broken:
+        return lines + ["Tutti i modelli configurati funzionano."]
+    for c in broken:
+        spec = router.providers[c.provider]
+        cur = _models_of(router, c.provider)
+        cands = candidates(c.provider, c.model, catalogs.get(c.provider, []), cur, spec.model_pattern)
+        lines.append(f"  sostituti per {c.model}: {', '.join(cands) or 'nessuno (catalogo non disponibile)'}")
+        if not apply:
+            continue
+        for cand in cands[:3]:
+            cur = _models_of(router, c.provider)
+            new = [cand if m == c.model else m for m in cur] if c.model in cur else cur + [cand]
+            lines += ["  " + x for x in await apply_models(router, free, c.provider, new)]
+            res = await router.ping(every_model=True, provider=c.provider)
+            if any(lab.endswith("/" + cand) and ok for lab, ok, _ in res):
+                lines.append(f"  ✓ {c.model} → {cand}")
+                break
+            await apply_models(router, free, c.provider, cur)   # il candidato non risponde: ripristina
+            lines.append(f"  ✗ {cand} non risponde, ripristinato")
+    if not apply:
+        lines.append("Per applicare le sostituzioni: /maintain apply (o  --maintain --apply)")
+    return lines
+
+
+# ---------------------------------------------------------------------- modelli spariti dal catalogo
+_PREFER = ("ultra", "super", "31b", "120b", "70b", "coder", "large", "flash", "medium", "small")
+_TINY = re.compile(r"\b(?:0\.\d+|1(?:\.\d)?|2|3)b\b|nano|tiny|mini-?1|lightning", re.I)
+
+
+def _rank(m: str) -> tuple[int, int]:
+    low = m.lower()
+    return (1 if _TINY.search(low) else 0, next((i for i, k in enumerate(_PREFER) if k in low), len(_PREFER)))
+
+
+async def refresh_from_catalog(router: Any, free: Any, provider: str, n: int = 3) -> list[str]:
+    """Se i modelli configurati di un provider non sono più nel suo catalogo (OpenRouter cambia spesso i «:free»),
+    sceglie dal catalogo dal vivo quelli ammessi (model_pattern) e li salva. [] = niente da cambiare o catalogo assente."""
+    cur = _models_of(router, provider)
+    spec = router.providers.get(provider)
+    if spec is None:
+        return []
+    catalog: list[str] = []
+    for key_tag, ids in (await router.list_models()).items():
+        if key_tag.split("#")[0] == provider and ids and not str(ids[0]).startswith("errore"):
+            catalog += [i.removeprefix("models/") for i in ids]
+    if not catalog:
+        return []
+    alive = [m for m in cur if m in catalog]
+    if len(alive) == len(cur) and cur:
+        return []
+    pool = [m for m in dict.fromkeys(catalog) if m not in alive and not _UNUSABLE.search(m)
+            and (not spec.model_pattern or re.search(spec.model_pattern, m))]
+    picks = alive + sorted(pool, key=_rank)[: max(0, n - len(alive))]
+    if not picks:
+        return []
+    gone = [m for m in cur if m not in catalog]
+    return [f"{provider}: modelli non più offerti ({', '.join(gone) or '—'}) → scelti dal catalogo di oggi: {', '.join(picks)}"] \
+        + await apply_models(router, free, provider, picks)
+
+
+# ---------------------------------------------------------------------- scoperta di modelli gratuiti nuovi
+DISCOVER_FILE = "models_discovered.json"
+DISCOVER_EVERY = 86400.0       # in automatico al massimo una volta al giorno
+DISCOVER_MAX = 8               # modelli provati per provider a ogni giro (1-2 richieste minime ciascuno)
+DISCOVER_SLOW_MS = 20_000      # oltre: troppo lento per una chat
+_SKIP_DAYS = 7                 # «non gratuito» / «non disponibile»: non si riprova prima di una settimana
+_TOOL = [{"type": "function", "function": {"name": "ora_attuale", "description": "Restituisce l'ora attuale",
+                                            "parameters": {"type": "object", "properties": {}}}}]
+
+
+def _cache(data: Path | None) -> dict[str, Any]:
+    if data is None:
+        return {}
+    try:
+        return json.loads((Path(data) / DISCOVER_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def discover_due(data: Path | None, every: float = DISCOVER_EVERY) -> bool:
+    return time.time() - float(_cache(data).get("ts", 0)) >= every
+
+
+def _verdict(exc: Exception) -> tuple[str, str]:
+    """Esito di un candidato che ha dato errore: (stato, motivo)."""
+    msg, code = str(exc), getattr(exc, "status_code", 0)
+    low = msg.lower()
+    if code == 429:   # NB: il 429 di Gemini dice «check your plan and billing details» anche col piano gratuito
+        if re.search(r"limit:\s*0\b", msg):
+            return "non_gratuito", "quota gratuita 0 (solo a pagamento)"
+        return "quota", "gratuito ma quota finita per ora"
+    if code == 402 or "requires usage credits" in low or "payment required" in low:
+        return "non_gratuito", "a pagamento"
+    if code in (400, 404) and ("model" in low or "not found" in low or "no longer available" in low):
+        return "non_disponibile", f"errore {code}"
+    return "errore", f"{type(exc).__name__} {code or ''}".strip()
+
+
+async def _probe(slot: Any, model: str, timeout: float) -> tuple[str, str, int]:
+    opt = getattr(slot.client, "with_options", None)
+    cli = opt(max_retries=0, timeout=timeout) if callable(opt) else slot.client
+    t0 = time.monotonic()
+    try:
+        r = await cli.chat.completions.create(model=model, max_tokens=200,
+                                              messages=[{"role": "user", "content": "Quanto fa 6 per 7? Solo il numero."}])
+    except Exception as exc:  # noqa: BLE001 — ogni errore è un esito
+        st, why = _verdict(exc)
+        return st, why, int((time.monotonic() - t0) * 1000)
+    ms = int((time.monotonic() - t0) * 1000)
+    if ms > DISCOVER_SLOW_MS:
+        return "lento", f"{ms / 1000:.0f} s", ms
+    try:
+        text = (r.choices[0].message.content or "") if r.choices else ""
+    except (AttributeError, IndexError, TypeError):   # risposta inattesa (stream, formato diverso): non è un esito «ok»
+        return "errore", "risposta in formato inatteso", ms
+    if "42" not in text:
+        return "scarso", f"risposta sbagliata ({text.strip()[:20]!r})", ms
+    if slot.provider.supports_tools:
+        try:
+            await cli.chat.completions.create(model=model, max_tokens=100, tools=_TOOL,
+                                              messages=[{"role": "user", "content": "Che ore sono? Usa lo strumento."}])
+        except Exception as exc:  # noqa: BLE001
+            st, why = _verdict(exc)
+            if st == "errore" and "tool" in str(exc).lower():
+                return "senza_strumenti", "non usa gli strumenti", ms
+    return "ok", f"{ms / 1000:.1f} s", ms
+
+
+async def discover(router: Any, free: Any, data: Path | None = None, apply: bool = False,
+                   per_provider: int = DISCOVER_MAX, timeout: float = 30.0) -> list[str]:
+    """Prova i modelli del catalogo NON ancora usati dei provider gratuiti attivi (non i locali). Esiti salvati in
+    <data>/models_discovered.json. apply=True aggiunge in coda i modelli «ok» (gratuiti, giusti, veloci, con strumenti)
+    passando dal FreeGuard; non toglie mai niente."""
+    import asyncio
+    from .providers import is_local_url
+    cache = _cache(data)
+    known: dict[str, Any] = cache.get("models", {})
+    catalogs: dict[str, list[str]] = {}
+    for key_tag, ids in (await router.list_models()).items():
+        if ids and not str(ids[0]).startswith("errore"):
+            catalogs.setdefault(key_tag.split("#")[0], []).extend(i.removeprefix("models/") for i in ids)
+    now = time.time()
+    lines: list[str] = []
+    found: dict[str, list[str]] = {}
+    sem = asyncio.Semaphore(3)
+    for spec, cur in router.active_providers():
+        if is_local_url(spec.base_url) or spec.name not in catalogs:
+            continue
+        slot = next(s for s in router.slots if s.provider.name == spec.name)
+
+        def fresh(m: str) -> bool:
+            k = known.get(f"{spec.name}/{m}")
+            return not (k and k.get("state") in ("non_gratuito", "non_disponibile", "lento", "scarso")
+                        and now - float(k.get("t", 0)) < _SKIP_DAYS * 86400)
+        pool = [m for m in dict.fromkeys(catalogs[spec.name]) if m not in cur and not _UNUSABLE.search(m)
+                and (not spec.model_pattern or re.search(spec.model_pattern, m)) and fresh(m)]
+        pool.sort(key=lambda m: -max((difflib.SequenceMatcher(None, m.lower(), c.lower()).ratio() for c in cur), default=0))
+        pool = pool[:per_provider]
+
+        async def one(m: str) -> tuple[str, tuple[str, str, int]]:
+            async with sem:
+                return m, await _probe(slot, m, timeout)
+        for m, (st, why, ms) in await asyncio.gather(*(one(m) for m in pool)):
+            known[f"{spec.name}/{m}"] = {"state": st, "why": why, "ms": ms, "t": now}
+            if st == "ok":
+                found.setdefault(spec.name, []).append(m)
+        ok = found.get(spec.name, [])
+        others = [f"{m} ({known[f'{spec.name}/{m}']['why']})" for m in pool if m not in ok]
+        if pool:
+            lines.append(f"  nuovi per {spec.name}: " + (", ".join(f"✓ {m}" for m in ok) or "nessuno buono")
+                         + (" · scartati: " + "; ".join(others) if others else ""))
+    if data is not None:
+        from .config import atomic_write
+        try:
+            atomic_write(Path(data) / DISCOVER_FILE, json.dumps({"ts": now, "found": found, "models": known}, ensure_ascii=False))
+        except OSError:
+            pass
+    if not found:
+        return lines + ["Nessun modello gratuito nuovo da aggiungere."] if lines else []
+    if not apply:
+        return lines + ["Per aggiungerli (in coda, non tolgono niente): /maintain apply"]
+    for prov, new_models in found.items():
+        lines += ["  " + x for x in await apply_models(router, free, prov, _models_of(router, prov) + new_models)]
+    return lines

@@ -1,0 +1,88 @@
+# Installazione
+
+Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md).
+
+## Linux (Debian, Ubuntu e derivate) — consigliato
+
+```bash
+git clone https://github.com/<utente>/vabs-agent.git
+cd vabs-agent
+./setup.sh
+```
+
+`setup.sh`:
+1. installa con `apt` i pacchetti di sistema: `python3`, `python3-venv`, `python3-pip`, `git`, `ripgrep`, `curl`,
+   `ca-certificates`, `bubblewrap` e `passt` (gabbia dei comandi e sua rete);
+2. crea `.venv` e installa le dipendenze da `requirements.lock` con `pip --require-hashes` (versioni provate, hash
+   SHA-256 verificati). Se il lock non è installabile (Python fuori 3.10–3.13) ripiega sugli intervalli di
+   `requirements.txt` **senza hash** e lo dice;
+3. crea `.env` da `.env.example` con permessi 600.
+
+Altre distribuzioni: installa a mano gli stessi pacchetti (nomi simili), poi
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install --require-hashes --no-deps -r requirements.lock
+cp .env.example .env && chmod 600 .env
+```
+
+Poi incolla almeno una chiave gratuita in `.env` (vedi README) e controlla:
+
+```bash
+./vabs.sh --diagnostica          # chiavi, provider, isolamento, hardware (--live: prova anche i provider)
+./vabs.sh --controlli            # gli stessi controlli d'integrità di ogni avvio
+```
+
+### Voce (facoltativo, tutto offline)
+
+```bash
+./setup_voice.sh                 # faster-whisper + Vosk da requirements-voice.lock, modello scaricato una volta
+```
+
+L'avvio vocale («agente svegliati») usa Vosk e un modello italiano piccolo scaricato al primo uso.
+
+### Icona sul desktop e servizi
+
+- `./setup_desktop.sh` crea il lanciatore del desktop.
+- `./vabs.sh --web-setup` installa il servizio utente systemd dell'app web (lavora su `~/progetti`) e configura
+  Tailscale. Nessun servizio parte all'accensione se non lo chiedi.
+
+## Chiavetta portatile (sperimentale)
+
+Prepara su un PC Linux una chiavetta che installa V.A.B.S in una cartella temporanea del computer dove la inserisci:
+
+```bash
+.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # --no-mac / --no-claude per risparmiare spazio
+./vabs.sh --vault-create /percorso/della/chiavetta/vabs-usb/chiavi.vault   # chiavi cifrate con una password
+```
+
+Sulla chiavetta finiscono: l'app (solo i file tracciati da git, mai `.env` o dati personali), i pacchetti Python per
+Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 e Python 3.10–3.13 (scaricati dal lock con hash verificati) e, se
+presente sul PC, Claude Code verificato con lo SHA-256 del manifest ufficiale. Avvio: `avvia.sh` (Linux),
+`avvia.bat` (Windows), `avvia.command` (macOS). Prima di costruire puoi controllare che il lock vada bene per tutte le
+piattaforme: `.venv/bin/python portable/build_usb.py --verifica-lock`.
+
+## Aggiornare
+
+```bash
+git pull
+.venv/bin/pip install --require-hashes --no-deps -r requirements.lock
+./vabs.sh --controlli
+```
+
+## Impostazioni utili (in `.env`)
+
+| Variabile | Effetto |
+|---|---|
+| `VABS_SANDBOX_MEM` / `VABS_SANDBOX_TASKS` | memoria (di serie `3G`) e processi (`512`) massimi per comando nella gabbia |
+| `VABS_SANDBOX_LIMITS=off` | toglie i limiti di risorse |
+| `VABS_SANDBOX_HOME_ALLOW="a:b"` | rende visibili in sola lettura altri percorsi della home |
+| `VABS_SANDBOX_ENV_ALLOW="NOME:ALTRO"` | lascia entrare altre variabili d'ambiente (mai quelle con nomi da segreto) |
+| `VABS_TRUST_DAYS` | giorni di validità della fiducia admin di un dispositivo (di serie 7) |
+| `VABS_LOCAL_MAX_GB` | memoria massima per un modello locale (di serie: calcolata dall'hardware) |
+
+## Disinstallare
+
+Cancella la cartella del progetto, `~/.local/share/vabs/`, gli eventuali servizi utente
+(`systemctl --user disable --now vabs-web` e i file `vabs-*` in `~/.config/systemd/user/`) e, se non ti serve più,
+`~/vabs-vault`.

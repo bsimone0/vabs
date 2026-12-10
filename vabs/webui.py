@@ -1,0 +1,1456 @@
+"""
+webui.py — V.A.B.S da remoto: server web (solo libreria standard, asyncio) + app installabile (PWA) per telefono/tablet/PC.
+
+  ./vabs.sh --web [--web-port 8765] [--dir CARTELLA]     server (di solito lo avvia il servizio systemd)
+  ./vabs.sh --web-setup [CARTELLA_CHIAVETTA]              token, tailscale serve, servizio all'avvio, remoto.json
+
+Sicurezza:
+- ascolta SOLO su 127.0.0.1: si raggiunge da fuori con `tailscale serve` (HTTPS valido *.ts.net, solo dentro la tua tailnet);
+- accesso con token (file web_token, permessi 0600) → cookie HttpOnly/SameSite=Strict; le POST vogliono l'header X-Vabs
+  (blocca i siti terzi: CSRF); login sbagliato = 1 s di attesa;
+- le chiavi API non passano mai dal web (ask_secret rifiutato), le azioni pericolose chiedono conferma sul telefono come nel terminale.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import struct
+import subprocess
+import time
+import zlib
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+from vabs import background, devices, funnel, power, push, roles, usage, websession
+from vabs.agent import UI
+from vabs.results import ToolResult
+
+STATIC = Path(__file__).resolve().parent / "web_static"
+STATIC_FILES = {"index.html": "text/html; charset=utf-8", "sw.js": "text/javascript; charset=utf-8",
+                "manifest.json": "application/manifest+json"}
+DEFAULT_PORT = 8765
+COOKIE = "vabs_s"
+MAX_BODY = 64 * 1024
+CONFIRM_TIMEOUT = 300
+PUSH_AFTER = 8          # secondi: risposte più lente arrivano anche come notifica (il telefono può essere in tasca)
+PENDING_OK = {"/api/role", "/api/events", "/api/logout", "/api/admin/login", "/api/admin/logout"}   # in attesa
+FAIL_DELAY = 1.0          # attesa dopo un token sbagliato (rallenta i tentativi a caso)
+VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
+# intestazioni di sicurezza per ogni risposta (niente iframe altrui, niente fotocamera/posizione)
+SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
+               "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"}
+_INLINE_SCRIPT = re.compile(rb"<script>(.*?)</script>", re.S)
+
+
+def csp_for(body: bytes) -> str:
+    """Content-Security-Policy della pagina: script SOLO dai file del server e dagli script inline di questa
+    versione (hash sha256, calcolato sul testo servito); niente eval, niente risorse esterne, niente iframe."""
+    import base64
+    hashes = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(m).digest()).decode()}'"
+                      for m in _INLINE_SCRIPT.findall(body))
+    return ("default-src 'self'; script-src 'self' " + hashes + "; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; "
+            "manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+WEB_SKIP = {"/voice", "/copy"}  # comandi del terminale che dal web non hanno senso
+
+
+def static_version() -> str:
+    h = hashlib.sha1()
+    for name in sorted(STATIC_FILES):
+        h.update((STATIC / name).read_bytes())
+    return h.hexdigest()[:10]
+
+
+def web_rows() -> list[tuple[str, str]]:
+    from vabs.commands import CORE_ROWS, HELP_ROWS
+    core = [r for r in CORE_ROWS if r[0].split()[0] not in ("/ctx", "/allow-outside", "/quit")]
+    bg = [("/bg [TESTO|N|stop N]", "lavori in background: elenco · avvia · risultato · ferma (oppure «… e avvisami»)"),
+          ("/spegni [MINUTI|annulla|stato]", "spegne il PC in modo pulito (default tra 1 minuto, chiede conferma) · annulla = fermalo"),
+          ("/collega [ORE|off|stato]", "link + QR per collegare un telefono da fuori casa (link pubblico a tempo) · off = chiudilo")]
+    return core + bg + [r for r in HELP_ROWS if r[0].split()[0] not in WEB_SKIP]
+
+
+def help_text() -> str:
+    return "**Comandi**\n" + "\n".join(f"`{c}` — {d}" for c, d in web_rows())
+
+
+def _cols(header: str) -> list[tuple[int, str]]:
+    return [(m.start(), m.group()) for m in re.finditer(r"\S+(?: \S+)*", header)]
+
+
+def webify(text: str) -> str:
+    """Tabelle a colonne fisse del terminale → schede leggibili sul telefono (una riga = un blocco «titolo + etichetta: valore»)."""
+    lines, out, i = text.split("\n"), [], 0
+    while i < len(lines):
+        cols = _cols(lines[i])
+        rows: list[str] = []
+        j = i + 1
+        while len(cols) >= 3 and j < len(lines) and lines[j].strip() and len(re.split(r"\s{2,}", lines[j].strip())) >= 2:
+            rows.append(lines[j])
+            j += 1
+        if not rows:
+            out.append(lines[i])
+            i += 1
+            continue
+        for r in rows:
+            cut, shift = [0], 0
+            for k in [c[0] for c in cols[1:]]:   # un valore che sborda sposta le colonne seguenti (come nel terminale)
+                k += shift
+                while k < len(r) and k > 0 and r[k - 1] != " ":
+                    k += 1
+                shift = k - (cols[len(cut)][0])
+                cut.append(min(k, len(r)))
+            cells = [r[a:b].strip() for a, b in zip(cut, cut[1:] + [None])]
+            body = " · ".join(f"{cols[k][1].lower()}: {v}" for k, v in enumerate(cells) if k and v)
+            out.append(f"**{cells[0]}**" + (f"\n  {body}" if body else ""))
+        i = j
+    return "\n".join(out)
+
+
+# ───────────────────────────── token e icone ─────────────────────────────
+def token_path(data: Path) -> Path:
+    return data / "web_token"
+
+
+def ensure_token(data: Path) -> str:
+    p = token_path(data)
+    if p.is_file() and (t := p.read_text().strip()):
+        return t
+    data.mkdir(parents=True, exist_ok=True)
+    t = secrets.token_urlsafe(24)
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(t + "\n")
+    return t
+
+
+def rotate_token(data: Path) -> str:
+    """token nuovo; ogni sessione nata col vecchio (app e admin, di tutti i dispositivi) smette di valere."""
+    from . import websession
+    data.mkdir(parents=True, exist_ok=True)
+    t = secrets.token_urlsafe(24)
+    p = token_path(data)
+    tmp = p.with_name(p.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(t + "\n")
+    os.replace(tmp, p)
+    websession.revoke_all(data)
+    websession.clear_pair_codes(data)   # anche i link/QR ancora validi
+    return t
+
+
+def session_value(token: str) -> str:
+    """Solo per il server senza cartella dati (test vecchi, tutti admin): con i dati le sessioni sono lato server."""
+    return hmac.new(token.encode(), b"vabs-web-session", hashlib.sha256).hexdigest()
+
+
+def icon_png(size: int) -> bytes:
+    """Icona PNG generata al volo (niente file binari nel repo): anello ciano su fondo scuro, stile reattore."""
+    c, r_out, r_in = (size - 1) / 2, size * 0.40, size * 0.28
+    rows = []
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
+            if r_in <= d <= r_out:
+                px = (0, 229, 255)
+            elif d < r_in * 0.45:
+                px = (180, 250, 255)
+            else:
+                px = (10, 16, 28)
+            row += bytes(px)
+        rows.append(bytes(row))
+
+    def chunk(tag: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
+
+
+# ───────────────────────────── eventi ─────────────────────────────
+class Hub:
+    """Coda di eventi numerati: ogni dispositivo collegato (telefono, PC ospite, …) li legge con long-poll."""
+
+    def __init__(self, cap: int = 3000) -> None:
+        self.events: list[dict[str, Any]] = []
+        self.seq = 0
+        self.cap = cap
+        self._wake: asyncio.Event | None = None
+
+    def _event(self) -> asyncio.Event:
+        if self._wake is None:
+            self._wake = asyncio.Event()
+        return self._wake
+
+    def push(self, kind: str, **kw: Any) -> None:
+        self.seq += 1
+        self.events.append({"seq": self.seq, "type": kind, **kw})
+        if len(self.events) > self.cap:
+            del self.events[: len(self.events) - self.cap]
+        ev, self._wake = self._event(), asyncio.Event()
+        ev.set()
+
+    def forget(self, pred: Any) -> None:
+        """P1: toglie dalla coda gli eventi che rispondono a pred (la chat azzerata non deve tornare riaprendo l'app)."""
+        self.events = [e for e in self.events if not pred(e)]
+
+    def since(self, seq: int) -> list[dict[str, Any]]:
+        return [e for e in self.events if e["seq"] > seq]
+
+    async def wait(self, seq: int, timeout: float, pred: Any = None) -> list[dict[str, Any]]:
+        """pred = filtro (G9: la chat di un ospite vede solo i suoi eventi, gli altri non vedono quelli degli ospiti)."""
+        pred = pred or (lambda e: True)
+        end = time.monotonic() + timeout
+        while not (out := [e for e in self.since(seq) if pred(e)]):
+            left = end - time.monotonic()
+            if left <= 0:
+                break
+            ev = self._event()
+            try:
+                await asyncio.wait_for(ev.wait(), left)
+            except asyncio.TimeoutError:
+                break
+        return out
+
+
+def short(obj: Any, n: int = 240) -> str:
+    s = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False, default=str)
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+class WebUI(UI):
+    """Implementa l'interfaccia UI dell'agente trasformando tutto in eventi per il browser."""
+
+    def __init__(self, hub: Hub, redact: Any = None) -> None:
+        self.hub = hub
+        self.redact = redact or (lambda s: s)
+        self.pending: dict[str, asyncio.Future[bool]] = {}
+        self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
+        self.deny_confirms = False       # turno chiesto dall'ingresso NORMALE (voce): nessuno può dire Sì
+        self.push_data: Path | None = None   # data/ con push.json: notifiche al telefono anche ad app chiusa (G2)
+
+    def provider(self, name: str, model: str) -> None:
+        self.hub.push("provider", name=name, model=model)
+
+    def text(self, delta: str) -> None:
+        self.hub.push("text", delta=delta)
+
+    def thinking(self, delta: str) -> None:
+        self.hub.push("thinking", delta=delta)
+
+    def reset(self) -> None:
+        self.hub.push("reset")
+
+    def fallback(self, source: str, reason: str) -> None:
+        self.hub.push("notice", text=f"↪ {source}: {self.redact(reason)}")
+
+    def status(self, message: str) -> None:
+        self.hub.push("status", text=message)
+
+    def notice(self, message: str) -> None:
+        self.hub.push("notice", text=self.redact(message))
+
+    def tool_start(self, name: str, args: dict[str, Any]) -> None:
+        self.hub.push("tool_start", name=name, args=self.redact(short(args)))
+
+    def tool_end(self, name: str, result: ToolResult) -> None:
+        self.hub.push("tool_end", name=name, ok=result.ok, refused=result.refused,
+                      summary=self.redact(short(result.summary or (result.text.splitlines()[0] if result.text else ""), 200)))
+
+    def turn_end(self) -> None:
+        self.hub.push("turn_end")
+
+    async def confirm(self, title: str, detail: str) -> bool:
+        if self.deny_confirms:
+            self.hub.push("notice", text=f"⊘ «{title}» richiede l'admin: azione non eseguita (entra come admin per autorizzarla)")
+            return False
+        cid = secrets.token_hex(4)
+        fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        self.pending[cid] = fut
+        self.hub.push("confirm", id=cid, title=title, detail=self.redact(detail[:4000]))
+        push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self.redact(title), tag="confirm", urgency="high")
+        try:
+            return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
+        except asyncio.TimeoutError:
+            self.hub.push("notice", text=f"nessuna risposta in {CONFIRM_TIMEOUT // 60} minuti: azione annullata")
+            return False
+        finally:
+            self.pending.pop(cid, None)
+            self.hub.push("confirm_done", id=cid)
+
+    async def choose(self, title: str, options: list[tuple[str, str]], pre: list[str]) -> list[str] | None:
+        """G9b: scelta multipla (es. dispositivi a cui mandare l'avviso di un lavoro). None = nessuna risposta."""
+        if self.deny_confirms:
+            return None
+        cid = secrets.token_hex(4)
+        fut: asyncio.Future[list[str]] = asyncio.get_running_loop().create_future()
+        self.choices[cid] = fut
+        self.hub.push("choose", id=cid, title=title, options=[{"id": i, "label": lab, "on": i in pre} for i, lab in options])
+        push.notify_bg(self.push_data, "V.A.B.S ti chiede una scelta", self.redact(title), tag="confirm", urgency="high")
+        try:
+            return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self.choices.pop(cid, None)
+            self.hub.push("confirm_done", id=cid)
+
+    def answer_choice(self, cid: str, ids: list[str]) -> bool:
+        fut = self.choices.get(cid)
+        if fut is None or fut.done():
+            return False
+        fut.set_result([str(i) for i in ids][:60])
+        return True
+
+    def answer(self, cid: str, ok: bool) -> bool:
+        fut = self.pending.get(cid)
+        if fut is None or fut.done():
+            return False
+        fut.set_result(ok)
+        return True
+
+    secrets_remote = True   # /chiave dal web rifiutato SUBITO, senza il Sì/No sulla gratuità
+
+    async def ask_secret(self, prompt: str) -> str | None:
+        self.hub.push("notice", text="🔑 Le chiavi API si inseriscono solo dal PC (per sicurezza non passano dal web).")
+        return None
+
+
+class GuestUI(UI):
+    """UI della chat ospite (G9): eventi marcati guest=id, niente nomi di modelli/provider, nessun Sì/No."""
+
+    def __init__(self, hub: Hub, did: str, redact: Any) -> None:
+        self.hub, self.did, self.redact = hub, did, redact
+
+    def _p(self, kind: str, **kw: Any) -> None:
+        self.hub.push(kind, guest=self.did, **kw)
+
+    def text(self, delta: str) -> None:
+        self._p("text", delta=delta)
+
+    def thinking(self, delta: str) -> None:
+        self._p("thinking", delta=delta)
+
+    def reset(self) -> None:
+        self._p("reset")
+
+    def tool_start(self, name: str, args: dict[str, Any]) -> None:
+        self._p("tool_start", name=name, args=self.redact(short(args)))
+
+    def tool_end(self, name: str, result: ToolResult) -> None:
+        self._p("tool_end", name=name, ok=result.ok, refused=result.refused, summary=self.redact(short(result.summary or "", 200)))
+
+    def turn_end(self) -> None:
+        self._p("turn_end")
+
+    async def confirm(self, title: str, detail: str) -> bool:
+        return False
+
+    secrets_remote = True
+
+    async def ask_secret(self, prompt: str) -> str | None:
+        return None
+
+
+GUEST_HELP = ("**ospite** — questo dispositivo non è ancora fidato: puoi chattare e cercare sul web, ma non accedere ai file "
+              "del PC né alle impostazioni di V.A.B.S. Un dispositivo fidato riceve la richiesta di approvarti.\n"
+              "/clear = nuova chat")
+
+
+class GuestChats:
+    """Chat separate per i dispositivi non fidati: agente coi soli modelli gratuiti e strumenti web (Agent(guest=True))."""
+    MAX = 3
+
+    def __init__(self, hub: Hub, make_agent: Any, redact: Any) -> None:
+        self.hub, self.make_agent, self.redact = hub, make_agent, redact
+        self.agents: dict[str, Any] = {}
+        self.tasks: dict[str, asyncio.Task[None]] = {}
+
+    def busy(self, did: str) -> bool:
+        t = self.tasks.get(did)
+        return t is not None and not t.done()
+
+    def stop(self, did: str) -> bool:
+        if self.busy(did):
+            self.tasks[did].cancel()
+            return True
+        return False
+
+    def send(self, did: str, text: str) -> tuple[dict[str, Any], str]:
+        if not text:
+            return {"error": "testo vuoto"}, "400 Bad Request"
+        if self.busy(did):
+            return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
+        if self.make_agent is None:
+            return {"error": "chat ospite non disponibile"}, "503 Service Unavailable"
+        if did not in self.agents:
+            if len(self.agents) >= self.MAX:   # libera la chat ospite ferma da più tempo
+                idle = [k for k in self.agents if not self.busy(k)]
+                if not idle:
+                    return {"error": "troppe chat ospite attive: riprova tra poco"}, "429 Too Many Requests"
+                del self.agents[idle[0]]
+            self.agents[did] = self.make_agent(did, GuestUI(self.hub, did, self.redact))
+        self.hub.push("user", guest=did, text=text, voice=False)
+        self.tasks[did] = asyncio.get_running_loop().create_task(self._run(did, text))
+        return {"ok": True}, "202 Accepted"
+
+    async def _run(self, did: str, text: str) -> None:
+        a = self.agents[did]
+        try:
+            if text.startswith("/"):
+                cmd = text.split()[0]
+                if cmd in ("/clear", "/new"):
+                    a.clear()
+                    self.hub.forget(lambda e: e.get("guest") == did)
+                    self.hub.push("cleared", guest=did)
+                    out = "conversazione azzerata"
+                else:
+                    out = GUEST_HELP
+                self.hub.push("command", guest=did, text=out)
+            else:
+                await a.run_turn(text)
+        except asyncio.CancelledError:
+            self.hub.push("notice", guest=did, text="■ interrotto")
+        except Exception:  # noqa: BLE001 — niente dettagli (nomi di modelli/provider) a un dispositivo non fidato
+            self.hub.push("error", guest=did, text="non riesco a rispondere adesso: riprova tra un minuto")
+        finally:
+            self.hub.push("idle", guest=did)
+
+
+# ───────────────────────────── server HTTP ─────────────────────────────
+class Request:
+    def __init__(self, method: str, target: str, headers: dict[str, str], body: bytes) -> None:
+        u = urlsplit(target)
+        self.method, self.path, self.query = method, u.path, parse_qs(u.query)
+        self.headers, self.body = headers, body
+        self.device = ""             # G9: id del dispositivo (dalla sessione; cookie vabs_d solo per riconoscerlo al login)
+        self.extra_cookie = ""       # Set-Cookie del dispositivo da aggiungere alla risposta
+        self.session: dict[str, Any] | None = None   # sessione app valida (lato server)
+        self.dev_found: tuple[str, bool] | None = None   # dispositivo letto dal cookie (una volta per richiesta)
+
+    def json(self) -> dict[str, Any]:
+        try:
+            d = json.loads(self.body or b"{}")
+            return d if isinstance(d, dict) else {}
+        except ValueError:
+            return {}
+
+    def cookie(self, name: str) -> str:
+        for part in self.headers.get("cookie", "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == name:
+                return v
+        return ""
+
+
+class WebServer:
+    """Server HTTP minimale nello stesso event loop dell'agente (niente thread, niente dipendenze)."""
+
+    def __init__(self, token: str, ui: WebUI, hub: Hub, agent: Any = None, commands: Any = None,
+                 toolbox: Any = None, router: Any = None, redact: Any = None, data: Path | None = None) -> None:
+        self._token, self._tok_m = token, None
+        self.sess = session_value(token)   # solo senza cartella dati (test vecchi); con i dati: new_session()
+        self.data = data                  # admin.json (password admin, voce normale); None = tutti admin (test vecchi)
+        ui.push_data = data
+        self.admin_fails: list[float] = []
+        self.ui, self.hub, self.agent, self.commands = ui, hub, agent, commands
+        self.toolbox, self.router = toolbox, router
+        self.redact = redact or (lambda s: s)
+        self.task: asyncio.Task[None] | None = None
+        self.server: asyncio.AbstractServer | None = None
+        self.last = time.monotonic()      # ultima richiesta (per lo spegnimento dopo inattività)
+        self.wake_phrase = ""                # frase di avvio vocale (la stessa del PC): l'app la ascolta finché è aperta
+        self.version = static_version()   # cambia quando cambiano i file dell'app → l'app installata si ricarica
+        self.bg: Any = None                # background.BgManager (G3): «fai X e avvisami», /bg
+        self.guests = GuestChats(hub, None, self.redact)   # G9: chat dei dispositivi non fidati (agente impostato da serve)
+
+    @property
+    def token(self) -> str:
+        """Token attuale: riletto se il file cambia (rotazione dal PC con --web-token-nuovo mentre il server gira)."""
+        if self.data is not None:
+            p = token_path(self.data)
+            try:
+                m = p.stat().st_mtime_ns
+                if m != self._tok_m:
+                    self._tok_m = m
+                    self._token = p.read_text().strip() or self._token
+            except OSError:
+                pass
+        return self._token
+
+    def new_session(self, did: str = "") -> str:
+        """Sessione app nuova (id casuale lato server). did vuoto = si lega al primo dispositivo che la usa."""
+        if self.data is None:
+            return self.sess
+        return websession.create(self.data, self.token, "app", did)
+
+    def new_admin(self, did: str = "") -> str:
+        """Sessione admin nuova (dopo la password). Legata al dispositivo; dura di più se è fidato."""
+        trusted = bool(did) and self.data is not None and devices.is_trusted(self.data, did)
+        return websession.create(self.data, self.token, "admin", did, trusted) if self.data is not None else ""
+
+    # ── avvio ──
+    async def start(self, host: str = "127.0.0.1", port: int = DEFAULT_PORT, sock: socket.socket | None = None) -> int:
+        if sock is not None:     # socket passato da systemd (avvio su richiesta)
+            self.server = await asyncio.start_server(self._client, sock=sock)
+        else:
+            self.server = await asyncio.start_server(self._client, host, port)
+        return self.server.sockets[0].getsockname()[1]
+
+    def idle_for(self) -> float:
+        if self.busy() or self.ui.pending or (self.bg is not None and self.bg.running()):
+            return 0.0                    # mai spegnersi con un lavoro (anche in background) a metà
+        return time.monotonic() - self.last
+
+    async def serve_forever(self) -> None:
+        assert self.server is not None
+        async with self.server:
+            await self.server.serve_forever()
+
+    # ── protocollo ──
+    async def _client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            req = await asyncio.wait_for(self._read(reader), 15)
+            if req is None:
+                return
+            status, headers, body = await self.handle(req)
+            head = f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n" \
+                   "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
+            head += "".join(f"{k}: {v}\r\n" for k, v in SEC_HEADERS.items() if k not in headers)
+            head += "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+            for c in filter(None, req.extra_cookie.split("\n")):   # più cookie: uno per riga
+                head += f"Set-Cookie: {c}\r\n"
+            writer.write(head.encode() + b"\r\n" + body)
+            await writer.drain()
+        except (asyncio.TimeoutError, ConnectionError, asyncio.IncompleteReadError, ValueError):
+            pass
+        finally:
+            try:
+                writer.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def _read(self, reader: asyncio.StreamReader) -> Request | None:
+        raw = await reader.readuntil(b"\r\n\r\n")
+        if len(raw) > 16 * 1024:
+            return None
+        lines = raw.decode("latin-1").split("\r\n")
+        parts = lines[0].split(" ")
+        if len(parts) < 2:
+            return None
+        headers = {}
+        for ln in lines[1:]:
+            k, _, v = ln.partition(":")
+            if k:
+                headers[k.strip().lower()] = v.strip()
+        n = int(headers.get("content-length", "0") or 0)
+        if n > MAX_BODY:
+            return None
+        body = await reader.readexactly(n) if n else b""
+        return Request(parts[0].upper(), parts[1], headers, body)
+
+    @staticmethod
+    def _json(obj: Any, status: str = "200 OK") -> tuple[str, dict[str, str], bytes]:
+        return status, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, \
+            json.dumps(obj, ensure_ascii=False).encode()
+
+    def authed(self, req: Request) -> bool:
+        if self.data is None:
+            return hmac.compare_digest(req.cookie(COOKIE), self.sess)
+        if req.session is None:
+            req.session = websession.check(self.data, self.token, req.cookie(COOKIE), "app")
+        return req.session is not None
+
+    def logged(self, req: Request) -> bool:
+        """Password admin data (sessione admin lato server) — da sola NON basta: serve anche un dispositivo
+        fidato (G9). La sessione vale solo sul dispositivo che l'ha aperta, fino a logout/revoca/scadenza
+        (VABS_ADMIN_HOURS; VABS_TRUST_DAYS se il dispositivo è fidato): la fiducia non è più admin per sempre."""
+        if self.data is None:
+            return True
+        if not req.device or not roles.has_password(self.data):
+            return False
+        sid = req.cookie(roles.ADMIN_COOKIE)
+        rec = websession.check(self.data, self.token, sid, "admin")
+        if rec is None:
+            return False
+        if not rec.get("did"):
+            websession.bind(self.data, sid, req.device)
+            return True
+        return rec["did"] == req.device
+
+    def trusted(self, req: Request) -> bool:
+        return self.data is None or devices.is_trusted(self.data, req.device)
+
+    def is_admin(self, req: Request) -> bool:
+        """Admin completo = password + dispositivo fidato."""
+        return self.logged(req) and self.trusted(req)
+
+    def is_guest(self, req: Request) -> bool:
+        """Dispositivo NON fidato entrato con la password (o con l'ingresso voce acceso): chat ospite separata."""
+        return (self.data is not None and not self.trusted(req)
+                and (self.logged(req) or roles.voice_enabled(self.data)))
+
+    def role(self, req: Request) -> dict[str, Any]:
+        d = self.data
+        dev = devices.get(d, req.device) if d is not None else None
+        return {"admin": self.is_admin(req), "admin_set": d is None or roles.has_password(d),
+                "voice": d is not None and (roles.voice_enabled(d) or self.is_admin(req)), "trusted": self.trusted(req),
+                "guest": self.is_guest(req), "logged": self.logged(req), "pending": self.pending(req),
+                "device": {"id": req.device, "name": dev.get("name", ""), "primary": bool(dev.get("primary"))} if dev else None}
+
+    def pending(self, req: Request) -> bool:
+        """col link pubblico, un dispositivo da internet non fidato e non ancora lasciato entrare aspetta il principale."""
+        return (self.data is not None and bool(req.device) and funnel.from_internet(req.headers)
+                and not devices.is_admitted(self.data, req.device))
+
+    def _device_of(self, req: Request) -> tuple[str, bool]:
+        """Dispositivo della richiesta: quello della sessione se c'è (cancellare o cambiare il cookie vabs_d non lo
+        cambia); altrimenti dal cookie firmato col segreto locale (o, una volta, dal vecchio cookie).
+        il risultato vale per tutta la richiesta: il vecchio cookie si consuma una volta sola (prima il QR e
+        /api/login lo consumavano e, alla seconda ricerca, creavano un dispositivo nuovo e non fidato)."""
+        raw = req.cookie(devices.COOKIE)
+        bound = (req.session or {}).get("did", "")
+        if bound:
+            return bound, devices.parse_cookie(self.data, raw) != bound
+        if getattr(req, "dev_found", None) is None:
+            did = devices.parse_cookie(self.data, raw)
+            req.dev_found = (did, False) if did else (devices.parse_legacy(self.data, self.token, raw), True)
+            if not did and req.dev_found[0]:
+                req.legacy_used = req.dev_found[0]   # si avvisa il principale (_identify)
+        return req.dev_found
+
+    def _identify(self, req: Request) -> None:
+        """G9: riconosce il dispositivo, lo registra, fa scattare la richiesta di approvazione."""
+        if self.data is None:
+            return
+        did, reissue = self._device_of(req)
+        did2, new = devices.touch(self.data, did, req.headers.get("user-agent", ""))
+        if did2 != did or reissue:
+            req.extra_cookie = (f"{devices.COOKIE}={devices.cookie_value(self.data, did2)}; Path=/; HttpOnly; SameSite=Strict; "
+                                f"Max-Age={devices.DAYS * 86400}{self._secure(req)}")
+        if req.session is not None and not req.session.get("did"):
+            websession.bind(self.data, req.cookie(COOKIE), did2)
+            req.session["did"] = did2
+        req.device = did2
+        if getattr(req, "legacy_used", "") == did2:   # un vecchio cookie è stato usato (una volta sola)
+            name = (devices.get(self.data, did2) or {}).get("name", did2[:6])
+            msg = f"🔑 «{name}» è rientrato col vecchio cookie (passaggio unico dopo l'aggiornamento). Se non eri tu: Blocca."
+            self.hub.push("notice", text=msg)
+            push.notify_bg(self.data, "Vecchio cookie usato", msg, tag="legacy", urgency="high")
+        if devices.is_blocked(self.data, did2):
+            req.blocked = True
+            return
+        if new and not self.logged(req):
+            self.notify_new(did2, funnel.from_internet(req.headers))
+        if not self.logged(req) or devices.is_trusted(self.data, did2):
+            return
+        if devices.bootstrap(self.data, did2):   # primo dispositivo con la password: il telefono principale
+            websession.extend_admin(self.data, did2, True)
+            self.hub.push("notice", text="📱 questo dispositivo è ora quello PRINCIPALE e fidato: approverà i nuovi dispositivi")
+            return
+        if devices.should_ask(self.data, did2):
+            self.ask_trust(did2)
+
+    def notify_new(self, did: str, internet: bool) -> None:
+        """un dispositivo NUOVO ha aperto il link (senza password) → avviso al telefono principale.
+        Al massimo 5 avvisi ogni 10 minuti (chi ha il link non può riempire il telefono di notifiche)."""
+        now = time.monotonic()
+        self.new_notes = [t for t in getattr(self, "new_notes", []) if now - t < 600]
+        if len(self.new_notes) >= 5:
+            return
+        self.new_notes.append(now)
+        dev = devices.get(self.data, did) or {}
+        where = "da INTERNET (link pubblico)" if internet else "dalla tailnet"
+        what = ("ASPETTA che tu lo lasci entrare" if internet else
+                "senza password " + ("può solo usare la chat vocale ospite" if roles.voice_enabled(self.data) else "non usa nulla"))
+        text = (f"«{dev.get('name', 'dispositivo')}» ({dev.get('kind', '')}) ha aperto il link {where}: {what}"
+                ". Non sei tu? Tocca ⛔ Blocca")
+        self.hub.push("device_new", id=did, text=text, public=funnel.is_on(self.data))
+        push.notify_bg(self.data, "Nuovo collegamento", text, tag="device-new", url=f"/#nuovo-{did}", urgency="high")
+
+    def ask_trust(self, did: str) -> None:
+        dev = devices.get(self.data, did) or {}
+        name = dev.get("name", "dispositivo")
+        self.hub.push("device_ask", id=did, name=name, dkind=dev.get("kind", ""))
+        push.notify_bg(self.data, "Nuovo dispositivo", f"«{name}» ({dev.get('kind', '')}) chiede di entrare: lo aggiungo ai fidati?",
+                       tag="device", url="/#dispositivi", urgency="high")
+
+    def _events_pred(self, req: Request) -> Any:
+        if self.data is None or self.trusted(req):
+            return lambda e: "guest" not in e
+        did = req.device
+        return lambda e: e.get("guest") == did
+
+    @staticmethod
+    def _secure(req: Request) -> str:
+        return "; Secure" if (req.headers.get("x-forwarded-proto") == "https" or "tailscale-user-login" in req.headers
+                              or funnel.HEADER in req.headers) else ""   # anche dal link pubblico (Funnel, HTTPS)
+
+    def _notes(self, req: Request) -> dict[str, Any]:
+        from . import notes
+        v = notes.vault_dir()
+        if v is None:
+            return {"error": "memoria lunga spenta (VABS_NOTES=off)"}
+        cwd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
+        if req.method == "POST":
+            body = req.json()
+            text = " ".join(str(body.get("text", "")).split()) if not body.get("id") else str(body.get("text", ""))
+            if not text.strip() or len(text) > notes.MAX_NOTE:
+                return {"error": f"testo vuoto o oltre {notes.MAX_NOTE} caratteri"}
+            if body.get("id"):
+                if not notes.update_note(str(body["id"]), text):
+                    return {"error": "nota non trovata"}
+            elif notes.write_note(cwd, text, "nota") is None:
+                return {"error": "nota non salvata"}
+        q = (req.query.get("q") or [""])[0].strip()
+        every = (req.query.get("all") or [""])[0] == "1"
+        where = None if every else cwd
+        rows = [(p, b) for p, _, b in notes.search(q, where, 30)] if q else notes.recent(where, 40)
+        return {"vault": str(v), "project": cwd.name, "notes": [
+            {"id": notes.note_id(p), "title": p.stem, "project": p.parent.name if p.parent != v else "",
+             "text": b[:notes.MAX_NOTE]} for p, b in rows]}
+
+    async def _admin_login(self, req: Request) -> tuple[str, dict[str, str], bytes]:
+        if self.data is None or not roles.has_password(self.data):
+            return self._json({"error": "password admin non impostata: sul PC ./vabs.sh --admin-password"}, "409 Conflict")
+        now = time.monotonic()
+        # 5 tentativi in 5 minuti PER DISPOSITIVO; in più un tetto di 20 per tutti i dispositivi NON fidati
+        # (cambiare cookie non moltiplica i tentativi). Prima il tetto era unico: un ospite col token, sbagliando 5
+        # volte, bloccava anche la password del telefono principale.
+        dev = req.device or ""
+        trusted = bool(dev) and devices.is_trusted(self.data, dev)
+        self.admin_fails = [t for t in self.admin_fails if now - t < 300]
+        fails_dev = getattr(self, "admin_fails_dev", {})
+        self.admin_fails_dev = {k: kept for k, v in fails_dev.items() if (kept := [t for t in v if now - t < 300])}
+        mine = self.admin_fails_dev.setdefault(dev, [])
+        if len(mine) >= 5 or (not trusted and len(self.admin_fails) >= 20):
+            return self._json({"error": "troppi tentativi: riprova tra 5 minuti"}, "429 Too Many Requests")
+        mine.append(now)   # il tentativo conta SUBITO (prima: richieste in parallelo saltavano il tetto)
+        if not trusted:
+            self.admin_fails.append(now)
+        if await asyncio.to_thread(roles.check_password, self.data, str(req.json().get("password", ""))):
+            self.admin_fails_dev.pop(dev, None)
+            old = req.cookie(roles.ADMIN_COOKIE)
+            if old:
+                websession.revoke(self.data, old)
+            sid = self.new_admin(req.device)
+            req.headers["cookie"] = f"{roles.ADMIN_COOKIE}={sid}; {req.headers.get('cookie', '')}"
+            self._identify(req)    # G9: primo dispositivo = principale; gli altri → richiesta di approvazione
+            st, h, b = self._json({"ok": True, **self.role(req)})
+            age = int(websession.ttl("admin", devices.is_trusted(self.data, req.device)))
+            h["Set-Cookie"] = (f"{roles.ADMIN_COOKIE}={sid}; Path=/; HttpOnly; "
+                               f"SameSite=Strict; Max-Age={age}{self._secure(req)}")
+            return st, h, b
+        await asyncio.sleep(FAIL_DELAY)
+        return self._json({"error": "password errata"}, "401 Unauthorized")
+
+    def _token_ok(self, given: str) -> bool:
+        """Token principale (app installata, telecomando) oppure codice di collegamento usa-e-getta (QR/link)."""
+        if hmac.compare_digest(given, self.token):
+            return True
+        return self.data is not None and websession.use_pair_code(self.data, given)
+
+    def _set_cookie(self, req: Request, sid: str) -> str:
+        age = int(websession.ttl("app")) if self.data is not None else 31536000
+        return f"{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{self._secure(req)}"
+
+    def _open_session(self, req: Request) -> str | None:
+        """Token giusto → sessione app NUOVA legata al dispositivo. None = dispositivo bloccato (niente accesso)."""
+        if self.data is None:
+            return self.sess
+        old = req.cookie(COOKIE)
+        if old:
+            websession.revoke(self.data, old)
+        req.session = None
+        did, _ = self._device_of(req)
+        if did and devices.is_blocked(self.data, did):
+            return None
+        sid = self.new_session(did)   # legata subito al dispositivo riconosciuto (anche col vecchio cookie)
+        req.session = websession.check(self.data, self.token, sid, "app")
+        req.headers["cookie"] = f"{COOKIE}={sid}; {req.headers.get('cookie', '')}"
+        self._identify(req)
+        return sid
+
+    async def handle(self, req: Request) -> tuple[str, dict[str, str], bytes]:
+        p = req.path
+        self.last = time.monotonic()
+        if self.data is not None and funnel.from_internet(req.headers) and not funnel.is_on(self.data):
+            return "403 Forbidden", {"Content-Type": "text/plain; charset=utf-8"}, \
+                "link pubblico spento o scaduto: usa l'app con Tailscale".encode()
+        if req.method == "GET" and p == "/" and "t" in req.query:   # link con token (QR / chiavetta): cookie e via il token dall'URL
+            if self._token_ok(req.query["t"][0]):
+                sid = self._open_session(req)
+                if sid is None:
+                    return "403 Forbidden", {"Content-Type": "text/plain; charset=utf-8"}, "accesso bloccato".encode()
+                return "302 Found", {"Location": "/", "Set-Cookie": self._set_cookie(req, sid)}, b""
+            await asyncio.sleep(FAIL_DELAY)
+        if req.method == "GET" and (p == "/" or p.lstrip("/") in STATIC_FILES):
+            name = "index.html" if p == "/" else p.lstrip("/")
+            body = (STATIC / name).read_bytes().replace(VER_MARK, self.version.encode())
+            hdr = {"Content-Type": STATIC_FILES[name], "Cache-Control": "no-cache"}
+            if name == "index.html":
+                hdr["Content-Security-Policy"] = csp_for(body)
+            return "200 OK", hdr, body
+        if req.method == "GET" and p in ("/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"):
+            size = 512 if "512" in p else (180 if "apple" in p else 192)
+            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "max-age=86400"}, icon_png(size)
+        if p == "/api/ping":
+            return self._json({"ok": True, "app": "vabs", "host": socket.gethostname()})
+        if not p.startswith("/api/"):
+            return "404 Not Found", {"Content-Type": "text/plain"}, b"non trovato"
+        if req.method == "POST" and req.headers.get("x-vabs") != "1":
+            return self._json({"error": "header X-Vabs mancante"}, "403 Forbidden")
+        if self.authed(req):
+            self._identify(req)
+            if getattr(req, "blocked", False):
+                return self._json({"error": "accesso bloccato dal telefono principale", "blocked": True}, "403 Forbidden")
+            if self.pending(req) and p not in PENDING_OK:
+                return self._json({"error": "in attesa: il telefono principale deve lasciarti entrare", "pending": True},
+                                  "403 Forbidden")
+        if p == "/api/login" and req.method == "POST":
+            if self._token_ok(str(req.json().get("token", "")).strip()):
+                sid = self._open_session(req)
+                if sid is None:
+                    return self._json({"error": "accesso bloccato dal telefono principale", "blocked": True}, "403 Forbidden")
+                st, h, b = self._json({"ok": True})
+                h["Set-Cookie"] = self._set_cookie(req, sid)
+                return st, h, b
+            await asyncio.sleep(FAIL_DELAY)
+            return self._json({"error": "token errato"}, "401 Unauthorized")
+        if not self.authed(req):
+            return self._json({"error": "accesso richiesto"}, "401 Unauthorized")
+        if p == "/api/role":
+            return self._json(self.role(req))
+        if p == "/api/admin/login" and req.method == "POST":
+            return await self._admin_login(req)
+        if p == "/api/admin/logout" and req.method == "POST":
+            if self.data is not None:   # la sessione sparisce dal server: un cookie copiato non vale più
+                websession.revoke(self.data, req.cookie(roles.ADMIN_COOKIE))
+            st, h, b = self._json({"ok": True})
+            h["Set-Cookie"] = f"{roles.ADMIN_COOKIE}=; Path=/; Max-Age=0"
+            return st, h, b
+        admin = self.is_admin(req)
+        if p == "/api/admin/voice" and req.method == "POST":
+            if not admin or self.data is None:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            roles.set_voice(self.data, bool(req.json().get("on")))
+            return self._json({"ok": True, **self.role(req)})
+        if p == "/api/admin/token/rotate" and req.method == "POST":
+            if not admin or self.data is None:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            if not self.is_primary(req):   # fa uscire TUTTI, principale compreso: solo il principale o il PC
+                return self._json({"error": "solo dal dispositivo principale (o dal PC: ./vabs.sh --web-token-nuovo)"},
+                                  "403 Forbidden")
+            new = await asyncio.to_thread(rotate_token, self.data)
+            sid, asid = self.new_session(req.device), self.new_admin(req.device)
+            st, h, b = self._json({"ok": True, "token": new, "info": "token nuovo: tutti gli altri dispositivi devono rientrare"})
+            h["Set-Cookie"] = self._set_cookie(req, sid)
+            req.extra_cookie = "\n".join(filter(None, [req.extra_cookie, f"{roles.ADMIN_COOKIE}={asid}; Path=/; HttpOnly; SameSite=Strict; "
+                                f"Max-Age={int(websession.ttl('admin', devices.is_trusted(self.data, req.device)))}{self._secure(req)}"]))
+            return st, h, b
+        if p == "/api/logout" and req.method == "POST":
+            if self.data is not None:
+                websession.revoke(self.data, req.cookie(COOKIE))
+                websession.revoke(self.data, req.cookie(roles.ADMIN_COOKIE))
+            st, h, b = self._json({"ok": True})
+            h["Set-Cookie"] = f"{COOKIE}=; Path=/; Max-Age=0"
+            return st, h, b
+        if p == "/api/events" and req.method == "GET":
+            since = int((req.query.get("since") or ["0"])[0] or 0)
+            wait = min(float((req.query.get("wait") or ["25"])[0] or 25), 50)
+            pred = self._events_pred(req)
+            evs = await self.hub.wait(since, wait, pred) if wait > 0 else [e for e in self.hub.since(since) if pred(e)]
+            self.last = time.monotonic()
+            first = self.hub.events[0]["seq"] if self.hub.events else self.hub.seq + 1
+            st = self.state() if self.trusted(req) else self.guest_state(req.device)
+            return self._json({"events": evs, "seq": self.hub.seq, "gap": since + 1 < first and since > 0, "state": st,
+                               "ver": self.version})
+        if p.startswith("/api/devices"):
+            return await self._devices(req, p, admin)
+        if p == "/api/usage":
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            return self._json(await asyncio.to_thread(usage.snapshot, self.router, getattr(self.agent, "core", None)))
+        if p == "/api/notes":   # memoria lunga dal telefono (solo admin: gli ospiti non vedono nulla del PC)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            return self._json(await asyncio.to_thread(self._notes, req))
+        if p.startswith("/api/push/"):
+            return await self._push(req, p, admin)
+        if p == "/api/tts" and req.method == "POST":   # voce che risponde (Piper locale); niente = voce del browser
+            from . import tts
+            if not (admin or self.is_guest(req)):
+                return self._json({"error": "non autorizzato"}, "403 Forbidden")
+            body = req.json()
+            wav = await asyncio.to_thread(tts.synth, str(body.get("text", "")), str(body.get("voice") or "") or None) \
+                if tts.available() else None
+            if not wav:
+                return self._json({"error": "voce locale non disponibile"}, "404 Not Found")
+            return "200 OK", {"Content-Type": "audio/wav", "Cache-Control": "no-store"}, wav
+        if p == "/api/job":   # risultato completo dell'ultima esecuzione di un lavoro (dalla notifica)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            name = (req.query.get("name") or [""])[0]
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name) or self.data is None:
+                return self._json({"error": "nome non valido"}, "400 Bad Request")
+            f = self.data / "jobs" / f"{name}.log"
+            if not f.exists():
+                return self._json({"error": "nessuna esecuzione registrata"}, "404 Not Found")
+            raw = f.read_text(encoding="utf-8", errors="replace")
+            last = raw[raw.rfind("===== "):] if "===== " in raw else raw
+            return self._json({"name": name, "text": last[-12000:]})
+        if p == "/api/commands":
+            if not admin:
+                return self._json({"commands": [], "wake": self.wake_phrase})
+            return self._json({"commands": [{"c": c, "d": d} for c, d in web_rows()], "wake": self.wake_phrase})
+        guest = self.is_guest(req)
+        if p == "/api/state":
+            return self._json(self.state() if self.trusted(req) else self.guest_state(req.device))
+        if p == "/api/send" and req.method == "POST":
+            text = str(req.json().get("text", "")).strip()
+            if guest:
+                return self._json(*self.guests.send(req.device, text))
+            if not self.trusted(req):
+                return self._json({"error": "dispositivo non fidato: entra con la password admin"}, "403 Forbidden")
+            if not admin:
+                if self.data is None or not roles.voice_enabled(self.data):
+                    return self._json({"error": "ingresso vocale spento: lo accende l'admin"}, "403 Forbidden")
+                if text.startswith("/"):
+                    return self._json({"error": "i comandi «/» sono solo per l'admin"}, "403 Forbidden")
+            return self._json(*self.send(text, admin))
+        if p == "/api/poweroff" and req.method == "POST":   # spegnere il PC dal telefono
+            if not admin or self.data is None:
+                return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
+            res = await asyncio.to_thread(power.command, str(req.json().get("what") or ""))
+            if res.get("scheduled") or (res.get("cancel") and "ANNULLATO" in res["msg"]):
+                self.hub.push("notice", text=("⏻ " if res.get("scheduled") else "✓ ") + res["msg"])
+                push.notify_bg(self.data, "Spegnimento PC", res["msg"], tag="poweroff", urgency="high")
+            return self._json(res)
+        if p == "/api/pair" and req.method == "POST":   # link + QR per collegare un telefono da fuori casa
+            if not admin or self.data is None:
+                return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
+            port = getattr(self, "port", DEFAULT_PORT)
+            what = str(req.json().get("hours") or "").strip().lower()
+            if what in ("off", "chiudi", "spegni"):   # chiude il link pubblico chiunque l'abbia aperto
+                ok, msg = await asyncio.to_thread(funnel.off, self.data, port)
+                return self._json({"ok": ok, "closed": True, "msg": msg})
+            if what in ("stato", "status"):
+                return self._json({"ok": True, "closed": True, "msg": await asyncio.to_thread(funnel.status, self.data)})
+            try:
+                hours = float(what.replace(",", ".") or funnel.DEFAULT_HOURS)
+            except ValueError:
+                hours = funnel.DEFAULT_HOURS
+            res = await asyncio.to_thread(funnel.pair, self.data, port, hours)
+            return self._json(res)
+        if p == "/api/confirm" and req.method == "POST":
+            if not admin:
+                return self._json({"error": "solo l'admin può autorizzare"}, "403 Forbidden")
+            d = req.json()
+            ok = self.ui.answer(str(d.get("id", "")), bool(d.get("ok")))
+            return self._json({"ok": ok}, "200 OK" if ok else "409 Conflict")
+        if p == "/api/choose" and req.method == "POST":
+            if not admin:
+                return self._json({"error": "solo l'admin può scegliere"}, "403 Forbidden")
+            d = req.json()
+            ids = d.get("ids") if isinstance(d.get("ids"), list) else []
+            ok = self.ui.answer_choice(str(d.get("id", "")), ids)
+            return self._json({"ok": ok}, "200 OK" if ok else "409 Conflict")
+        if p == "/api/stop" and req.method == "POST":
+            if guest:
+                return self._json({"ok": self.guests.stop(req.device)})
+            return self._json({"ok": self.trusted(req) and self.stop()})
+        return self._json({"error": "sconosciuto"}, "404 Not Found")
+
+    def is_primary(self, req: Request) -> bool:
+        return self.data is not None and bool((devices.get(self.data, req.device) or {}).get("primary"))
+
+    def _may_manage(self, req: Request, p: str, did: str, d: dict[str, Any]) -> bool:
+        """un admin su dispositivo fidato NON principale fa solo le operazioni di routine: lascia entrare o
+        blocca un ospite (notifica «Nuovo collegamento»), rifiuta la fiducia a un ospite, rinomina/toglie/declassa SÉ
+        STESSO. Fiducia ad altri, revoca, sblocco, rimozione e cambio del principale: solo il principale (o il PC, CLI).
+        Si legge devices.json a ogni richiesta: vale subito anche per sessioni già aperte e dopo un riavvio."""
+        if self.data is None or self.is_primary(req):
+            return True
+        target = devices.get(self.data, did) or {}
+        guest = bool(target) and not target.get("trusted") and not target.get("primary")
+        me = did == req.device
+        if p == "/api/devices/admit":
+            return guest
+        if p == "/api/devices/block":
+            return guest and bool(d.get("ok", True))
+        if p == "/api/devices/trust":
+            return not d.get("ok") and (guest or me)
+        if p in ("/api/devices/rename", "/api/devices/remove"):
+            return me
+        return False   # /api/devices/primary e ogni percorso nuovo: solo il principale
+
+    async def _devices(self, req: Request, p: str, admin: bool) -> tuple[str, dict[str, str], bytes]:
+        """Elenco dispositivi e fiducia: solo admin su dispositivo fidato."""
+        if not admin or self.data is None:
+            return self._json({"error": "solo da un dispositivo fidato"}, "403 Forbidden")
+        if p == "/api/devices" and req.method == "GET":
+            return self._json({"devices": devices.public_list(self.data, req.device)})
+        if req.method != "POST":
+            return self._json({"error": "sconosciuto"}, "404 Not Found")
+        d = req.json()
+        did, name = str(d.get("id", "")), str(d.get("name", ""))
+        if not self._may_manage(req, p, did, d):   # la gestione vera spetta al principale (o al PC)
+            return self._json({"error": "solo dal dispositivo principale (o dal PC: ./vabs.sh --dispositivi)"}, "403 Forbidden")
+        if p == "/api/devices/admit":   # «Lascia entrare» (link pubblico): resta ospite, ma può usare l'app
+            ok = devices.set_admitted(self.data, did, bool(d.get("ok", True)))
+            if ok:
+                self.hub.push("role", guest=did)
+                self.hub.push("device_done", id=did)
+        elif p == "/api/devices/trust":
+            ok = devices.set_trust(self.data, did, bool(d.get("ok")), name)   # con «No» chiude le sessioni admin
+            if ok:
+                dev = devices.get(self.data, did) or {}
+                self.hub.push("notice", text=f"📱 «{dev.get('name')}»: {'aggiunto ai fidati' if d.get('ok') else 'NON fidato'}")
+                self.hub.push("role", guest=did)   # il dispositivo approvato ricarica il suo ruolo
+                self.hub.push("device_done", id=did)
+        elif p == "/api/devices/block":   # «Blocca» dalla notifica o dalla scheda; close = spegne anche il link pubblico
+            ok = devices.set_blocked(self.data, did, bool(d.get("ok", True)))
+            if ok and d.get("ok", True):
+                self.guests.agents.pop(did, None)
+                self.hub.forget(lambda e: e.get("guest") == did)
+                dev = devices.get(self.data, did) or {}
+                self.hub.push("notice", text=f"⛔ «{dev.get('name')}» bloccato")
+                self.hub.push("device_done", id=did)
+                if d.get("close") and funnel.is_on(self.data):
+                    port = int(json.loads(funnel.state_path(self.data).read_text()).get("port", DEFAULT_PORT))
+                    _ok, msg = await asyncio.to_thread(funnel.off, self.data, port)
+                    self.hub.push("notice", text="🔒 " + msg)
+        elif p == "/api/devices/rename":
+            ok = devices.rename(self.data, did, name)
+        elif p == "/api/devices/remove":
+            ok = devices.remove(self.data, did)
+            if ok:
+                self.guests.agents.pop(did, None)
+        elif p == "/api/devices/primary":
+            ok = devices.make_primary(self.data, did)
+        else:
+            return self._json({"error": "sconosciuto"}, "404 Not Found")
+        return self._json({"ok": ok, "devices": devices.public_list(self.data, req.device)}, "200 OK" if ok else "409 Conflict")
+
+    async def _push(self, req: Request, p: str, admin: bool) -> tuple[str, dict[str, str], bytes]:
+        """Notifiche push (solo admin): chiave pubblica VAPID, iscrizione/disiscrizione del telefono, prova."""
+        if not admin or self.data is None:
+            return self._json({"error": "solo admin"}, "403 Forbidden")
+        if p == "/api/push/key":
+            return self._json({"key": await asyncio.to_thread(push.public_key, self.data), "devices": push.count(self.data)})
+        if req.method != "POST":
+            return self._json({"error": "sconosciuto"}, "404 Not Found")
+        if p == "/api/push/subscribe":
+            why = await asyncio.to_thread(push.subscribe, self.data, req.json().get("sub") or {}, req.device)
+            return self._json({"error": why}, "400 Bad Request") if why else self._json({"ok": True, "devices": push.count(self.data)})
+        if p == "/api/push/unsubscribe":
+            return self._json({"ok": push.unsubscribe(self.data, str(req.json().get("endpoint", "")))})
+        if p == "/api/push/test":
+            n = await asyncio.to_thread(push.send_all, self.data, "V.A.B.S", "Le notifiche funzionano ✓", tag="test")
+            return self._json({"ok": n > 0, "sent": n})
+        return self._json({"error": "sconosciuto"}, "404 Not Found")
+
+    # ── azioni ──
+    def busy(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    def state(self) -> dict[str, Any]:
+        a = self.agent
+        return {"busy": self.busy(), "host": socket.gethostname(),
+                "cwd": str(getattr(a, "cwd", "")) if a else "",
+                "mode": getattr(self.toolbox, "mode", ""), "task": getattr(a, "task_label", "") if a else "",
+                "confirm": [{"id": k} for k in self.ui.pending]}
+
+    def guest_state(self, did: str) -> dict[str, Any]:
+        return {"busy": self.guests.busy(did), "host": "", "cwd": "", "mode": "", "task": "", "confirm": [], "guest": True}
+
+    def stop(self) -> bool:
+        if self.busy():
+            assert self.task is not None
+            self.task.cancel()
+            return True
+        return False
+
+    def send(self, text: str, admin: bool = True) -> tuple[dict[str, Any], str]:
+        if not text:
+            return {"error": "testo vuoto"}, "400 Bad Request"
+        if admin and self.bg is not None:
+            if text == "/bg" or text.startswith("/bg "):
+                self.hub.push("user", text=text, voice=False)
+                self.hub.push("command", text=self.redact(self._bg_command(text[3:].strip())))
+                return {"ok": True}, "200 OK"
+            task = None if text.startswith("/") else background.strip_request(text)
+            if task:
+                self.hub.push("user", text=text, voice=False)
+                job, why = self.bg.start(task)
+                self.hub.push("notice", text=f"⏳ lavoro {job.id} avviato in background: la chat resta libera, ti avviso quando "
+                                             f"finisce (/bg = elenco, /bg {job.id} = risultato)" if job else "✗ " + why)
+                return ({"ok": True}, "202 Accepted") if job else ({"error": why}, "409 Conflict")
+        if self.busy():
+            return {"error": "V.A.B.S sta già lavorando: aspetta o premi Stop (per lavorare in parallelo: «… e avvisami»)"}, "409 Conflict"
+        self.hub.push("user", text=text, voice=not admin)
+        self.ui.deny_confirms = not admin
+        self.task = asyncio.get_running_loop().create_task(self._run(text))
+        return {"ok": True}, "202 Accepted"
+
+    def _bg_command(self, rest: str) -> str:
+        """/bg · /bg TESTO (avvia) · /bg N (risultato) · /bg stop N."""
+        bg = self.bg
+        if not rest:
+            return "**lavori in background**\n" + "\n".join("- " + ln for ln in bg.lines())
+        parts = rest.split()
+        if parts[0] in ("stop", "ferma") and len(parts) == 2 and parts[1].lstrip("#").isdigit():
+            n = int(parts[1].lstrip("#"))
+            return f"■ lavoro {n}: fermo in corso" if bg.stop(n) else f"lavoro {n} non in corso"
+        if len(parts) == 1 and parts[0].lstrip("#").isdigit():
+            j = bg.get(int(parts[0].lstrip("#")))
+            if j is None:
+                return "lavoro non trovato (/bg = elenco)"
+            return j.line() + ("\n\n" + j.result if j.result else "") + (f"\n\n(chat salvata: /resume {j.session_id})" if j.session_id and j.state != "in corso" else "")
+        job, why = bg.start(rest)
+        return f"⏳ lavoro {job.id} avviato in background: {job.task[:80]}" if job else "✗ " + why
+
+    async def _run(self, text: str) -> None:
+        t0 = time.monotonic()
+        try:
+            if text.startswith("/"):
+                await self._command(text)
+            elif self.agent is not None:
+                await self.agent.run_turn(text)
+        except asyncio.CancelledError:
+            self.hub.push("notice", text="■ interrotto")
+        except Exception as e:  # noqa: BLE001
+            name = type(e).__name__
+            hint = " — tutti i provider hanno fallito: riprova tra un minuto" if name == "AllProvidersFailed" else ""
+            hint = " — bloccato dal FreeGuard (vedi /free dal PC)" if name == "FreeGuardLocked" else hint
+            self.hub.push("error", text=f"{name}: {self.redact(str(e))}{hint}")
+        finally:
+            self.ui.deny_confirms = False
+            self.hub.push("idle")
+            reply = (getattr(self.agent, "last_reply", "") or "").strip()
+            if reply and time.monotonic() - t0 >= PUSH_AFTER and not text.startswith("/"):
+                push.notify_bg(self.data, "V.A.B.S ha risposto", self.redact(reply)[:200], tag="reply")
+
+    async def _command(self, line: str) -> None:
+        cmd, _, rest = line.partition(" ")
+        rest = rest.strip()
+        a = self.agent
+        if cmd in ("/help", "/?", "/aiuto"):
+            out = help_text()
+        elif cmd in ("/clear", "/new") and a is not None:
+            a.clear()
+            self.hub.forget(lambda e: "guest" not in e)      # P1: via la chat vecchia (le chat ospite restano)
+            self.hub.push("cleared")
+            out = "✓ nuova chat (la precedente è in /history)"
+        elif cmd == "/mode" and rest in ("strict", "normal", "auto") and self.toolbox is not None:
+            self.toolbox.mode = rest
+            out = f"modalità: {rest}"
+        elif cmd == "/status" and self.router is not None:
+            out = "\n".join(f"**{r['slot']}**\n  {r['state']} · fallimenti {r['fails']}" for r in self.router.status())
+        elif cmd in ("/voice", "/quit", "/exit", "/q"):
+            out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
+        elif self.commands is not None:
+            res = await self.commands.run(cmd, rest)
+            if res is None:
+                out = "comando sconosciuto — /help"
+            elif res.submit and a is not None:
+                self.hub.push("command", text=res.text)
+                await a.run_turn(res.submit)
+                return
+            else:
+                out = webify(res.text)
+        else:
+            out = "comando non disponibile"
+        self.hub.push("command", text=self.redact(out))
+
+
+async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, san: Any, *, mode: str = "normal",
+                allow_outside: bool = False, port: int = DEFAULT_PORT, host: str = "127.0.0.1",
+                pivot_log: Path | None = None, claude: Any = None, out: Any = print, idle_min: float = 0) -> int:
+    """Avvia agente + server web. Con idle_min > 0 si spegne da solo dopo tanti minuti senza richieste
+    (avviato da vabs-web.socket: la prossima connessione lo riaccende)."""
+    from vabs.agent import Agent
+    from vabs.agentignore import AgentIgnore
+    from vabs.commands import Commands
+    from vabs.core import make as make_core
+    from vabs.tools import ToolBox
+
+    hub = Hub()
+    ui = WebUI(hub, san.redact)
+    guard = AgentIgnore(workdir, allow_outside_read=allow_outside)
+    toolbox = ToolBox(workdir, guard, ui.confirm, mode=mode, router=router, free=free, ask_secret=ui.ask_secret, data=data)
+    toolbox.choose = ui.choose
+    agent = Agent(router, toolbox, ui, workdir, pivot_log=pivot_log, free=free, store=store,
+                  session=store.new(workdir, mode, "smart"), claude=claude, core=make_core(workdir, data))
+    commands = Commands(agent, router, toolbox, free, store, data, workdir)
+    store.mark_live(agent.session.id)
+    srv = WebServer(ensure_token(data), ui, hub, agent, commands, toolbox, router, san.redact, data)
+    srv.port = port
+
+    def make_bg_agent(bg_ui: Any, confirm: Any) -> tuple[Any, Any]:
+        tb = ToolBox(workdir, guard, confirm, mode=toolbox.mode, router=router, free=free, data=data)
+        tb.choose = ui.choose
+        bg_core = make_core(workdir, data)
+        meta = store.new(workdir, toolbox.mode, "smart", origin="background")
+        a = Agent(router, tb, bg_ui, workdir, pivot_log=pivot_log, free=free, store=store, session=meta, claude=claude, core=bg_core)
+        store.mark_live(meta.id)
+
+        async def cleanup() -> None:
+            store.release(meta.id)
+            if bg_core is not None:
+                bg_core.reset()
+                await bg_core.close()
+        return a, cleanup
+
+    def bg_notify(title: str, body: str) -> None:
+        m = re.search(r"lavoro (\d+)", title)
+        more = f"\n(/bg {m.group(1)} = risultato completo)" if m and len(body) > 800 else ""
+        hub.push("notice", text=san.redact(title + "\n" + background.short(body, 800) + more))
+        # toccando la notifica l'app apre il risultato del lavoro (#bg-N → /bg N)
+        push.notify_bg(data, title, background.short(san.redact(body), 200), tag="job", url=f"/#bg-{m.group(1)}" if m else "/")
+
+    srv.bg = background.BgManager(make_bg_agent, ui.confirm, bg_notify, san.redact)
+
+    def make_guest_agent(did: str, gui: Any) -> Any:
+        """G9: chat ospite in una cartella vuota e privata, solo strumenti web, solo modelli gratuiti."""
+        gdir = data / "guest" / did
+        gdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        tb = ToolBox(gdir, AgentIgnore(gdir), gui.confirm, mode="strict", router=router, free=free, data=data)
+        return Agent(router, tb, gui, gdir, pivot_log=pivot_log, free=free, guest=True)
+
+    srv.guests.make_agent = make_guest_agent
+    from vabs import wakeword
+    srv.wake_phrase = wakeword.load_conf(data).get("phrase") or wakeword.DEFAULT_PHRASE
+    try:
+        real = await srv.start(host, port, systemd_socket())
+    except OSError as e:
+        out(f"✗ porta {port} non disponibile ({e}): c'è già un V.A.B.S web acceso? (systemctl --user status vabs-web)")
+        return 2
+    out(f"V.A.B.S web in ascolto su http://{host}:{real} — cartella {workdir}")
+    out(f"  da remoto: {public_url() or '(tailscale serve non configurato: ./vabs.sh --web-setup)'}")
+    forever = asyncio.ensure_future(srv.serve_forever())
+    try:
+        while not forever.done():
+            await asyncio.wait([forever], timeout=30)
+            if idle_min > 0 and srv.idle_for() > idle_min * 60:
+                out(f"nessuna attività da {idle_min:g} minuti: mi spengo (si riaccende alla prossima connessione)")
+                forever.cancel()
+                await asyncio.gather(forever, return_exceptions=True)
+                break
+    finally:
+        store.release(agent.session.id)
+    return 0
+
+
+def systemd_socket() -> socket.socket | None:
+    """Socket ereditato da systemd (LISTEN_FDS): il server è stato avviato da vabs-web.socket."""
+    if os.getenv("LISTEN_PID") != str(os.getpid()) or int(os.getenv("LISTEN_FDS", "0") or 0) < 1:
+        return None
+    s = socket.socket(fileno=3)
+    s.setblocking(False)
+    return s
+
+
+# ───────────────────────────── configurazione (tailscale, systemd, chiavetta) ─────────────────────────────
+def _ts(*args: str, timeout: float = 20) -> tuple[int, str]:
+    exe = shutil.which("tailscale")
+    if not exe:
+        return 127, "tailscale non installato"
+    try:
+        r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout + r.stderr).strip()
+    except subprocess.TimeoutExpired as e:   # tailscale a volte aspetta in silenzio: dillo con quel che ha scritto
+        part = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        return 124, (part.strip() + f"\n(tailscale non ha risposto in {int(timeout)} s)").strip()
+    except OSError as e:
+        return 1, str(e)
+
+
+def ts_info() -> dict[str, Any]:
+    rc, out = _ts("status", "--json")
+    if rc != 0:
+        return {"ok": False, "error": out}
+    try:
+        d = json.loads(out)
+    except ValueError:
+        return {"ok": False, "error": "risposta di tailscale non leggibile"}
+    s = d.get("Self") or {}
+    return {"ok": True, "state": d.get("BackendState"), "dns": (s.get("DNSName") or "").rstrip("."),
+            "ips": s.get("TailscaleIPs") or [], "https": bool(d.get("CertDomains"))}
+
+
+def public_url() -> str:
+    """URL HTTPS se `tailscale serve` è già attivo verso V.A.B.S, altrimenti ''."""
+    rc, out = _ts("serve", "status", timeout=5)
+    if rc != 0 or "No serve config" in out:
+        return ""
+    for word in out.split():
+        if word.startswith("https://"):
+            return word.rstrip("/")
+    return ""
+
+
+IDLE_MIN = 30
+
+
+def unit_text(python: str, main_py: str, workdir: Path, port: int) -> str:
+    """Servizio SENZA [Install]: non parte all'accensione, lo avvia solo vabs-web.socket alla prima connessione."""
+    return ("[Unit]\nDescription=V.A.B.S web (controllo remoto via Tailscale, avvio su richiesta)\n"
+            "Requires=vabs-web.socket\nAfter=vabs-web.socket\n\n"
+            f"[Service]\nExecStart={python} {main_py} --web --web-port {port} --web-idle {IDLE_MIN} --dir {workdir}\n"
+            "Nice=10\nMemoryMax=700M\nEnvironment=PYTHONUNBUFFERED=1\n")
+
+
+def socket_text(port: int) -> str:
+    """Porta «dormiente» tenuta da systemd: 0% CPU, nessun processo V.A.B.S finché nessuno si collega."""
+    return ("[Unit]\nDescription=V.A.B.S web: porta in attesa (avvia V.A.B.S solo quando ti colleghi)\n\n"
+            f"[Socket]\nListenStream=127.0.0.1:{port}\n\n[Install]\nWantedBy=sockets.target\n")
+
+
+def write_remote_config(usb: Path, url: str, token: str, presa: str = "") -> Path:
+    """remoto.json sulla chiavetta: il telecomando (portable/remoto.py) sa dove e come collegarsi."""
+    root = next((usb / n for n in ("vabs-usb", "jarvis-usb") if (usb / n).is_dir()), usb)
+    p = root / "remoto.json"
+    old: dict[str, Any] = {}
+    if p.is_file():
+        try:
+            old = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            old = {}
+    old.update({"url": url, "token": token})
+    if presa or "presa" not in old:
+        old["presa"] = presa or "Accendi la presa smart del PC dalla sua app (il PC deve avere nel BIOS: accensione al ritorno della corrente)."
+    p.write_text(json.dumps(old, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return p
+
+
+def unit_dir() -> Path:
+    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user"
+
+
+def default_workdir(home: Path | None = None) -> Path:
+    """cartella di lavoro di serie del servizio web: ~/progetti (0700), NON la home. Con la home come progetto la
+    sandbox non può renderla privata (sandbox.home_private) e dal telefono sarebbe raggiungibile tutta."""
+    p = (home or Path.home()) / "progetti"
+    p.mkdir(mode=0o700, exist_ok=True)
+    return p
+
+
+def effective_workdir(units: Path | None = None) -> tuple[Path | None, list[Path]]:
+    """--dir che systemd userà davvero per vabs-web: unità principale poi drop-in (vabs-web.service.d/*.conf in
+    ordine), dove `ExecStart=` vuoto azzera e l'ultimo ExecStart vince. Restituisce (cartella, drop-in che la cambiano)."""
+    units = units or unit_dir()
+    files = [units / "vabs-web.service"] + sorted((units / "vabs-web.service.d").glob("*.conf"))
+    line, overrides = "", []
+    for f in files:
+        try:
+            text = f.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for ln in text.splitlines():
+            k, _, v = ln.strip().partition("=")
+            if k.strip() != "ExecStart":
+                continue
+            line = v.strip()
+            if f.parent.name == "vabs-web.service.d" and f not in overrides:
+                overrides.append(f)
+    m = re.search(r"--dir\s+(\S+)", line)
+    if not m:
+        return None, overrides
+    raw = m.group(1).replace("%h", str(Path.home()))   # specificatore systemd: la home dell'utente
+    return Path(os.path.expanduser(raw)), overrides
+
+
+def workdir_exposes_home(workdir: Path | None, home: Path | None = None) -> bool:
+    """vero se la cartella è la home o la contiene (la home privata della gabbia non può essere la home stessa)."""
+    if workdir is None:
+        return False
+    from .sandbox import home_private
+    home = Path(os.path.realpath(home or Path.home()))
+    return not home_private(Path(os.path.realpath(workdir)), home)
+
+
+def install_units(home: Path, workdir: Path, port: int = DEFAULT_PORT, run: Any = subprocess.run) -> Any:
+    """Scrive vabs-web.service + vabs-web.socket e attiva la porta in attesa. Restituisce l'esito di systemctl enable.
+    I drop-in in vabs-web.service.d (l'override con --dir) non si toccano: se cambiano ExecStart, vincono loro."""
+    udir = unit_dir()
+    udir.mkdir(parents=True, exist_ok=True)
+    py = home / ".venv" / "bin" / "python"
+    run(["systemctl", "--user", "disable", "--now", "vabs-web.service"], capture_output=True, text=True)  # versioni vecchie
+    (udir / "vabs-web.service").write_text(unit_text(str(py if py.exists() else "python3"), str(home / "main.py"), workdir, port))
+    (udir / "vabs-web.socket").write_text(socket_text(port))
+    run(["systemctl", "--user", "daemon-reload"], capture_output=True, text=True)
+    return run(["systemctl", "--user", "enable", "--now", "vabs-web.socket"], capture_output=True, text=True)
+
+
+def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT, usb: Path | None = None,
+          out: Any = print, run: Any = subprocess.run) -> int:
+    """Configura tutto quello che si può senza sudo e spiega con precisione il resto. 0 = pronto, 1 = manca qualcosa."""
+    todo: list[str] = []
+    token = ensure_token(data)
+    out(f"✓ token di accesso: {token_path(data)} (permessi 0600)")
+    # 1. servizio systemd utente
+    r = install_units(home, workdir, port, run)
+    real, overrides = effective_workdir()
+    if overrides:   # l'override non si sovrascrive; si dice quale cartella userà davvero il servizio
+        out(f"ℹ override mantenuto ({', '.join(str(o) for o in overrides)}): cartella effettiva {real}")
+    if workdir_exposes_home(real):   # scelta esplicita dell'utente: si avvisa, l'esito di setup non cambia
+        out(f"⚠ il servizio web lavora su {real}: la home non può essere privata nella sandbox → meglio --dir ~/progetti")
+    if r.returncode == 0:
+        out(f"✓ avvio su richiesta: V.A.B.S web parte quando ti colleghi e si spegne dopo {IDLE_MIN} min di inattività")
+        out("  (all'accensione del PC non parte nulla: systemd tiene solo la porta in attesa, 0% CPU)")
+    else:
+        todo.append(f"socket non attivato: {(r.stderr or r.stdout).strip()[:200]}")
+    # 2. tailscale serve (HTTPS valido: serve al microfono del browser)
+    info = ts_info()
+    url = ""
+    if not info.get("ok"):
+        todo.append(f"Tailscale: {info.get('error')} → installalo da https://tailscale.com/download")
+    elif info.get("state") != "Running":
+        todo.append(f"Tailscale è «{info.get('state')}»: esegui  sudo tailscale up")
+    else:
+        if not info.get("https"):
+            todo.append("abilita «HTTPS Certificates» in https://login.tailscale.com/admin/dns (serve per il microfono)")
+        rc, msg = _ts("serve", "--bg", f"http://127.0.0.1:{port}", timeout=30)
+        url = public_url()
+        if rc == 0 and url:
+            out(f"✓ tailscale serve attivo: {url}")
+        else:
+            low = msg.lower()
+            if "access denied" in low or "operator" in low or "permission" in low:
+                todo.append(f"permetti a {os.getenv('USER', 'te')} di usare tailscale serve:  sudo tailscale set --operator=$USER  (poi rilancia --web-setup)")
+            elif "https" in low or "cert" in low:
+                todo.append("HTTPS non abilitato nella tailnet: https://login.tailscale.com/admin/dns → HTTPS Certificates → Enable")
+            else:
+                todo.append(f"tailscale serve: {msg[:300]}")
+        if not url and info.get("ips"):
+            url = f"http://{info['dns'] or info['ips'][0]}"
+            out(f"  (ripiego senza HTTPS: {url} non è raggiungibile finché serve non è attivo)")
+    # 3. chiavetta e telefono
+    if usb is not None:
+        if usb.is_dir():
+            p = write_remote_config(usb, url or "", token)
+            out(f"✓ telecomando sulla chiavetta configurato: {p}  (contiene il token: tienila al sicuro)")
+        else:
+            todo.append(f"chiavetta non trovata in {usb}: montala e rilancia --web-setup {usb}")
+    if url.startswith("https://"):
+        link = f"{url}/?t={websession.new_pair_code(data, 24 * 3600)}"   # codice usa-e-getta, non il token
+        out(f"\nTelefono (con l'app Tailscale accesa): apri questo link una volta, poi «Aggiungi a schermata Home»:\n  {link}")
+        if shutil.which("qrencode"):
+            run(["qrencode", "-t", "ANSIUTF8", link])
+    if todo:
+        out("\nDa fare (una volta sola):")
+        for i, t in enumerate(todo, 1):
+            out(f"  {i}. {t}")
+        return 1
+    out("\nTutto pronto.")
+    return 0

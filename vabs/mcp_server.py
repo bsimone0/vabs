@@ -1,0 +1,398 @@
+"""
+vabs/mcp_server.py — La SQUADRA GRATUITA di V.A.B.S 2, esposta a Claude Code come server MCP (JSON-RPC 2.0 su stdio, solo stdlib).
+
+Claude Code (il cervello, vedi vabs/core.py) chiama questi strumenti per far lavorare i modelli gratuiti e risparmiare l'abbonamento:
+  delega(compito, livello, permessi)   il vecchio agente (router + orchestratore + strumenti) esegue il compito, senza presidio
+  cerca_web(query, n)                  ricerca DuckDuckGo (webtools), nessun LLM
+  quota()                              stato/quote dei provider gratuiti + uso di Claude Code oggi
+  trova_modelli_gratis()               controllo modelli e sostituti gratuiti (selfimprove.maintain, solo PROPOSTE: niente applicato)
+  ripara()                             diagnostica + azzera i cooldown del router
+  permesso(tool_name, input)           USO INTERNO (--permission-prompt-tool): chiede a V.A.B.S sul socket VABS_CORE_SOCK
+
+Sicurezza: nessuno può confermare (Claude è un processo) → ogni conferma viene RIFIUTATA (come i lavori programmati);
+`permessi="lettura"` = modalità strict (solo lettura). Nessuna escalation a Claude dentro la delega (niente ricorsione).
+FreeGuard: se qualcosa non risulta gratuito la delega si rifiuta. stdout è il canale del protocollo: tutto il resto va su stderr.
+Avvio: `python -m vabs.mcp_server --dir CARTELLA` (lo fa core.py tramite --mcp-config).
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import contextlib
+import io
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+PROTOCOL = "2025-06-18"
+SERVER_INFO = {"name": "vabs", "version": "2.0"}
+LEVELS = ("auto", "fast", "smart", "long")
+DELEGA_TIMEOUT = float(os.getenv("VABS_DELEGA_TIMEOUT", "600"))
+MAX_REPLY = 12000   # caratteri restituiti a Claude: il risultato deve restare breve (risparmio token)
+
+
+def _tool(name: str, desc: str, props: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"name": name, "description": desc,
+            "inputSchema": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}
+
+
+TOOLS: list[dict[str, Any]] = [
+    _tool("delega",
+          "Fa eseguire un compito ai modelli GRATUITI di V.A.B.S (Gemini/Groq…) con i loro strumenti (leggere/cercare file, bash, web). "
+          "USALO PER PRIMO per: leggere e riassumere file o log, cercare nel codice, ricerche, bozze di testo, modifiche semplici e "
+          "circoscritte. Sono modelli più deboli: dai un compito preciso (file, cosa cercare, formato e lunghezza della risposta) "
+          "e verifica il risultato. Nessuno può confermare azioni rischiose: vengono rifiutate.",
+          {"compito": {"type": "string", "description": "istruzioni complete e autosufficienti (il modello non vede la tua conversazione). Un pezzo per volta (un file o "
+                                  "una sezione); per il codice chiedi estratti «file:riga: testo», non file interi"},
+           "livello": {"type": "string", "enum": list(LEVELS),
+                       "description": "fast = banale/veloce · smart = normale · long = contesto lungo · auto = sceglie l'orchestratore"},
+           "permessi": {"type": "string", "enum": ["lettura", "modifica"],
+                        "description": "lettura (predefinito) = solo lettura; modifica = può scrivere file nella cartella"}},
+          ["compito"]),
+    _tool("cerca_web", "Ricerca sul web (DuckDuckGo), gratuita e senza LLM: titoli, link e frammenti.",
+          {"query": {"type": "string"}, "n": {"type": "integer", "minimum": 1, "maximum": 10}}, ["query"]),
+    _tool("ricorda", "Salva una preferenza o convenzione dell'utente nella memoria di progetto (VABS.md, letta a ogni chat). "
+          "USALO quando l'utente dice «ricorda che…» o dà una regola da rispettare in futuro. Max 300 caratteri, niente segreti.",
+          {"nota": {"type": "string"}}, ["nota"]),
+    _tool("cerca_note", "Cerca nella MEMORIA LUNGA di V.A.B.S (vault ~/vabs-vault: note, riassunti di tutte le chat passate, correzioni "
+          "dell'utente in Obsidian). Locale, senza modelli. Usalo per decisioni o fatti passati che non sono in VABS.md.",
+          {"query": {"type": "string"}, "tutti_i_progetti": {"type": "boolean"}}, ["query"]),
+    _tool("quota", "Stato dei provider gratuiti (quote, cooldown) e uso di Claude Code oggi. Consultalo prima dei lavori lunghi.", {}, []),
+    _tool("trova_modelli_gratis",
+          "Controlla i modelli gratuiti configurati (catalogo reale + ping) e propone sostituti gratuiti per quelli morti. "
+          "Non applica nulla: le proposte vanno mostrate all'utente.", {}, []),
+    _tool("ripara", "Diagnostica di V.A.B.S senza LLM e azzeramento dei cooldown dei provider. Usalo se la delega fallisce.", {}, []),
+    _tool("scarica_modello_locale",
+          "Scarica un modello LOCALE gratuito in Ollama (es. qwen2.5:3b). Chiede SEMPRE Sì/No all'utente. Usalo quando l'utente "
+          "chiede un modello più capace o quando la squadra gratuita non basta: scegli dal catalogo di trova_modelli_gratis un "
+          "modello che sta nel budget di RAM.", {"modello": {"type": "string"}}, ["modello"]),
+    _tool("prova_modello_locale",
+          "Prova REALE di un modello locale già scaricato in Ollama: token/s, RAM occupata, RAM libera durante la prova, verdetto. "
+          "Prima di proporlo all'utente.", {"modello": {"type": "string"}}, ["modello"]),
+    _tool("aggiungi_modello_locale",
+          "Aggiunge un modello locale (provato) alla squadra gratuita (providers.json). Chiede SEMPRE Sì/No all'utente: "
+          "usalo solo dopo avergli mostrato cosa, perché e il consumo misurato.", {"modello": {"type": "string"}}, ["modello"]),
+    _tool("permesso", "USO INTERNO di Claude Code (richieste di permesso). Non chiamarlo.",
+          {"tool_name": {"type": "string"}, "input": {"type": "object"}, "tool_use_id": {"type": "string"}}, ["tool_name"]),
+]
+PERM_TIMEOUT = float(os.getenv("VABS_PERM_TIMEOUT", "900"))   # l'utente ha 15 minuti per rispondere Sì/No
+
+
+class _Collect:
+    """UI minima per l'agente delegato: tiene il testo e un riassunto degli strumenti usati (niente su stdout)."""
+    def __init__(self) -> None:
+        self.tools: list[str] = []
+        self.notes: list[str] = []
+        self.model = ""
+
+    def __getattr__(self, name: str) -> Callable[..., None]:   # metodi della UI non usati: no-op
+        return lambda *a, **k: None
+
+    def provider(self, name: str, model: str) -> None:
+        self.model = f"{name}/{model}"
+
+    def tool_start(self, name: str, args: dict[str, Any]) -> None:
+        self.tools.append(name)
+
+    def notice(self, message: str) -> None:
+        self.notes.append(message)
+
+    def text(self, delta: str) -> None: ...
+
+
+class Team:
+    """Contesto pigro: router, FreeGuard, sanitizer creati alla prima chiamata (l'avvio del server resta istantaneo)."""
+    def __init__(self, workdir: Path, home: Path | None = None, data: Path | None = None) -> None:
+        self.workdir = workdir
+        self.home = home or Path(__file__).resolve().parent.parent
+        self._data = data
+        self.router: Any = None
+        self.free: Any = None
+        self.san: Any = None
+        self.calls: list[dict[str, Any]] = []
+
+    @property
+    def data(self) -> Path:
+        if self._data is None:
+            from .config import data_dir
+            self._data = data_dir()
+        return self._data
+
+    def ensure(self) -> None:
+        if self.router is not None:
+            return
+        from .freeguard import FreeGuard
+        from .llm_router import LLMRouter
+        from .sanitizer import Sanitizer
+        self.san = Sanitizer(env_files=[self.home / ".env", self.workdir / ".env"])
+        self.free = FreeGuard(self.home, self.data)
+        self.router = LLMRouter(sanitizer=self.san, env_path=self.home / ".env", log_path=self.home / "logs" / "router_events.jsonl",
+                                home=self.home, guard=self.free)
+
+    def redact(self, s: str) -> str:
+        return self.san.redact(s) if self.san is not None else s
+
+    # ------------------------------------------------------------------ strumenti
+    async def delega(self, compito: str, livello: str = "auto", permessi: str = "lettura") -> str:
+        from .agent import Agent
+        from .agentignore import AgentIgnore
+        from .sessions import SessionStore
+        from .tools import ToolBox
+        self.ensure()
+        if not self.router.has_providers:
+            return "ERRORE: nessun provider gratuito configurato (.env). Fai il compito da solo."
+        bad = self.free.refresh()
+        if bad:
+            return "ERRORE: FreeGuard ha bloccato V.A.B.S (qualcosa non risulta gratuito): " + self.free.format(bad)[:300]
+        livello = livello if livello in LEVELS else "auto"
+        ui = _Collect()
+        refused: list[str] = []
+
+        async def deny(title: str, detail: str) -> bool:
+            refused.append(title)
+            return False
+
+        mode = "normal" if permessi == "modifica" else "strict"
+        toolbox = ToolBox(self.workdir, AgentIgnore(self.workdir), deny, mode=mode, router=self.router, free=self.free,
+                          ask_secret=None, data=self.data, unattended=True)
+        store = SessionStore(self.data)
+        meta = store.new(self.workdir, mode, livello if livello != "auto" else "smart", origin="claude", title=f"[claude] {compito[:50]}")
+        agent = Agent(self.router, toolbox, ui, self.workdir, free=self.free, store=store, session=meta, unattended=True,  # type: ignore[arg-type]
+                      pivot_log=self.home / "logs" / "agent_pivots.jsonl")
+        agent.delegated = True   # le modifiche restano nella richiesta dell'utente (annulla la toglie tutta)
+        if livello != "auto":
+            agent.set_task(livello)
+        t0 = time.monotonic()
+        ok = True
+        try:
+            await asyncio.wait_for(agent.run_turn(compito), DELEGA_TIMEOUT)
+            reply = agent.last_reply.strip() or "(nessuna risposta dal modello gratuito)"
+        except asyncio.TimeoutError:
+            ok, reply = False, f"ERRORE: delega interrotta dopo {DELEGA_TIMEOUT:.0f} s. " + agent.last_reply.strip()
+        except Exception as e:  # noqa: BLE001 — l'errore torna a Claude, che decide se fare da solo
+            ok, reply = False, f"ERRORE {type(e).__name__}: {str(e)[:300]}"
+        secs = time.monotonic() - t0
+        self.calls.append({"tool": "delega", "ok": ok, "seconds": round(secs, 1), "level": agent.turn_task, "model": ui.model})
+        self._log("delega", ok, secs, level=agent.turn_task, model=ui.model, tools=len(ui.tools), refused=len(refused))
+        if len(reply) > MAX_REPLY:
+            cut = reply.rfind("\n", 0, MAX_REPLY)   # taglio a fine riga e detto chiaramente a Claude
+            cut = cut if cut > MAX_REPLY // 2 else MAX_REPLY
+            reply = (reply[:cut] + f"\n…[TRONCATO: mostrati {cut} caratteri su {len(reply)}. Per il resto delega un pezzo "
+                     "più piccolo (es. «righe 200-400 di FILE») o leggilo tu]")
+        tail = [f"[V.A.B.S {agent.turn_task}{' · ' + ui.model if ui.model else ''} · {secs:.0f} s"
+                f"{' · strumenti: ' + ', '.join(sorted(set(ui.tools))) if ui.tools else ''}]"]
+        if refused:
+            tail.append("Azioni RIFIUTATE (servivano conferme): " + "; ".join(refused[:5]))
+        return self.redact(reply + "\n\n" + "\n".join(tail))
+
+    async def ricorda(self, nota: str) -> str:
+        """Claude non aveva modo di scrivere in VABS.md: «ricorda che…» si perdeva."""
+        from .agentignore import AgentIgnore
+        from .tools import ToolBox
+        self.ensure()
+
+        async def deny(title: str, detail: str) -> bool:
+            return False
+        tb = ToolBox(self.workdir, AgentIgnore(self.workdir), deny, mode="normal", router=self.router, free=self.free,
+                     ask_secret=None, data=self.data, unattended=True)
+        res = await tb.execute("remember", {"note": str(nota)})
+        self._log("ricorda", res.ok, 0)
+        return res.text if res.ok or res.text.startswith("ERRORE") else "ERRORE: " + res.text
+
+    async def cerca_web(self, query: str, n: int = 6) -> str:
+        from . import webtools
+        res = await asyncio.to_thread(webtools.search, query, max(1, min(int(n or 6), 10)))
+        self._log("cerca_web", bool(res), 0)
+        if not res:
+            return "nessun risultato"
+        return "\n".join(f"- {r.get('title', '')}\n  {r.get('url', '')}\n  {r.get('snippet', '')}" for r in res)
+
+    async def cerca_note(self, query: str, tutti_i_progetti: bool = False) -> str:
+        """memoria lunga (vault Obsidian), solo lettura locale."""
+        from . import notes
+        if notes.vault_dir() is None:
+            return "ERRORE: memoria lunga spenta (VABS_NOTES=off)"
+        hits = notes.search(str(query), None if tutti_i_progetti else self.workdir)
+        self._log("cerca_note", True, 0)
+        return self.redact(notes.format_hits(hits))
+
+    async def quota(self) -> str:
+        from .escalate import ClaudeBridge
+        self.ensure()
+        lines = list(self.router.quota_text()) + list(self.router.status_text())
+        n, secs = ClaudeBridge(self.data, self.home / "logs" / "claude_escalations.jsonl").usage()
+        lines.append(f"Claude Code (escalation vecchie) oggi: {n} chiamate, {secs / 60:.0f} min")
+        from .core import load_quota, quota_lines
+        lines += quota_lines(load_quota(self.data / "core_quota.json"))
+        return self.redact("\n".join(lines))
+
+    async def trova_modelli_gratis(self) -> str:
+        from . import local_models, selfimprove
+        self.ensure()
+        cloud = await selfimprove.maintain(self.router, self.free, apply=False, data=self.data)
+        local = await asyncio.to_thread(local_models.report)
+        return self.redact("MODELLI CLOUD GRATUITI:\n" + "\n".join(cloud) + "\n\nMODELLI LOCALI (Ollama):\n" + "\n".join(local)
+                           + "\n\nPer novità recenti puoi usare cerca_web; proponi all'utente e applica solo dopo il suo Sì.")
+
+    async def prova_modello_locale(self, modello: str) -> str:
+        from . import local_models
+        rt = await asyncio.to_thread(local_models.runtime)
+        if not rt["server"]:
+            return "ERRORE: Ollama non attivo o non installato. " + ("Avvialo con `ollama serve`." if rt["ollama"] else
+                                                                  "Va installato dall'utente (https://ollama.com/download/linux).")
+        if modello not in rt["installed"] and f"{modello}:latest" not in rt["installed"]:
+            est = next((c[2] for c in local_models.CATALOG if c[0] == modello), None)
+            return (f"ERRORE: {modello} non è scaricato. Scaricalo con scarica_modello_locale"
+                    + (f" (~{est} GB di RAM in uso)" if est else "") + " poi riprova.")
+        r = await local_models.benchmark(modello)
+        self._log("prova_modello_locale", bool(r.get("ok")), float(r.get("wall_s") or 0), model=modello, verdict=r.get("verdict"))
+        return json.dumps(r, ensure_ascii=False)
+
+    async def scarica_modello_locale(self, modello: str) -> str:
+        from . import local_models
+        t0 = time.monotonic()
+        msg = await asyncio.to_thread(local_models.pull, modello)
+        self._log("scarica_modello_locale", not msg.startswith("ERRORE"), time.monotonic() - t0, model=modello)
+        return msg
+
+    async def aggiungi_modello_locale(self, modello: str) -> str:
+        from . import local_models
+        msg = await asyncio.to_thread(local_models.apply, self.home, modello)
+        if self.router is not None:
+            self.router.reload()
+        return msg
+
+    async def ripara(self) -> str:
+        from . import watchdog
+        self.ensure()
+        n = self.router.reset_cooldowns()   # chiamato quando la delega fallisce: si riprova subito con tutti i provider
+        rep = await watchdog.run(self.router, self.free, self.data, self.home)
+        return self.redact(f"cooldown azzerati: {n}\n" + "\n".join(rep.lines()))
+
+    async def permesso(self, tool_name: str, input: dict[str, Any] | None = None, tool_use_id: str = "") -> str:  # noqa: A002
+        inp = input or {}
+        sock = os.getenv("VABS_CORE_SOCK", "")
+        ok, why = False, "nessuno può confermare (V.A.B.S non collegato)"
+        if sock:
+            try:
+                r, w = await asyncio.open_unix_connection(sock)
+                w.write((json.dumps({"tool_name": tool_name, "input": inp}, ensure_ascii=False) + "\n").encode("utf-8"))
+                await w.drain()
+                ans = json.loads(await asyncio.wait_for(r.readline(), PERM_TIMEOUT) or b"{}")
+                w.close()
+                ok, why = bool(ans.get("ok")), str(ans.get("message") or "")
+                if ok and isinstance(ans.get("input"), dict):   # comando riscritto (sandbox) da V.A.B.S
+                    inp = ans["input"]
+            except asyncio.TimeoutError:
+                why = "nessuna risposta dall'utente in tempo"
+            except (OSError, ValueError) as e:
+                why = f"V.A.B.S non raggiungibile ({type(e).__name__})"
+        self._log("permesso", ok, 0, target=tool_name)
+        res = {"behavior": "allow", "updatedInput": inp} if ok else {"behavior": "deny", "message": why or "rifiutato"}
+        return json.dumps(res, ensure_ascii=False)
+
+    def _log(self, tool: str, ok: bool, seconds: float, **extra: Any) -> None:
+        try:
+            p = self.home / "logs" / "mcp_team.jsonl"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            rec = {"t": time.time(), "tool": tool, "ok": ok, "seconds": round(seconds, 1), **extra}
+            with p.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+
+class Server:
+    """Gestore JSON-RPC MCP (indipendente dal trasporto: testabile in memoria)."""
+    def __init__(self, team: Any) -> None:
+        self.team = team
+        self.handlers: dict[str, Callable[..., Awaitable[str]]] = {t["name"]: getattr(team, t["name"]) for t in TOOLS}
+
+    async def handle(self, msg: dict[str, Any]) -> dict[str, Any] | None:
+        mid, method, params = msg.get("id"), msg.get("method", ""), msg.get("params") or {}
+        if mid is None:   # notifica (es. notifications/initialized): nessuna risposta
+            return None
+        try:
+            if method == "initialize":
+                result: Any = {"protocolVersion": params.get("protocolVersion") or PROTOCOL,
+                               "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO,
+                               "instructions": "Squadra gratuita di V.A.B.S: delega qui lettura, ricerca, riassunti e bozze."}
+            elif method == "ping":
+                result = {}
+            elif method == "tools/list":
+                result = {"tools": TOOLS}
+            elif method == "tools/call":
+                name, args = params.get("name", ""), params.get("arguments") or {}
+                fn = self.handlers.get(name)
+                if fn is None:
+                    return _err(mid, -32602, f"strumento sconosciuto: {name}")
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):   # nessuna stampa accidentale sul canale del protocollo
+                        text = await fn(**args)
+                    result = {"content": [{"type": "text", "text": text}], "isError": text.startswith("ERRORE")}
+                except TypeError as e:
+                    result = {"content": [{"type": "text", "text": f"argomenti non validi: {e}"}], "isError": True}
+                except Exception as e:  # noqa: BLE001
+                    result = {"content": [{"type": "text", "text": f"ERRORE {type(e).__name__}: {str(e)[:300]}"}], "isError": True}
+            else:
+                return _err(mid, -32601, f"metodo non supportato: {method}")
+        except Exception as e:  # noqa: BLE001
+            return _err(mid, -32603, str(e)[:300])
+        return {"jsonrpc": "2.0", "id": mid, "result": result}
+
+
+def _err(mid: Any, code: int, message: str) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
+
+
+async def serve_stdio(server: Server, rin: Any = None, wout: Any = None) -> None:
+    """Un messaggio JSON per riga (trasporto stdio MCP). Le richieste girano in parallelo; le risposte escono intere."""
+    rin = rin or sys.stdin.buffer
+    wout = wout or sys.stdout.buffer
+    loop = asyncio.get_running_loop()
+    lock = asyncio.Lock()
+    pending: set[asyncio.Task[None]] = set()
+
+    async def one(msg: dict[str, Any]) -> None:
+        resp = await server.handle(msg)
+        if resp is not None:
+            async with lock:
+                wout.write((json.dumps(resp, ensure_ascii=False) + "\n").encode("utf-8"))
+                wout.flush()
+
+    while True:
+        line = await loop.run_in_executor(None, rin.readline)
+        if not line:
+            break
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(msg, dict):
+            t = asyncio.create_task(one(msg))
+            pending.add(t)
+            t.add_done_callback(pending.discard)
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="vabs.mcp_server", description="Squadra gratuita di V.A.B.S come server MCP (stdio)")
+    ap.add_argument("--dir", default=".", help="cartella di lavoro")
+    a = ap.parse_args(argv)
+    real_out = sys.stdout.buffer
+    sys.stdout = sys.stderr   # qualunque print() del vecchio codice finisce su stderr, mai nel protocollo
+    os.environ.pop("VABS_AUTOSTART", None)
+    team = Team(Path(a.dir).expanduser().resolve())
+    try:
+        asyncio.run(serve_stdio(Server(team), sys.stdin.buffer, real_out))
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,306 @@
+"""
+Annulla automatico (G1): istantanea git PRIVATA della cartella di lavoro prima di ogni modifica (write/edit/bash
+del vecchio agente, Edit/Write/Bash di Claude). «annulla l'ultima modifica» (a parole) o /annulla la ripristina.
+
+Il repo è separato (data_dir()/undo/<hash>.git con work-tree = cartella): indice, ref e stash dell'utente non si toccano.
+Istantanee uguali alla precedente non si ripetono. Prima di annullare, lo stato attuale va in refs/vabs/redo
+(nulla si perde). VABS_UNDO=off le spegne.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+from .config import data_dir
+
+__all__ = ["begin_turn", "snapshot", "asnapshot", "preview", "restore", "history", "undo_last", "is_undo_request"]
+
+REF, REDO = "refs/vabs/undo", "refs/vabs/redo"
+EXCLUDES = [".git/", ".venv/", "venv/", "node_modules/", "__pycache__/", "*.pyc", ".vabs/", "logs/",
+            ".env", ".env.*", "*.vault", ".mypy_cache/", ".pytest_cache/"]   # niente segreti né roba rigenerabile
+MAX_FILES = 20000
+_TURN: dict[str, tuple[str, str]] = {}   # cartella -> (id, testo) della richiesta in corso (si annulla la richiesta intera)
+
+
+def _turn_file(root: Path) -> Path:
+    return git_dir(root).with_suffix(".turn")
+
+
+def begin_turn(root: Path | str, text: str) -> None:
+    """Nuova richiesta dell'utente: le istantanee che seguono appartengono a lei. Scritta anche su file:
+    le deleghe di Claude girano nel processo MCP e devono finire nella STESSA richiesta."""
+    turn = (f"{time.time():.6f}", " ".join((text or "").split())[:80])
+    _TURN[str(Path(root).resolve())] = turn
+    try:
+        f = _turn_file(Path(root))
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(turn[0] + "\n" + turn[1], encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _turn_of(root: Path) -> tuple[str, str]:
+    try:
+        tid, _, text = _turn_file(root).read_text(encoding="utf-8").partition("\n")
+        if tid:
+            return tid, text
+    except OSError:
+        pass
+    return _TURN.get(str(root.resolve()), ("", ""))
+
+
+_UNDO_RX = re.compile(r"\b(annulla|annullare|disfa|ripristina|torna\s+indietro)\b.{0,40}\b(modific\w*|cambiament\w*)", re.I)
+
+
+def enabled() -> bool:
+    return os.getenv("VABS_UNDO", "").lower() not in ("off", "0", "no") and shutil.which("git") is not None
+
+
+def covered(root: Path | str, path: Path | str) -> bool:
+    """«annulla» potrà rimettere questo file com'è ora? No per .git, file esclusi dalle istantanee
+    (EXCLUDES, .gitignore), istantanee spente o git assente. Nel dubbio: no."""
+    if not enabled():
+        return False
+    root = Path(root).resolve()
+    p = Path(path)
+    p = (p if p.is_absolute() else root / p).resolve()
+    if p != root and root not in p.parents:
+        return False
+    rel = p.relative_to(root).as_posix() if p != root else "."
+    if rel == ".git" or rel.startswith(".git/"):
+        return False
+    try:
+        _init(root)
+        g = git_dir(root)   # check-ignore non accetta --literal-pathspecs (usato da _git)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_DIR=str(g), GIT_WORK_TREE=str(root), LC_ALL="C")
+        r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "check-ignore", "-q", "--no-index", "--", rel],
+                           cwd=root, env=env, capture_output=True, timeout=30)
+        return r.returncode == 1
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def uncovered_in(root: Path | str, path: Path | str, limit: int = 3) -> list[str]:
+    """File (o sottocartelle .git) dentro path che «annulla» NON recupera — al massimo limit."""
+    root = Path(root).resolve()
+    p = Path(path)
+    p = p if p.is_absolute() else root / p
+    if not p.exists() and not p.is_symlink():
+        return []
+    if p.is_symlink() or not p.is_dir():
+        return [] if covered(root, p) else [str(p)]
+    if ".git" in p.parts or not enabled():
+        return [str(p)]
+    found: list[str] = []
+    try:
+        for d, dirs, _files in os.walk(p):
+            if ".git" in dirs:
+                found.append(os.path.join(d, ".git"))
+                dirs.remove(".git")
+            if len(found) >= limit:
+                return found
+        _init(root)
+        rel = p.resolve().relative_to(root).as_posix() if p.resolve() != root else "."
+        out = _git(root, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory", "--", rel, check=False).stdout
+        found += [x for x in out.decode(errors="replace").split("\0") if x][: limit - len(found)]
+    except Exception:  # noqa: BLE001
+        return [str(p)]
+    return found
+
+
+def undo_base() -> Path:
+    """cartella degli archivi di annullamento. VABS_UNDO_DIR la sposta (i test la mettono nella loro cartella
+    temporanea); senza, resta data_dir/undo come sempre."""
+    custom = os.getenv("VABS_UNDO_DIR", "").strip()
+    return Path(custom).expanduser() if custom else data_dir() / "undo"
+
+
+def git_dir(root: Path) -> Path:
+    return undo_base() / (hashlib.sha1(str(Path(root).resolve()).encode()).hexdigest()[:16] + ".git")
+
+
+def _git(root: Path, *args: str, inp: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:
+    root = Path(root).resolve()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_DIR=str(git_dir(root)), GIT_WORK_TREE=str(root), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    cmd = ["git", "-c", "user.name=vabs", "-c", "user.email=vabs@localhost", "-c", "commit.gpgsign=false",
+           "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false", "--literal-pathspecs", *args]
+    p = subprocess.run(cmd, cwd=root, env=env, input=inp, capture_output=True, timeout=30)
+    if check and p.returncode != 0:
+        raise RuntimeError(p.stderr.decode(errors="replace").strip()[:300] or f"git {args[0]} fallito")
+    return p
+
+
+def _ok_root(root: Path) -> bool:
+    root = Path(root).resolve()
+    return root.is_dir() and root not in (Path("/"), Path.home().resolve())
+
+
+def _init(root: Path) -> None:
+    g = git_dir(root)
+    if (g / "HEAD").exists():
+        return
+    g.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "--git-dir", str(g), "init", "-q"], capture_output=True, timeout=30, check=True)
+    subprocess.run(["git", "--git-dir", str(g), "config", "core.bare", "false"], capture_output=True, timeout=30, check=True)
+    (g / "info").mkdir(exist_ok=True)
+    (g / "info" / "exclude").write_text("\n".join(EXCLUDES) + "\n", encoding="utf-8")
+    (g / "vabs-root").write_text(str(Path(root).resolve()), encoding="utf-8")
+
+
+def _rev(root: Path, ref: str) -> str:
+    p = _git(root, "rev-parse", "-q", "--verify", ref + "^{commit}", check=False)
+    return p.stdout.decode().strip() if p.returncode == 0 else ""
+
+
+def _current_tree(root: Path) -> str:
+    files = _git(root, "ls-files", "-z", "-c", "-o", "--exclude-standard").stdout.count(b"\0")
+    if files > MAX_FILES:
+        raise RuntimeError(f"cartella troppo grande per le istantanee ({files} file)")
+    _git(root, "add", "-A")
+    return _git(root, "write-tree").stdout.decode().strip()
+
+
+def snapshot(root: Path | str, label: str) -> str | None:
+    """Istantanea dello stato attuale (prima di una modifica). None = spento/non possibile (mai un errore)."""
+    root = Path(root)
+    if not enabled() or not _ok_root(root):
+        return None
+    try:
+        _init(root)
+        tree, head = _current_tree(root), _rev(root, REF)
+        turn, ttext = _turn_of(root)
+        if head and _git(root, "rev-parse", head + "^{tree}").stdout.decode().strip() == tree \
+                and _info(root, head)[2] == turn:
+            return head
+        msg = f"{int(time.time())} {label[:200]}" + (f"\n\nturn: {turn} {ttext}" if turn else "")
+        args = ["commit-tree", tree, "-m", msg] + (["-p", head] if head else [])
+        sha = _git(root, *args).stdout.decode().strip()
+        _git(root, "update-ref", REF, sha)
+        return sha
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+async def asnapshot(root: Path | str, label: str) -> str | None:
+    return await asyncio.to_thread(snapshot, root, label)
+
+
+def _info(root: Path, sha: str) -> tuple[float, str, str, str]:
+    """(quando, etichetta, id richiesta, testo richiesta)."""
+    msg = _git(root, "log", "-1", "--format=%B", sha).stdout.decode().strip()
+    first, _, rest = msg.partition("\n")
+    ts, _, label = first.partition(" ")
+    turn, ttext = "", ""
+    for line in rest.splitlines():
+        if line.startswith("turn: "):
+            turn, _, ttext = line[6:].partition(" ")
+    return (float(ts) if ts.isdigit() else 0.0), label, turn, ttext
+
+
+def _changes(root: Path, sha: str, tree: str) -> list[tuple[str, str]]:
+    """(stato, file) per tornare da `tree` (attuale) a `sha`: A = file nuovo da togliere, M/D = da ripristinare."""
+    out = _git(root, "diff-tree", "-r", "--no-renames", "--name-status", "-z", sha + "^{tree}", tree).stdout.decode(errors="replace")
+    parts = out.split("\0")
+    return [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2) if parts[i]]
+
+
+def preview(root: Path | str) -> dict[str, Any] | None:
+    """L'ultima istantanea diversa dallo stato attuale (quella che /annulla ripristinerebbe), o None."""
+    root = Path(root)
+    if not enabled() or not _ok_root(root) or not (git_dir(root) / "HEAD").exists():
+        return None
+    tree, sha = _current_tree(root), _rev(root, REF)
+    while sha:
+        ch = _changes(root, sha, tree)
+        if ch:
+            ts, label, turn, ttext = _info(root, sha)
+            if turn:   # la richiesta intera: si risale alla prima istantanea della stessa richiesta
+                while (par := _rev(root, sha + "^")) and _info(root, par)[2] == turn:
+                    sha = par
+                ts, label = _info(root, sha)[:2]
+                ch = _changes(root, sha, tree)
+            return {"sha": sha, "when": ts, "label": label, "changes": ch, "tree": tree, "request": ttext}
+        sha = _rev(root, sha + "^")
+    return None
+
+
+def restore(root: Path | str, pv: dict[str, Any]) -> list[str]:
+    """Ripristina l'istantanea di preview(); lo stato attuale resta in refs/vabs/redo. Righe di riepilogo."""
+    root = Path(root).resolve()
+    cur = _git(root, "commit-tree", pv["tree"], "-m", f"{int(time.time())} prima di annullare").stdout.decode().strip()
+    _git(root, "update-ref", REDO, cur)
+    back, gone = [], []
+    for st, path in pv["changes"]:
+        (gone if st == "A" else back).append(path)
+    if back:
+        _git(root, "checkout", pv["sha"], "--pathspec-from-file=-", "--pathspec-file-nul", inp="\0".join(back).encode())
+    for path in gone:
+        p = root / path
+        if p.is_symlink() or p.is_file():
+            p.unlink()
+        d = p.parent
+        while d != root and d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+            d = d.parent
+    parent = _rev(root, pv["sha"] + "^")
+    if parent:
+        _git(root, "update-ref", REF, parent)
+    else:
+        _git(root, "update-ref", "-d", REF)
+    return [f"↩ ripristinato: {p}" for p in back] + [f"✗ tolto (era nuovo): {p}" for p in gone]
+
+
+def history(root: Path | str, limit: int = 10) -> list[str]:
+    root = Path(root)
+    if not (git_dir(root) / "HEAD").exists() or not _rev(root, REF):
+        return []
+    out = _git(root, "log", f"-{limit}", "--format=%B%x00", REF).stdout.decode(errors="replace")
+    rows = []
+    for msg in (m.strip() for m in out.split("\0")):
+        ts, _, label = msg.split("\n", 1)[0].partition(" ")
+        if ts.isdigit():
+            rows.append(f"{time.strftime('%d/%m %H:%M:%S', time.localtime(int(ts)))}  prima di: {label}")
+    return rows
+
+
+def _describe(pv: dict[str, Any]) -> str:
+    when = time.strftime("%H:%M:%S", time.localtime(pv["when"])) if pv["when"] else "?"
+    files = [("nuovo, verrà tolto: " if st == "A" else "torna com'era: ") + p for st, p in pv["changes"][:30]]
+    more = len(pv["changes"]) - 30
+    head = f"richiesta «{pv['request']}» (tutte le sue modifiche), iniziata alle {when}" if pv.get("request") \
+        else f"istantanea delle {when}, prima di: {pv['label']}"
+    return head + "\n" + "\n".join(files) + (f"\n… e altri {more}" if more > 0 else "")
+
+
+async def undo_last(root: Path | str, confirm: Callable[[str, str], Awaitable[bool]]) -> str:
+    """Annulla l'ultima modifica con Sì/No dell'utente. Testo per la UI."""
+    if not enabled():
+        return "annullamento spento (VABS_UNDO=off) o git non installato"
+    try:
+        pv = await asyncio.to_thread(preview, root)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+        return f"✗ annullamento non possibile: {e}"
+    if pv is None:
+        return "niente da annullare: nessuna modifica registrata in questa cartella"
+    detail = _describe(pv)
+    if not await confirm("Annullare l'ultima modifica?", detail):
+        return "annullamento rifiutato: nulla è cambiato"
+    try:
+        lines = await asyncio.to_thread(restore, root, pv)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+        return f"✗ annullamento fallito: {e}"
+    return "\n".join(["✓ ultima modifica annullata", *lines, "(lo stato di prima è conservato: refs/vabs/redo)"])
+
+
+def is_undo_request(text: str) -> bool:
+    t = (text or "").strip()
+    return 0 < len(t) <= 100 and bool(_UNDO_RX.search(t))

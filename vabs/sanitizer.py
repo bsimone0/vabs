@@ -1,0 +1,333 @@
+"""
+vabs/sanitizer.py — Middleware di privacy (ingresso/uscita) per le API cloud.
+
+IN USCITA verso l'LLM  : redact()/redact_messages() sostituiscono segreti e dati personali
+                         con segnaposto stabili e reversibili: [REDACTED_KEY_1], [REDACTED_IP_2]...
+IN ENTRATA dall'LLM    : restore()/restore_obj()/StreamRestorer rimettono i valori originali
+                         (testo in streaming, argomenti dei tool, percorsi, comandi...).
+
+La mappa segnaposto -> originale vive SOLO in RAM: non viene mai scritta su disco né loggata.
+Lo stesso valore riceve sempre lo stesso segnaposto (coerenza tra i turni della conversazione).
+
+Cosa oscura:
+  - blocchi di chiavi private (PEM/OpenSSH)
+  - token noti (OpenAI/OpenRouter sk-, Groq gsk_, Google AIza, GitHub ghp_/github_pat_, Slack, AWS, HF, GitLab, npm)
+  - JWT, header "Bearer ...", password dentro URL (scheme://user:PASS@host)
+  - assegnazioni tipo password=..., "api_key": "...", TOKEN: ... (.env, YAML, JSON, shell)
+  - valori letterali delle variabili d'ambiente sensibili e dei file .env
+  - email, indirizzi IPv4 (privati e pubblici; loopback/0.0.0.0 esclusi) e IPv6 in forma estesa
+  - /home/<utente> e il nome utente locale
+
+Limiti noti (vedi README): è un filtro a regex, non un DLP. IPv6 compresso (::) e segreti
+"senza forma" (es. una password in prosa) non sono riconoscibili: .agentignore resta la prima difesa.
+
+Self-test:  python -m vabs.sanitizer
+"""
+from __future__ import annotations
+
+import copy
+import getpass
+import os
+import re
+from collections import Counter
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+__all__ = ["Sanitizer", "StreamRestorer"]
+
+_MARK = "[REDACTED_"
+_PH_RE = re.compile(r"\[REDACTED_[A-Z]+_\d+\]")
+
+_SENSITIVE_ENV_NAME = re.compile(
+    r"(KEY|TOKEN|SECRET|PASS|PWD|CREDENTIAL|AUTH|PRIVATE|COOKIE|DSN|SIGNATURE)", re.I
+)
+_GENERIC_USERS = {"root", "user", "admin", "debian", "ubuntu", "test", "guest", "pi"}
+
+_B = r"(?<![A-Za-z0-9_])"  # confine sinistro per i token noti
+_TOKEN_RE = re.compile(
+    _B
+    + "(?:"
+    + "|".join(
+        [
+            r"sk-[A-Za-z0-9_\-]{20,}",
+            r"gsk_[A-Za-z0-9]{20,}",
+            r"AIza[0-9A-Za-z_\-]{30,}",
+            r"gh[pousr]_[A-Za-z0-9]{30,}",
+            r"github_pat_[A-Za-z0-9_]{30,}",
+            r"xox[abprs]-[A-Za-z0-9\-]{10,}",
+            r"AKIA[0-9A-Z]{16}",
+            r"hf_[A-Za-z0-9]{30,}",
+            r"glpat-[A-Za-z0-9_\-]{20,}",
+            r"npm_[A-Za-z0-9]{30,}",
+        ]
+    )
+    + ")"
+)
+
+_PEM_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+)
+_JWT_RE = re.compile(_B + r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}")
+_BEARER_RE = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9\-._~+/]{16,}=*)")
+_URLCRED_RE = re.compile(r"(?<=://)[^/\s:@]+:([^/\s@]+)(?=@)")
+_ASSIGN_RE = re.compile(
+    r"(?i)(?P<name>[A-Za-z0-9_.\-]*(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
+    r"|access[_\-]?key|private[_\-]?key|credential)[A-Za-z0-9_.\-]*)"
+    r"(?P<sep>[\"']?\s*[=:]\s*)(?P<q>[\"']?)"
+    r"(?P<val>[^\s\"'#,;(){}\[\]<>]{6,})"
+)
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
+_IPV4_RE = re.compile(
+    r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d)(?!\.\d)"
+)
+_IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}(?![\w:.])")
+_HOME_RE = re.compile(r"(?<=/home/)[A-Za-z0-9_.\-]+")
+
+_ASSIGN_SKIP_PREFIX = ("os.", "process.", "env.", "self.", "config.", "settings.", "args.", "$", "<", "%", "{{")
+_ASSIGN_SKIP_VALUES = {"true", "false", "none", "null", "undefined", "required", "optional", "string"}
+
+
+class Sanitizer:
+    def __init__(
+        self,
+        env_files: Iterable[str | Path] = (".env",),
+        extra_secrets: Iterable[str] = (),
+        enabled: bool = True,
+    ) -> None:
+        self.enabled = enabled
+        self._fwd: dict[str, str] = {}   # originale -> segnaposto
+        self._rev: dict[str, str] = {}   # segnaposto -> originale
+        self._counters: Counter[str] = Counter()
+        self._literals: dict[str, str] = {}  # valore -> kind
+        self._lit_re: re.Pattern[str] | None = None
+        self.stats: Counter[str] = Counter()
+        self._env_files = [Path(p) for p in env_files]
+
+        user = ""
+        try:
+            user = getpass.getuser()
+        except Exception:
+            pass
+        if len(user) >= 5 and user.lower() not in _GENERIC_USERS:
+            self.add_secret(user, "USER")
+        for s in extra_secrets:
+            self.add_secret(s, "KEY")
+        self.refresh_env()
+
+    # ------------------------------------------------------------------ gestione segreti
+    def add_secret(self, value: str, kind: str = "ENV") -> None:
+        """Registra un valore letterale da oscurare ovunque compaia."""
+        value = (value or "").strip()
+        if len(value) < 5 or value in self._literals:
+            return
+        self._literals[value] = kind
+        self._lit_re = None
+
+    def refresh_env(self) -> None:
+        """Rilegge os.environ e i file .env: da richiamare dopo load_dotenv()."""
+        for name, val in os.environ.items():
+            if (
+                _SENSITIVE_ENV_NAME.search(name)
+                and len(val) >= 8
+                and not val.startswith("/")
+                and not val.isdigit()
+            ):
+                self.add_secret(val, "ENV")
+        try:
+            from dotenv import dotenv_values  # import pigro: il self-test funziona anche senza
+        except Exception:
+            dotenv_values = None  # type: ignore[assignment]
+        for path in self._env_files:
+            if dotenv_values and path.is_file():
+                for val in dotenv_values(path).values():
+                    if val and len(val) >= 6 and val.lower() not in _ASSIGN_SKIP_VALUES:
+                        self.add_secret(val, "ENV")
+
+    def _placeholder(self, kind: str, original: str) -> str:
+        ph = self._fwd.get(original)
+        if ph is None:
+            self._counters[kind] += 1
+            ph = f"[REDACTED_{kind}_{self._counters[kind]}]"
+            self._fwd[original] = ph
+            self._rev[ph] = original
+        self.stats[kind] += 1
+        return ph
+
+    # ------------------------------------------------------------------ redazione (verso l'LLM)
+    def _sub(
+        self,
+        text: str,
+        pattern: re.Pattern[str],
+        kind: str | Callable[[re.Match[str]], str],
+        group: int = 0,
+        skip: Callable[[str], bool] | None = None,
+    ) -> str:
+        def repl(m: re.Match[str]) -> str:
+            target = m.group(group)
+            if not target or _MARK in target or (skip and skip(target)):
+                return m.group(0)
+            k = kind(m) if callable(kind) else kind
+            ph = self._placeholder(k, target)
+            if group == 0:
+                return ph
+            a, b = m.span(group)
+            s = m.start()
+            return m.group(0)[: a - s] + ph + m.group(0)[b - s :]
+
+        return pattern.sub(repl, text)
+
+    def redact(self, text: str) -> str:
+        if not self.enabled or not text:
+            return text
+        if self._literals:
+            if self._lit_re is None:
+                alts = sorted(self._literals, key=len, reverse=True)
+                self._lit_re = re.compile("|".join(re.escape(a) for a in alts))
+            text = self._lit_re.sub(
+                lambda m: self._placeholder(self._literals[m.group(0)], m.group(0)), text
+            )
+        text = self._sub(text, _PEM_RE, "PRIVKEY")
+        text = self._sub(text, _URLCRED_RE, "PASSWORD", group=1)
+        text = self._sub(text, _BEARER_RE, "TOKEN", group=1)
+        text = self._sub(text, _TOKEN_RE, "KEY")
+        text = self._sub(text, _JWT_RE, "TOKEN")
+        text = self._sub(text, _ASSIGN_RE, self._assign_kind, group=4, skip=self._assign_skip)
+        text = self._sub(text, _EMAIL_RE, "EMAIL", skip=lambda s: s.lower().startswith("git@"))
+        text = self._sub(text, _IPV4_RE, "IP", skip=lambda s: s.startswith("127.") or s in ("0.0.0.0", "255.255.255.255"))
+        text = self._sub(text, _IPV6_RE, "IP")
+        text = self._sub(text, _HOME_RE, "USER")
+        return text
+
+    @staticmethod
+    def _assign_kind(m: re.Match[str]) -> str:
+        n = m.group("name").lower()
+        return "PASSWORD" if any(w in n for w in ("pass", "pwd")) else "KEY"
+
+    @staticmethod
+    def _assign_skip(val: str) -> bool:
+        v = val.lower()
+        return v.isdigit() or v in _ASSIGN_SKIP_VALUES or v.startswith(_ASSIGN_SKIP_PREFIX)
+
+    def redact_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Copia profonda di una lista di messaggi formato OpenAI, con ogni testo oscurato."""
+        out = copy.deepcopy(messages)
+        for msg in out:
+            c = msg.get("content")
+            if isinstance(c, str):
+                msg["content"] = self.redact(c)
+            elif isinstance(c, list):
+                for part in c:
+                    if isinstance(part, dict) and isinstance(part.get("text"), str):
+                        part["text"] = self.redact(part["text"])
+            for tc in msg.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                if isinstance(fn.get("arguments"), str):
+                    fn["arguments"] = self.redact(fn["arguments"])
+        return out
+
+    # ------------------------------------------------------------------ ripristino (dall'LLM)
+    def restore(self, text: str) -> str:
+        if not text or _MARK not in text:
+            return text
+        return _PH_RE.sub(lambda m: self._rev.get(m.group(0), m.group(0)), text)
+
+    def restore_obj(self, obj: Any) -> Any:
+        """Ripristina ricorsivamente str/list/dict (es. argomenti di un tool già parsati da JSON)."""
+        if isinstance(obj, str):
+            return self.restore(obj)
+        if isinstance(obj, list):
+            return [self.restore_obj(x) for x in obj]
+        if isinstance(obj, dict):
+            return {self.restore(k) if isinstance(k, str) else k: self.restore_obj(v) for k, v in obj.items()}
+        return obj
+
+    def stream_restorer(self) -> "StreamRestorer":
+        return StreamRestorer(self)
+
+    # ------------------------------------------------------------------ diagnostica (mai i valori!)
+    def report(self) -> dict[str, int]:
+        return dict(self.stats)
+
+
+class StreamRestorer:
+    """Ripristina i segnaposto in uno stream, anche se spezzati tra più chunk."""
+
+    _MAX_HOLD = 40
+
+    def __init__(self, san: Sanitizer) -> None:
+        self._san = san
+        self._buf = ""
+
+    def feed(self, chunk: str) -> str:
+        self._buf += chunk
+        i = self._buf.rfind("[")
+        if i != -1:
+            tail = self._buf[i:]
+            if (
+                "]" not in tail
+                and len(tail) <= self._MAX_HOLD
+                and (_MARK.startswith(tail) or tail.startswith(_MARK))
+            ):
+                out, self._buf = self._buf[:i], tail
+                return self._san.restore(out)
+        out, self._buf = self._buf, ""
+        return self._san.restore(out)
+
+    def flush(self) -> str:
+        out, self._buf = self._buf, ""
+        return self._san.restore(out)
+
+
+# ---------------------------------------------------------------------- self-test
+def _selftest() -> None:
+    san = Sanitizer(env_files=())
+    secrets = [
+        "AIzaSyA1234567890abcdefghijklmnopqrstuvw",
+        "abcdefghijklmnopqrstuvwxyz012345",
+        "hunter2hunter2",
+        "mario.rossi@example.com",
+        "192.168.1.42",
+        "8.8.4.4",
+        "S3cretPass!",
+        "/home/marco",
+        "b3BlbnNzaC1rZXktdjEAAAAABG5vbmU=",
+        "gsk_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4",
+        "2001:0db8:85a3:0000:8a2e:0370:7334",
+    ]
+    sample = f"""GEMINI_API_KEY={secrets[0]}
+curl -H "Authorization: Bearer {secrets[1]}" https://api.example.org
+password: "{secrets[2]}"
+contatto {secrets[3]} su {secrets[4]} e {secrets[5]}, loopback 127.0.0.1, git@github.com:foo/bar.git
+postgres://admin:{secrets[6]}@db.internal:5432/app
+file: {secrets[7]}/progetti/app/main.py
+GROQ={secrets[9]}
+v6 {secrets[10]}
+-----BEGIN OPENSSH PRIVATE KEY-----
+{secrets[8]}
+-----END OPENSSH PRIVATE KEY-----
+max_tokens = 4096; token_count = 123456; api_key = os.environ
+"""
+    red = san.redact(sample)
+    for s in secrets:
+        if s.startswith("/home/"):
+            assert "/home/marco" not in red, "percorso utente non oscurato"
+        else:
+            assert s not in red, f"NON oscurato: {s}"
+    assert "127.0.0.1" in red and "git@github.com" in red and "max_tokens = 4096" in red
+    assert "os.environ" in red, "falso positivo su riferimento a variabile"
+    assert san.restore(red) == sample, "il ripristino non coincide con l'originale"
+    assert san.redact(sample) == red, "i segnaposto devono essere stabili"
+
+    sr, parts = san.stream_restorer(), []
+    for i in range(0, len(red), 3):
+        parts.append(sr.feed(red[i : i + 3]))
+    parts.append(sr.flush())
+    assert "".join(parts) == sample, "ripristino in streaming fallito"
+
+    args = san.restore_obj({"path": "/home/[REDACTED_USER_1]/x", "cmd": ["echo", "[REDACTED_EMAIL_1]"]})
+    assert "marco" in args["path"] and "mario.rossi@example.com" in args["cmd"][1]
+    print("sanitizer OK — categorie:", san.report())
+
+
+if __name__ == "__main__":
+    _selftest()

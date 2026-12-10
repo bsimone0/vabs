@@ -1,0 +1,40 @@
+# Piattaforme: requisiti e limiti
+
+| | Linux x86_64 | Linux aarch64 | Windows x64 | macOS Apple Silicon | macOS Intel |
+|---|---|---|---|---|---|
+| Installazione | `setup.sh` (Debian/Ubuntu) | `setup.sh` | solo chiavetta | solo chiavetta | solo chiavetta |
+| Provata su macchina vera | **sì** (Debian 13, Python 3.13) | no | no | no | no |
+| Gabbia dei comandi | sì (bubblewrap + passt) | sì, ma seccomp scritto per x86_64 | no: Sì/No per ogni codice | no: Sì/No | no: Sì/No |
+| Pacchetti Python dal lock | sì | sì | sì | sì | sì (versioni più vecchie, vedi sotto) |
+| Claude Code sulla chiavetta | sì | no | sì | sì | sì |
+| Voce (faster-whisper) | sì | sì | sì | sì | sì |
+| Avvio vocale (Vosk) | sì | sì | sì | **no** (nessun pacchetto) | **no** |
+| Servizi systemd, app web | sì | sì | no | no | no |
+
+**Python:** 3.10, 3.11, 3.12, 3.13. Consigliato **3.11 o successivo**. Python 3.14 e successivi non sono ancora nel
+lock: `setup.sh` ripiega sugli intervalli di `requirements.txt` senza hash.
+
+## Come è stato verificato (2026-12-10)
+
+- `portable/build_usb.py --verifica-lock`: risoluzione con pip, hash compresi, di `requirements.lock` per le 5
+  piattaforme × 4 versioni di Python (20/20); stessa prova per `requirements-voice.lock` (20/20).
+- Installazione pulita vera da lock con hash su Linux x86_64 con Python 3.10, 3.12 e 3.13 (`pip check` pulito,
+  import dei moduli principali); lock voce installato e importato su Python 3.13.
+- `pip-audit` su ogni combinazione piattaforma/Python.
+- Windows, macOS e Linux aarch64: solo risoluzione dei pacchetti, **nessuna prova su un computer vero**.
+
+## Differenze per piattaforma
+
+- **Python 3.10**: versioni più vecchie di numpy (2.2.6), onnxruntime (1.23.2), jiter, platformdirs e, nel lock voce,
+  `filelock` 4.1.0, che ha avvisi di sicurezza noti corretti solo in versioni che richiedono Python 3.11 (riguardano
+  lock condivisi tra più account; V.A.B.S la usa solo indirettamente per la cache dei modelli vocali).
+- **Windows**: `colorama` in più; nessuna gabbia; percorsi e permessi dei file gestiti da Windows (i permessi 600/700
+  non hanno lo stesso effetto).
+- **macOS Intel**: dalle versioni `cryptography` 49 e `onnxruntime` 1.24 i progetti pubblicano solo pacchetti Apple
+  Silicon, quindi il lock usa `cryptography` 48.0.1 e `onnxruntime` 1.23.2 (vincoli in `requirements-constraints.txt`).
+  `cryptography` 48.0.1 ha avvisi noti su verifica di certificati X.509 e PKCS#7: V.A.B.S usa solo AES-GCM ed EC.
+- **macOS in generale**: `avvia.command` cerca un Python 3.10+ (python.org o Homebrew) e salta quello di sistema;
+  la chiavetta toglie la «quarantena» di Gatekeeper al programma `claude`.
+- **Filesystem che non distinguono le maiuscole** (macOS, Windows, chiavette FAT/exFAT): le righe di `.agentignore`
+  valgono senza distinzione di maiuscole.
+- **Android (Termux)**: non supportato.

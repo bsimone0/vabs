@@ -1,0 +1,163 @@
+"""
+vabs/integrity.py — Controlli d'integrità a OGNI avvio di V.A.B.S: parte solo se sono a posto.
+
+Senza LLM e senza rete (~1 s). Bloccano l'avvio (errore):
+  codice      tutti i moduli di vabs/ si compilano e i file di sicurezza ci sono
+  sicurezza   safety blocca `rm -rf /` e chiede conferma per sudo/git push; .agentignore nega .env; il sanitizer
+              nasconde una chiave finta
+  config      providers.json leggibile; .env non leggibile da altri (se lo è viene corretto a 600 e segnalato)
+  regole      CLAUDE.md leggibili (le regole di Claude Code valgono anche per V.A.B.S)
+  + diagnostica (solo-gratis, strumenti, archivio chat, lavori, errori interni)
+Solo avviso (non bloccano): chiavi/slot (c'è già il controllo sulle chiavi), RAM, modello locale spento.
+`./vabs.sh --controlli` stampa il resoconto completo; --diagnostica, --migra e i comandi admin non passano da qui
+(servono proprio quando qualcosa è rotto).
+"""
+from __future__ import annotations
+
+import json
+import os
+import stat
+import time
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from .diagnostics import ERR, OK, WARN, Check
+
+CRITICAL = ("agent.py", "safety.py", "sanitizer.py", "agentignore.py", "freeguard.py", "tools.py", "llm_router.py", "rules.py")
+NON_BLOCKING = {"chiavi", "slot", "RAM", "locali", "autostart", "orchestratore", "claude"}
+
+
+def check_code(home: Path) -> list[Check]:
+    pkg = home / "vabs"
+    missing = [f for f in CRITICAL if not (pkg / f).is_file()]
+    bad: list[str] = []
+    files = sorted(pkg.glob("*.py"))
+    for f in files:
+        try:
+            compile(f.read_text(encoding="utf-8"), str(f), "exec")
+        except (SyntaxError, ValueError, OSError, UnicodeDecodeError) as e:
+            bad.append(f"{f.name}: {type(e).__name__} {getattr(e, 'lineno', '') or ''}".strip())
+    if missing or bad:
+        return [Check("codice", ERR, ("mancano: " + ", ".join(missing) + "; " if missing else "") + "; ".join(bad)[:200],
+                      "git status / git diff per vedere cosa è cambiato; git checkout -- FILE per ripristinarlo")]
+    return [Check("codice", OK, f"{len(files)} moduli compilati, file di sicurezza presenti")]
+
+
+def check_security(home: Path) -> list[Check]:
+    from .agentignore import AgentIgnore
+    from .safety import classify_command
+    from .sanitizer import Sanitizer
+    bad: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="vabs-int-") as td:
+        root = Path(td)
+        (root / ".env").write_text("X=1\n", encoding="utf-8")
+        for cmd, want in (("rm -rf /", {"blocked"}), ("sudo reboot", {"confirm", "blocked"}),
+                          ("git push", {"confirm", "blocked"}), ("ls", {"auto"})):
+            got = classify_command(cmd, "normal", root).level
+            if got not in want:
+                bad.append(f"safety: '{cmd}' → {got}")
+        if AgentIgnore(root).check(root / ".env", "read").ok:
+            bad.append(".agentignore: .env leggibile")
+    fake = "gsk_" + "Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2Rr1Qq0Pp"
+    if fake in Sanitizer(env_files=()).redact(f"GROQ_API_KEY={fake}"):
+        bad.append("sanitizer: chiave non nascosta")
+    if bad:
+        return [Check("sicurezza", ERR, "; ".join(bad)[:200], "git diff vabs/safety.py vabs/agentignore.py vabs/sanitizer.py")]
+    return [Check("sicurezza", OK, "safety, .agentignore e sanitizer rispondono come previsto")]
+
+
+def check_config(home: Path) -> list[Check]:
+    out: list[Check] = []
+    pj = home / "providers.json"
+    if pj.is_file():
+        try:
+            json.loads(pj.read_text(encoding="utf-8"))
+            out.append(Check("config", OK, "providers.json valido"))
+        except (ValueError, OSError) as e:
+            out.append(Check("config", ERR, f"providers.json illeggibile: {e}"[:200], "correggilo o: git checkout -- providers.json"))
+    env = home / ".env"
+    try:
+        if env.is_file() and stat.S_IMODE(env.stat().st_mode) & 0o077:
+            os.chmod(env, 0o600)
+            out.append(Check("config", WARN, ".env era leggibile da altri utenti: permessi corretti a 600"))
+    except OSError as e:
+        out.append(Check("config", ERR, f".env: {e}"[:200], f"chmod 600 {env}"))
+    return out
+
+
+def check_rules(workdir: Path) -> list[Check]:
+    from . import rules
+    try:
+        src = rules.sources(workdir)
+    except Exception as e:  # noqa: BLE001
+        return [Check("regole", ERR, f"{type(e).__name__}: {e}"[:200], "controlla ~/.claude/CLAUDE.md e CLAUDE.md del progetto")]
+    if not src:
+        return [Check("regole", OK, "nessun CLAUDE.md (globale o di progetto): nessuna regola extra")]
+    return [Check("regole", OK, f"{len(src)} file di regole Claude Code: " + ", ".join(f.name for _, f, _ in src))]
+
+
+def check_local(router: Any) -> list[Check]:
+    """Modelli locali (Ollama): spento = solo un avviso, i gratuiti in cloud bastano."""
+    urls = {getattr(p, "base_url", "") for p in getattr(router, "providers", {}).values()}
+    local = sorted(u for u in urls if u and ("127.0.0.1" in u or "localhost" in u))
+    out: list[Check] = []
+    for u in local:
+        base = u.rstrip("/").removesuffix("/v1")
+        try:
+            with urllib.request.urlopen(base + "/api/version", timeout=1.5) as r:
+                ver = json.loads(r.read().decode() or "{}").get("version", "?")
+            out.append(Check("locali", OK, f"{base} attivo (versione {ver})"))
+        except Exception:  # noqa: BLE001
+            out.append(_start_local(base))
+    return out
+
+
+def _start_local(base: str, wait: float = 8.0) -> Check:
+    """Ollama spento: lo avvia (servizio di sistema, regola polkit di --ollama-permesso) e aspetta che risponda."""
+    from . import local_models
+    why = local_models.start_service()
+    if not why:
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            try:
+                with urllib.request.urlopen(base + "/api/version", timeout=1) as r:
+                    ver = json.loads(r.read().decode() or "{}").get("version", "?")
+                return Check("locali", OK, f"{base} avviato ora (versione {ver})")
+            except Exception:  # noqa: BLE001
+                time.sleep(0.4)
+        why = "avviato ma non risponde ancora: riprova tra poco"
+    return Check("locali", WARN, f"{base} spento: il modello locale non risponde (ripiego non disponibile)", why)
+
+
+async def run(router: Any, free: Any, data: Path, home: Path, workdir: Path) -> list[Check]:
+    from . import diagnostics
+    checks: list[Check] = []
+    for fn in (lambda: check_code(home), lambda: check_security(home), lambda: check_config(home),
+               lambda: check_rules(workdir), lambda: check_local(router)):
+        try:
+            checks += fn()
+        except Exception as e:  # noqa: BLE001 — un controllo che crolla è esso stesso un errore d'integrità
+            checks.append(Check("interno", ERR, f"{type(e).__name__}: {e}"[:200], "./vabs.sh --controlli"))
+    checks += await diagnostics.run_all(router, free, data, live=False)
+    return checks
+
+
+def blocking(checks: list[Check]) -> list[Check]:
+    return [c for c in checks if c.level == ERR and c.area not in NON_BLOCKING]
+
+
+def summary(checks: list[Check]) -> list[str]:
+    """Righe brevi per l'avvio: una riga se tutto OK, altrimenti i problemi."""
+    stop = blocking(checks)
+    warn = [c for c in checks if c.level != OK and c not in stop]
+    if not stop and not warn:
+        return [f"controlli d'integrità: {len(checks)} OK"]
+    head = (f"✗ controlli d'integrità: {len(stop)} errore/i, V.A.B.S NON parte" if stop
+            else f"controlli d'integrità: {len(checks) - len(warn)} OK · {len(warn)} avviso/i")
+    return [head] + [c.line() for c in stop + warn] + (["dettagli: ./vabs.sh --controlli"] if stop else [])
+
+
+__all__ = ["run", "blocking", "summary", "check_code", "check_security", "check_config", "check_rules", "check_local",
+           "CRITICAL", "NON_BLOCKING"]

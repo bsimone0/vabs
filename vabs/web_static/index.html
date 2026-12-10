@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0a101c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="V.A.B.S">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<title>V.A.B.S</title>
+<style>
+:root{--bg:#0a101c;--panel:#111a2b;--line:#1e2a40;--txt:#dbe6f5;--dim:#7d8ba3;--cy:#00e5ff;--ok:#3ddc84;--warn:#ffb020;--err:#ff5470;--me:#123247}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(#0d1626,#0a101c)}
+.reactor{width:26px;height:26px;border-radius:50%;border:3px solid var(--cy);box-shadow:0 0 12px var(--cy),inset 0 0 8px var(--cy);flex:none}
+.busy .reactor{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 22px var(--cy),inset 0 0 14px var(--cy);transform:scale(1.08)}}
+h1{font-size:17px;letter-spacing:3px;margin:0;font-weight:700}
+#sub{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow{flex:1;min-width:0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.off{background:var(--err)}
+button{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.pri{background:var(--cy);color:#00202a;border-color:var(--cy);font-weight:600}
+button.ghost{background:none;border:none;padding:6px;font-size:18px}
+#log{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+#log>*{flex:none}
+.msg{max-width:92%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--me);border-bottom-right-radius:4px}
+.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.ai pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;white-space:pre;font-size:13px}
+.ai code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#060b14;padding:1px 4px;border-radius:4px}
+.ai pre code{padding:0;background:none}
+.sys{align-self:center;font-size:12.5px;color:var(--dim);text-align:center;max-width:95%}
+.err{color:var(--err)}
+.tool{align-self:flex-start;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--dim);background:#0c1422;border-left:3px solid var(--cy);padding:5px 9px;border-radius:6px;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tool.ko{border-color:var(--err)}.tool.done{border-color:var(--ok)}
+.think{align-self:flex-start;font-size:12.5px;color:var(--dim);font-style:italic;max-width:92%;white-space:pre-wrap}
+.card{align-self:stretch;border:1px solid var(--warn);background:#1d1606;border-radius:12px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:14px;color:var(--warn);max-height:22vh;overflow:auto}
+.card pre{max-height:min(240px,30vh);overflow:auto;background:#060b14;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap}
+.card .row{display:flex;gap:8px;margin-top:8px}.card .row button{flex:1}
+.card.closed{opacity:.5;border-color:var(--line)}
+#sug{display:none;flex-direction:column;max-height:42vh;overflow-y:auto;border-top:1px solid var(--line);background:#0c1322}
+#sug.show{display:flex}
+#sug button{all:unset;cursor:pointer;padding:7px 12px;font-size:13.5px;border-bottom:1px solid #16213a}
+#sug button b{color:#4dd0e1;font-family:ui-monospace,monospace;font-weight:600;margin-right:8px}
+#sug button span{color:var(--dim)}
+#sug button:first-child{background:#11203a}
+footer{flex:none;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:#0c1322}
+textarea{flex:1;resize:none;max-height:140px;min-height:42px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;outline:none}
+textarea:focus{border-color:var(--cy)}
+#mic{width:44px;height:42px;border-radius:12px;font-size:19px;padding:0}
+#mic.rec{background:var(--err);border-color:var(--err);animation:pulse 1s infinite}
+#send{height:42px}
+.screen{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;text-align:center;z-index:5}
+.screen.show{display:flex}
+.screen .reactor{width:70px;height:70px;border-width:6px}
+.screen input{width:min(340px,90vw);padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font:inherit;text-align:center}
+.steps{text-align:left;max-width:420px;display:flex;flex-direction:column;gap:10px}
+.step{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.step b{color:var(--cy)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 6px}
+.chips button{font-size:12.5px;padding:5px 10px;border-radius:20px}
+/* ── ingresso: ADMIN (password) o VOCE (HUD) ── */
+#gate{z-index:4}
+#usage{justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6}
+#usage .top{display:flex;gap:8px;align-items:center}#usage .top h2{flex:1;margin:0;font-size:17px;letter-spacing:2px}
+#usage section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#usage h3{margin:0 0 8px;font-size:13px;color:var(--cy);letter-spacing:1px;text-transform:uppercase}
+#usage .bar{height:10px;background:#060b14;border-radius:6px;overflow:hidden;margin:3px 0 8px}
+#usage .bar i{display:block;height:100%;background:var(--ok)}#usage .bar i.w{background:var(--warn)}#usage .bar i.e{background:var(--err)}
+#usage .kv{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}#usage .kv span:last-child{color:var(--dim);text-align:right}
+#usage .days{display:flex;gap:6px;align-items:flex-end;height:110px;margin-top:6px}
+#usage .day{flex:1;display:flex;flex-direction:column-reverse;align-items:stretch;height:100%;font-size:10px;color:var(--dim);text-align:center}
+#usage .day b{display:block;min-height:0}#usage .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px}
+#devs .dev{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}#devs .dev b{flex:1;min-width:120px}
+#devs .dev small{color:var(--dim);width:100%}#devs .dev button{font-size:12px;padding:4px 9px}
+#notes .dev{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}#notes .dev small{color:var(--dim)}#notes .dev button{align-self:flex-end;font-size:12px;padding:4px 9px}
+#notes input,#notes textarea{background:#060b14;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
+#usage .leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+#gate .doors{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+#gate .door{width:150px;padding:18px 10px;border-radius:16px;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+#gate .door b{font-size:17px;letter-spacing:2px;color:var(--txt)}
+#gate .door .ic{font-size:30px}
+#gate .door:disabled{opacity:.4}
+#apw{display:none;flex-direction:column;gap:10px;align-items:center}
+#apw.show{display:flex}
+/* ── HUD «Iron Man»: solo voce ── */
+#hud{position:fixed;inset:0;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;
+  padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));color:#bff6ff;
+  background:radial-gradient(circle at 50% 45%,#06263a 0,#030b14 55%,#01050a 100%);font-family:ui-monospace,Menlo,Consolas,monospace}
+#hud.show{display:flex}
+#hud::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
+  background:linear-gradient(rgba(0,229,255,.25) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,rgba(0,229,255,.25) 1px,transparent 1px) 0 0/34px 100%;
+  mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%)}
+#hud::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
+.hbar{width:100%;display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#5fd8ec;text-transform:uppercase;z-index:1}
+.hbar b{color:#e8fdff}
+#core{position:relative;width:min(78vw,52vh,420px);aspect-ratio:1;cursor:pointer;z-index:1;-webkit-tap-highlight-color:transparent}
+#core svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#core .r{fill:none;stroke:#00e5ff;transform-origin:50% 50%;transform-box:fill-box}
+.spin{animation:spin 24s linear infinite}.spinr{animation:spin 16s linear infinite reverse}.spinf{animation:spin 7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#core .glow{filter:drop-shadow(0 0 6px #00e5ff) drop-shadow(0 0 16px #00b8d4)}
+#heart{transform-origin:50% 50%;transform-box:fill-box;animation:beat 3s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.06);opacity:.85}}
+#hud.listen #heart{animation:beat .6s ease-in-out infinite}#hud.listen .spinf{animation-duration:2s}
+#hud.think .r,#hud.think #heart circle{stroke:#ffb020}#hud.think .spin{animation-duration:4s}#hud.think .spinr{animation-duration:3s}
+#hud.think #core .glow{filter:drop-shadow(0 0 6px #ffb020) drop-shadow(0 0 16px #ff8f00)}
+#hud.speak #heart{animation:talk .35s ease-in-out infinite alternate}
+@keyframes talk{to{transform:scale(1.14)}}
+#hstate{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:12px;letter-spacing:4px;color:#e8fdff;text-shadow:0 0 8px #00e5ff;pointer-events:none}
+.hlog{width:min(640px,100%);z-index:1;display:flex;flex-direction:column;gap:8px;min-height:120px;justify-content:flex-end}
+.hlog div{font-size:14px;line-height:1.5;border-left:2px solid #00e5ff;padding:4px 10px;background:linear-gradient(90deg,rgba(0,229,255,.08),transparent);
+  max-height:30vh;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6}
+.hlog div:empty{display:none}
+#hme{color:#9adbe6;-webkit-line-clamp:2!important}#hme::before{content:"TU ▸ ";color:#5fd8ec}
+#hans::before{content:"V.A.B.S ▸ ";color:#5fd8ec}
+#hmsg{border-color:#ffb020!important;color:#ffd27a}
+.hfoot{display:flex;gap:10px;z-index:1}
+.hfoot button{background:rgba(0,229,255,.06);border:1px solid #0a5363;color:#9adbe6;font:12px ui-monospace,monospace;letter-spacing:2px;border-radius:20px;padding:7px 14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="reactor"></div>
+  <div class="grow"><h1>V.A.B.S</h1><div id="sub">connessione…</div></div>
+  <span class="dot" id="dot" title="collegamento"></span>
+  <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
+  <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
+  <button class="ghost" id="menu" title="altro">⋯</button>
+</header>
+<div id="log"></div>
+<div class="screen" id="usage"><div class="top"><h2>📊 CONSUMI</h2><button id="uRef">↻</button><button id="uClose">✕</button></div><div id="uBody">…</div></div>
+<div class="screen" id="devs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6">
+  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📱 DISPOSITIVI</h2><button id="dRef">↻</button><button id="dClose">✕</button></div>
+  <div id="dBody">…</div>
+  <div class="dim" style="font-size:12px">Solo i dispositivi FIDATI accedono ai file di questo PC, ai modelli e ai comandi. Gli altri sono ospiti: chat e ricerche web.</div>
+</div>
+<div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
+  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📝 NOTE</h2><button id="nRef">↻</button><button id="nClose">✕</button></div>
+  <div style="display:flex;gap:6px"><input id="nQ" placeholder="cerca nella memoria…" style="flex:1"><label class="dim" style="font-size:12px;align-self:center"><input type="checkbox" id="nAll"> tutti</label></div>
+  <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">salva</button></div>
+  <div id="nBody">…</div>
+</div>
+<div class="chips" id="chips">
+  <button data-cmd="/status">stato</button><button data-cmd="/mode strict">sola lettura</button><button data-cmd="/mode auto">auto</button>
+  <button data-cmd="/mode normal">normale</button><button data-cmd="/clear">nuova chat</button><button data-cmd="/help">aiuto</button>
+  <button id="cVoice">🎙 voce normale</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
+</div>
+<div id="sug"></div>
+<footer>
+  <button id="mic" title="parla">🎤</button>
+  <textarea id="in" rows="1" placeholder="Chiedi a V.A.B.S…" enterkeyhint="send"></textarea>
+  <button class="pri" id="send">Invia</button>
+</footer>
+
+<div class="screen" id="login">
+  <div class="reactor"></div><h1>V.A.B.S</h1>
+  <div style="color:var(--dim);max-width:360px">Inserisci il token di accesso (sul PC: <code>~/.local/share/vabs/web_token</code>, oppure apri il link mostrato da <code>--web-setup</code>).</div>
+  <input id="tok" type="password" autocomplete="current-password" placeholder="token">
+  <button class="pri" id="dologin">Entra</button><div id="lerr" class="err"></div>
+</div>
+
+<div class="screen" id="gate">
+  <div class="reactor"></div><h1>V.A.B.S</h1>
+  <div class="doors">
+    <button class="door" id="gAdmin"><span class="ic">🛡</span><b>ADMIN</b>comandi, agenti, tutto</button>
+    <button class="door" id="gVoice"><span class="ic">🎙</span><b>VOCE</b><span id="gVoiceNote">solo voce</span></button>
+  </div>
+  <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
+    <button class="pri" id="doadmin">Entra come admin</button></div>
+  <div id="gerr" class="err"></div>
+</div>
+
+<div id="hud">
+  <div class="hbar"><span><b>V.A.B.S</b> · <span id="hhost">online</span></span><span id="hclock"></span></div>
+  <div id="core" title="tocca per parlare">
+    <svg viewBox="0 0 200 200" class="glow">
+      <circle class="r spin" cx="100" cy="100" r="96" stroke-width=".6" stroke-dasharray="2 6"/>
+      <circle class="r spinr" cx="100" cy="100" r="88" stroke-width="3" stroke-dasharray="40 10 4 10" opacity=".7"/>
+      <circle class="r spin" cx="100" cy="100" r="78" stroke-width=".8" stroke-dasharray="1 3" opacity=".8"/>
+      <circle class="r spinf" cx="100" cy="100" r="68" stroke-width="5" stroke-dasharray="60 46" opacity=".55"/>
+      <circle class="r spinr" cx="100" cy="100" r="58" stroke-width="1" stroke-dasharray="14 4" opacity=".9"/>
+      <g id="heart"><circle class="r" cx="100" cy="100" r="40" stroke-width="2.5"/>
+        <circle cx="100" cy="100" r="30" fill="rgba(0,229,255,.12)" stroke="#00e5ff" stroke-width="1"/></g>
+    </svg>
+    <div id="hstate">IN ATTESA</div>
+  </div>
+  <div class="hlog"><div id="hme"></div><div id="hans"></div><div id="hmsg"></div></div>
+  <div class="hfoot"><button id="hstop">■ STOP</button><button id="hexit">⏏ ESCI</button></div>
+</div>
+
+<div class="screen" id="offline">
+  <div class="reactor" style="border-color:var(--err);box-shadow:0 0 12px var(--err)"></div>
+  <h1>PC non raggiungibile</h1>
+  <div class="steps">
+    <div class="step"><b>1</b><div>Accendi la <b>presa smart</b> del PC dalla sua app. Il PC si avvia da solo e V.A.B.S parte in automatico.</div></div>
+    <div class="step"><b>2</b><div>Su questo dispositivo apri l'app <b>Tailscale</b> e attivala (interruttore su <i>Connected</i>).</div></div>
+    <div class="step"><b>3</b><div>Aspetta: questa pagina si collega da sola appena il PC risponde (di solito 1-2 minuti).</div></div>
+  </div>
+  <div id="otime" style="color:var(--dim)">riprovo…</div>
+  <button id="retry">Riprova ora</button>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s), log = $("#log");
+let seq = 0, busy = false, aiEl = null, aiBuf = "", thinkEl = null, ttsOn = localStorage.ttsOn === "1", lastAi = "";
+const tools = [];
+const VER = "__VABS_VER__";   // il server mette qui la versione dei file: se cambia, l'app installata si ricarica da sola
+let poll = null;                 // AbortController del long-poll in corso
+
+async function api(path, body, ms = 15000, ac = new AbortController()) {
+  // timeout sempre: dopo il background (app installata) una fetch può restare appesa per sempre
+  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-Vabs": "1"}, body: JSON.stringify(body)};
+  const t = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(path, {credentials: "same-origin", cache: "no-store", signal: ac.signal, ...opt});
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    return {status: r.status, ...d};
+  } finally { clearTimeout(t); }
+}
+function esc(s) { return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function md(s) {
+  const parts = s.split(/```[^\n]*\n?/);
+  return parts.map((p, i) => i % 2 ? `<pre><code>${esc(p)}</code></pre>` :
+    esc(p).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")).join("");
+}
+function stick() { return log.scrollHeight - log.scrollTop - log.clientHeight < 120; }
+function add(cls, html, raw) {
+  const s = stick(), el = document.createElement("div");
+  el.className = cls; if (raw) el.textContent = html; else el.innerHTML = html;
+  log.appendChild(el); if (s) log.scrollTop = log.scrollHeight; return el;
+}
+function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); $("#send").textContent = b ? "Stop" : "Invia"; if (hudOn && !speaking()) hudState(); }
+function speaking() { return (ttsAudio && !ttsAudio.paused && !ttsAudio.ended) || (window.speechSynthesis && speechSynthesis.speaking); }
+let ttsAudio = null, ttsLocal = true, sayId = 0, replay = false, firstLoad = true;
+function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto qualche secondo per la replica
+  if (!hudOn) return;
+  hudState();
+  if (busy || rec || !SR) { wakeStart(); return; }
+  setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) { followUp = true; $("#mic").click(); } else wakeStart(); }, 250);
+}
+let followUp = false;
+const VOICES = {f: "it_IT-paola-medium", m: "it_IT-riccardo-x_low"};
+function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si fa sul telefono, senza modelli
+  if (!/\b(cambia(re)?|altra|nuova|metti)\b.{0,12}\bvoce\b|\bvoce\s+(maschile|femminile|da\s+uomo|da\s+donna)\b/i.test(t)) return false;
+  const cur = localStorage.ttsVoice || VOICES.f;
+  const want = /maschil|uomo/i.test(t) ? VOICES.m : /femminil|donna/i.test(t) ? VOICES.f : (cur === VOICES.f ? VOICES.m : VOICES.f);
+  localStorage.ttsVoice = want;
+  if (hudOn) { $("#hme").textContent = t; $("#hans").textContent = ""; }
+  add("msg me", t, true);
+  const msg = want === VOICES.m ? "Ecco la voce maschile. Per tornare a quella femminile dimmi: voce femminile." : "Ecco la voce femminile. Per quella maschile dimmi: voce maschile.";
+  add("sys", "🔊 " + msg, true); if (hudOn) $("#hans").textContent = msg;
+  say(msg); return true;
+}
+function chunks(t) {   // a frasi (max ~220 caratteri): la prima parte subito, le altre si preparano mentre parla
+  const out = []; let cur = "";
+  for (const s of t.replace(/```[\s\S]*?```/g, " codice omesso. ").match(/[^.!?;:\n]+[.!?;:\n]*/g) || []) {
+    if ((cur + s).length > 220 && cur) { out.push(cur); cur = ""; }
+    cur += s;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map(x => x.trim()).filter(Boolean).slice(0, 12);
+}
+const ttsFetch = text => fetch("/api/tts", {method: "POST", credentials: "same-origin", cache: "no-store",
+  headers: {"Content-Type": "application/json", "X-Vabs": "1"}, body: JSON.stringify({text, voice: localStorage.ttsVoice || ""})});   // senza X-Vabs il server rifiutava
+function stopTalk() { sayId++; if (ttsAudio) ttsAudio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
+let lastVoice = false, dictated = false;   // l'ultima richiesta è arrivata a voce? (dictated = testo dal microfono)
+const voiceReply = () => hudOn || (ttsOn && lastVoice);   // scritto → risposta scritta; detto → risposta a voce
+async function say(text) {   // prima la voce umana del PC (Piper), se manca la voce del browser
+  if (!voiceReply() || !text || replay || $("#gate").classList.contains("show")) return;   // mai la cronologia ricaricata
+  if (ttsLocal) {
+    const id = ++sayId, parts = chunks(text);
+    let played = 0;
+    try {
+      let next = ttsFetch(parts[0]);
+      for (let i = 0; i < parts.length; i++) {
+        const r = await next;
+        if (id !== sayId) return;
+        if (!r.ok) { if (r.status === 404) ttsLocal = false; break; }
+        next = i + 1 < parts.length ? ttsFetch(parts[i + 1]) : null;
+        const blob = await r.blob(); ttsAudio = ttsAudio || new Audio();   // stesso elemento sbloccato al tocco (telefoni)
+        if (ttsAudio.src.startsWith("blob:")) URL.revokeObjectURL(ttsAudio.src);
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        ttsAudio.src = URL.createObjectURL(blob);
+        if (hudOn) { wakeStop(); hudState("speak"); }
+        const ended = new Promise(ok => { ttsAudio.onended = ttsAudio.onerror = ttsAudio.onpause = ok; });
+        await ttsAudio.play(); played++; await ended;
+        if (id !== sayId) return;
+      }
+    } catch (e) { /* rete o audio bloccato */ }
+    if (played) { sayDone(); return; }   // nulla riprodotto: voce del browser (mai silenzio)
+  }
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " codice omesso ").replace(/[*`#|]/g, " ").slice(0, 1200));
+  u.lang = "it-IT"; speechSynthesis.cancel();
+  if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = () => { hudState(); wakeStart(); }; }   // non ascoltare sé stesso
+  speechSynthesis.speak(u);
+}
+
+// ── HUD (ingresso VOCE) ──
+let hudOn = false, role = {admin: false, admin_set: false, voice: false};
+const plain = t => t.replace(/```[\s\S]*?```/g, " [codice] ").replace(/[*`#]/g, "").trim();
+function hudState(st) {
+  const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
+  h.classList.remove("listen", "think", "speak"); if (st) h.classList.add(st);
+  $("#hstate").textContent = {listen: "TI ASCOLTO", think: "ELABORO", speak: "RISPONDO"}[st] || (wakeOn || hudOn ? `«${wakePhrase.toUpperCase()}» O TOCCA` : "TOCCA PER PARLARE");
+}
+function hudMsg(t) { $("#hmsg").textContent = t || ""; }
+function enterHud() {
+  hudOn = true; localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
+  $("#hme").textContent = $("#hans").textContent = ""; hudMsg(SR && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
+  hudState(); wakeStart();
+}
+function exitHud() { hudOn = false; wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
+setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString("it-IT"); }, 1000);
+$("#core").onclick = () => { if (busy) return; stopTalk(); $("#mic").click(); };
+$("#hstop").onclick = () => { if (busy) api("/api/stop", {}); stopTalk(); hudState(); };
+$("#hexit").onclick = () => { exitHud(); localStorage.vabsMode = ""; gate(); };
+
+// ── ingresso ──
+async function loadRole() { const d = await api("/api/role"); if (d.status === 200) role = d; return role; }
+function gate() {
+  $("#gVoice").disabled = !role.voice;
+  $("#gVoiceNote").textContent = role.voice ? "parla e ascolta" : "spento (lo accende l'admin)";
+  $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
+  $("#apw").classList.remove("show"); $("#gate").classList.add("show");
+}
+let guestShown = false;
+function enterGuest() {
+  if (hudOn) exitHud();
+  $("#gate").classList.remove("show"); $("#menu").style.display = "none"; $("#chips").style.display = "none";
+  if (!guestShown) { guestShown = true; add("sys", "👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica).", true); }
+}
+function freshStart() {   // aprendo o riprendendo l'app si torna alla scelta ADMIN / VOCE
+  const fromNotif = /^#(job-|bg-|dispositivi|nuovo-)/.test(location.hash);
+  localStorage.vabsMode = fromNotif ? "admin" : "";
+}
+freshStart();
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 3000 && roleChecked) { stopTalk(); freshStart(); if (hudOn) exitHud(); chooseMode(); }
+});
+async function chooseMode() {
+  await loadRole();
+  $("#menu").style.display = "";
+  if (role.pending) { add("sys", "⏳ in attesa: il telefono principale deve lasciarti entrare", true); return; }
+  if (role.guest && (role.logged || localStorage.vabsMode === "voice")) { enterGuest(); return; }
+  if (role.admin && guestShown) { guestShown = false; add("sys", "✓ dispositivo approvato: ora sei admin completo", true); localStorage.vabsMode = "admin"; cmdsLoaded = false; loadCmds(); }
+  const m = localStorage.vabsMode;
+  if (m === "admin" && role.admin) { $("#gate").classList.remove("show"); paintAdmin(); return; }
+  if (m === "voice" && role.voice) { enterHud(); return; }
+  if (hudOn) exitHud();
+  gate();
+}
+function openBg() {   // #bg-N (dalla notifica di un lavoro in background) → «/bg N» = risultato completo
+  const m = location.hash.match(/^#bg-(\d{1,4})$/); if (!m || !role.admin) return;
+  history.replaceState(null, "", "/");
+  if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
+  send("/bg " + m[1]);
+}
+window.addEventListener("hashchange", openBg);
+function openNew() {   // #nuovo-ID (dalla notifica «Nuovo collegamento») → scheda Lascia / Blocca
+  const m = location.hash.match(/^#nuovo-([0-9a-f]{16})$/); if (!m || !role.admin) return;
+  history.replaceState(null, "", "/");
+  if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
+  if (!$("#n-" + m[1])) handle({type: "device_new", id: m[1], text: "Un dispositivo nuovo ha aperto il link.", public: true});
+  const c = $("#n-" + m[1]); if (c) c.scrollIntoView();
+}
+window.addEventListener("hashchange", openNew);
+async function openJob() {   // #job-NOME (dalla notifica di un lavoro) → risultato completo nella chat
+  const m = location.hash.match(/^#job-([A-Za-z0-9_.-]{1,64})$/); if (!m || !role.admin) return;
+  history.replaceState(null, "", "/");
+  if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
+  const d = await api("/api/job?name=" + encodeURIComponent(m[1]));
+  const el = d.text ? add("msg ai", md(`📋 **lavoro «${m[1]}» — ultima esecuzione**\n\n${d.text}`)) : add("sys", `lavoro «${m[1]}»: ${d.error || "nessun risultato"}`, true);
+  el.scrollIntoView({block: "start"});
+}
+window.addEventListener("hashchange", openJob);
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
+function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; }
+$("#gAdmin").onclick = async () => { if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
+  if (role.admin) { localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); paintAdmin(); return; }
+  $("#apw").classList.add("show"); $("#apass").focus(); };
+async function voicePerms() {   // permesso microfono + sblocco audio al tocco (niente interruttore dell'admin)
+  try { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); }
+  catch (e) { hudMsg("Microfono negato: consentilo nelle impostazioni del browser per parlare con V.A.B.S."); }
+  try { ttsAudio = ttsAudio || new Audio(); ttsAudio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA="; await ttsAudio.play(); } catch (e) {}
+  try { const c = new (window.AudioContext || window.webkitAudioContext)(); await c.resume(); const o = c.createBufferSource(); o.buffer = c.createBuffer(1, 1, 22050); o.connect(c.destination); o.start(); } catch (e) {}
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+$("#gVoice").onclick = () => { enterHud(); voicePerms(); };
+$("#doadmin").onclick = async () => {
+  const d = await api("/api/admin/login", {password: $("#apass").value});
+  $("#apass").value = "";
+  if (d.ok && d.guest) { role = d; localStorage.vabsMode = "admin"; enterGuest(); }
+  else if (d.ok) { role = d; localStorage.vabsMode = "admin"; cmdsLoaded = false; loadCmds(); $("#gate").classList.remove("show"); paintAdmin(); }
+  else $("#gerr").textContent = d.error || "errore";
+};
+$("#apass").onkeydown = e => { if (e.key === "Enter") $("#doadmin").click(); };
+async function pair(hours) {   // «/collega [ORE]» o 🔗 → link pubblico a tempo + QR da far inquadrare
+  if (!role.admin) { add("sys err", "/collega: solo l'admin dal telefono fidato", true); return; }
+  const quiet = /^(off|chiudi|spegni|stato)$/i.test(hours || "");
+  add("sys", quiet ? "🔗 link pubblico…" : "🔗 accendo il link pubblico…", true);
+  const d = await api("/api/pair", {hours: hours || ""}, 60000);
+  if (!d.ok) { add("sys err", d.msg || d.error || "errore", true); return; }
+  if (d.closed) { add("sys", "🔗 " + d.msg, true); return; }
+  const c = add("card", `<h3>🔗 Collega un nuovo telefono</h3><p>${esc(d.msg)}</p>${d.qr ? `<img alt="QR" src="${d.qr}" style="width:100%;max-width:280px;background:#fff;border-radius:8px;display:block;margin:8px auto">` : ""}<p style="word-break:break-all;font-size:.8em">${esc(d.link)}</p><div class="row"><button data-k="copy">📋 copia link</button>${navigator.share ? '<button data-k="share">↗ condividi</button>' : ""}</div><p style="font-size:.8em">Quando il telefono nuovo lo apre ti arriva la notifica (⛔ Blocca / Lascia). Per usare tutto gli serve la password e il tuo Sì.</p>`);
+  c.querySelectorAll("button").forEach(b => b.onclick = async () => {
+    if (b.dataset.k === "copy") { try { await navigator.clipboard.writeText(d.link); b.textContent = "✓ copiato"; } catch (x) { b.textContent = "copia a mano"; } }
+    else { try { await navigator.share({title: "V.A.B.S", url: d.link}); } catch (x) {} }
+  });
+}
+$("#cPair").onclick = () => pair("");
+async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ → spegnimento pulito del PC (con conferma)
+  if (!role.admin) { add("sys err", "/spegni: solo l'admin dal telefono fidato", true); return; }
+  const plain = !/^(annulla|stop|stato)$/i.test(what || "");
+  if (plain && !confirm(`Spegnere il PC ${what ? "tra " + what + " minuti" : "tra 1 minuto"}?\nPoi si riaccende solo a mano (o con la presa smart).`)) return;
+  const d = await api("/api/poweroff", {what: what || ""}, 30000);
+  if (d.scheduled || /ANNULLATO/.test(d.msg || "")) return;   // lo mostra già l'avviso a tutti i dispositivi
+  add(d.ok ? "sys" : "sys err", "⏻ " + (d.msg || d.error || "errore"), true);
+}
+$("#cOff").onclick = () => powerOff("");
+$("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice}); if (d.ok) role = d; paintAdmin();
+  add("sys", role.voice ? "🎙 ingresso VOCE acceso: chi ha l'app può parlare con V.A.B.S (niente comandi, niente azioni da autorizzare)" : "🎙 ingresso VOCE spento", true); };
+// notifiche push (G2): Sì/No e risposte lente arrivano anche ad app chiusa (Android/desktop; iPhone: solo app installata)
+function b64bytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); const b = atob(s + "=".repeat((4 - s.length % 4) % 4));
+  return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function pushSub() { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+  return r && r.pushManager ? [r, await r.pushManager.getSubscription()] : [r, null]; }
+async function paintPush() { try { const [, s] = await pushSub(); $("#cPush").textContent = s ? "🔔 notifiche: ACCESE" : "🔔 notifiche: spente";
+  if (s && role.admin && !sessionStorage.subBound) { sessionStorage.subBound = "1"; api("/api/push/subscribe", {sub: s.toJSON()}); } } catch (e) {} }   // lega l'iscrizione a questo dispositivo (G9)
+$("#cPush").onclick = async () => {
+  try {
+    const [reg, cur] = await pushSub();
+    if (!reg || !reg.pushManager || !window.Notification) { add("sys", "🔔 questo browser non supporta le notifiche push (su iPhone: installa l'app sulla Home)", true); return; }
+    if (cur) { await api("/api/push/unsubscribe", {endpoint: cur.endpoint}); await cur.unsubscribe(); add("sys", "🔔 notifiche spente su questo dispositivo", true); paintPush(); return; }
+    if (await Notification.requestPermission() !== "granted") { add("sys", "🔔 permesso negato: abilitalo nelle impostazioni del browser", true); return; }
+    const k = await api("/api/push/key");
+    if (!k.key) { add("sys", "🔔 " + (k.error || "chiave non disponibile"), true); return; }
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64bytes(k.key)});
+    const d = await api("/api/push/subscribe", {sub: sub.toJSON()});
+    if (!d.ok) { await sub.unsubscribe(); add("sys", "🔔 " + (d.error || "iscrizione rifiutata"), true); return; }
+    const t = await api("/api/push/test", {}, 30000);
+    add("sys", t.ok ? "🔔 notifiche ACCESE: ti avviso per i Sì/No, le risposte lente e i lavori finiti (anche ad app chiusa)" : "🔔 iscritto, ma la prova non è arrivata al servizio push: controlla la connessione del PC", true);
+    paintPush();
+  } catch (e) { add("sys", "🔔 errore: " + e.message, true); }
+};
+// pannello consumi (G5): quota Claude, smistamento Haiku, modelli gratuiti, ultimi 7 giorni
+const UCOL = {claude: "#00e5ff", haiku: "#a78bfa", free: "#3ddc84", local: "#ffb020"};
+function kfmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n)); }
+function hhmm(t) { const d = new Date(t * 1000); return d.toLocaleString("it-IT", {weekday: "short", hour: "2-digit", minute: "2-digit"}); }
+function kv(a, b) { return `<div class="kv"><span>${esc(String(a))}</span><span>${esc(String(b))}</span></div>`; }
+function renderUsage(u) {
+  const q = u.quota || {}, c = u.claude || {}, f = u.free || {}, t = c.triage || {};
+  let h = "<section><h3>Abbonamento Claude</h3>";
+  if (!u.claude_on) h += kv("cervello", "spento (/cervello on)");
+  else if (!q.known) h += kv("quota", "sconosciuta: arriva con la prima risposta di Claude");
+  else {
+    for (const w of q.windows) { const p = Math.round(w.used * 100), cl = w.used >= .9 ? "e" : w.used >= .7 ? "w" : "";
+      h += kv(w.name, `${p}% · si azzera ${w.resets_at ? hhmm(w.resets_at) : "?"}`) + `<div class="bar"><i class="${cl}" style="width:${Math.min(p, 100)}%"></i></div>`; }
+    h += kv("stato", {ok: "normale", risparmio: "RISPARMIO: Claude solo per i casi difficili", stop: "STOP: solo modelli gratuiti"}[q.level] || q.level);
+    if (q.paused_until * 1000 > Date.now()) h += kv("in pausa fino a", hhmm(q.paused_until));
+  }
+  h += "</section><section><h3>Oggi (24 ore)</h3>" + kv("richieste a Claude", c.requests || 0);
+  for (const [m, x] of Object.entries(c.models || {})) h += kv(m, `in ${kfmt(x.in)} · out ${kfmt(x.out)} · cache ${kfmt(x.cache_read)}`);
+  h += kv("deleghe alla squadra gratuita", Object.values(c.team || {}).reduce((a, b) => a + b, 0));
+  h += kv("subagenti", Object.entries(c.subagents || {}).map(([k, v]) => `${k} ×${v}`).join(", ") || "nessuno");
+  h += kv("smistamento Haiku", `${t.count || 0} domande · ${kfmt(t.tokens || 0)} token · ${(t.cost_usd || 0).toFixed(4)} $ di quota`);
+  h += "</section><section><h3>Modelli gratuiti (oggi)</h3>" + kv("totale", `${f.req || 0} richieste · ~${kfmt(f.tok || 0)} token`);
+  for (const [n, x] of Object.entries(f.providers || {}).sort((a, b) => b[1].req - a[1].req))
+    h += kv(n + (x.local ? " (locale)" : ""), `${x.req} ric · ~${kfmt(x.tok)} tk` + (x.fail ? ` · ${x.fail} err` : ""));
+  const sl = f.slots || [], cnt = s => sl.filter(x => x.state === s).length;
+  h += kv("slot", `${cnt("pronto")} pronti · ${cnt("ricarica")} in ricarica · ${cnt("spento")} spenti`);
+  for (const x of sl.filter(x => x.state === "ricarica")) h += kv("  ⏳ " + x.slot, "torna tra " + Math.ceil(x.back_in / 60) + " min");
+  const days = u.days || [], max = Math.max(1, ...days.map(d => d.claude + d.haiku + d.free + d.local));
+  h += "</section><section><h3>Ultimi 7 giorni (richieste)</h3><div class=\"days\">";
+  for (const d of days) { h += `<div class="day" title="${d.day}"><span>${d.day.slice(8)}</span>`;
+    for (const k of ["claude", "haiku", "free", "local"]) if (d[k]) h += `<b style="height:${(d[k] / max) * 90}%;background:${UCOL[k]}" title="${k} ${d[k]}"></b>`;
+    h += "</div>"; }
+  h += `</div><div class="leg">${Object.entries({claude: "Claude", haiku: "Haiku (smistamento)", free: "gratuiti", local: "locali"}).map(([k, n]) => `<span><i style="background:${UCOL[k]}"></i>${n}</span>`).join("")}</div></section>`;
+  $("#uBody").innerHTML = h;
+}
+async function openUsage() {
+  $("#usage").style.display = "flex"; $("#uBody").textContent = "carico…";
+  try { const u = await api("/api/usage"); if (u.error) $("#uBody").textContent = u.error; else renderUsage(u); }
+  catch (e) { $("#uBody").textContent = "errore: " + e.message; }
+}
+function renderDevs(list) {
+  $("#dBody").innerHTML = list.map(v => `<section class="dev" data-id="${esc(v.id)}"><b>${v.kind === "telefono" ? "📱" : "💻"} ${esc(v.name)}${v.me ? " (questo)" : ""}</b>
+    <span>${v.primary ? "★ principale" : (v.trusted ? "✓ fidato" : "👤 ospite")}</span>
+    <small>visto ${v.seen ? new Date(v.seen * 1000).toLocaleString() : "-"} · id ${esc(v.id.slice(0, 6))}</small>
+    <button data-a="rename">rinomina</button>${v.primary ? "" : (v.trusted ? `<button data-a="primary">rendi principale</button><button data-a="untrust">revoca</button>` : `<button class="pri" data-a="trust">fidati</button>`)}${v.primary ? "" : `<button data-a="remove">togli</button>`}</section>`).join("") || "nessun dispositivo";
+  if (!list.some(v => v.me && v.primary))   // chi non è principale gestisce solo sé stesso (il server lo impone)
+    $("#dBody").querySelectorAll(".dev").forEach(sec => { const me = (list.find(v => v.id === sec.dataset.id) || {}).me;
+      sec.querySelectorAll("button").forEach(b => { if (!me || b.dataset.a === "primary" || b.dataset.a === "trust") b.remove(); }); });
+  $("#dBody").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    const id = b.closest(".dev").dataset.id, a = b.dataset.a; let d;
+    if (a === "rename" || a === "trust") { const n = prompt("Nome del dispositivo (es. Telefono principale, PC ufficio):", ""); if (a === "rename" && !n) return;
+      d = await api(a === "rename" ? "/api/devices/rename" : "/api/devices/trust", {id, ok: true, name: n || ""}); }
+    else if (a === "untrust") { if (!confirm("Revocare la fiducia? Non accederà più ai file del PC.")) return; d = await api("/api/devices/trust", {id, ok: false}); }
+    else if (a === "remove") { if (!confirm("Togliere il dispositivo dall'elenco?")) return; d = await api("/api/devices/remove", {id}); }
+    else d = await api("/api/devices/primary", {id});
+    if (d.devices) renderDevs(d.devices); else if (d.error) alert(d.error); });
+}
+async function openDevs() {
+  $("#devs").style.display = "flex"; $("#dBody").textContent = "carico…";
+  try { const d = await api("/api/devices"); if (d.error) $("#dBody").textContent = d.error; else renderDevs(d.devices); }
+  catch (e) { $("#dBody").textContent = "errore: " + e.message; }
+}
+$("#cDev").onclick = openDevs; $("#dRef").onclick = openDevs; $("#dClose").onclick = () => { $("#devs").style.display = "none"; };
+// memoria lunga (vault ~/vabs-vault) dal telefono: cerca, leggi, correggi, aggiungi
+function renderNotes(d) {
+  $("#nBody").innerHTML = (d.notes || []).map(n => `<section class="dev" data-id="${esc(n.id)}"><b>${esc(n.title)}</b>
+    <small>${esc(n.project || "nota libera")}</small><div class="ntext" style="white-space:pre-wrap;font-size:13px">${esc(n.text)}</div>
+    <button data-a="edit">correggi</button></section>`).join("") || "nessuna nota" + ($("#nQ").value ? " trovata" : " (chiedi a V.A.B.S «ricorda che…»)");
+  $("#nBody").querySelectorAll("button[data-a=edit]").forEach(b => b.onclick = async () => {
+    const sec = b.closest("section"), old = sec.querySelector(".ntext").textContent;
+    const t = prompt("Correggi la nota:", old); if (t === null || t === old) return;
+    const r = await api("/api/notes" + noteQs(), {id: sec.dataset.id, text: t}); if (r.error) alert(r.error); else renderNotes(r); });
+}
+function noteQs() { const q = $("#nQ").value.trim(); return "?q=" + encodeURIComponent(q) + ($("#nAll").checked ? "&all=1" : ""); }
+async function openNotes() {
+  $("#notes").style.display = "flex"; $("#nBody").textContent = "carico…";
+  try { const d = await api("/api/notes" + noteQs()); if (d.error) $("#nBody").textContent = d.error; else renderNotes(d); }
+  catch (e) { $("#nBody").textContent = "errore: " + e.message; }
+}
+$("#cNotes").onclick = openNotes; $("#nRef").onclick = openNotes; $("#nAll").onchange = openNotes;
+$("#nQ").onkeydown = e => { if (e.key === "Enter") openNotes(); };
+$("#nClose").onclick = () => { $("#notes").style.display = "none"; };
+$("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) return;
+  const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) alert(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
+$("#cUsage").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
+$("#cExit").onclick = async () => { await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; gate(); };
+
+function handle(e) {
+  const s = stick();
+  if (hudOn) switch (e.type) {
+    case "user": $("#hme").textContent = e.text; $("#hans").textContent = ""; hudMsg(""); break;
+    case "text": setTimeout(() => { $("#hans").textContent = plain(aiBuf).slice(-600); }); break;
+    case "error": hudMsg(e.text); break;   // gli avvisi (chi risponde, turno) solo nella chat admin
+    case "confirm": case "choose": hudMsg("⚠ azione da autorizzare: serve l'admin"); break;
+  }
+  switch (e.type) {
+    case "user": aiEl = null; add("msg me", e.text, true); break;
+    case "cleared": log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; break;   // P1: /clear e /new
+    case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
+    case "text":
+      if (thinkEl) { thinkEl = null; }
+      if (!aiEl) { aiEl = add("msg ai", ""); aiBuf = ""; }
+      aiBuf += e.delta; aiEl.innerHTML = md(aiBuf); break;
+    case "thinking": if (!thinkEl) thinkEl = add("think", "", true); thinkEl.textContent += e.delta; break;
+    case "provider": $("#sub").dataset.p = `${e.name} · ${e.model}`; paintSub(); break;
+    case "status": $("#sub").dataset.s = e.text; paintSub(); break;
+    case "notice": add("sys", e.text, true); break;
+    case "error": add("sys err", "✗ " + e.text, true); break;
+    case "command": add("msg ai", md(e.text)); break;
+    case "tool_start": aiEl = null; tools.push(add("tool", `⚙ ${esc(e.name)} ${esc(e.args || "")}`)); break;
+    case "tool_end": {
+      const t = tools.pop(); if (t) { t.classList.add(e.ok ? "done" : "ko"); t.innerHTML = `${e.ok ? "✓" : (e.refused ? "⊘" : "✗")} ${esc(e.name)} ${esc(e.summary || "")}`; }
+      break; }
+    case "confirm": {
+      const c = add("card", `<h3>⚠ ${esc(e.title)}</h3><pre>${esc(e.detail || "")}</pre><div class="row"><button data-ok="0">No</button><button class="pri" data-ok="1">Sì, procedi</button></div>`);
+      c.id = "c-" + e.id;
+      c.querySelector(".row").scrollIntoView({block: "end"});   // P20: i pulsanti Sì/No sempre a vista
+      c.querySelectorAll("button").forEach(b => b.onclick = async () => {
+        c.querySelectorAll("button").forEach(x => x.disabled = true);
+        await api("/api/confirm", {id: e.id, ok: b.dataset.ok === "1"});
+      });
+      if (navigator.vibrate) navigator.vibrate(200);
+      break; }
+    case "choose": {
+      const c = add("card", `<h3>☑ ${esc(e.title)}</h3>${(e.options || []).map(o => `<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" value="${esc(o.id)}"${o.on ? " checked" : ""}> ${esc(o.label)}</label>`).join("")}<div class="row"><button class="pri" data-ok="1">Conferma</button></div>`);
+      c.id = "c-" + e.id;
+      c.querySelector("button").onclick = async () => {
+        c.querySelectorAll("button,input").forEach(x => x.disabled = true);
+        await api("/api/choose", {id: e.id, ids: [...c.querySelectorAll("input:checked")].map(x => x.value)});
+      };
+      if (navigator.vibrate) navigator.vibrate(200);
+      break; }
+    case "device_ask": {
+      const c = add("card", `<h3>📱 Nuovo dispositivo: «${esc(e.name)}» (${esc(e.dkind || "")})</h3><p>Chiede di entrare. Se lo aggiungi ai fidati potrà accedere ai file di questo PC, ai modelli e ai comandi.</p><input placeholder="nome (es. PC ufficio)" style="width:100%"><div class="row"><button data-ok="0">No, resta ospite</button><button class="pri" data-ok="1">Sì, fidati</button></div>`);
+      c.id = "d-" + e.id;
+      c.querySelectorAll("button").forEach(b => b.onclick = async () => {
+        c.querySelectorAll("button").forEach(x => x.disabled = true);
+        await api("/api/devices/trust", {id: e.id, ok: b.dataset.ok === "1", name: c.querySelector("input").value});
+      });
+      if (navigator.vibrate) navigator.vibrate(200);
+      break; }
+    case "device_new": {   // avviso di collegamento con Blocca (anche «e chiudi il link pubblico»)
+      if ($("#n-" + e.id)) break;
+      const c = add("card", `<h3>🔔 Nuovo collegamento</h3><p>${esc(e.text || "")}</p><div class="row"><button data-k="ok">✓ Lascia entrare</button><button class="pri" data-k="block">⛔ Blocca</button>${e.public ? '<button data-k="close">⛔ Blocca e chiudi link pubblico</button>' : ""}</div>`);
+      c.id = "n-" + e.id;
+      c.querySelectorAll("button").forEach(b => b.onclick = async () => {
+        c.querySelectorAll("button").forEach(x => x.disabled = true); c.classList.add("closed");
+        if (b.dataset.k === "ok") await api("/api/devices/admit", {id: e.id, ok: true});   // col link pubblico aspetta questo
+        else await api("/api/devices/block", {id: e.id, ok: true, close: b.dataset.k === "close"});
+      });
+      if (navigator.vibrate) navigator.vibrate(200);
+      break; }
+    case "device_done": for (const k of ["#d-", "#n-"]) { const c = $(k + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } } break;
+    case "role": chooseMode(); break;
+    case "confirm_done": { const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
+    case "turn_end": if (aiEl) lastAi = aiBuf; aiEl = null; thinkEl = null; break;
+    case "idle": setBusy(false); $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } break;
+  }
+  if (s) log.scrollTop = log.scrollHeight;
+}
+function paintSub() { const d = $("#sub").dataset; $("#sub").textContent = [d.h, d.s || d.p].filter(Boolean).join(" · ") || "pronto"; }
+
+function show(id) { ["login", "offline"].forEach(x => $("#" + x).classList.toggle("show", x === id)); }
+let failures = 0, loopOn = false, online = false, roleChecked = false, cmdsLoaded = false;
+async function loop() {
+  if (loopOn) return; loopOn = true;
+  while (true) {
+    if (document.hidden) { loopOn = false; return; }   // in background non si interroga: riparte con wake()
+    try {
+      poll = new AbortController();
+      const d = await api(`/api/events?since=${seq}&wait=${seq ? 25 : 0}`, undefined, 40000, poll);
+      poll = null;
+      if (d.ver && d.ver !== VER && VER.indexOf("V.A.B.S") < 0 && sessionStorage.reloadedFor !== d.ver) {
+        sessionStorage.reloadedFor = d.ver; location.reload(); return;   // nuova versione dell'app sul PC
+      }
+      if (d.status === 401) { loopOn = false; roleChecked = false; exitHud(); $("#gate").classList.remove("show"); show("login"); return; }
+      if (d.status !== 200) throw new Error(d.status);
+      failures = 0; show(null); $("#dot").className = "dot on";
+      if (!roleChecked) { roleChecked = true; chooseMode(); }
+      if (!cmdsLoaded) loadCmds();
+      online = true; wakeStart();
+      if (d.gap) { log.innerHTML = ""; }
+      replay = firstLoad;   // primo carico = cronologia: si mostra ma non si legge ad alta voce
+      for (const e of d.events) handle(e);
+      if (firstLoad) lastAi = "";
+      replay = firstLoad = false;
+      seq = d.seq;
+      if (d.state && roleChecked && !!d.state.guest !== !role.trusted) chooseMode();
+      if (d.state) { setBusy(d.state.busy); $("#sub").dataset.h = d.state.host; paintSub(); $("#hhost").textContent = d.state.host; }
+    } catch (err) {
+      const woke = poll && poll.woke; poll = null;
+      if (woke) continue;   // interrotto apposta da wake(): si riparte subito
+      failures++; $("#dot").className = "dot off";
+      if (failures >= 2) { loopOn = false; offline(); return; }
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  }
+}
+let offTimer = null;
+function offline() {
+  online = false; wakeStop();
+  show("offline"); let n = 0; clearInterval(offTimer);
+  const probe = async () => {
+    n++; $("#otime").textContent = `tentativo ${n}… (ogni 5 s)`;
+    try { const r = await fetch("/api/ping", {cache: "no-store"}); if (r.ok) { clearInterval(offTimer); loop(); } } catch (e) {}
+  };
+  offTimer = setInterval(probe, 5000); probe();
+}
+// Ritorno in primo piano / rete di nuovo disponibile: si chiude il long-poll vecchio (forse morto) e si riparte subito.
+function wake() {
+  if (document.hidden) return;
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration)
+    navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+  failures = 0;
+  if (poll) { poll.woke = true; poll.abort(); }
+  if ($("#offline").classList.contains("show")) { clearInterval(offTimer); }
+  if (!$("#login").classList.contains("show")) loop();
+}
+document.addEventListener("visibilitychange", wake);
+addEventListener("online", wake);
+addEventListener("pageshow", e => { if (e.persisted) wake(); });
+$("#retry").onclick = () => { clearInterval(offTimer); offline(); };
+$("#dologin").onclick = async () => {
+  const d = await api("/api/login", {token: $("#tok").value.trim()});
+  if (d.ok) { $("#tok").value = ""; $("#lerr").textContent = ""; seq = 0; firstLoad = true; log.innerHTML = ""; loop(); }
+  else $("#lerr").textContent = d.error || "errore";
+};
+$("#tok").onkeydown = e => { if (e.key === "Enter") $("#dologin").click(); };
+
+async function send(text, viaVoice = false) {
+  text = (text ?? $("#in").value).trim(); if (!text) return;
+  lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
+  if (voiceCommand(text)) { $("#in").value = ""; grow(); return; }
+  const om = text.match(/^\/spegni(?:\s+(\d+(?:[.,]\d+)?|annulla|stop|stato))?\s*$/i);
+  if (om) { $("#in").value = ""; grow(); paintSug(); return powerOff(om[1] ? om[1].replace(",", ".") : ""); }
+  const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
+  if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
+  const d = await api("/api/send", {text});
+  if (d.ok) { $("#in").value = ""; grow(); paintSug(); setBusy(true); }
+  else { add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
+}
+$("#send").onclick = () => busy ? api("/api/stop", {}) : send();
+const inp = $("#in");
+function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; }
+// Anteprima dei comandi: scrivendo «/» compare l'elenco (comando + significato), che si accorcia lettera dopo lettera.
+let cmds = [];
+let wakePhrase = "agente svegliati";
+async function loadCmds() { try { const d = await api("/api/commands"); if (d.commands) cmds = d.commands; if (d.status === 200 && cmds.length) cmdsLoaded = true; if (d.wake) wakePhrase = d.wake; } catch (e) {} }
+let cmdsRetry = 0;   // elenco vuoto (caricato in un momento sbagliato, es. riavvio del PC) → riprova scrivendo «/»
+function matches() {
+  const v = inp.value;
+  if (!v.startsWith("/") || /\s/.test(v)) return [];
+  return cmds.filter(x => x.c.split(" ")[0].startsWith(v.toLowerCase())).slice(0, 12);
+}
+function pick(c) { inp.value = c.split(" ")[0] + " "; grow(); paintSug(); inp.focus(); }
+function paintSug() {
+  const m = matches(), box = $("#sug");
+  box.innerHTML = m.map(x => `<button data-c="${esc(x.c)}"><b>${esc(x.c)}</b><span>${esc(x.d)}</span></button>`).join("");
+  box.querySelectorAll("button").forEach(b => b.onclick = () => pick(b.dataset.c));
+  box.classList.toggle("show", m.length > 0);
+}
+inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false;
+  if (inp.value.startsWith("/") && !cmds.length && Date.now() - cmdsRetry > 3000) { cmdsRetry = Date.now(); loadCmds().then(paintSug); } };
+inp.onkeydown = e => {
+  if (e.key === "Tab" && matches().length) { e.preventDefault(); pick(matches()[0].c); return; } if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } };
+document.querySelectorAll("#chips button[data-cmd]").forEach(b => b.onclick = () => send(b.dataset.cmd));
+$("#menu").onclick = () => { const c = $("#chips"); c.style.display = c.style.display === "none" ? "flex" : "none"; };
+$("#chips").style.display = "none";
+$("#tts").textContent = ttsOn ? "🔊" : "🔇";
+$("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "0"; $("#tts").textContent = ttsOn ? "🔊" : "🔇"; if (!ttsOn) speechSynthesis.cancel(); };
+
+// Voce: riconoscimento del browser (Chrome/Android, Safari/iOS). Serve HTTPS (tailscale serve).
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$("#mic").onclick = () => {
+  if (!SR || !window.isSecureContext) {
+    add("sys", !window.isSecureContext ? "🎤 Il microfono del browser funziona solo in HTTPS: sul PC esegui ./vabs.sh --web-setup (tailscale serve). Intanto usa il microfono della tastiera."
+                                       : "🎤 Questo browser non ha il riconoscimento vocale: usa il microfono della tastiera (o Chrome).", true);
+    inp.focus(); return;
+  }
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = false;
+  const base = inp.value ? inp.value + " " : "";
+  rec.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; };
+  rec.onerror = ev => { if (ev.error !== "no-speech" && ev.error !== "aborted") add("sys err", "🎤 " + ev.error, true); if (hudOn && ev.error !== "no-speech" && ev.error !== "aborted") hudMsg("🎤 " + ev.error); };
+  rec.onend = () => { $("#mic").classList.remove("rec"); rec = null; if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
+    if (hudOn) hudState(); wakeStart(); };
+  wakeStop(); $("#mic").classList.add("rec"); rec.start(); if (hudOn) hudState("listen");
+  if (followUp) { followUp = false; const r0 = rec; setTimeout(() => { if (rec === r0 && !inp.value.trim()) rec.stop(); }, 7000); }
+};
+
+// Ascolto della frase di avvio (es. «agente svegliati»): solo con l'app aperta, in primo piano e collegata al PC.
+// Sentita la frase → vibra e apre il microfono per il comando. (Il telefono non permette l'ascolto ad app chiusa.)
+let wakeOn = localStorage.wake === "1", wrec = null;
+const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean).join(" ");
+function wakeStart() {
+  if (!(wakeOn || hudOn) || !online || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
+  if (hudOn && speaking()) return;
+  wrec = new SR(); wrec.lang = "it-IT"; wrec.continuous = true; wrec.interimResults = true;
+  let fired = false;
+  wrec.onresult = ev => {
+    let t = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) t += " " + ev.results[i][0].transcript;
+    if (!fired && (" " + normTxt(t) + " ").includes(" " + normTxt(wakePhrase) + " ")) {
+      fired = true; if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+      add("sys", "👂 ti ascolto…", true); wrec.stop(); if (hudOn) hudState("listen");
+    }
+  };
+  wrec.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { setWake(false); add("sys err", "👂 microfono non consentito: abilitalo nelle impostazioni del browser", true); } };
+  wrec.onend = () => { wrec = null; if (fired) $("#mic").click(); else setTimeout(wakeStart, 400); };
+  try { wrec.start(); } catch (e) { wrec = null; }
+}
+function wakeStop() { if (wrec) { const w = wrec; wrec = null; w.onend = null; try { w.abort(); } catch (e) {} } }
+function setWake(on) {
+  wakeOn = on; localStorage.wake = on ? "1" : "0"; $("#wake").textContent = on ? "👂" : "💤";
+  if (on) {
+    if (!SR || !window.isSecureContext) { add("sys err", "👂 serve Chrome/Safari in HTTPS per l'ascolto della frase", true); wakeOn = false; $("#wake").textContent = "💤"; return; }
+    add("sys", `👂 ascolto acceso: di' «${wakePhrase}» (solo con l'app aperta e collegata)`, true); wakeStart();
+  } else wakeStop();
+}
+$("#wake").textContent = wakeOn ? "👂" : "💤";
+$("#wake").onclick = () => setWake(!wakeOn);
+document.addEventListener("visibilitychange", () => document.hidden ? wakeStop() : wakeStart());
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+loop();
+</script>
+</body>
+</html>

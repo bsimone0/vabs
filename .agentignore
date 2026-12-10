@@ -1,0 +1,62 @@
+# .agentignore — sintassi gitignore. L'agente NON può leggere, elencare né inviare questi file.
+# Segreti e credenziali
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+*.gpg
+*.asc
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.ssh/
+.gnupg/
+.aws/
+.azure/
+.kube/
+.docker/config.json
+.netrc
+.npmrc
+.pypirc
+.git-credentials
+secrets/
+credentials*
+*secret*
+# Browser / password manager / chat
+.mozilla/
+.config/google-chrome/
+.config/chromium/
+.config/BraveSoftware/
+.thunderbird/
+.password-store/
+# Database e dump
+*.sqlite
+*.sqlite3
+*.db
+*.sql
+*.dump
+*.bak
+# Storia shell e log dell'agente
+.bash_history
+.zsh_history
+.python_history
+.psql_history
+logs/
+# Sistema
+/etc/shadow
+/etc/gshadow
+/etc/sudoers
+/etc/sudoers.d/
+/proc/
+/sys/
+# Rumore inutile (risparmia token). NB: .venv/ e venv/ NON sono qui di proposito: list_dir/grep le saltano già e l agente deve poter lanciare ./.venv/bin/python
+.git/
+node_modules/
+__pycache__/
+*.pyc
+*.min.js
+*.lock

@@ -1,0 +1,600 @@
+"""
+vabs/sandbox.py — isolamento VERO dei comandi bash (Linux, bubblewrap).
+
+Il classificatore (safety.py) decide se chiedere Sì/No guardando il TESTO del comando: non può vedere cosa fa uno
+script Python, un glob o una sostituzione. Qui invece il comando gira in namespace separati (mount, PID, IPC, utente,
+rete) dove:
+  - tutto il sistema è in SOLA LETTURA, si scrive solo nella cartella di lavoro (+ /tmp e ~/.cache PRIVATI, vuoti);
+  - i file protetti (.agentignore + DEFAULT_DENY) della cartella di lavoro e i segreti noti della home sono coperti;
+  - NESSUN canale verso processi fuori dalla gabbia: /run (bus D-Bus di sessione e di sistema, systemd utente,
+    socket di docker/tailscale/cups…), /tmp dell'host (X11, ssh-agent, socket di V.A.B.S) e le variabili del desktop
+    (DISPLAY, WAYLAND_DISPLAY, SSH_AUTH_SOCK, DBUS_*…) non esistono dentro; la rete è un namespace VUOTO
+    (niente localhost dell'host, niente socket astratti come quello di X11);
+  - i file che verranno usati FUORI dalla gabbia (hook e config di git, .agentignore, .claude/, .vscode/, .envrc…)
+    sono in sola lettura; se un comando li CREA, il lanciatore (run()) li toglie dopo e lo dice;
+  - processi figli e demoni muoiono con il comando (namespace PID: bwrap è il loro init).
+Rete: solo per i comandi che la chiedono e che hai confermato (net=True), tramite `pasta` (passt) in un namespace
+proprio senza accesso al localhost dell'host; senza pasta la rete dell'host è condivisa (limite dichiarato).
+VABS_SANDBOX_NET=on dà la rete (pasta) a tutti i comandi isolati. Limiti: non è una VM; la home resta LEGGIBILE in
+sola lettura (segreti noti coperti); nessun limite di RAM/CPU oltre al timeout; nessun filtro seccomp.
+Su Windows/macOS o senza bwrap: available() = False e safety.py chiede Sì/No per ogni esecuzione di codice.
+VABS_SANDBOX=off lo spegne (sconsigliato).
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .agentignore import AgentIgnore
+
+__all__ = ["available", "wrap", "wrap_shell", "wrap_host_shell", "jail_env", "host_env", "ENV_ALLOW", "run", "masks", "status", "HOME_SECRETS", "PROTECTED", "is_protected",
+           "protected_state", "enforce_protected", "pasta_available"]
+
+# percorsi relativi alla home da coprire sempre (cartelle o file)
+HOME_SECRETS = (
+    ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", ".mozilla", ".thunderbird",
+    ".config/gh", ".config/gcloud", ".config/hub", ".config/chromium", ".config/google-chrome", ".config/BraveSoftware",
+    ".local/share/keyrings", ".pki", ".claude/.credentials.json", ".claude.json", ".netrc", ".git-credentials",
+    ".pgpass", ".pypirc", ".npmrc", ".bash_history", ".zsh_history", ".python_history", ".psql_history",
+    ".node_repl_history", ".mysql_history", ".lesshst", ".viminfo", ".Xauthority", ".ICEauthority",
+    ".emulator_console_auth_token", ".android/adbkey",
+)
+# (audit finale V1): la home NON è più montata (prima: sola lettura con un elenco di segreti coperti, troppo
+# corto: rclone, trascrizioni di Claude, vault, Documenti… restavano leggibili). Nella gabbia la home è un tmpfs
+# vuoto e privato; tornano, in SOLA LETTURA, solo il progetto (scrivibile) e questi strumenti di sviluppo.
+# VABS_SANDBOX_HOME_ALLOW="a:b" aggiunge altri percorsi relativi alla home (scelta tua, sempre in sola lettura).
+HOME_TOOLS = (".local/bin", ".local/lib", ".cargo", ".rustup", ".nvm", ".npm-global", ".pyenv", ".deno", ".bun",
+              "go", ".sdkman", ".volta", ".local/share/pnpm", ".gitconfig", ".config/git")
+# file del progetto che vengono USATI o ESEGUITI fuori dalla gabbia (git, editor, direnv, Claude Code, regole di V.A.B.S)
+PROTECTED = (".agentignore", ".git/config", ".git/hooks", ".git/info", ".git/modules", ".claude", ".vscode", ".idea",
+             ".envrc", ".direnv", ".pre-commit-config.yaml", ".husky", ".gitmodules", ".devcontainer", ".mcp.json")
+# variabili che portano a socket del desktop o a credenziali di sessione
+DESKTOP_ENV = ("DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "GPG_AGENT_INFO",
+               "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "XDG_RUNTIME_DIR", "SESSION_MANAGER",
+               "GNOME_KEYRING_CONTROL", "PULSE_SERVER", "PIPEWIRE_REMOTE", "KRB5CCNAME", "XDG_SESSION_ID",
+               "DESKTOP_STARTUP_ID", "XDG_ACTIVATION_TOKEN", "TMUX", "STY", "VABS_CORE_SOCK")
+# chiavi di .git/config che eseguono comandi (si tolgono da un repository CREATO dentro la gabbia)
+_GIT_EXEC_KEYS = ("core.fsmonitor", "core.hookspath", "core.sshcommand", "core.pager", "core.editor", "core.askpass",
+                  "core.gitproxy", "sequence.editor", "gpg.program", "gpg.ssh.program", "credential.helper",
+                  "diff.external", "uploadpack.packobjectshook", "include.path")
+# ambiente della gabbia = SOLO questa allowlist (filtrata da _jail all'exec di bwrap). Prima passava tutto l'ambiente del
+# chiamante: col Bash di Claude Code entravano CLAUDE_CODE_MESSAGING_TOKEN, CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY…
+# Servono solo percorsi, lingua, terminale e cartelle delle toolchain: nessun valore segreto. Il protocollo di Claude Code
+# (cwd, output) resta FUORI dalla gabbia, nella shell che chiama il lanciatore, quindi non ha bisogno di CLAUDE_*.
+ENV_ALLOW = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TERM", "COLORTERM", "NO_COLOR",
+             "COLUMNS", "LINES", "PAGER", "GIT_PAGER", "EDITOR", "VISUAL", "DEBIAN_FRONTEND", "GIT_TERMINAL_PROMPT",
+             "PYTHONUNBUFFERED", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING", "PIP_DISABLE_PIP_VERSION_CHECK",
+             "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "NODE_EXTRA_CA_CERTS",
+             "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS",
+             "CARGO_HOME", "RUSTUP_HOME", "GOPATH", "GOROOT", "GOBIN", "GOMODCACHE", "GOCACHE", "GOFLAGS", "NVM_DIR",
+             "NVM_BIN", "NODE_PATH", "NPM_CONFIG_PREFIX", "npm_config_prefix", "PNPM_HOME", "VOLTA_HOME", "BUN_INSTALL",
+             "DENO_INSTALL", "DENO_DIR", "PYENV_ROOT", "PYENV_VERSION", "SDKMAN_DIR", "JAVA_HOME", "ANDROID_HOME",
+             "ANDROID_SDK_ROOT", "FLUTTER_ROOT", "PUB_CACHE", "GRADLE_USER_HOME", "PKG_CONFIG_PATH", "LD_LIBRARY_PATH")
+ENV_ALLOW_PREFIX = ("LC_",)
+# nomi che non entrano MAI, nemmeno con VABS_SANDBOX_ENV_ALLOW (né nella gabbia né, col lanciatore --host, fuori)
+_ENV_SECRET = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL|PRIVATE)", re.I)          # = ToolBox._clean_env
+_ENV_SECRET_JAIL = re.compile(r"(AUTH|COOKIE|SESSION|PASS)", re.I)   # in più, solo per le aggiunte alla gabbia
+_ENV_NEVER_PREFIX = ("ANTHROPIC_", "CLAUDE", "VABS_CORE")
+
+
+def _env_never(name: str, jail: bool = True) -> bool:
+    return name.upper().startswith(_ENV_NEVER_PREFIX) or bool(_ENV_SECRET.search(name)) or \
+        (jail and bool(_ENV_SECRET_JAIL.search(name)))
+
+
+def jail_env(src: "dict[str, str] | os._Environ[str] | None" = None) -> dict[str, str]:
+    """Variabili che entrano nella gabbia: ENV_ALLOW, LC_*, più i nomi di VABS_SANDBOX_ENV_ALLOW="A:B" (es. http_proxy)
+    purché non siano segreti (_env_never). Le variabili del desktop (DESKTOP_ENV) restano fuori comunque."""
+    src = os.environ if src is None else src
+    extra = {x.strip() for x in src.get("VABS_SANDBOX_ENV_ALLOW", "").split(":") if x.strip()}
+    out: dict[str, str] = {}
+    for k, v in src.items():
+        if k in DESKTOP_ENV or "\0" in v or "=" in k:
+            continue
+        if k in ENV_ALLOW or k.startswith(ENV_ALLOW_PREFIX) or (k in extra and not _env_never(k)):
+            out[k] = v
+    return out
+
+
+def host_env(src: "dict[str, str] | os._Environ[str] | None" = None) -> dict[str, str]:
+    """per i comandi di Claude approvati FUORI dalla gabbia (sudo, push…): tutto l'ambiente tranne le
+    credenziali (ANTHROPIC_*, CLAUDE*, nomi con KEY/TOKEN/SECRET/…). Lo stesso criterio di ToolBox._clean_env."""
+    src = os.environ if src is None else src
+    return {k: v for k, v in src.items() if not _env_never(k, jail=False)}   # SSH_AUTH_SOCK, D-Bus: servono
+
+
+SKIP_WALK = {".git", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox"}
+MAX_WALK = 50_000          # oltre: si smette di cercare (i DEFAULT_DENY più comuni sono comunque coperti per nome)
+_INSTALL_DIR = Path(__file__).resolve().parent.parent
+
+# ── ──
+# M4: con la rete concessa la gabbia raggiungeva LAN, tailnet e i servizi del PC (anche via il suo IP Tailscale).
+# Ora, dentro il namespace di pasta, le reti private sono «blackhole»: resta solo internet pubblica; il DNS passa da
+# pasta (--dns-forward) verso un indirizzo di documentazione che nessuna rete usa.
+PRIVATE4 = ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24",
+            "192.168.0.0/16", "198.18.0.0/15", "224.0.0.0/4", "240.0.0.0/4")
+PRIVATE6 = ("fc00::/7", "fec0::/10")
+DNS_FWD = "203.0.113.53"
+# B2: limiti (cgroup via systemd-run --user --scope; senza, solo i limiti per processo) e seccomp.
+MEM_MAX = os.getenv("VABS_SANDBOX_MEM", "3G")
+TASKS_MAX = os.getenv("VABS_SANDBOX_TASKS", "512")
+CPU_WEIGHT = os.getenv("VABS_SANDBOX_CPU", "20")    # priorità bassa: il PC resta reattivo (nessun tetto rigido)
+# syscall x86_64 negate nella gabbia: superficie d'attacco del kernel che i programmi normali non usano
+SECCOMP_EPERM = {"syslog": 103, "pivot_root": 155, "acct": 163, "mount": 165, "umount2": 166, "swapon": 167,
+                 "swapoff": 168, "reboot": 169, "init_module": 175, "delete_module": 176, "kexec_load": 246,
+                 "add_key": 248, "request_key": 249, "keyctl": 250, "unshare": 272, "perf_event_open": 298,
+                 "name_to_handle_at": 303, "open_by_handle_at": 304, "setns": 308, "finit_module": 313,
+                 "kexec_file_load": 320, "bpf": 321, "userfaultfd": 323, "open_tree": 428, "move_mount": 429,
+                 "fsopen": 430, "fsconfig": 431, "fsmount": 432, "fspick": 433, "mount_setattr": 442}
+SECCOMP_ENOSYS = {"io_uring_setup": 425, "io_uring_enter": 426, "io_uring_register": 427, "clone3": 435}
+CLONE_NS = 0x7E020080   # CLONE_NEWNS|NEWCGROUP|NEWUTS|NEWIPC|NEWUSER|NEWPID|NEWNET|NEWTIME
+_state: dict[str, bool] = {}
+
+
+def available() -> bool:
+    """bwrap presente e funzionante (namespace utente permessi). Risultato memorizzato."""
+    if os.getenv("VABS_SANDBOX", "").lower() in ("off", "0", "no"):
+        return False
+    if "ok" in _state:
+        return _state["ok"]
+    ok = False
+    exe = shutil.which("bwrap")
+    if sys.platform.startswith("linux") and exe:
+        try:
+            ok = subprocess.run([exe, "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-pid", "--unshare-net",
+                                 "--die-with-parent", "true"], capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+    _state["ok"] = ok
+    return ok
+
+
+def pasta_available() -> bool:
+    return shutil.which("pasta") is not None
+
+
+def status() -> str:
+    if available():
+        net = ("rete solo per i comandi confermati: internet pubblica, niente LAN/tailnet/servizi del PC" if net_jail_available()
+               else "comandi di rete fuori dalla gabbia dopo il Sì (installa passt e iproute2 per isolarli)")
+        if _net_all():
+            net = "rete per tutti i comandi (VABS_SANDBOX_NET=on)"
+        lim = (f"limiti RAM {MEM_MAX}, {TASKS_MAX} processi, CPU a bassa priorità" if limits_available()
+               else "senza limiti RAM/processi (manca systemd-run --user)")
+        return (f"isolamento bubblewrap ATTIVO ({net}; home privata (solo progetto e strumenti di sviluppo), scritture solo nella cartella di lavoro, .git solo per git; "
+                f"niente D-Bus/X11/ssh-agent; seccomp; {lim})")
+    return "isolamento NON disponibile (manca bubblewrap o non è Linux): ogni esecuzione di codice chiede Sì/No"
+
+
+def _net_all() -> bool:
+    return os.getenv("VABS_SANDBOX_NET", "").lower() in ("on", "1", "si", "sì", "yes")
+
+
+def masks(root: Path, guard: "AgentIgnore | None") -> tuple[list[str], list[str]]:
+    """(file da coprire, cartelle da coprire), percorsi REALI esistenti."""
+    files: set[str] = set()
+    dirs: set[str] = set()
+
+    def add(p: str | Path) -> None:
+        try:
+            real = os.path.realpath(p)
+        except OSError:
+            return
+        if os.path.isdir(real):
+            dirs.add(real)
+        elif os.path.exists(real):
+            files.add(real)
+
+    home = Path.home()
+    for rel in HOME_SECRETS:
+        if (home / rel).exists():
+            add(home / rel)
+    try:
+        from .config import data_dir
+        add(data_dir())            # chiavi cifrate, dispositivi, sessioni web, chat di V.A.B.S
+    except Exception:  # noqa: BLE001
+        pass
+    for p in _INSTALL_DIR.glob(".env*"):
+        if p.name != ".env.example":
+            add(p)
+    if guard is not None:
+        seen = 0
+        root_s = str(root)
+        for cur, dnames, fnames in os.walk(root_s, followlinks=False):
+            rel_dir = os.path.relpath(cur, root_s)
+            rel_dir = "" if rel_dir == "." else rel_dir + "/"
+            keep = []
+            for d in dnames:
+                full = os.path.join(cur, d)
+                if guard.matches(rel_dir + d, is_dir=True) or guard.is_ignored(full):
+                    add(full)
+                elif os.path.islink(full):
+                    if guard.is_ignored(os.path.realpath(full)):
+                        add(full)
+                elif d not in SKIP_WALK:
+                    keep.append(d)
+            dnames[:] = keep
+            for f in fnames:
+                full = os.path.join(cur, f)
+                if guard.matches(rel_dir + f) or (os.path.islink(full) and guard.is_ignored(full)):
+                    add(full)
+            seen += len(fnames) + len(dnames)
+            if seen > MAX_WALK:
+                break
+    return sorted(files), sorted(dirs)
+
+
+def is_protected(root: str | Path, path: str | Path) -> bool:
+    """Il percorso è (o sta dentro) un file PROTECTED della cartella di lavoro."""
+    root_p = Path(root).resolve()
+    p = Path(path)
+    p = (p if p.is_absolute() else root_p / p)
+    for cand in {Path(os.path.normpath(p)), p.resolve()}:
+        try:
+            rel = cand.relative_to(root_p).as_posix()
+        except ValueError:
+            continue
+        if any(rel == r or rel.startswith(r + "/") for r in PROTECTED):
+            return True
+    return False
+
+
+def protected_state(root: str | Path) -> dict[str, bool]:
+    """Quali PROTECTED esistono prima del comando (per accorgersi di quelli creati)."""
+    root_p = Path(root)
+    st = {r: os.path.lexists(root_p / r) for r in PROTECTED}
+    st[".git"] = os.path.lexists(root_p / ".git")
+    return st
+
+
+def _sanitize_new_git(gitdir: Path) -> list[str]:
+    """Repository creato dentro la gabbia (es. git init): via hook eseguibili e chiavi di config che lanciano comandi."""
+    fixed: list[str] = []
+    hooks = gitdir / "hooks"
+    if hooks.is_dir():
+        for h in hooks.iterdir():
+            if not h.name.endswith(".sample"):
+                _remove(h)
+                fixed.append(f".git/hooks/{h.name}")
+    cfg = gitdir / "config"
+    if cfg.is_file():
+        r = subprocess.run(["git", "config", "--file", str(cfg), "--name-only", "--list"], capture_output=True, text=True)
+        for key in sorted(set(r.stdout.split())):
+            k = key.lower()
+            if (k in _GIT_EXEC_KEYS or k.startswith(("filter.", "alias.")) or k.endswith((".textconv", ".command"))
+                    or (k.startswith("includeif.") and k.endswith(".path"))):
+                subprocess.run(["git", "config", "--file", str(cfg), "--unset-all", key], capture_output=True)
+                fixed.append(f".git/config:{key}")
+    return fixed
+
+
+def _remove(p: Path) -> None:
+    if p.is_dir() and not p.is_symlink():
+        shutil.rmtree(p, ignore_errors=True)
+    else:
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def enforce_protected(root: str | Path, before: dict[str, bool]) -> list[str]:
+    """Dopo il comando: toglie i PROTECTED creati dentro la gabbia (gli esistenti erano in sola lettura)."""
+    root_p = Path(root)
+    undone: list[str] = []
+    new_repo = not before.get(".git") and (root_p / ".git").is_dir()
+    if new_repo:
+        undone += _sanitize_new_git(root_p / ".git")
+    for r in PROTECTED:
+        if before.get(r) or not os.path.lexists(root_p / r):
+            continue
+        if new_repo and r.startswith(".git/"):
+            continue   # git init legittimo: già ripulito sopra
+        _remove(root_p / r)
+        undone.append(r)
+    return undone
+
+
+def _bin(name: str) -> str | None:
+    return shutil.which(name) or next((p for p in (f"/usr/sbin/{name}", f"/sbin/{name}") if os.access(p, os.X_OK)), None)
+
+
+_SCOPE: list[bool] = []
+
+
+def limits_available() -> bool:
+    """cgroup per la gabbia: systemd-run --user --scope funziona? (provato una volta per processo)"""
+    if os.getenv("VABS_SANDBOX_LIMITS", "").lower() in ("off", "0", "no"):
+        return False
+    if not _SCOPE:
+        exe = shutil.which("systemd-run")
+        ok = False
+        if exe:
+            try:
+                ok = subprocess.run([exe, "--user", "--scope", "--quiet", "true"], capture_output=True,
+                                    timeout=10).returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                ok = False
+        _SCOPE.append(ok)
+    return _SCOPE[0]
+
+
+def _scope_prefix() -> list[str]:
+    if not limits_available():
+        return []
+    return [shutil.which("systemd-run") or "systemd-run", "--user", "--scope", "--quiet", "--collect",
+            "-p", f"MemoryMax={MEM_MAX}", "-p", "MemorySwapMax=0", "-p", f"TasksMax={TASKS_MAX}",
+            "-p", f"CPUWeight={CPU_WEIGHT}", "--"]
+
+
+def _resolv_conf() -> Path:
+    """resolv.conf della gabbia con rete: un solo server DNS (l'indirizzo che pasta inoltra al DNS del PC)."""
+    from .config import data_dir
+    keep = []
+    try:
+        keep = [ln for ln in Path("/etc/resolv.conf").read_text().splitlines() if ln.split()[:1] in (["options"],)]
+    except OSError:
+        pass
+    text = "\n".join([f"nameserver {DNS_FWD}", *keep]) + "\n"
+    p = data_dir() / "sandbox" / "resolv.conf"
+    try:
+        if p.read_text() == text:
+            return p
+    except OSError:
+        pass
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f"resolv.{os.getpid()}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, p)
+    return p
+
+
+def net_jail_available() -> bool:
+    """Rete concessa ma ristretta a internet pubblica (pasta + ip)."""
+    return pasta_available() and _bin("ip") is not None
+
+
+def home_tools(home: Path) -> list[str]:
+    """strumenti della home da rimontare in sola lettura. Solo percorsi VERI dentro la home: un elemento che è
+    (o passa per) un symlink non entra, così un link non porta nella gabbia cartelle non elencate."""
+    extra = [x.strip().strip("/") for x in os.getenv("VABS_SANDBOX_HOME_ALLOW", "").split(":") if x.strip()]
+    out: list[str] = []
+    for rel in (*HOME_TOOLS, *extra):
+        if not rel or ".." in Path(rel).parts or Path(rel).is_absolute():
+            continue
+        p = home / rel
+        if not os.path.lexists(p) or os.path.realpath(p) != str(p):
+            continue
+        if any(p == home / s or (home / s) in p.parents or p in (home / s).parents for s in HOME_SECRETS):
+            continue   # mai un segreto noto (né ciò che lo contiene), nemmeno se elencato a mano
+        out.append(str(p))
+    return out
+
+
+def home_private(root: Path, home: Path | None = None) -> bool:
+    """la home si può rendere privata solo se il progetto non è la home né la contiene (con --dir ~ la home È
+    il progetto: restano le coperture di HOME_SECRETS, limite dichiarato)."""
+    home = Path(os.path.realpath(home or Path.home()))
+    return home.is_dir() and root != home and root not in home.parents
+
+
+def _via_env(cmd: list[str]) -> list[str]:
+    """il profilo AppArmor di pasta (Debian/Ubuntu) lascia eseguire solo /usr/bin/** e /bin/**. Un Python fuori
+    da lì (pyenv, uv, conda, venv in /tmp) dava «Failed to start command or shell: Permission denied» a ogni comando con
+    rete: /usr/bin/env è permesso e lancia l'interprete vero."""
+    env = "/usr/bin/env"
+    return [env] + cmd if os.path.isfile(env) and os.access(env, os.X_OK) else cmd
+
+
+def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False,
+         git_rw: bool = False) -> list[str]:
+    """argv da eseguire dentro la sandbox. Chiamare solo se available. net=True: solo internet pubblica (pasta).
+    git_rw=False: .git in sola lettura — lo cambiano solo i comandi `git` (rm -rf .git, script che toccano
+    gli oggetti… falliscono: la cronologia non è coperta da «annulla»)."""
+    root_p = Path(root).resolve()
+    net = net or _net_all()
+    exe = shutil.which("bwrap") or "bwrap"
+    a = [exe, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--die-with-parent", "--new-session",
+         "--unshare-ipc", "--unshare-pid", "--unshare-uts", "--hostname", "vabs-sandbox", "--cap-drop", "ALL"]
+    jail = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(_INSTALL_DIR)!r}); "
+            "from vabs.sandbox import _jail; _jail(sys.argv[1:])"]
+    prefix: list[str] = []
+    if not net:
+        a.append("--unshare-net")          # namespace di rete vuoto: niente localhost dell'host né socket astratti (X11)
+        prefix = jail + ["--"]
+    elif pasta_available():
+        prefix = [shutil.which("pasta") or "pasta", "--config-net", "--quiet", "-t", "none", "-u", "none", "-T", "none",
+                  "-U", "none", "--no-map-gw", "--dns-forward", DNS_FWD, "--"] + _via_env(jail) + ["--net", "--"]
+    else:
+        prefix = jail + ["--"]
+    # canali verso processi FUORI dalla gabbia: /run (D-Bus, systemd utente, docker, tailscale…), /tmp dell'host
+    a += ["--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/dev/shm"]
+    if net and pasta_available():
+        a += ["--ro-bind", str(_resolv_conf()), os.path.realpath("/etc/resolv.conf")]
+    home = Path(os.path.realpath(Path.home()))
+    private = home_private(root_p, home)
+    tools_ro: list[str] = []
+    if private:   # home vuota e privata; poi solo strumenti (ro) e progetto
+        a += ["--tmpfs", str(home)]
+        tools_ro = home_tools(home)
+        for t in tools_ro:
+            a += ["--ro-bind", t, t]
+    else:
+        cache = home / ".cache"
+        if cache.is_dir():
+            a += ["--tmpfs", str(cache)]
+    a += ["--bind", str(root_p), str(root_p)]
+    files, dirs = masks(root_p, guard)
+    if private:   # le coperture servono solo dove qualcosa è ancora visibile (progetto, strumenti, fuori dalla home)
+        def seen(x: str) -> bool:
+            px = Path(x)
+            return (home not in px.parents and px != home) or px == root_p or root_p in px.parents or \
+                any(Path(t) == px or Path(t) in px.parents for t in tools_ro)
+        files, dirs = [f for f in files if seen(f)], [d for d in dirs if seen(d)]
+    git = root_p / ".git"
+    if git.is_dir() and not git.is_symlink() and os.path.realpath(git) not in dirs:
+        # .git diventa un punto di mount: non si può rinominare e sostituire; scrivibile solo per i comandi git
+        a += ["--bind" if git_rw else "--ro-bind", str(git), str(git)]
+    for d in dirs:
+        a += ["--tmpfs", d]
+    for f in files:
+        a += ["--ro-bind", "/dev/null", f]
+    hidden = [Path(x) for x in dirs]
+    for r in PROTECTED:   # usati fuori dalla gabbia: sola lettura (e, essendo mount, non si spostano né cancellano)
+        p = root_p / r
+        if not os.path.lexists(p) or p.is_symlink():
+            continue
+        real = Path(os.path.realpath(p))
+        if str(real) in files or any(real == h or h in real.parents for h in hidden):
+            continue   # già nascosto da .agentignore: un mount sopra lo renderebbe di nuovo leggibile
+        a += ["--ro-bind", str(p), str(p)]
+    for v in DESKTOP_ENV:   # _jail passa a bwrap solo jail_env; queste restano come seconda barriera
+        a += ["--unsetenv", v]
+    a += ["--setenv", "TMPDIR", "/tmp", "--setenv", "VABS_SANDBOX_ACTIVE", "1", "--"]   # cartella corrente: del chiamante
+    return _scope_prefix() + prefix + a + list(argv)
+
+
+def seccomp_program() -> bytes:
+    """Filtro BPF (seccomp) per x86_64: nega le syscall di SECCOMP_* e clone con flag di namespace; altro permesso.
+    Architetture diverse (int 0x80 a 32 bit, x32) → EPERM: niente scorciatoie intorno al filtro."""
+    import struct
+    ld, jeq, jge, jset, ret = 0x20, 0x15, 0x35, 0x45, 0x06
+    allow, err = 0x7FFF0000, 0x00050000
+    ins: list[tuple[int, int, int, int]] = [(ld, 0, 0, 4), (jeq, 1, 0, 0xC000003E), (ret, 0, 0, err | 1),
+                                             (ld, 0, 0, 0), (jge, 0, 1, 0x40000000), (ret, 0, 0, err | 1)]
+    for nr in SECCOMP_EPERM.values():
+        ins += [(jeq, 0, 1, nr), (ret, 0, 0, err | 1)]
+    for nr in SECCOMP_ENOSYS.values():
+        ins += [(jeq, 0, 1, nr), (ret, 0, 0, err | 38)]
+    ins += [(jeq, 0, 3, 56), (ld, 0, 0, 16), (jset, 0, 1, CLONE_NS), (ret, 0, 0, err | 1), (ret, 0, 0, allow)]
+    return b"".join(struct.pack("<HBBI", *i) for i in ins)
+
+
+def _net_jail() -> None:
+    """Dentro il namespace di pasta (con i permessi di quel namespace): reti private e sottoreti del PC → blackhole.
+    Il gateway resta usabile (onlink) ma non come destinazione. Errore = eccezione (il chiamante non esegue nulla)."""
+    import json
+    ip = _bin("ip")
+    if ip is None:
+        raise RuntimeError("manca il comando ip (iproute2)")
+
+    def run_ip(*a: str) -> str:
+        return subprocess.run([ip, *a], check=True, capture_output=True, text=True, timeout=10).stdout
+    for fam, ranges in (("-4", PRIVATE4), ("-6", PRIVATE6)):
+        routes = json.loads(run_ip("-j", fam, "route", "show") or "[]")
+        for r in routes:
+            if r.get("dst") == "default" and r.get("gateway"):
+                run_ip(fam, "route", "replace", "default", "via", r["gateway"], "dev", r["dev"], "onlink")
+        for r in routes:
+            dst = str(r.get("dst", ""))
+            if dst != "default" and r.get("protocol") == "kernel" and not dst.startswith("fe80"):
+                run_ip(fam, "route", "del", dst, "dev", r["dev"])
+                run_ip(fam, "route", "add", "blackhole", dst)
+        have = {str(r.get("dst")) for r in json.loads(run_ip("-j", fam, "route", "show") or "[]")}
+        for c in ranges:
+            if c not in have:
+                run_ip(fam, "route", "add", "blackhole", c)
+
+
+def _jail(args: list[str]) -> None:
+    """Fase tra pasta e bwrap: rete ristretta (--net), niente core dump, seccomp; poi exec di bwrap. Se qualcosa
+    non va il comando NON parte (126)."""
+    import resource
+    net = args[:1] == ["--net"]
+    rest = args[1:] if net else args
+    bw = rest[1:] if rest[:1] == ["--"] else rest
+    try:
+        if not bw:
+            raise RuntimeError("niente da eseguire")
+        if net:
+            _net_jail()
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        fd = os.memfd_create("vabs-seccomp", 0)
+        os.write(fd, seccomp_program())
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.set_inheritable(fd, True)
+    except Exception as e:  # noqa: BLE001
+        print(f"V.A.B.S: isolamento non completo ({e}): comando NON eseguito", file=sys.stderr)
+        os._exit(126)
+    # bwrap (e quindi il comando) riceve SOLO l'allowlist, filtrata qui con l'ambiente VERO del momento
+    os.execve(bw[0], [bw[0], "--seccomp", str(fd), *bw[1:]], jail_env(os.environ))
+
+
+def run(command: str, root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False, timeout: float | None = None,
+        shell: str = "bash", git_rw: bool = False) -> tuple[int, str]:
+    """Esegue (sincrono) il comando isolato e applica enforce_protected. (codice d'uscita, avviso o '')."""
+    before = protected_state(root)
+    try:
+        rc = subprocess.run(wrap([shell, "-c", command], root, guard, net, git_rw), timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        rc = 124
+    undone = enforce_protected(root, before)
+    return rc, _notice(undone)
+
+
+def _notice(undone: list[str]) -> str:
+    if not undone:
+        return ""
+    return ("V.A.B.S: annullato dalla sandbox (file usati fuori dall'isolamento, si cambiano solo con lo strumento di "
+            "scrittura e la tua conferma): " + ", ".join(undone))
+
+
+def wrap_shell(command: str, root: str | Path, guard: "AgentIgnore | None" = None, shell: str = "bash",
+               net: bool = False, git_rw: bool = False) -> str:
+    """Riga di shell per il Bash di Claude Code: un lanciatore FUORI dalla gabbia (python -m vabs.sandbox) che esegue
+    il comando isolato e poi applica enforce_protected (il comando isolato non può fermarlo: PID separati)."""
+    a = ["env", f"PYTHONPATH={_INSTALL_DIR}", sys.executable, "-m", "vabs.sandbox", "--root", str(Path(root).resolve())]
+    if net:
+        a.append("--net")
+    if git_rw:
+        a.append("--git-rw")
+    return shlex.join(a + ["--", shell, "-c", command])
+
+
+def wrap_host_shell(command: str, shell: str = "bash") -> str:
+    """riga per un Bash di Claude approvato FUORI dalla gabbia (sudo, push…): stesso comando, ma lanciato da
+    `python -m vabs.sandbox --host`, che toglie dall'ambiente le credenziali di Claude/Anthropic e gli altri segreti
+    (host_env) prima dell'exec. Nessun isolamento: è un comando che l'utente ha deciso di far girare sul sistema vero."""
+    a = ["env", f"PYTHONPATH={_INSTALL_DIR}", sys.executable, "-m", "vabs.sandbox", "--host"]
+    return shlex.join(a + ["--", shell, "-c", command])
+
+
+def _main(argv: list[str]) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="vabs.sandbox")
+    ap.add_argument("--root")
+    ap.add_argument("--host", action="store_true")
+    ap.add_argument("--net", action="store_true")
+    ap.add_argument("--git-rw", action="store_true")
+    ap.add_argument("cmd", nargs=argparse.REMAINDER)
+    ns = ap.parse_args(argv)
+    cmd = ns.cmd[1:] if ns.cmd[:1] == ["--"] else ns.cmd
+    if len(cmd) < 3 or cmd[1] != "-c":
+        print("uso: python -m vabs.sandbox (--root DIR [--net] | --host) -- bash -c COMANDO", file=sys.stderr)
+        return 2
+    if ns.host:   # niente gabbia, solo ambiente senza credenziali
+        exe = shutil.which(cmd[0]) or cmd[0]
+        os.execve(exe, [cmd[0], "-c", cmd[2]], host_env())
+    if not ns.root:
+        print("V.A.B.S: manca --root: comando NON eseguito", file=sys.stderr)
+        return 2
+    if not available():
+        print("V.A.B.S: isolamento non disponibile: comando NON eseguito", file=sys.stderr)
+        return 126
+    from .agentignore import AgentIgnore
+    rc, note = run(cmd[2], ns.root, AgentIgnore(ns.root), ns.net, shell=cmd[0], git_rw=ns.git_rw)
+    if note:
+        print(note, file=sys.stderr)
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main(sys.argv[1:]))

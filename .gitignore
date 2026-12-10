@@ -1,0 +1,27 @@
+.env
+.venv
+STATO.md
+VABS.md
+data/
+*.vault
+__pycache__/
+*.pyc
+logs/
+.vabs/
+*.bak
+.agentignore.bak
+.claude/settings.local.json
+.jarvis/
+
+# mai segreti nel repository
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+id_rsa*
+id_ed25519*
+.netrc
+.git-credentials

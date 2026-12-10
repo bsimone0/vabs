@@ -1,0 +1,5 @@
+# Vincoli per piattaforma usati SOLO per generare i lock (./aggiorna_lock.sh), non per installare.
+# macOS Intel: dalle versioni indicate in poi i progetti pubblicano pacchetti solo per Apple Silicon (verificato su PyPI
+# il 2026-12-10: cryptography ≥ 49 e onnxruntime ≥ 1.24 senza wheel x86_64/universal2).
+cryptography<49 ; sys_platform == 'darwin' and platform_machine == 'x86_64'
+onnxruntime<1.24 ; sys_platform == 'darwin' and platform_machine == 'x86_64'

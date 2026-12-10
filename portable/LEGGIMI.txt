@@ -1,0 +1,74 @@
+V.A.B.S PORTATILE — installazione temporanea da chiavetta
+======================================================
+
+Cosa c'è qui
+  app/           V.A.B.S (copia del progetto, senza chiavi né cronologia)
+  wheels/        pacchetti Python per installare senza internet (Linux x86_64/ARM64, Windows x64, macOS Apple Silicon/Intel, Python 3.10-3.13)
+  claude/        Claude Code (il «cervello»): Linux x64, Windows x64, macOS Apple Silicon e Intel. Il suo token sta cifrato in chiavi.vault
+  chiavi.vault   le tue chiavi API cifrate con password (+ token Claude + conferme /free del PC)
+  start.py       avvio vero e proprio · avvia.sh (Linux/Android) · avvia.bat (Windows) · avvia.command (Mac)
+  remoto.py      TELECOMANDO: usa il V.A.B.S del PC di casa via Tailscale · remoto.sh (Linux) · remoto.bat (Windows) · remoto.command (Mac)
+  remoto.json    indirizzo del PC + token di accesso (scritto da --web-setup: tienila al sicuro)
+
+All'avvio V.A.B.S viene copiato in una cartella temporanea del computer, installato lì e, quando esci, CANCELLATO
+(anche la cronologia delle chat). Con --keep resta, così il prossimo avvio è più veloce.
+La password delle chiavi viene chiesta a ogni avvio; le chiavi stanno solo in memoria, mai su disco in chiaro.
+Password giusta → V.A.B.S parte subito: le conferme /free del PC sono nel vault, non serve ridarle.
+Claude Code usa una configurazione temporanea (non tocca il ~/.claude del computer) e si cancella all'uscita.
+Su un computer non Linux/Windows x64 né Mac (es. Android) restano i soli modelli gratuiti.
+Per usare i modelli serve internet (le API gratuite sono online).
+
+AVVIO AUTOMATICO (inserendo la chiavetta)
+  PC principale: una volta sola  ./vabs.sh --usb-watch on  → a ogni inserimento compare «Chiavetta V.A.B.S inserita: Apri / Ignora».
+  Altri Linux con GNOME: compare «Esegui il software della chiavetta?» → Esegui (autorun.sh). XFCE: solo se in Thunar →
+  Preferenze → Avanzate → «Gestione dei supporti rimovibili» è attivo l'avvio automatico; altrimenti doppio clic su autorun.sh.
+  Windows: dal 2011 nessun programma parte da solo dalle chiavette; la chiavetta si chiama V.A.B.S con la sua icona → doppio clic su vabs-usb\avvia.bat.
+  Mac: doppio clic su vabs-usb/avvia.command.
+
+LINUX (provato)
+  Serve Python 3.10+ con venv (Debian/Ubuntu: sudo apt install python3 python3-venv).
+    cd ~/il-tuo-progetto
+    sh /media/$USER/<CHIAVETTA>/vabs-usb/avvia.sh
+  Opzioni: --dir CARTELLA · --online (scarica i pacchetti mancanti) · --keep · --classic (senza pannelli)
+  Sul PC PRINCIPALE (quello da cui hai creato la chiavetta) avvia direttamente il V.A.B.S già installato, con le sue
+  chiavi e la sua memoria: niente installazione temporanea né password del vault (--temp per forzarla comunque).
+
+WINDOWS (sperimentale, mai provato)
+  Serve Python 3.10+ da python.org (spunta "Add python to PATH"). Doppio clic su avvia.bat
+  oppure, dal Prompt dei comandi:  E:\vabs-usb\avvia.bat --dir C:\progetto
+  Lettura e modifica dei file funzionano; i comandi bash solo con Git Bash o WSL installati.
+  Lavori programmati, autostart e voce non sono disponibili su Windows.
+
+MACOS (sperimentale, mai provato)
+  Serve Python 3.10+ da https://www.python.org/downloads/macos/ (quello già presente sul Mac è troppo vecchio).
+  Doppio clic su avvia.command nella chiavetta (si apre il Terminale; lavora nella tua cartella Inizio).
+  Se macOS dice «sviluppatore non identificato»: clic destro su avvia.command → Apri → Apri.
+  Per un'altra cartella, dal Terminale:  sh /Volumes/<CHIAVETTA>/vabs-usb/avvia.command --dir ~/progetto
+  Lettura/modifica dei file e comandi (bash è presente) funzionano; lavori programmati, autostart e avvio vocale no.
+  Telecomando: doppio clic su remoto.command.
+
+ANDROID (sperimentale, con Termux)
+  1. Installa Termux (da F-Droid), poi:  pkg install python python-cryptography  e  termux-setup-storage
+  2. Copia la cartella vabs-usb dalla chiavetta in Download (con l'app File: Termux spesso non vede l'USB direttamente)
+  3. cd ~/storage/downloads/vabs-usb && python start.py --online --dir ~
+  I pacchetti di wheels/ non valgono per Android: serve internet (--online).
+
+TELECOMANDO — usare il PC di casa invece di installare qui (consigliato su computer altrui)
+  Linux:  sh /media/$USER/<CHIAVETTA>/vabs-usb/remoto.sh   ·   Mac: doppio clic su remoto.command   ·   Windows: doppio clic su remoto.bat
+  Si apre nel browser una procedura guidata: 1) accendi la presa smart del PC  2) Tailscale su questo computer
+  (link per scaricarlo, pulsante per attivarlo)  3) attesa del PC  4) «Apri V.A.B.S», già autenticato.
+  Finito su un computer non tuo: «Esci da Tailscale» lo toglie dalla tua rete. Non lascia altro installato.
+
+TELEFONO / TABLET (Android e iPhone/iPad) — senza chiavetta
+  1. Installa l'app Tailscale (Play Store / App Store) e accedi con lo stesso account del PC.
+  2. Apri UNA volta il link «Telefono» stampato da  ./vabs.sh --web-setup  sul PC (contiene il token).
+  3. Menu del browser → «Aggiungi a schermata Home» / «Installa app»: V.A.B.S diventa un'icona.
+  A PC spento l'app mostra la guida (accendi la presa → Tailscale attivo → si ricollega da sola).
+  Microfono 🎤: riconoscimento vocale del browser (serve l'HTTPS di tailscale serve); 🔊 legge le risposte.
+
+Aggiornare la chiavetta (dal PC con il progetto):
+  .venv/bin/python portable/build_usb.py /media/$USER/<CHIAVETTA>
+Cambiare le chiavi (chiede anche il token Claude: prima fai  claude setup-token  e copia il token sk-ant-…):
+  ./vabs.sh --vault-create /media/$USER/<CHIAVETTA>/vabs-usb/chiavi.vault
+Se perdi la chiavetta: le chiavi sono cifrate, ma per sicurezza rigenerale dai siti dei provider
+  e revoca il token Claude (claude.ai → Impostazioni → Claude Code).

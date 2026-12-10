@@ -1,0 +1,799 @@
+"""
+vabs/core.py — Il CERVELLO di V.A.B.S 2: una sessione persistente di Claude Code in stream-json (vedi STATO.md, «Nuova architettura»).
+
+    claude -p --input-format stream-json --output-format stream-json --verbose
+           --mcp-config {vabs: python -m vabs.mcp_server} --strict-mcp-config --agents {lettore, esecutore, revisore}
+           --append-system-prompt CORE_PROMPT --model sonnet [--effort …]
+
+Ogni richiesta dell'utente = una riga JSON su stdin; gli eventi tornano su stdout fino a `result`. La sessione resta viva tra
+le richieste (contesto e cache conservati); se il processo muore si riparte con `--resume <session_id>`.
+
+Regola di risparmio (in quest'ordine): 1) squadra GRATUITA via MCP (`mcp__vabs__delega`, lettura/ricerca/riassunti/bozze)
+2) subagenti haiku (compiti semplici e ripetitivi) 3) il modello del piano scelto dallo smistamento per ogni richiesta
+(claude_models.py: haiku/sonnet/opus/fable o quelli che il piano offrirà, letti dal CLI). Skill: solo quelle scelte per il
+messaggio (skills.py), inserite nel testo della richiesta: niente --plugin-dir né tool Skill.
+Consumi per modello e per subagente → logs/claude_core.jsonl (solo metadati, mai testo); `consumption` li riassume.
+Permessi (F2): --permission-prompt-tool mcp__vabs__permesso. Il server MCP gira la domanda a V.A.B.S su un socket Unix privato;
+`decide` applica le stesse regole del vecchio agente (.agentignore, safety.classify_command, modalità strict): sicuro → sì da
+solo, rischioso → conferma dell'utente nella sua interfaccia (TUI, terminale o Sì/No sul telefono), bloccato → no.
+Limite dell'abbonamento esaurito → Outcome.limited=True: il chiamante continua con il vecchio agente gratuito.
+"""
+from __future__ import annotations
+
+import asyncio
+import atexit
+import json
+import os
+import re
+import shutil
+import signal
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from .escalate import DENY_TOOLS, _kill, _short, child_env, find_claude
+from . import undo
+
+HOME = Path(__file__).resolve().parent.parent
+MCP_NAME = "vabs"
+MAX_PARALLEL = 3
+SKILLS_ON = os.getenv("VABS_CORE_SKILLS", "on").lower() not in ("0", "off", "no", "false")
+# Task = subagenti; in questa CLI grep/find passano da Bash. Le skill le sceglie V.A.B.S per messaggio (skills.py)
+BUILTIN_TOOLS = "Task,Bash,Read,Edit,Write"
+PLUGIN_DIR = Path(__file__).resolve().parent / "claude_plugin"
+# Sessione ISOLATA: niente caricamento automatico di CLAUDE.md/memoria dell'utente (prima di ~130k token di contesto),
+# niente ricerca strumenti differita. Dal le regole di CLAUDE.md (globali + progetto, tagliate da vabs/rules.py) gliele
+# passa Agent nel primo messaggio di ogni chat, con il numero del turno: valgono anche per il cervello (decisione dell'utente).
+ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_TOOL_SEARCH": "false",
+                 "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1"}   # niente skill interne: misurato +3400 → +943 token a richiesta
+
+CORE_PROMPT = (
+    "Sei il CERVELLO di V.A.B.S, un assistente da terminale e a voce dell'utente. Rispondi in italiano, breve e diretto. "
+    "Hai una SQUADRA GRATUITA (strumenti MCP `mcp__vabs__*`, modelli Gemini/Groq) e dei subagenti: usali per NON consumare "
+    "l'abbonamento Claude dell'utente. Ordine OBBLIGATORIO per ogni lavoro:\n"
+    "1) `mcp__vabs__delega` per leggere/riassumere file o log, cercare nel codice, ricerche, bozze di testo, modifiche semplici "
+    "e circoscritte (permessi=lettura salvo modifiche; livello fast per cose banali, smart normale, long per contesti lunghi). "
+    "`mcp__vabs__cerca_web` per il web. Domande di cultura generale, ricette, consigli, traduzioni, ricerche: NON rispondere "
+    "di tua conoscenza, DELEGA sempre (livello smart) e riporta la risposta. Dai compiti precisi e autosufficienti e VERIFICA il risultato (sono modelli più deboli). "
+    "Deleghe A PEZZI: un file o una sezione per volta; per il codice chiedi ESTRATTI con numeri di riga "
+    "(«file:riga: testo», solo le parti che servono) invece di file interi o riassunti vaghi; se la risposta dice TRONCATO "
+    "chiedi il pezzo mancante con un'altra delega.\n"
+    "2) subagenti haiku (`lettore`, `esecutore`) se la delega fallisce o serve precisione su compiti semplici e ripetitivi.\n"
+    "3) tu (il modello del piano adatto alla richiesta lo sceglie lo smistamento di V.A.B.S) per piani, decisioni, revisioni e codice difficile; `revisore` per controllare modifiche importanti.\n"
+    "Skill: quando servono, V.A.B.S le mette all'inizio della richiesta (scelte in base al messaggio): seguile.\n"
+    f"Massimo {MAX_PARALLEL} subagenti in parallelo; passa loro il contesto RIASSUNTO e chiedi risultati brevi. "
+    "Non leggere file interi se basta una ricerca mirata (grep/sed -n via Bash). Per leggere o riassumere NON usare Read/Bash "
+    "tu: delega, e rileggi solo i punti dubbi. Non modificare file che l'utente non ha chiesto, salvo STATO.md come dicono le Regole che ricevi a inizio chat "
+    "(il contatore [Turno X/10] lo mostra V.A.B.S: non scriverlo). "
+    " Se `mcp__vabs__delega` dà errore usa `mcp__vabs__ripara`, poi "
+    "procedi da solo. «Ricorda che…» o una preferenza per il futuro: salvala con `mcp__vabs__ricorda` (VABS.md + memoria lunga). Fatti o decisioni passate non in VABS.md: `mcp__vabs__cerca_note` (memoria lunga, 0 token di modelli). `mcp__vabs__quota` mostra le quote gratuite; `mcp__vabs__trova_modelli_gratis` propone nuovi modelli "
+    "gratuiti (cloud e LOCALI via Ollama). SQUADRA INSUFFICIENTE: se una delega risponde male/sbagliato o ricevi una "
+    "richiesta che i gratuiti non hanno saputo fare, PRIMA rispondi tu all'utente, POI (stesso turno) trova un modello "
+    "gratuito capace per le prossime volte. Lo stesso se l'utente chiede un modello più capace. Fai TUTTO da solo senza "
+    "chiedergli comandi: trova_modelli_gratis (sostituti cloud: proponili) e per i locali → scegli un locale che sta nel "
+    "budget di RAM → `mcp__vabs__scarica_modello_locale` (Sì/No automatico) → `mcp__vabs__prova_modello_locale` → se il verdetto "
+    "è buono `mcp__vabs__aggiungi_modello_locale` (Sì/No automatico), spiegando in breve cosa, perché, token/s e RAM misurati. "
+    "Regole di sicurezza: non leggere, stampare o modificare .env né file con chiavi o segreti né quelli in .agentignore; "
+    "niente sudo, niente comandi distruttivi fuori dalla cartella di lavoro; ogni modifica al codice con un test. "
+    "GIT: commit quando serve; `git push` SOLO se l'utente lo chiede in questa richiesta (V.A.B.S "
+    "chiede comunque Sì/No), prima controlla `git status` e il ramo, mai --force né push su un remoto diverso da origin. "
+    "MODIFICHE AI FILE solo con Edit/Write: mai script via Bash (python/bash <<EOF, sed -i, echo >, tee) per "
+    "cambiare file: chiedono un Sì/No inutile e senza Edit non c'è istantanea precisa. Se un comando Bash viene rifiutato "
+    "NON fermarti: rifai la stessa modifica con Edit/Write, oppure spiega all'utente cosa serve. "
+    "CODICE DI SICUREZZA (controlli di comandi, percorsi, permessi, input): pensa da attaccante PRIMA di finire: elenca gli "
+    "aggiramenti (separatori, $( ) e backtick, newline, commenti, quoting, glob/brace, ~ e variabili, ../ e symlink, opzioni "
+    "pericolose di comandi innocui, interpreti), scrivi un test per ciascuno, preferisci elenchi di cose PERMESSE e, nel "
+    "dubbio o su errore, la risposta prudente. Alla fine una revisione indipendente cercherà altri aggiramenti.")
+
+SUBAGENTS: dict[str, dict[str, Any]] = {
+    "lettore": {
+        "description": "Legge e cerca nel codice o nei log e riporta un estratto breve. Per letture precise quando la delega "
+                       "gratuita (mcp__vabs__delega) non basta.",
+        "prompt": "Solo lettura: usa Bash SOLO per grep/sed -n/head/ls/find, poi Read su intervalli di righe. Mai .env o segreti. "
+                  "Rispondi in italiano in max 20 righe con percorsi file:riga.",
+        "tools": ["Read", "Bash"], "model": "haiku"},
+    "esecutore": {
+        "description": "Esegue comandi semplici e ripetitivi (test, build, controlli) e riporta solo l'esito.",
+        "prompt": "Esegui solo i comandi richiesti, con output ridotto (| tail -20). Per i test Python usa sempre "
+                  "`ulimit -v 2000000; timeout -s KILL 120`. Niente sudo, git push, .env. Riporta esito in max 15 righe.",
+        "tools": ["Bash", "Read"], "model": "haiku"},
+    "revisore": {
+        "description": "Rivede una modifica importante (diff) cercando bug reali, e conferma o boccia.",
+        "prompt": "Rivedi solo il diff indicato (git diff). Segnala bug concreti con file:riga e come riprodurli; niente stile. "
+                  "Max 15 righe, in italiano.",
+        "tools": ["Read", "Bash"], "model": "sonnet"},
+}
+
+PERM_TOOL = f"mcp__{MCP_NAME}__permesso"
+# (verifica d'integrazione reale 2026-12-09): in modalità default Claude Code approvava DA SOLO i Bash che giudica di
+# sola lettura (cat, head, grep, ls…) e Read dentro la cartella, senza chiamare PERM_TOOL: giravano sull'host, fuori dalla
+# sandbox e da .agentignore. Le regole «ask» obbligano a chiedere SEMPRE, quindi ogni chiamata passa da core.decide();
+# vale anche per i subagenti (Task). Bypass dei permessi disattivato.
+FORCE_ASK: dict[str, Any] = {"permissions": {
+    "ask": ["Bash", "Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Glob", "Grep", "LS", "WebFetch", "WebSearch"],
+    "disableBypassPermissionsMode": "disable"}}
+AUTO_TOOLS = {"Task", "Agent", "TodoWrite", "Skill"}   # Skill = leggere istruzioni di vabs/claude_plugin
+CONFIRM_TOOLS = {f"mcp__{MCP_NAME}__aggiungi_modello_locale": "Claude propone di aggiungere un modello LOCALE alla squadra gratuita",
+                 f"mcp__{MCP_NAME}__scarica_modello_locale": "Claude vuole SCARICARE un modello locale gratuito (Ollama, qualche GB)"}
+WRITE_TOOLS = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
+SAVE_AT = float(os.getenv("VABS_CORE_SAVE", "0.70"))   # quota (5 ore O 7 giorni, la più usata) oltre cui Claude risponde solo ai casi difficili
+STOP_AT = float(os.getenv("VABS_CORE_STOP", "0.90"))   # oltre: solo modelli gratuiti fino all'azzeramento della finestra
+EFFORT_NORMAL = os.getenv("VABS_CORE_EFFORT", "medium")
+EFFORT_HARD = os.getenv("VABS_CORE_EFFORT_HARD", "high")
+BASH_REFUSED = ("rifiutato dall'utente. Se serviva a modificare file, rifallo con Edit/Write (niente Sì/No); "
+                "altrimenti spiega all'utente cosa volevi fare e perché. Non ottenere lo stesso effetto per altra via "
+                "(altro comando, python, rete)")   # (confronto: curl rifiutato → python urllib)
+EFFORT_TOP = "xhigh"            # i compiti difficili sul modello più potente (opus) ragionano al massimo cambiabile
+LIVE_EFFORTS = ("low", "medium", "high", "xhigh")   # livelli che apply_flag_settings accetta (CLI 2.1.337)
+PAUSE_MIN = float(os.getenv("VABS_CORE_PAUSE", "30"))   # dopo un limite dell'abbonamento: minuti con i soli modelli gratuiti
+_LIMIT = re.compile(r"(usage limit|rate limit|limit reached|limite.*raggiunt|quota|5-hour|weekly limit)", re.I)
+
+
+def sweep_sockets(tmp: str | None = None) -> int:
+    """Toglie le cartelle vabs-core-* lasciate da processi chiusi male (socket che non risponde più). Mai eccezioni."""
+    import glob
+    import socket
+    n = 0
+    for d in glob.glob(os.path.join(tmp or tempfile.gettempdir(), "vabs-core-*")):
+        s = socket.socket(socket.AF_UNIX)
+        try:
+            s.connect(os.path.join(d, "permessi.sock"))
+        except OSError:
+            try:
+                if os.stat(d).st_uid == os.getuid():
+                    shutil.rmtree(d, ignore_errors=True)
+                    n += 1
+            except OSError:
+                pass
+        finally:
+            s.close()
+    return n
+
+
+@dataclass
+class Outcome:
+    ok: bool
+    text: str
+    seconds: float = 0.0
+    turns: int = 0
+    cost_usd: float | None = None
+    limited: bool = False      # abbonamento esaurito → il chiamante continua con il vecchio agente gratuito
+    usage: dict[str, Any] = field(default_factory=dict)
+
+
+class _Turn:
+    """Conti di un turno: token per modello, chiamate per subagente, deleghe alla squadra gratuita."""
+    def __init__(self) -> None:
+        self.by_model: dict[str, dict[str, int]] = {}
+        self.subagents: dict[str, int] = {}
+        self.sub_model: dict[str, str] = {}
+        self.team: dict[str, int] = {}
+        self.claude_tools = 0
+        self._seen: set[str] = set()
+        self._task_ids: dict[str, str] = {}
+
+    def assistant(self, ev: dict[str, Any]) -> None:
+        msg = ev.get("message") or {}
+        parent = ev.get("parent_tool_use_id")
+        who = self._task_ids.get(parent or "", "") if parent else ""
+        for c in msg.get("content") or []:
+            if c.get("type") != "tool_use":
+                continue
+            name = str(c.get("name") or "")
+            if name.startswith(f"mcp__{MCP_NAME}__"):
+                k = name.split("__", 2)[2]
+                self.team[k] = self.team.get(k, 0) + 1
+            elif name in ("Task", "Agent"):
+                sub = str((c.get("input") or {}).get("subagent_type") or "generale")
+                self.subagents[sub] = self.subagents.get(sub, 0) + 1
+                self._task_ids[str(c.get("id"))] = sub
+            else:
+                self.claude_tools += 1
+        mid = str(msg.get("id") or "")
+        if mid and mid in self._seen:   # più eventi per lo stesso messaggio: usage contato una volta
+            return
+        self._seen.add(mid)
+        u = msg.get("usage") or {}
+        model = str(msg.get("model") or "?")
+        if who:
+            self.sub_model[who] = model
+        row = self.by_model.setdefault(model, {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0})
+        row["in"] += int(u.get("input_tokens") or 0)
+        row["out"] += int(u.get("output_tokens") or 0)
+        row["cache_read"] += int(u.get("cache_read_input_tokens") or 0)
+        row["cache_write"] += int(u.get("cache_creation_input_tokens") or 0)
+
+    def result_usage(self, ev: dict[str, Any]) -> None:
+        """`modelUsage` del risultato (se c'è) è più completo: include i subagenti."""
+        mu = ev.get("modelUsage")
+        if not isinstance(mu, dict) or not mu:
+            return
+        self.by_model = {m: {"in": int(v.get("inputTokens") or 0), "out": int(v.get("outputTokens") or 0),
+                             "cache_read": int(v.get("cacheReadInputTokens") or 0),
+                             "cache_write": int(v.get("cacheCreationInputTokens") or 0),
+                             **({"cost_usd": v["costUSD"]} if "costUSD" in v else {})}
+                         for m, v in mu.items() if isinstance(v, dict)}
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"by_model": self.by_model, "subagents": self.subagents, "sub_model": self.sub_model,
+                "team": self.team, "claude_tools": self.claude_tools}
+
+
+class Perms:
+    """Ciò che serve a decidere i permessi: le stesse protezioni del vecchio agente e la conferma della UI attiva.
+    Con una ToolBox legge i valori DAL VIVO (`/mode strict` dato dopo l'avvio veniva ignorato da Claude)."""
+
+    def __init__(self, root: Path, guard: Any, confirm: Callable[[str, str], Any], mode: str = "normal",
+                 box: Any = None) -> None:
+        self._root, self._guard, self._confirm, self._mode, self.box = root, guard, confirm, mode, box
+
+    root = property(lambda self: self.box.root if self.box is not None else self._root)
+    guard = property(lambda self: self.box.guard if self.box is not None else self._guard)
+    confirm = property(lambda self: self.box.confirm if self.box is not None else self._confirm)
+    mode = property(lambda self: self.box.mode if self.box is not None else self._mode)
+
+    @classmethod
+    def of(cls, toolbox: Any) -> "Perms":
+        return cls(toolbox.root, toolbox.guard, toolbox.confirm, toolbox.mode, box=toolbox)
+
+
+_TURN_TAG = re.compile(r"^\s*\[Turno \d+/\d+\]\s*|\n\s*\[Turno \d+/\d+\]\s*$")
+
+
+async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[bool, str, dict[str, Any] | None]:
+    """(consentito, motivo, input riscritto o None). un Bash permesso gira dentro la sandbox (sandbox.py), così
+    .agentignore vale anche per script, glob e link che il classificatore non può vedere."""
+    ok, why = await decide(perms, tool, inp)
+    if not ok or tool != "Bash" or perms is None:
+        return ok, why, None
+    from . import sandbox
+    from .safety import classify_command
+    cmd = str(inp.get("command") or "")
+    risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
+    if not sandbox.available():
+        return ok, why, None
+    if risk.host:   # fuori dalla gabbia per decisione dell'utente, ma senza le credenziali di Claude
+        return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd)}
+    # lanciatore fuori dalla gabbia (python -m vabs.sandbox): isola, dà la rete solo se decisa, poi toglie i file
+    # protetti creati dal comando (hook git, .claude/…)
+    from .safety import uses_git
+    return ok, why, {**inp, "command": sandbox.wrap_shell(cmd, perms.root, perms.guard, net=risk.net,
+                                                          git_rw=uses_git(cmd))}   # .git ro se non è git
+
+
+async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[bool, str]:
+    """(consentito, motivo). Nessuna UI collegata = nessuno può confermare: si nega tutto ciò che non è sicuro."""
+    if perms is None and tool not in CONFIRM_TOOLS and (tool.startswith(f"mcp__{MCP_NAME}__") or tool in AUTO_TOOLS):
+        return True, ""
+    if perms is None:
+        return False, "nessuna interfaccia collegata per confermare"
+    if tool in CONFIRM_TOOLS:   # cambia la configurazione di V.A.B.S: sempre Sì/No dell'utente
+        ok = await perms.confirm(CONFIRM_TOOLS[tool], _short(inp))
+        return ok, "" if ok else "rifiutato dall'utente"
+    if tool == f"mcp__{MCP_NAME}__delega" and str(inp.get("permessi", "")) == "modifica" and perms.mode == "strict":
+        # in strict anche le scritture fatte dalla squadra per conto di Claude chiedono Sì/No
+        ok = await perms.confirm("Claude vuole far modificare file alla squadra gratuita", _short(inp))
+        return ok, "" if ok else "rifiutato dall'utente (modalità strict)"
+    if tool.startswith(f"mcp__{MCP_NAME}__") or tool in AUTO_TOOLS:
+        return True, ""
+    from .safety import classify_command
+    if tool in ("Read", "Grep", "Glob", "LS"):
+        target = str(inp.get("file_path") or inp.get("path") or perms.root)
+        d = perms.guard.check(target, "read")
+        return d.ok, d.reason
+    if tool in WRITE_TOOLS:
+        target = str(inp.get("file_path") or inp.get("notebook_path") or "")
+        d = perms.guard.check(target, "write")
+        if not d.ok:
+            return False, d.reason
+        from . import sandbox
+        # sovrascrivere un file che «annulla» non recupera (ignorato, escluso, istantanee spente) chiede
+        lost = Path(target).exists() and not await asyncio.to_thread(undo.covered, perms.root, target)
+        if perms.mode == "strict" or Path(target).name == ".agentignore" or sandbox.is_protected(perms.root, target) or lost:
+            ok = await perms.confirm(f"Claude vuole modificare {target}" + (" (⚠ NON recuperabile con «annulla»)" if lost else ""),
+                                     _short(inp))   # anche hook git, .claude/…
+            if ok:
+                await undo.asnapshot(perms.root, f"Claude {tool} {target}")
+            return ok, "" if ok else "rifiutato dall'utente"
+        await undo.asnapshot(perms.root, f"Claude {tool} {target}")
+        return True, ""
+    if tool == "Bash":
+        cmd = str(inp.get("command") or "")
+        if not cmd.strip():   # richiesta malformata: mai «sicuro» per difetto
+            ok = await perms.confirm("Claude vuole eseguire un comando (non leggibile)", _short(inp))
+            return ok, "" if ok else "rifiutato dall'utente"
+        bad = perms.guard.command_violations(cmd, perms.root)
+        if bad:
+            return False, "; ".join(bad)[:300]
+        risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
+        if risk.level == "blocked":
+            return False, "bloccato: " + "; ".join(risk.reasons)[:300]
+        if risk.level != "auto" and perms.mode == "auto":   # modalità auto, opzioni solo se esce dalla cartella
+            from . import automode
+            why = automode.auto_reason(cmd, perms.root, perms.guard, risk)   # host/rete = decisione esplicita
+            if why is not None:
+                pick = await automode.resolve(cmd, why, getattr(perms.box, "choose", None), perms.confirm, who="Claude")
+                if pick == automode.STOP:
+                    return False, "l'utente vuole che ti fermi: spiegagli cosa volevi fare e chiedigli come procedere"
+                if pick != automode.RUN:
+                    return False, "l'utente ha scelto di saltare questo comando: trova un'alternativa dentro la cartella"
+        elif risk.level != "auto":
+            from .safety import risky_parts
+            part = risky_parts(cmd, perms.mode, perms.root, perms.guard)
+            from . import automode
+            lost = await asyncio.to_thread(automode.unrecoverable, cmd, perms.root)
+            ok = await perms.confirm("Claude vuole eseguire un comando" + (f". Da confermare: {part}" if part else ""),
+                                     cmd + ("\n" + "; ".join(risk.reasons) if risk.reasons else "")
+                                     + (f"\n⚠ NON recuperabile: {lost}" if lost else ""))
+            if not ok:
+                return False, BASH_REFUSED
+        await undo.asnapshot(perms.root, "Claude Bash " + cmd[:150])
+        return True, ""
+    ok = await perms.confirm(f"Claude vuole usare {tool}", _short(inp))
+    return ok, "" if ok else "rifiutato dall'utente"
+
+
+def make(workdir: Path | str, data: Path | str | None = None) -> "ClaudeCore | None":
+    """Cervello per le interfacce presidiate; None se spento con VABS_CORE=off."""
+    if os.getenv("VABS_CORE", "").lower() in ("off", "0", "no"):
+        return None
+    return ClaudeCore(workdir, data=data)
+
+
+class ClaudeCore:
+    _ctl = 0
+    def __init__(self, workdir: Path | str, home: Path | str | None = None, log_path: Path | str | None = None,
+                 binary: str | None = None, model: str | None = None, effort: str | None = None,
+                 python: str | None = None, data: Path | str | None = None) -> None:
+        self.workdir = Path(workdir).resolve()
+        self.home = Path(home) if home else HOME
+        self.log_path = Path(log_path) if log_path else self.home / "logs" / "claude_core.jsonl"
+        self.binary = binary or find_claude()
+        self.model = model or os.getenv("VABS_CORE_MODEL", "sonnet")
+        self.effort = effort or EFFORT_NORMAL or None
+        self.quota: dict[str, Any] = {}      # ultimo rate_limit_event: uso reale dell'abbonamento (finestre 5 ore / 7 giorni)
+        self.python = python or sys.executable
+        self.timeout = float(os.getenv("VABS_CLAUDE_TIMEOUT", "1800"))
+        self.session_id: str | None = None
+        self.proc: asyncio.subprocess.Process | None = None
+        self._lock = asyncio.Lock()
+        self.perms: Perms | None = None
+        self.sock_path: str | None = None
+        self._sock_server: asyncio.AbstractServer | None = None
+        self.state_path = Path(data) / "core.json" if data else None
+        self.enabled = True
+        self.paused_until = 0.0
+        if self.state_path and self.state_path.is_file():
+            try:
+                self.enabled = bool(json.loads(self.state_path.read_text(encoding="utf-8")).get("enabled", True))
+            except (OSError, ValueError, AttributeError):
+                pass
+        self.quota = load_quota(self.quota_path) if self.quota_path else {}
+
+    # ------------------------------------------------------------------ quota dell'abbonamento
+    @property
+    def quota_path(self) -> Path | None:
+        return self.state_path.parent / "core_quota.json" if self.state_path else None
+
+    def update_quota(self, info: dict[str, Any]) -> None:
+        if not isinstance(info, dict):
+            return
+        wins = {k: {"utilization": float(v.get("utilization") or 0), "resetsAt": float(v.get("resetsAt") or 0),
+                    "status": str(v.get("status") or "")}
+                for k, v in (info.get("unifiedWindows") or {}).items() if isinstance(v, dict)}
+        self.quota = {"t": time.time(), "status": str(info.get("status") or ""), "resetsAt": float(info.get("resetsAt") or 0),
+                      "windows": wins}
+        if self.quota_path:
+            try:
+                self.quota_path.parent.mkdir(parents=True, exist_ok=True)
+                self.quota_path.write_text(json.dumps(self.quota), encoding="utf-8")
+            except OSError:
+                pass
+
+    def pressure(self) -> tuple[str, float, float]:
+        """(livello, uso massimo 0-1, ora di azzeramento): ok | risparmio | stop. Finestre già azzerate = ignorate."""
+        return pressure_of(self.quota)
+
+    # ------------------------------------------------------------------ stato
+    @property
+    def paused(self) -> bool:
+        return time.time() < self.paused_until
+
+    @property
+    def active(self) -> bool:
+        return self.enabled and self.available and not self.paused
+
+    def set_enabled(self, on: bool) -> None:
+        self.enabled = on
+        self.paused_until = 0.0
+        if self.state_path:
+            try:
+                self.state_path.parent.mkdir(parents=True, exist_ok=True)
+                self.state_path.write_text(json.dumps({"enabled": on}), encoding="utf-8")
+            except OSError:
+                pass
+
+    def pause(self, minutes: float = PAUSE_MIN) -> None:
+        self.paused_until = time.time() + minutes * 60
+
+    def attach(self, toolbox: Any) -> None:
+        self.perms = Perms.of(toolbox)
+
+    def status_lines(self) -> list[str]:
+        if not self.available:
+            state = "non disponibile (comando 'claude' non trovato)"
+        elif not self.enabled:
+            state = "SPENTO (rispondono solo i modelli gratuiti)"
+        elif self.paused:
+            state = f"IN PAUSA per limite dell'abbonamento ancora {max(1, (self.paused_until - time.time()) / 60):.0f} min (modelli gratuiti)"
+        else:
+            state = f"ACCESO ({self.model})"
+        return [f"Cervello Claude: {state}", *quota_lines(self.quota), *consumption(self.log_path)[1:],
+                "/cervello on|off · VABS_CORE=off lo spegne all'avvio · limite raggiunto → modelli gratuiti per "
+                f"{PAUSE_MIN:.0f} min"]
+
+    # ------------------------------------------------------------------ configurazione
+    @property
+    def available(self) -> bool:
+        return bool(self.binary) and (Path(str(self.binary)).is_file() or shutil.which(str(self.binary)) is not None)
+
+    def mcp_config(self) -> dict[str, Any]:
+        env = {"PYTHONPATH": str(self.home), "PYTHONUNBUFFERED": "1"}
+        if self.sock_path:
+            env["VABS_CORE_SOCK"] = self.sock_path
+        return {"mcpServers": {MCP_NAME: {"type": "stdio", "command": self.python,
+                                          "args": ["-m", "vabs.mcp_server", "--dir", str(self.workdir)], "env": env}}}
+
+    def argv(self) -> list[str]:
+        a = [str(self.binary), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+             "--model", self.model, "--mcp-config", json.dumps(self.mcp_config()), "--strict-mcp-config",
+             "--agents", json.dumps(SUBAGENTS), "--append-system-prompt", CORE_PROMPT, "--tools", BUILTIN_TOOLS,
+             "--setting-sources", "", "--disable-slash-commands", "--exclude-dynamic-system-prompt-sections",
+             "--permission-mode", "default", "--permission-prompt-tool", PERM_TOOL, "--disallowedTools", *DENY_TOOLS,
+             "--settings", json.dumps(FORCE_ASK)]
+        if self.effort:
+            a += ["--effort", self.effort]
+        self._argv_effort = self.effort
+        if self.session_id:
+            a += ["--resume", self.session_id]
+        return a
+
+    @staticmethod
+    def set_model_line(model: str) -> bytes:
+        """Richiesta di controllo stream-json: cambia modello senza riavviare (verificato sulla CLI 2.1.337)."""
+        ClaudeCore._ctl += 1
+        req = {"type": "control_request", "request_id": f"vabs-{ClaudeCore._ctl}", "request": {"subtype": "set_model", "model": model}}
+        return (json.dumps(req) + "\n").encode("utf-8")
+
+    @staticmethod
+    def set_effort_line(effort: str) -> bytes:
+        """cambia il ragionamento senza riavviare il processo (control_request apply_flag_settings, campo effortLevel
+        low|medium|high|xhigh: trovato nella CLI 2.1.337). Prima ogni cambio di livello uccideva il processo (--resume)."""
+        ClaudeCore._ctl += 1
+        req = {"type": "control_request", "request_id": f"vabs-{ClaudeCore._ctl}",
+               "request": {"subtype": "apply_flag_settings", "settings": {"effortLevel": effort}}}
+        return (json.dumps(req) + "\n").encode("utf-8")
+
+    @staticmethod
+    def user_line(text: str) -> bytes:
+        msg = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}}
+        return (json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8")
+
+    # ------------------------------------------------------------------ processo
+    async def _serve_perms(self) -> None:
+        if self._sock_server is not None:
+            return
+        sweep_sockets()
+        d = tempfile.mkdtemp(prefix="vabs-core-")   # 0700: solo l'utente può parlare con il socket
+        self.sock_path = os.path.join(d, "permessi.sock")
+
+        async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            try:
+                req = json.loads(await reader.readline())
+                ok, why, new = await decide_full(self.perms, str(req.get("tool_name") or ""), req.get("input") or {})
+                ans = {"ok": ok, "message": why}
+                if new is not None:
+                    ans["input"] = new   # es. Bash riscritto dentro la sandbox
+                writer.write((json.dumps(ans) + "\n").encode("utf-8"))
+                await writer.drain()
+            except Exception:  # noqa: BLE001 — una domanda rotta = permesso negato (il client chiude)
+                pass
+            finally:
+                writer.close()
+
+        self._sock_server = await asyncio.start_unix_server(handle, path=self.sock_path)
+
+    async def start(self) -> None:
+        if self.proc is not None and self.proc.returncode is None:
+            return
+        await self._serve_perms()
+        env = child_env()
+        env["PYTHONPATH"] = str(self.home)
+        env.update(ISOLATION_ENV)
+        self.proc = await asyncio.create_subprocess_exec(
+            *self.argv(), cwd=str(self.workdir), env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE, start_new_session=True, limit=32 * 2**20)
+        atexit.register(_killpg, self.proc.pid)   # la sessione non deve sopravvivere a V.A.B.S
+
+    def reset(self) -> None:
+        """Nuova conversazione: chiude la sessione Claude, la prossima richiesta ne apre una pulita."""
+        p, self.proc, self.session_id = self.proc, None, None
+        if p is not None and p.returncode is None:
+            _kill(p)
+
+    async def close(self) -> None:
+        if self._sock_server is not None:
+            self._sock_server.close()
+            self._sock_server = None
+            if self.sock_path:
+                for f in (self.sock_path, os.path.dirname(self.sock_path)):
+                    try:
+                        os.unlink(f) if f == self.sock_path else os.rmdir(f)
+                    except OSError:
+                        pass
+        p, self.proc = self.proc, None
+        if p is None or p.returncode is not None:
+            return
+        try:
+            if p.stdin:
+                p.stdin.close()
+            await asyncio.wait_for(p.wait(), 5)
+        except (asyncio.TimeoutError, OSError):
+            _kill(p)
+
+    # ------------------------------------------------------------------ una richiesta
+    async def ask(self, text: str, ui: Any, redact: Callable[[str], str] | None = None, effort: str | None = None,
+                  model: str | None = None) -> Outcome:
+        if not self.available:
+            return Outcome(False, "Claude Code non è installato (comando 'claude' non trovato).", limited=True)
+        async with self._lock:
+            if model and model != self.model:   # modello scelto dallo smistamento: si cambia al volo (set_model), stessa chat
+                self.model = model
+                p = self.proc
+                if p is not None and p.returncode is None and p.stdin:
+                    try:
+                        p.stdin.write(self.set_model_line(model))
+                        await p.stdin.drain()
+                    except (BrokenPipeError, ConnectionResetError):
+                        self.proc = None
+            want = effort or EFFORT_NORMAL or None
+            if want != self.effort:   # livello di ragionamento diverso: al volo, stessa chat, niente riavvio
+                self.effort = want
+                p = self.proc
+                if p is not None and p.returncode is None and p.stdin and want in LIVE_EFFORTS:
+                    try:
+                        p.stdin.write(self.set_effort_line(want))
+                        await p.stdin.drain()
+                    except (BrokenPipeError, ConnectionResetError):
+                        self.proc = None
+                elif p is not None and getattr(self, "_argv_effort", None) != want:   # livello non cambiabile al volo
+                    self.proc = None
+                    if p.returncode is None:
+                        _kill(p)
+            out = await self._ask(text, ui, redact or (lambda s: s))
+            level, _, reset = self.pressure()
+            if level == "stop":
+                out.limited = out.limited or not out.ok
+                self.paused_until = max(self.paused_until, reset or time.time() + PAUSE_MIN * 60)
+            return out
+
+    async def _ask(self, text: str, ui: Any, red: Callable[[str], str]) -> Outcome:
+        t0 = time.monotonic()
+        turn = _Turn()
+        texts: list[str] = []
+        final, ok, turns, cost, got_result = "", False, 0, None, False
+        for attempt in (1, 2):   # processo morto tra una richiesta e l'altra → si riparte una volta con --resume
+            await self.start()
+            p = self.proc
+            assert p is not None and p.stdin and p.stdout and p.stderr
+            try:
+                p.stdin.write(self.user_line(red(text)))
+                await p.stdin.drain()
+                break
+            except (BrokenPipeError, ConnectionResetError):
+                self.proc = None
+                if attempt == 2:
+                    return Outcome(False, "Claude Code non accetta richieste (processo chiuso).")
+
+        async def pump() -> None:
+            nonlocal final, ok, turns, cost, got_result
+            async for raw in p.stdout:   # type: ignore[union-attr]
+                try:
+                    ev = json.loads(raw)
+                except ValueError:
+                    continue
+                kind = ev.get("type")
+                if kind == "system" and ev.get("subtype") == "init":
+                    self.session_id = ev.get("session_id") or self.session_id
+                elif kind == "rate_limit_event":
+                    self.update_quota(ev.get("rate_limit_info") or {})
+                elif kind == "assistant":
+                    turn.assistant(ev)
+                    if ev.get("parent_tool_use_id"):   # testo dei subagenti: non per l'utente
+                        continue
+                    for c in (ev.get("message") or {}).get("content") or []:
+                        if c.get("type") == "text" and c.get("text"):
+                            body = _TURN_TAG.sub("", c["text"])   # il contatore lo mostra V.A.B.S, non Claude
+                            if not body.strip():
+                                continue
+                            ui.text(("\n\n" if texts else "") + body)
+                            texts.append(body)
+                        elif c.get("type") == "tool_use":
+                            ui.notice(f"claude ▸ {c.get('name')} {_short(c.get('input'))}")
+                elif kind == "result":
+                    self.session_id = ev.get("session_id") or self.session_id
+                    final = str(ev.get("result") or "")
+                    ok = not ev.get("is_error") and ev.get("subtype", "success") == "success"
+                    turns, cost = int(ev.get("num_turns") or 0), ev.get("total_cost_usd")
+                    turn.result_usage(ev)
+                    got_result = True
+                    return   # la sessione resta viva per la prossima richiesta
+
+        try:
+            await asyncio.wait_for(pump(), self.timeout)
+        except asyncio.TimeoutError:
+            _kill(p)
+            self.proc = None
+            final = f"Claude Code fermato: superato il limite di {self.timeout / 60:.0f} minuti (VABS_CLAUDE_TIMEOUT)."
+        except asyncio.CancelledError:
+            _kill(p)
+            self.proc = None
+            self._log(False, time.monotonic() - t0, 0, None, turn, cancelled=True)
+            raise
+        err = ""
+        if not got_result:   # stdout chiuso senza risultato: processo morto, la prossima richiesta riparte con --resume
+            if self.proc is p:
+                _kill(p)
+                self.proc = None
+            try:
+                err = (await asyncio.wait_for(p.stderr.read(), 2)).decode("utf-8", "replace").strip()   # type: ignore[union-attr]
+            except (asyncio.TimeoutError, OSError):
+                err = ""
+            if not final:
+                final = "Claude Code non ha risposto" + (f": {err.splitlines()[-1][:300]}" if err else ".")
+                if "login" in err.lower() or "auth" in err.lower():
+                    final += " → esegui `claude` una volta in un terminale e fai il login."
+        out_text = final or "\n\n".join(texts)
+        limited = not ok and bool(_LIMIT.search(out_text + "\n" + err))
+        secs = time.monotonic() - t0
+        self._log(ok, secs, turns, cost, turn, limited=limited)
+        return Outcome(ok, out_text, secs, turns, cost, limited, turn.as_dict())
+
+    # ------------------------------------------------------------------ consumi
+    def _log(self, ok: bool, seconds: float, turns: int, cost: Any, turn: _Turn, cancelled: bool = False,
+             limited: bool = False) -> None:
+        try:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            rec = {"t": time.time(), "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "CORE_TURN", "ok": ok,
+                   "seconds": round(seconds, 1), "turns": turns, "cost_usd": cost, "cancelled": cancelled, "limited": limited,
+                   "main_model": self.model, **turn.as_dict()}
+            with self.log_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+
+def load_quota(path: Path | None) -> dict[str, Any]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path and path.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def pressure_of(quota: dict[str, Any], now: float | None = None) -> tuple[str, float, float]:
+    """Soglie 70%/90% su ENTRAMBE le finestre (5 ore e 7 giorni, decisione dell'utente): conta la più usata; il reset è
+    quello della finestra che fa scattare la soglia. Limite esaurito (rejected) = stop. Finestre già azzerate = ignorate."""
+    now = now or time.time()
+    used, reset, stop_reset = 0.0, 0.0, 0.0
+    for w in (quota.get("windows") or {}).values():
+        if w.get("resetsAt") and w["resetsAt"] <= now:
+            continue
+        if w.get("status") == "rejected":
+            stop_reset = max(stop_reset, float(w.get("resetsAt") or 0))
+        u = float(w.get("utilization", 0))
+        if u > used or (u == used and float(w.get("resetsAt") or 0) > reset):
+            used, reset = u, float(w.get("resetsAt") or 0)
+    if quota.get("status") == "rejected" and (quota.get("resetsAt") or 0) > now:
+        stop_reset = max(stop_reset, float(quota["resetsAt"]))
+    if stop_reset:
+        return "stop", 1.0, stop_reset
+    if used >= STOP_AT:
+        return "stop", used, reset
+    return ("risparmio" if used >= SAVE_AT else "ok"), used, reset
+
+
+def quota_lines(quota: dict[str, Any]) -> list[str]:
+    wins = quota.get("windows") or {}
+    if not wins:
+        return ["  quota abbonamento: ancora sconosciuta (arriva con la prima risposta di Claude)"]
+    names = {"five_hour": "5 ore", "seven_day": "7 giorni"}
+    parts = []
+    for k, w in wins.items():
+        r = w.get("resetsAt") or 0
+        when = time.strftime("%d/%m %H:%M", time.localtime(r)) if r else "?"
+        used = 0 if r and r <= time.time() else w.get("utilization", 0)
+        parts.append(f"{names.get(k, k)} {used * 100:.0f}% (si azzera {when})")
+    level = pressure_of(quota)[0]
+    note = {"ok": "", "risparmio": " → RISPARMIO: Claude solo per i casi difficili",
+            "stop": " → STOP: solo modelli gratuiti fino all'azzeramento"}[level]
+    return ["  quota abbonamento: " + " · ".join(parts) + note]
+
+
+def _killpg(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        pass
+
+
+def consumption(log_path: Path | str, days: float = 1.0) -> list[str]:
+    """Riassunto dei consumi per modello e subagente + controllo della regola di risparmio (dati: usage.claude_stats)."""
+    from .usage import claude_stats
+    st = claude_stats(log_path, days)
+    n, models, subs, team, claude_tools = st["requests"], st["models"], st["subagents"], st["team"], st["claude_tools"]
+    out = [f"Cervello Claude: {n} richieste nelle ultime {days * 24:.0f} h"]
+    for m, u in sorted(models.items(), key=lambda x: -x[1]["out"]):
+        out.append(f"  {m}: in {u['in']:.0f} · out {u['out']:.0f} · cache {u['cache_read']:.0f} token")
+    out.append("  subagenti: " + (", ".join(f"{k} ×{v}" for k, v in sorted(subs.items())) or "nessuno"))
+    deleg = sum(team.values())
+    out.append(f"  squadra gratuita: {deleg} chiamate" + (f" ({', '.join(f'{k} ×{v}' for k, v in sorted(team.items()))})" if team else ""))
+    out.append(f"  strumenti usati da Claude in prima persona: {claude_tools}")
+    tri = st["triage"]
+    if tri["count"]:
+        out.append(f"  smistamento Haiku: {tri['count']} domande ({', '.join(f'{k} ×{v}' for k, v in sorted(tri['kinds'].items()))}) · "
+                   f"{tri['tokens']} token · {tri['cost_usd']:.4f} $ di quota")
+    if n and claude_tools > 3 * max(deleg, 1):
+        out.append("  ⚠ poche deleghe: Claude lavora troppo da solo (regola di risparmio non rispettata)")
+    return out
+
+
+class _PrintUI:
+    def text(self, delta: str) -> None:
+        print(delta, end="", flush=True)
+
+    def notice(self, message: str) -> None:
+        print(f"\n\033[2m{message}\033[0m", file=sys.stderr, flush=True)
+
+
+async def _amain(argv: list[str]) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="vabs.core", description="Cervello di V.A.B.S 2 (prova manuale)")
+    ap.add_argument("testo", nargs="*", help="richiesta (vuoto = conversazione riga per riga)")
+    ap.add_argument("--dir", default=".")
+    ap.add_argument("--consumi", action="store_true", help="riassunto dei consumi di oggi")
+    a = ap.parse_args(argv)
+    core = ClaudeCore(Path(a.dir).expanduser())
+    if a.consumi:
+        print("\n".join(consumption(core.log_path)))
+        return 0
+    ui = _PrintUI()
+    from .agentignore import AgentIgnore
+
+    async def confirm(title: str, detail: str) -> bool:
+        ans = await asyncio.to_thread(input, f"\n⚠ {title}\n  {detail[:400]}\n  consenti? [s/N] ")
+        return ans.strip().lower() in ("s", "si", "sì", "y", "yes")
+    root = Path(a.dir).expanduser().resolve()
+    core.perms = Perms(root, AgentIgnore(root), confirm)
+    try:
+        if a.testo:
+            out = await core.ask(" ".join(a.testo), ui)
+            print()
+            return 0 if out.ok else 1
+        while True:
+            try:
+                line = input("\n› ").strip()
+            except EOFError:
+                return 0
+            if line:
+                out = await core.ask(line, ui)
+                if out.limited:
+                    print("\n⚠ limite Claude raggiunto: usa ./vabs.sh (agente gratuito)")
+    finally:
+        await core.close()
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(_amain(sys.argv[1:])))

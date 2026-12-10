@@ -1,0 +1,784 @@
+"""
+vabs/llm_router.py — Router multi-provider (SDK OpenAI) con fallback automatico sui piani gratuiti.
+
+Provider (tutti con endpoint compatibile OpenAI):  Gemini (AI Studio) · Groq · OpenRouter (:free) · NVIDIA ·
+Ollama locale (Mistral e GitHub Models ritirati: providers.RETIRED). Una chiave per provider.
+
+Comportamento:
+  * 429 (rate limit)        -> cooldown dello slot (Retry-After / "try again in..." / default 60s, 1h se quota giornaliera)
+  * 401/403                 -> chiave disattivata per la sessione
+  * 404 / modello rimosso   -> modello marcato "dead" e saltato
+  * 5xx / timeout / vuoto   -> cooldown breve e passaggio al prossimo slot
+  * REGOLA ANTI-STALLO      -> 4 fallimenti consecutivi dello stesso slot = PIVOT: slot abbandonato per 15 min,
+                               evento registrato in logs/router_events.jsonl (storico strategie abbandonate)
+  * Fallback anche a stream già iniziato: viene emesso {"type": "reset"} e la risposta riparte dal provider successivo
+  * Il Sanitizer è integrato: tutto ciò che esce viene oscurato, tutto ciò che rientra (testo e argomenti dei tool) ripristinato.
+
+Eventi di stream() (dict):
+  provider {provider, model} | status {message} | thinking {delta} | text {delta} | reset
+  fallback {from, reason}    | tool_calls {calls:[{id,name,arguments,raw_arguments,arguments_error}]} | done {usage}
+
+CLI:  python -m vabs.llm_router --status | --models | --ping | --chat "ciao"
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, AsyncIterator
+
+import httpx
+from dotenv import load_dotenv
+
+from vabs import compat_env
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    AsyncOpenAI,
+    AuthenticationError,
+    BadRequestError,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitError,
+)
+
+from .config import vabs_home
+from .freeguard import FreeGuard
+from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
+from . import netcheck
+from .sanitizer import Sanitizer
+
+ABANDON_AFTER = 4          # fallimenti consecutivi -> pivot
+ABANDON_COOLDOWN = 900.0   # secondi
+MAX_AUTO_WAIT = 20.0       # se tutti sono in cooldown, attende al massimo questo tempo per ogni pausa
+NEAR_FIT = 1.25           # margine della stima dei token prima di preferire il modello locale
+LOCAL_AVOID_WAIT = 30.0    # meglio attendere un remoto che si libera entro 30 s che rispondere col 3B locale (sbaglia anche 7×8)
+MAX_TOTAL_WAIT = 90.0      # ...e al massimo questo tempo in totale per richiesta (i limiti TPM si azzerano entro un minuto)
+
+
+OFFLINE_ON = "📴 nessuna connessione a internet: uso solo i modelli locali (Ollama), più lenti e meno capaci; Claude e ricerche web non disponibili"
+OFFLINE_OFF = "🌐 connessione tornata: di nuovo tutti i modelli"
+OFFLINE_HINT = "Senza internet servono i modelli locali: Ollama è acceso? (si accende da solo all'avvio di V.A.B.S; permesso: ./vabs.sh --ollama-permesso)"
+OFFLINE_NONE = ("Nessuna connessione a internet e nessun modello locale configurato. Quando torna la rete chiedi "
+                "«aggiungi un modello locale» (Ollama) per poter lavorare anche offline.")
+
+
+class AllProvidersFailed(RuntimeError):
+    pass
+
+
+class EmptyResponse(RuntimeError):
+    pass
+
+
+TASK_ORDER: dict[str, list[str]] = {k: list(v) for k, v in BUILTIN_ORDER.items()}
+
+_PLACEHOLDER_KEYS = ("your", "inserisci", "changeme", "xxxx", "example", "<")
+
+
+def _split(value: str) -> list[str]:
+    return [v.strip() for v in re.split(r"[,\s]+", value or "") if v.strip()]
+
+
+def _without_extra(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Copia superficiale dei messaggi senza 'extra_content' nei tool_calls (firme di ragionamento, lunghe e solo di Gemini 3)."""
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        tcs = m.get("tool_calls")
+        if tcs and any("extra_content" in tc for tc in tcs):
+            m = {**m, "tool_calls": [{k: v for k, v in tc.items() if k != "extra_content"} for tc in tcs]}
+        out.append(m)
+    return out
+
+
+def _extra_of(tc: Any) -> dict[str, Any] | None:
+    """'extra_content' di un tool call in streaming (Gemini ci mette la thought_signature), se presente."""
+    ex = getattr(tc, "extra_content", None)
+    if ex is None:
+        me = getattr(tc, "model_extra", None)
+        ex = me.get("extra_content") if isinstance(me, dict) else None
+    return ex if isinstance(ex, dict) else None
+
+
+# Gemini 3 rifiuta (400 "Function call is missing a thought_signature") la cronologia con chiamate di strumenti senza firma.
+# Per le chiamate nate da altri modelli (o senza firma salvata) la documentazione Google prevede questo valore fittizio.
+DUMMY_THOUGHT_SIGNATURE = "skip_thought_signature_validator"
+
+
+def _is_gemini3(slot: "Slot") -> bool:
+    """Endpoint Google che vuole la thought_signature nelle chiamate a strumento: dal 2026-12 anche gemini-2.5-* (
+    400 «Function call is missing a thought_signature» al secondo passo), quindi ogni modello Gemini di Google."""
+    return "generativelanguage.googleapis.com" in slot.provider.base_url and "gemini" in slot.model
+
+
+def estimate_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> int:
+    n = len(json.dumps(_without_extra(messages), ensure_ascii=False)) + (len(json.dumps(tools)) if tools else 0)
+    return n // 3  # stima prudente senza tokenizer (niente tiktoken: RAM/download inutili)
+
+
+@dataclass
+class Slot:
+    provider: ProviderSpec
+    key_tag: str
+    model: str
+    client: AsyncOpenAI
+    cooldown_until: float = 0.0
+    fails: int = 0
+    dead: bool = False
+    dead_reason: str = ""
+    no_tools: bool = False
+    too_big_at: int = 0        # token stimati con cui lo slot ha risposto 413: inutile riprovare con richieste uguali o più grandi
+    local: bool = False        # modello sul PC (Ollama): l'unico usabile senza internet (G4)
+
+    @property
+    def label(self) -> str:
+        return f"{self.provider.name}/{self.model}"
+
+    def available(self, now: float) -> bool:
+        return not self.dead and now >= self.cooldown_until
+
+
+class LLMRouter:
+    def __init__(
+        self,
+        sanitizer: Sanitizer | None = None,
+        env_path: str | Path | None = None,
+        log_path: str | Path = "logs/router_events.jsonl",
+        request_timeout: float = 90.0,
+        home: str | Path | None = None,
+        guard: FreeGuard | None = None,
+    ) -> None:
+        self.env_path = Path(env_path or Path.cwd() / ".env")
+        load_dotenv(self.env_path, override=False)
+        compat_env()
+        self.home = Path(home) if home else vabs_home()
+        self.san = sanitizer or Sanitizer()
+        self.san.refresh_env()
+        self.log_path = Path(log_path)
+        self._timeout = httpx.Timeout(request_timeout, connect=10.0)
+        self.slots: list[Slot] = []
+        self.offline = False          # ultimo stato visto (avviso solo al cambio)
+        self._by_provider: dict[str, list[Slot]] = {}
+        self.providers: dict[str, ProviderSpec] = dict(BUILTIN)
+        self.task_order: dict[str, list[str]] = {k: list(v) for k, v in BUILTIN_ORDER.items()}
+        self.config_errors: list[str] = []
+        self.guard = guard
+        self._build_slots()
+        self._restore_cooldowns()
+        if guard is not None:
+            guard.bind(self)
+            guard.refresh(force=True)
+
+    def reload(self) -> None:
+        """Rilegge .env e providers.json e ricostruisce gli slot (dopo add_provider / maintenance)."""
+        load_dotenv(self.env_path, override=True)
+        compat_env()
+        self.san.refresh_env()
+        self.slots, self._by_provider = [], {}
+        self._build_slots()
+        if self.guard is not None:
+            self.guard.refresh(force=True)
+
+    def active_providers(self) -> list[tuple[ProviderSpec, list[str]]]:
+        """Provider con almeno una chiave valida, con l'elenco dei modelli realmente configurati."""
+        out = []
+        for name, slots in self._by_provider.items():
+            if slots:
+                out.append((self.providers[name], list(dict.fromkeys(s.model for s in slots))))
+        return out
+
+    # ------------------------------------------------------------------ setup
+    def _keys(self, spec: ProviderSpec) -> list[str]:
+        """UNA sola chiave per provider (la prima valida): niente rotazione tra più chiavi."""
+        keys: list[str] = []
+        for k in _split(os.getenv(spec.key_env, "")):
+            if len(k) >= 8 and not any(p in k.lower() for p in _PLACEHOLDER_KEYS):
+                keys.append(k)
+                break
+        if not keys and is_local_url(spec.base_url):   # modello locale (Ollama): nessuna chiave richiesta
+            keys.append("locale-senza-chiave")
+        return keys
+
+    def _build_slots(self) -> None:
+        self.providers, self.task_order, self.config_errors = load_providers(self.home)
+        for spec in self.providers.values():
+            base = os.getenv(f"{spec.name.upper()}_BASE_URL", spec.base_url)
+            models = _split(os.getenv(f"{spec.name.upper()}_MODELS", "")) or list(spec.default_models)
+            for i, key in enumerate(self._keys(spec), 1):
+                self.san.add_secret(key, "KEY")
+                client = AsyncOpenAI(
+                    api_key=key, base_url=base, timeout=self._timeout, max_retries=0,
+                    default_headers=dict(spec.headers) or None,
+                )
+                for model in models:
+                    slot = Slot(spec, f"{spec.name}#{i}", model, client, local=is_local_url(base))
+                    self.slots.append(slot)
+                    self._by_provider.setdefault(spec.name, []).append(slot)
+
+    def _order(self, task: str) -> list[str]:
+        override = _split(os.getenv("VABS_PROVIDER_ORDER", ""))
+        order = override if override and task == "smart" else self.task_order.get(task, self.task_order["smart"])
+        return [p for p in order if p in self._by_provider]
+
+    @property
+    def has_providers(self) -> bool:
+        return bool(self.slots)
+
+    # ------------------------------------------------------------------ selezione
+    def _pick(self, task: str, est_tokens: int, tried: set[int], need_tools: bool, local_only: bool = False) -> Slot | None:
+        now = time.monotonic()
+        ordered = [s for p in self._order(task) for s in self._by_provider[p]]
+        if local_only:   # senza internet: solo i modelli sul PC, anche se non sono nell'ordine del task
+            ordered = [s for s in ordered if s.local] + [s for s in self.slots if s.local and s not in ordered]
+        pool = [
+            s for s in ordered
+            if id(s) not in tried and s.available(now)
+            and not (s.too_big_at and est_tokens >= s.too_big_at)
+            and not (need_tools and (s.no_tools or not s.provider.supports_tools))
+        ]
+        fit = [s for s in pool if est_tokens <= s.provider.max_input_tokens]
+        if not local_only:
+            remote_fit = [s for s in fit if not s.local]
+            if remote_fit:
+                return remote_fit[0]
+            # stima prudente (car./3) appena sopra i 5000 di Groq → rispondeva qwen 3B locale.
+            # Un remoto «quasi» capiente si prova prima: se è davvero troppo grande lo segna too_big_at e tocca al locale.
+            near = [s for s in pool if not s.local and est_tokens <= s.provider.max_input_tokens * NEAR_FIT]
+            if near:
+                return near[0]
+        if fit:
+            return fit[0]
+        pool.sort(key=lambda s: -s.provider.max_input_tokens)  # nessuno ci sta: scegli il più capiente
+        return pool[0] if pool else None
+
+    def _remote_wait(self, task: str, est_tokens: int, need_tools: bool) -> float | None:
+        """Secondi prima che si liberi un modello REMOTO del task (in pausa per un limite), o None se nessuno."""
+        now = time.monotonic()
+        waits = [s.cooldown_until - now for p in self._order(task) for s in self._by_provider[p]
+                 if not s.local and not s.dead and s.cooldown_until > now
+                 and not (s.too_big_at and est_tokens >= s.too_big_at) and est_tokens <= s.provider.max_input_tokens * NEAR_FIT
+                 and not (need_tools and (s.no_tools or not s.provider.supports_tools))]
+        return min(waits) if waits else None
+
+    def _min_wait(self, est_tokens: int = 0) -> float | None:
+        now = time.monotonic()
+        waits = [max(0.0, s.cooldown_until - now) for s in self.slots
+                 if not s.dead and not (s.too_big_at and est_tokens >= s.too_big_at)]
+        return min(waits) if waits else None
+
+    def context_budget(self, task: str = "smart") -> int:
+        """Token di input prudenti del primo slot disponibile (per il context manager)."""
+        now = time.monotonic()
+        for p in self._order(task):
+            for s in self._by_provider[p]:
+                if s.available(now):
+                    return s.provider.max_input_tokens
+        return min((p.max_input_tokens for p in self.providers.values()), default=7_000)
+
+    # ------------------------------------------------------------------ gestione errori
+    @staticmethod
+    def _retry_after(exc: Exception) -> float | None:
+        resp = getattr(exc, "response", None)
+        if resp is not None:
+            ra = resp.headers.get("retry-after")
+            if ra:
+                try:
+                    return min(float(ra), 86400.0)
+                except ValueError:
+                    pass
+        msg = str(exc)
+        m = re.search(r"try again in\s*(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?", msg, re.I)
+        if m and any(m.groups()):
+            h, mi, s = (float(g) if g else 0.0 for g in m.groups())
+            return min(h * 3600 + mi * 60 + s, 86400.0)
+        m = re.search(r"retry(?:Delay)?\W{1,6}(?:in\s+)?([\d.]+)\s*s", msg, re.I)
+        return min(float(m.group(1)), 86400.0) if m else None
+
+    def _cooldown(self, slot: Slot, seconds: float, whole_key: bool = False) -> None:
+        until = time.monotonic() + seconds
+        targets = [s for s in self.slots if s.client is slot.client] if whole_key else [slot]
+        for s in targets:
+            s.cooldown_until = max(s.cooldown_until, until)
+
+    def _on_failure(self, slot: Slot, exc: Exception) -> str:
+        msg = str(exc).lower()
+        counts = True
+        observe = getattr(self.guard, "observe", None)
+        if observe is not None:   # i messaggi di limite dei piani gratuiti rinnovano da soli la conferma di gratuità
+            try:
+                observe(slot.provider.name, str(exc))
+            except Exception:  # noqa: BLE001
+                pass
+        if getattr(exc, "status_code", 0) == 402:
+            slot.dead, slot.dead_reason = True, "richiede un pagamento (402)"
+            reason = "402 richiede un pagamento"
+            self._log("PAID", slot, reason=reason)
+            if self.guard is not None:
+                self.guard.report_paid(slot.label, "402 Payment Required")
+            return reason
+        if isinstance(exc, (AuthenticationError, PermissionDeniedError)):
+            for s in self.slots:
+                if s.client is slot.client:
+                    s.dead, s.dead_reason = True, "chiave non valida/non autorizzata"
+            reason = "auth"
+        elif isinstance(exc, RateLimitError):
+            daily = bool(re.search(r"per day|daily|\brpd\b|\btpd\b", msg))
+            wait = self._retry_after(exc) or (3600.0 if daily else 60.0)
+            self._cooldown(slot, wait, whole_key=slot.provider.shared_quota)
+            reason = f"429 rate limit ({wait:.0f}s)"
+        elif isinstance(exc, NotFoundError) or (
+            isinstance(exc, BadRequestError)
+            and "model" in msg
+            and any(w in msg for w in ("not found", "does not exist", "decommissioned", "unknown", "not supported", "invalid model"))
+        ):
+            slot.dead, slot.dead_reason = True, "modello non disponibile"
+            reason = "modello non disponibile"
+        elif isinstance(exc, (BadRequestError, APIStatusError)) and (
+            getattr(exc, "status_code", 0) == 413 or re.search(r"context.{0,20}(length|window)|too large|too many tokens", msg)
+        ):
+            counts = False
+            self._cooldown(slot, 10.0)
+            reason = "contesto troppo grande per questo slot"
+        elif isinstance(exc, BadRequestError) and "tool" in msg and any(w in msg for w in ("support", "no endpoints", "not available")):
+            slot.no_tools = True
+            counts = False
+            reason = "tool non supportati dal modello"
+        elif isinstance(exc, (APIConnectionError, APITimeoutError, EmptyResponse)) or getattr(exc, "status_code", 0) >= 500:
+            self._cooldown(slot, 20.0 * min(slot.fails + 1, 3))
+            reason = f"errore transitorio ({type(exc).__name__})"
+        else:
+            self._cooldown(slot, 30.0)
+            reason = f"errore {type(exc).__name__}"
+
+        if counts:
+            slot.fails += 1
+        if slot.fails >= ABANDON_AFTER and not slot.dead:  # REGOLA ANTI-STALLO
+            slot.fails = 0
+            self._cooldown(slot, ABANDON_COOLDOWN)
+            self._log("PIVOT", slot, reason=f"{ABANDON_AFTER} fallimenti consecutivi: slot abbandonato {ABANDON_COOLDOWN:.0f}s", last=reason)
+            return f"PIVOT: {reason}"
+        self._log("failure", slot, reason=reason, detail=str(exc)[:200])
+        return reason
+
+    @staticmethod
+    def _on_success(slot: Slot) -> None:
+        slot.fails = 0
+
+    def _log(self, kind: str, slot: Slot, **extra: Any) -> None:
+        try:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": kind, "slot": slot.label, "key": slot.key_tag, **extra}
+            line = self.san.redact(json.dumps(rec, ensure_ascii=False))  # i messaggi d'errore possono contenere chiavi
+            if self.log_path.exists() and self.log_path.stat().st_size > 5_000_000:  # rotazione semplice
+                self.log_path.replace(self.log_path.with_suffix(".jsonl.1"))
+            with self.log_path.open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------ streaming
+    async def stream(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+        task: str = "smart",
+        temperature: float | None = 0.2,
+        max_tokens: int = 4096,
+    ) -> AsyncIterator[dict[str, Any]]:
+        if self.guard is not None:
+            self.guard.assert_ok()  # SOLO GRATUITO: se qualcosa non lo è, nessuna richiesta parte
+        if not self.slots:
+            raise AllProvidersFailed("Nessuna API key configurata: compila il file .env (vedi .env.example).")
+        safe = self.san.redact_messages(messages)
+        est = estimate_tokens(safe, tools)
+        tried: set[int] = set()
+        waited_total = 0.0
+        errors: list[str] = []
+        offline = not await asyncio.to_thread(netcheck.online)
+        if offline != self.offline:
+            self.offline = offline
+            yield {"type": "notice", "message": OFFLINE_ON if offline else OFFLINE_OFF}
+        if offline and not any(s.local for s in self.slots):
+            raise AllProvidersFailed(OFFLINE_NONE)
+
+        while True:
+            slot = self._pick(task, est, tried, bool(tools), local_only=offline)
+            if slot is None:
+                wait = self._min_wait(est)
+                budget = MAX_TOTAL_WAIT if getattr(self, "wait_budget", None) is None else self.wait_budget  # type: ignore[attr-defined]
+                if wait is not None and wait <= MAX_AUTO_WAIT and waited_total + wait <= budget:
+                    # limiti a breve scadenza (TPM): conviene aspettare e riprovare, più volte, invece di arrendersi
+                    waited_total += wait + 0.5
+                    yield {"type": "status", "message": f"Limite di velocità dei provider: attendo {wait:.0f}s e riprovo"}
+                    await asyncio.sleep(wait + 0.5)
+                    tried.clear()
+                    continue
+                hint = ("\n" + OFFLINE_HINT) if offline else ""
+                raise AllProvidersFailed("Tutti i provider hanno fallito." + hint + "\n" + "\n".join(errors[-8:] or self.status_text()))
+            if slot.local and not offline:
+                wait = self._remote_wait(task, est, bool(tools))
+                budget = MAX_TOTAL_WAIT if getattr(self, "wait_budget", None) is None else self.wait_budget  # type: ignore[attr-defined]
+                if wait is not None and wait <= LOCAL_AVOID_WAIT and waited_total + wait <= max(budget, LOCAL_AVOID_WAIT):
+                    waited_total += wait + 0.5
+                    yield {"type": "status", "message": f"Limite di velocità dei provider: attendo {wait:.0f}s un modello migliore di quello locale"}
+                    await asyncio.sleep(wait + 0.5)
+                    tried.clear()
+                    continue
+            tried.add(id(slot))
+            yield {"type": "provider", "provider": slot.provider.name, "model": slot.model}
+            cap = slot.provider.max_output_tokens
+            slot_max = min(max_tokens, cap) if cap else max_tokens
+            emitted = False
+            out_chars, usage = 0, None
+            t0 = time.monotonic()
+            try:
+                async for ev in self._run_slot(slot, safe, tools, temperature, slot_max):
+                    if ev["type"] == "text":
+                        emitted = True
+                        out_chars += len(ev["delta"])
+                    elif ev["type"] == "done":
+                        usage = ev.get("usage")
+                    yield ev
+                self._on_success(slot)
+                api = bool(usage and usage.get("prompt"))
+                toks = (usage["prompt"] + (usage.get("completion") or 0)) if api else est + out_chars // 3
+                self._log("ok", slot, ms=int((time.monotonic() - t0) * 1000), tokens=int(toks), src="api" if api else "stima")
+                return
+            except Exception as exc:  # GeneratorExit/CancelledError non vengono catturati (BaseException)
+                reason = self._on_failure(slot, exc)
+                if reason.startswith("contesto troppo grande"):
+                    slot.too_big_at = min(slot.too_big_at or est, est)
+                errors.append(f"- {slot.label}: {reason}")
+                if emitted:
+                    yield {"type": "reset"}
+                yield {"type": "fallback", "from": slot.label, "reason": reason}
+
+    async def _run_slot(
+        self, slot: Slot, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None,
+        temperature: float | None, max_tokens: int,
+    ) -> AsyncIterator[dict[str, Any]]:
+        kwargs: dict[str, Any] = {"model": slot.model, "messages": self._prepare_for_slot(slot, messages),
+                                  "max_tokens": max_tokens, "stream": True}
+        if temperature is not None:
+            kwargs["temperature"] = temperature
+        if tools and slot.provider.supports_tools:
+            kwargs["tools"] = tools
+
+        restorer = self.san.stream_restorer()
+        calls: list[dict[str, Any]] = []
+        by_id: dict[str, dict[str, Any]] = {}
+        by_idx: dict[int, dict[str, Any]] = {}
+        text_len, usage, finish = 0, None, None
+
+        stream = await slot.client.chat.completions.create(**kwargs)
+        async for chunk in stream:
+            if getattr(chunk, "usage", None):
+                usage = {"prompt": chunk.usage.prompt_tokens, "completion": chunk.usage.completion_tokens}
+            if not chunk.choices:
+                continue
+            finish = getattr(chunk.choices[0], "finish_reason", None) or finish   # «length» = tagliata
+            delta = chunk.choices[0].delta
+            think = getattr(delta, "reasoning_content", None) or getattr(delta, "reasoning", None)
+            if isinstance(think, str) and think:
+                yield {"type": "thinking", "delta": self.san.restore(think)}
+            if delta.content:
+                out = restorer.feed(delta.content)
+                if out:
+                    text_len += len(out)
+                    yield {"type": "text", "delta": out}
+            for tc in delta.tool_calls or []:
+                idx = tc.index if tc.index is not None else 0
+                name = tc.function.name if tc.function and tc.function.name else ""
+                if tc.id and tc.id in by_id:
+                    cur = by_id[tc.id]
+                elif tc.id:
+                    cur = {"id": tc.id, "name": "", "args": ""}
+                    calls.append(cur)
+                    by_id[tc.id] = by_idx[idx] = cur
+                elif idx in by_idx and not (name and by_idx[idx]["name"] and name != by_idx[idx]["name"]):
+                    cur = by_idx[idx]
+                else:  # alcuni provider riusano index=0 per chiamate parallele: il nome arriva una sola volta per chiamata
+                    cur = {"id": "", "name": "", "args": ""}
+                    calls.append(cur)
+                    by_idx[idx] = cur
+                if name and not cur["name"]:
+                    cur["name"] = name
+                ex = _extra_of(tc)
+                if ex:
+                    cur.setdefault("extra", {}).update(ex)   # thought_signature di Gemini 3: va rimandata indietro con la chiamata
+                if tc.function and tc.function.arguments:
+                    cur["args"] += tc.function.arguments
+
+        tail = restorer.flush()
+        if tail:
+            text_len += len(tail)
+            yield {"type": "text", "delta": tail}
+
+        parsed = [self._finalize_call(c) for c in calls if c["name"]]
+        if text_len == 0 and not parsed:
+            raise EmptyResponse("risposta vuota")
+        if parsed:
+            yield {"type": "tool_calls", "calls": parsed}
+        yield {"type": "done", "usage": usage, "finish": finish}
+
+    @staticmethod
+    def _prepare_for_slot(slot: Slot, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Gemini 3: ogni tool call della cronologia deve avere la sua thought_signature (vera, o quella fittizia se manca).
+        Tutti gli altri slot non conoscono 'extra_content' e potrebbero rifiutarlo: lo togliamo."""
+        if not _is_gemini3(slot):
+            return _without_extra(messages)
+        out: list[dict[str, Any]] = []
+        for m in messages:
+            tcs = m.get("tool_calls")
+            if not tcs:
+                out.append(m)
+                continue
+            new = []
+            for tc in tcs:
+                ex = dict(tc.get("extra_content") or {})
+                g = dict(ex.get("google") or {})
+                g.setdefault("thought_signature", DUMMY_THOUGHT_SIGNATURE)
+                ex["google"] = g
+                new.append({**tc, "extra_content": ex})
+            out.append({**m, "tool_calls": new})
+        return out
+
+    def _finalize_call(self, c: dict[str, Any]) -> dict[str, Any]:
+        raw = c["args"].strip() or "{}"
+        err = None
+        try:
+            args = self.san.restore_obj(json.loads(raw))  # parse PRIMA, ripristino DOPO: sicuro per le virgolette
+            if not isinstance(args, dict):
+                raise ValueError("gli argomenti devono essere un oggetto JSON")
+            raw_out = json.dumps(args, ensure_ascii=False)
+        except (json.JSONDecodeError, ValueError) as e:
+            args, raw_out, err = {}, self.san.restore(raw), f"JSON argomenti non valido: {e}"
+        return {
+            "id": c["id"] or f"call_{uuid.uuid4().hex[:12]}",
+            "name": self.san.restore(c["name"]),
+            "arguments": args,
+            "raw_arguments": raw_out,
+            "arguments_error": err,
+            "extra_content": c.get("extra") or None,
+        }
+
+    # ------------------------------------------------------------------ API di comodo
+    @staticmethod
+    def assistant_message(text: str, calls: list[dict[str, Any]]) -> dict[str, Any]:
+        msg: dict[str, Any] = {"role": "assistant", "content": text or None}
+        if calls:
+            msg["tool_calls"] = [
+                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["raw_arguments"]},
+                 **({"extra_content": c["extra_content"]} if c.get("extra_content") else {})}
+                for c in calls
+            ]
+        return msg
+
+    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None,
+                   task: str = "smart", **kw: Any) -> dict[str, Any]:
+        """Versione non interattiva: consuma lo stream e restituisce {text, tool_calls, message, provider, model, usage}."""
+        text: list[str] = []
+        calls: list[dict[str, Any]] = []
+        info: dict[str, Any] = {}
+        async for ev in self.stream(messages, tools, task, **kw):
+            t = ev["type"]
+            if t == "text":
+                text.append(ev["delta"])
+            elif t == "reset":
+                text.clear()
+            elif t == "tool_calls":
+                calls = ev["calls"]
+            elif t == "provider":
+                info.update(provider=ev["provider"], model=ev["model"])
+            elif t == "done":
+                info["usage"] = ev.get("usage")
+        body = "".join(text)
+        return {"text": body, "tool_calls": calls, "message": self.assistant_message(body, calls), **info}
+
+    # ------------------------------------------------------------------ stato / diagnostica
+    def status(self) -> list[dict[str, Any]]:
+        now = time.monotonic()
+        rows = []
+        for s in self.slots:
+            if s.dead:
+                state = f"disattivato: {s.dead_reason}"
+            elif now < s.cooldown_until:
+                state = f"cooldown {s.cooldown_until - now:.0f}s"
+            else:
+                state = "pronto"
+            rows.append({"slot": s.label, "key": s.key_tag, "state": state, "fails": s.fails, "no_tools": s.no_tools})
+        return rows
+
+    # ------------------------------------------------------------------ quota / ricariche
+    def _read_log(self) -> list[dict[str, Any]]:
+        try:
+            rows = []
+            for line in self.log_path.read_text(encoding="utf-8").splitlines()[-4000:]:
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    pass
+            return rows
+        except OSError:
+            return []
+
+    @staticmethod
+    def _epoch(ts: str) -> float:
+        try:
+            return time.mktime(time.strptime(ts, "%Y-%m-%dT%H:%M:%S"))
+        except (ValueError, TypeError):
+            return 0.0
+
+    def _restore_cooldowns(self) -> None:
+        """Riavviando V.A.B.S i cooldown in RAM sparivano: li rileggo dal log (es. quota giornaliera di Gemini esaurita)."""
+        wall, mono = time.time(), time.monotonic()
+        last: dict[tuple[str, str], float] = {}
+        for r in self._read_log():
+            k = (r.get("slot", ""), r.get("key", ""))   # i vecchi log non hanno la chiave: valgono per la #1
+            m = re.match(r"429 rate limit \((\d+)s\)", str(r.get("reason", ""))) if r.get("event") == "failure" else None
+            if m:
+                last[k] = self._epoch(r.get("ts", "")) + float(m.group(1))
+            elif r.get("event") == "ok":
+                last.pop(k, None)      # da allora ha risposto: la quota è tornata
+        for s in self.slots:
+            until = max(last.get((s.label, s.key_tag), 0.0), last.get((s.label, ""), 0.0) if s.key_tag.endswith("#1") else 0.0)
+            if until and until > wall:
+                s.cooldown_until = max(s.cooldown_until, mono + (until - wall))
+
+    def reset_cooldowns(self) -> int:
+        n = 0
+        for s in self.slots:
+            if not s.dead and s.cooldown_until > time.monotonic():
+                s.cooldown_until, n = 0.0, n + 1
+        return n
+
+    @staticmethod
+    def _dur(sec: float) -> str:
+        sec = int(sec)
+        h, m, s = sec // 3600, sec % 3600 // 60, sec % 60
+        return f"{h}h {m:02d}m" if h else (f"{m}m {s:02d}s" if m else f"{s}s")
+
+    @staticmethod
+    def _k(n: int) -> str:
+        return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+    def quota_text(self) -> list[str]:
+        wall, mono, today = time.time(), time.monotonic(), time.strftime("%Y-%m-%d")
+        agg: dict[str, dict[str, Any]] = {}
+        for r in self._read_log():
+            ts = str(r.get("ts", ""))
+            if not ts.startswith(today):
+                continue
+            a = agg.setdefault((r.get("slot", ""), r.get("key", "")), {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0})
+            recent = wall - self._epoch(ts) <= 60
+            if r.get("event") == "ok":
+                a["req"] += 1
+                a["tok"] += int(r.get("tokens") or 0)
+                if recent:
+                    a["mreq"] += 1
+                    a["mtok"] += int(r.get("tokens") or 0)
+            elif r.get("event") in ("failure", "PIVOT"):
+                a["fail"] += 1
+        out = [f"{'SLOT':<44} {'STATO / RICARICA':<38} {'OGGI':<28} ULTIMO MINUTO"]
+        for s in self.slots:
+            a = {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0}
+            for k in {(s.label, s.key_tag)} | ({(s.label, "")} if s.key_tag.endswith("#1") else set()):
+                for f, v in agg.get(k, {}).items():
+                    a[f] += v
+            if s.dead:
+                state = f"✗ disattivato ({s.dead_reason})"
+            elif mono < s.cooldown_until:
+                left = s.cooldown_until - mono
+                when = time.localtime(wall + left)
+                clock = time.strftime("%H:%M", when) + ("" if time.strftime("%Y-%m-%d", when) == today else " di domani")
+                state = f"⏳ ricarica tra {self._dur(left)} (alle {clock})"
+            else:
+                state = "● pronto"
+            today_txt = f"{a['req']} ric · ~{self._k(a['tok'])} tk" + (f" · {a['fail']} err" if a["fail"] else "")
+            name = s.label + (f" [{s.key_tag}]" if len(self._by_provider.get(s.provider.name, [])) > len({x.model for x in self._by_provider.get(s.provider.name, [])}) else "")
+            out.append(f"{name:<44} {state:<38} {today_txt:<28} {a['mreq']} ric · ~{self._k(a['mtok'])} tk")
+        out += ["",
+                "Token = stime di V.A.B.S dal log (i provider gratuiti non comunicano la quota residua); 'ric' = richieste, 'err' = rifiutate.",
+                "L'orario di ricarica è quello comunicato dal provider con l'errore 429. Per riprovare subito gli slot in attesa:  /quota riprova"]
+        return out
+
+    def status_text(self) -> list[str]:
+        return [f"  {r['slot']:<48} [{r['key']}] {r['state']}" for r in self.status()]
+
+    async def ping(self, every_model: bool = False, provider: str | None = None) -> list[tuple[str, bool, str]]:
+        results, seen = [], set()
+        for slot in self.slots:
+            if provider and slot.provider.name != provider:
+                continue
+            if not every_model and id(slot.client) in seen:
+                continue
+            seen.add(id(slot.client))
+            t0 = time.monotonic()
+            try:
+                await slot.client.chat.completions.create(
+                    model=slot.model, max_tokens=64, messages=[{"role": "user", "content": "Rispondi solo con: ok"}]
+                )
+                results.append((slot.label, True, f"{(time.monotonic() - t0) * 1000:.0f} ms"))
+                self._on_success(slot)
+            except Exception as exc:
+                results.append((slot.label, False, f"{self._on_failure(slot, exc)} — {str(exc)[:120]}"))
+        return results
+
+    async def list_models(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        seen = set()
+        for slot in self.slots:
+            if id(slot.client) in seen:
+                continue
+            seen.add(id(slot.client))
+            try:
+                page = await slot.client.models.list()
+                ids = sorted(getattr(m, "id", str(m)) for m in page.data)
+                out[slot.key_tag] = ids
+            except Exception as exc:
+                out[slot.key_tag] = [f"errore: {self.san.redact(str(exc))[:120]}"]
+        return out
+
+
+# ---------------------------------------------------------------------- CLI
+async def _main() -> None:
+    ap = argparse.ArgumentParser(description="Diagnostica del router LLM")
+    ap.add_argument("--status", action="store_true", help="mostra gli slot configurati (nessuna chiamata di rete)")
+    ap.add_argument("--ping", action="store_true", help="1 chiamata minima per ogni chiave")
+    ap.add_argument("--all", action="store_true", help="con --ping: prova ogni modello")
+    ap.add_argument("--models", action="store_true", help="elenca i modelli realmente disponibili per ogni chiave")
+    ap.add_argument("--chat", metavar="TESTO", help="invia un prompt di prova in streaming")
+    ap.add_argument("--task", default="smart", choices=list(TASK_ORDER))
+    args = ap.parse_args()
+
+    router = LLMRouter()
+    if not router.has_providers:
+        print("Nessuna API key valida in .env — copia .env.example in .env e compilalo (README, sezione «Chiavi gratuite»).")
+        return
+    if args.status or not (args.ping or args.models or args.chat):
+        print("Slot configurati (ordine di priorità per task 'smart'):")
+        print("\n".join(router.status_text()))
+    if args.models:
+        for key, ids in (await router.list_models()).items():
+            print(f"\n[{key}]\n  " + "\n  ".join(ids[:60]))
+    if args.ping:
+        for label, ok, info in await router.ping(args.all):
+            print(f"{'OK ' if ok else 'ERR'} {label:<48} {info}")
+    if args.chat:
+        async for ev in router.stream([{"role": "user", "content": args.chat}], task=args.task):
+            if ev["type"] == "text":
+                print(ev["delta"], end="", flush=True)
+            elif ev["type"] in ("provider", "fallback", "status", "reset"):
+                print(f"\n<{ev['type']}: {ev.get('provider', '')}/{ev.get('model', '')}{ev.get('reason', '')}{ev.get('message', '')}>")
+        print()
+
+
+if __name__ == "__main__":
+    asyncio.run(_main())

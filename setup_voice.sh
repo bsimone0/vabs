@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# setup_voice.sh — input vocale: registrazione dal microfono + trascrizione LOCALE e GRATUITA (faster-whisper).
+#
+#   ./setup_voice.sh                 installa faster-whisper nel venv e scarica il modello 'small' (una volta, ~0,5 GB)
+#   VABS_WHISPER_SIZE=base ./setup_voice.sh      modello più leggero/veloce ('tiny' | 'base' | 'small'); 'medium' solo con 16 GB di RAM o più
+#   ./setup_voice.sh --test          prova il microfono: parla, vedi la trascrizione
+#
+# Uso poi in V.A.B.S:  /voice  (modalità classica)  ·  F4 o /voice  (TUI). Si ferma da solo dopo ~1,4 s di silenzio.
+# Alternativa a faster-whisper: whisper.cpp → in .env  VABS_WHISPER_MODEL=~/modelli/ggml-small.bin  (serve 'whisper-cli' nel PATH)
+# oppure qualsiasi programma locale:  VABS_STT_CMD="mio-trascrittore {wav} {lang}"  (deve stampare il testo; poi /free confirm stt).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="${VABS_PYTHON:-$HERE/.venv/bin/python}"
+[ -x "$PY" ] || { echo "Non trovo il venv ($PY): esegui prima ./setup.sh" >&2; exit 1; }
+SIZE="${VABS_WHISPER_SIZE:-small}"
+cd "$HERE"
+
+if [ "${1:-}" = "--test" ]; then
+  exec "$PY" - <<'PY'
+import asyncio, sys, time
+sys.path.insert(0, ".")
+from vabs import voice
+async def go():
+    argv = voice.stt_cmd("it")
+    print("🎤 parla ora… (si ferma dopo ~1,4 s di silenzio)", flush=True)
+    wav = await voice.record()
+    try:
+        print("✓ registrato — trascrivo (la prima volta può richiedere qualche decina di secondi)…", flush=True)
+        t = time.monotonic()
+        text = await voice.transcribe(wav, "it", argv)
+        print(f"→ {text}   ({time.monotonic() - t:.1f} s)")
+    finally:
+        wav.unlink(missing_ok=True)
+try:
+    asyncio.run(go())
+except voice.VoiceError as e:
+    print("✗", e); sys.exit(1)
+PY
+fi
+
+echo "1/3  Registrazione: controllo che ci sia un programma per il microfono…"
+if ! command -v arecord >/dev/null && ! command -v parecord >/dev/null && ! command -v pw-record >/dev/null; then
+  echo "     Manca 'arecord'. Installo alsa-utils (serve sudo):"
+  sudo apt-get install -y --no-install-recommends alsa-utils
+fi
+command -v arecord >/dev/null && echo "     ok: $(command -v arecord)" || true
+
+echo "2/3  Installo faster-whisper nel venv (gratuito, open source)…"
+if [[ -f "$HERE/requirements-voice.lock" ]] && "$PY" -m pip install --quiet --require-hashes --no-deps -r "$HERE/requirements-voice.lock"; then
+  echo "     versioni provate, hash SHA-256 verificati (requirements-voice.lock)"
+else
+  echo "     ! requirements-voice.lock non installabile qui: uso gli intervalli (senza hash)"
+  "$PY" -m pip install --quiet -r "$HERE/requirements-voice.txt"
+fi
+
+echo "3/3  Scarico il modello '$SIZE' (una sola volta; poi funziona offline)…"
+VABS_WHISPER_SIZE="$SIZE" "$PY" - <<'PY'
+import os
+from faster_whisper import WhisperModel
+WhisperModel(os.environ["VABS_WHISPER_SIZE"], device="cpu", compute_type="int8")
+print("     modello pronto")
+PY
+
+if [ "$SIZE" != "small" ]; then
+  echo "     Ricorda di impostare in .env:  VABS_WHISPER_SIZE=$SIZE"
+fi
+echo
+echo "Fatto. Prova il microfono con:  ./setup_voice.sh --test   (poi in V.A.B.S: /voice)"
+echo "Se non senti nulla: 'alsamixer' (F6 = scheda, F4 = registrazione) o il mixer di XFCE."

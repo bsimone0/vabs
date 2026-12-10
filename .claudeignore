@@ -1,0 +1,17 @@
+.venv
+__pycache__/
+*.pyc
+logs/
+.vabs/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+*.bak
+*.zip
+*.whl
+*.png
+*.jpg
+*.svg
+*.wav
+.env

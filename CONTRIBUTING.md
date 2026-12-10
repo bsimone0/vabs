@@ -1,0 +1,49 @@
+# Contribuire a V.A.B.S
+
+Grazie! Ogni contributo è distribuito con la licenza del progetto (GPL-3.0-or-later): inviando una modifica accetti che
+venga pubblicata con quella licenza.
+
+## Regole del progetto
+
+1. **Solo gratuito.** Niente API, librerie o servizi a pagamento. Un provider nuovo deve avere un livello gratuito
+   documentato (link nel campo `free_evidence` di `vabs/providers.py`); `vabs/freeguard.py` blocca il resto.
+2. **Sicurezza prima di tutto.** Nessun segreto verso i modelli (passa sempre dal sanitizer), nessun comando nuovo che
+   scavalchi `vabs/safety.py` o la gabbia di `vabs/sandbox.py`, chiavi solo in `.env`. Se una modifica tocca questi file,
+   spiega nella richiesta cosa cambia per la sicurezza.
+3. **Codice completo.** Niente TODO o funzioni a metà.
+4. **Ogni modifica ha un test** in `tests/` (`tests/test_<nome>.py`, eseguibile con `python -m tests.test_<nome>`).
+   I test non usano la rete: `tests/stubs.py` simula openai/httpx. Un test deve fallire senza la tua modifica.
+5. **Testi in italiano**, messaggi all'utente brevi e chiari.
+
+## Ambiente di sviluppo
+
+```bash
+./setup.sh
+source .venv/bin/activate
+for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | tail -1; done
+./vabs.sh --controlli      # controlli d'integrità (gli stessi di ogni avvio)
+./vabs.sh --diagnostica    # salute generale, senza modelli
+```
+
+Su un PC con poca memoria limita ogni test: `(ulimit -v 2000000; timeout -s KILL 120 python -m tests.test_x)`.
+
+## Dipendenze
+
+- Aggiungi il pacchetto con un intervallo di versioni in `requirements.txt` (o `requirements-voice.txt`), con limite
+  superiore e un commento sul perché serve. Controlla che la licenza sia compatibile con la GPL-3.0
+  ([docs/LICENZE-TERZE-PARTI.md](docs/LICENZE-TERZE-PARTI.md)).
+- Rigenera i lock con `./aggiorna_lock.sh` (serve [uv](https://github.com/astral-sh/uv), solo per questo passo): le
+  versioni già presenti non cambiano se non serve. Per aggiornarne una: `./aggiorna_lock.sh --upgrade-package NOME`.
+- Verifica: `python portable/build_usb.py --verifica-lock` (tutte le piattaforme della chiavetta) e
+  `pip-audit -r requirements-voice.lock --no-deps --disable-pip`.
+
+## Richieste di modifica
+
+- Una modifica per richiesta, con descrizione di cosa cambia e come l'hai provata (comandi e risultato).
+- Aggiorna `CHANGELOG.md` (sezione «Non rilasciato») e la documentazione se cambia l'uso.
+- Non includere mai file `.env`, log, chat, sessioni, database, token o dati personali. Prima di inviare:
+  `git diff --check` e una scansione dei segreti, per esempio `gitleaks git`.
+
+## Segnalare un problema di sicurezza
+
+Non aprire una issue pubblica: segui [SECURITY.md](SECURITY.md).

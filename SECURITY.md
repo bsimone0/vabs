@@ -1,0 +1,71 @@
+# Sicurezza e privacy
+
+## Segnalare una vulnerabilità
+
+Usa la segnalazione privata di GitHub del repository («Security» → «Report a vulnerability»). Non aprire issue
+pubbliche e non pubblicare dimostrazioni finché la correzione non è disponibile. Indica versione (commit), sistema,
+passi per riprodurre e impatto. Il progetto è mantenuto nel tempo libero: nessuna garanzia sui tempi di risposta.
+
+Versioni supportate: solo l'ultima versione del ramo principale.
+
+## Cosa protegge V.A.B.S
+
+- **Gabbia dei comandi** (Linux con `bubblewrap` e `passt`): ogni comando degli agenti — modelli gratuiti e Claude
+  Code — gira in namespace separati (mount, processi, IPC, utente, rete). Sistema in sola lettura; si scrive solo nella
+  cartella di lavoro; `/tmp`, `/run` e `~/.cache` sono privati e temporanei; la home è vuota tranne il progetto e, in
+  sola lettura, gli strumenti di sviluppo. Niente D-Bus, display, ssh-agent. Filtro seccomp sulle chiamate di sistema
+  pericolose, limiti di memoria/processi/CPU per comando. Stato: `./vabs.sh --diagnostica` (riga «isolamento»).
+- **Rete**: chiusa nella gabbia; quando un comando ne ha bisogno chiede Sì/No e poi raggiunge solo internet pubblica.
+  Le ricerche web dell'agente rifiutano URL e query che contengono segreti e indirizzi non pubblici.
+- **File protetti**: `.env*`, chiavi, `~/.ssh`, `~/.gnupg`, credenziali di cloud, Claude e GitHub, storici della shell,
+  dati di V.A.B.S e tutto ciò che elenchi in `.agentignore` sono illeggibili da qualunque strumento (anche via link
+  simbolici, glob o script). Hook e configurazione di git, `.agentignore`, `.claude/` sono in sola lettura.
+- **Conferme**: comandi distruttivi, pacchetti, `sudo`, `git push`, percorsi fuori dalla cartella e cancellazioni non
+  recuperabili chiedono Sì/No; `rm -rf /`, formattazioni, push forzati sono bloccati. I comandi che devono agire sul
+  sistema vero girano fuori dalla gabbia **solo dopo il tuo Sì**, e il dialogo lo dice.
+- **Senza gabbia** (Windows, macOS, `bubblewrap` assente): ogni comando che esegue codice chiede Sì/No con l'avviso
+  «gira SENZA isolamento».
+- **Claude Code** è avviato solo con i permessi attivi (ogni strumento passa dalle regole di V.A.B.S), senza leggere le
+  impostazioni `.claude/` del progetto e mai con `--dangerously-skip-permissions`.
+- **App web**: ascolta solo su 127.0.0.1 (da fuori via Tailscale), sessioni lato server legate al dispositivo e
+  revocabili, cookie HttpOnly/SameSite=Strict, protezione CSRF, Content-Security-Policy, password admin con tentativi
+  limitati per dispositivo, fiducia a tempo, ospiti in una chat separata senza accesso al PC.
+- **Dipendenze**: installate con hash SHA-256 verificati (`requirements.lock`).
+
+## Limiti noti
+
+- La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64.
+- Se la cartella di lavoro è la home (`--dir ~`), la home È il progetto: restano coperti solo i segreti noti e
+  `.agentignore`. Lavora in una sottocartella.
+- Gli strumenti rimontati in sola lettura (es. `~/.local/lib`, `~/.cargo`) sono leggibili per intero.
+- **Configurazione di git**: perché git funzioni nella gabbia, `~/.gitconfig` e `~/.config/git/` sono montati in sola
+  lettura e i comandi possono leggerli (e l'output può arrivare al modello). Possono contenere nome, email, alias e
+  altre impostazioni di git. Con la configurazione attuale `~/.git-credentials`, `~/.netrc`, `~/.config/gh/` e
+  `~/.ssh/` restano coperti; **non** è coperto un archivio di credenziali dentro `~/.config/git/` (per esempio
+  `~/.config/git/credentials` di `credential.helper store`): non salvare credenziali lì (usa `~/.git-credentials` o
+  il portachiavi di sistema). Se cambi la configurazione di git o gli helper delle credenziali, ricontrolla cosa
+  diventa leggibile. I comandi nella gabbia restano soggetti a tutti i limiti descritti sopra (sola lettura, rete chiusa, conferme).
+- L'oscuramento dei dati sensibili verso i modelli è a espressioni regolari: non riconosce segreti scritti in prosa.
+- In modalità `auto` i comandi con effetti solo nella cartella, recuperabili con «annulla», non chiedono conferma.
+- Le chat sono salvate in chiaro in `~/.local/share/vabs/` (permessi 700/600).
+- Dipendenze su piattaforme secondarie (vedi [docs/PIATTAFORME.md](docs/PIATTAFORME.md)): con Python 3.10 il lock voce
+  usa `filelock` 4.1.0 (avvisi noti, le correzioni richiedono Python 3.11); su macOS Intel `cryptography` 48.0.1 (avvisi
+  noti su verifica X.509 e PKCS#7, funzioni che V.A.B.S non usa: usa solo AES-GCM ed EC). Preferisci Python 3.11+.
+
+Nessun software è sicuro al 100%: leggi cosa confermi.
+
+## Privacy
+
+- **Nessuna telemetria.** V.A.B.S non invia dati agli autori.
+- **Ai provider AI** (Gemini, Groq, OpenRouter, …) arrivano i messaggi della chat e i pezzi di file o di output che
+  l'agente usa, dopo l'oscuramento di chiavi e dati sensibili riconosciuti. Con i livelli gratuiti alcuni provider
+  possono usare questi testi per migliorare i loro servizi: leggi i loro termini e non inviare dati di altre persone.
+- **A Claude Code** (se lo usi) arriva ciò che V.A.B.S gli inoltra, con il tuo account Anthropic.
+- **Modelli locali** (Ollama) e **voce** (faster-whisper, Vosk, Piper) girano sul PC: l'audio non esce.
+- **Notifiche al telefono**: passano dal servizio push del browser (Google, Mozilla, Apple) cifrate end-to-end.
+- **App web**: il traffico passa dalla tua rete Tailscale; il link pubblico (Tailscale Funnel) è facoltativo, a tempo,
+  e i dispositivi nuovi restano in attesa finché non li approvi.
+- **Dati locali**: chiavi in `.env` (600), chat e impostazioni in `~/.local/share/vabs/`, log in `logs/`, note in
+  `~/vabs-vault`, istantanee private per «annulla». `.env` e `logs/` sono esclusi da git. `VABS.md` (memoria del
+  progetto, con i riassunti delle chat) nasce nella cartella di lavoro: aggiungilo al `.gitignore` del tuo progetto se
+  non vuoi condividerlo. Per cancellare tutto basta eliminare queste cartelle e file.

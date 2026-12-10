@@ -1,0 +1,15 @@
+{
+  "name": "V.A.B.S",
+  "short_name": "V.A.B.S",
+  "description": "Il tuo agente V.A.B.S sul PC di casa, via Tailscale",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a101c",
+  "theme_color": "#0a101c",
+  "lang": "it",
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
