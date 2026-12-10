@@ -38,13 +38,19 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 - Se la cartella di lavoro è la home (`--dir ~`), la home È il progetto: restano coperti solo i segreti noti e
   `.agentignore`. Lavora in una sottocartella.
 - Gli strumenti rimontati in sola lettura (es. `~/.local/lib`, `~/.cargo`) sono leggibili per intero.
-- **Configurazione di git**: perché git funzioni nella gabbia, `~/.gitconfig` e `~/.config/git/` sono montati in sola
-  lettura e i comandi possono leggerli (e l'output può arrivare al modello). Possono contenere nome, email, alias e
-  altre impostazioni di git. Con la configurazione attuale `~/.git-credentials`, `~/.netrc`, `~/.config/gh/` e
-  `~/.ssh/` restano coperti; **non** è coperto un archivio di credenziali dentro `~/.config/git/` (per esempio
-  `~/.config/git/credentials` di `credential.helper store`): non salvare credenziali lì (usa `~/.git-credentials` o
-  il portachiavi di sistema). Se cambi la configurazione di git o gli helper delle credenziali, ricontrolla cosa
-  diventa leggibile. I comandi nella gabbia restano soggetti a tutti i limiti descritti sopra (sola lettura, rete chiusa, conferme).
+- **Configurazione di git**: perché git funzioni nella gabbia, `~/.gitconfig` e, di `~/.config/git/`, solo `config`,
+  `ignore` e `attributes` sono montati in sola lettura: i comandi possono leggerli (e l'output può arrivare al
+  modello). Possono contenere nome, email, alias e altre impostazioni di git.
+- **Credenziali di git**: la gabbia nasconde gli archivi di credenziali che riconosce: `~/.git-credentials*` e
+  `~/.config/git/credentials*` (con qualunque suffisso, anche sotto `$XDG_CONFIG_HOME`), i file indicati da
+  `credential.helper store --file` e `cache --socket` nella configurazione globale, `~/.git-credential-cache/` e
+  l'archivio di Git Credential Manager `~/.gcm/`, oltre a `~/.netrc`, `~/.config/gh/`, `~/.ssh/` e al portachiavi.
+  La copertura vale anche con `--dir ~` e per i percorsi aggiunti a mano con `VABS_SANDBOX_HOME_ALLOW`. Un
+  collegamento simbolico non la aggira: si copre il file vero a cui punta, e un file di configurazione che è un
+  collegamento simbolico non viene montato. **Limiti**: non sono protetti i segreti scritti dentro la configurazione
+  (per esempio un token in un URL o in `http.extraHeader`), gli helper diversi da `store`/`cache` che salvano in
+  percorsi propri, né un hard link alle credenziali creato in precedenza dentro la cartella di lavoro. Non tutti i
+  modi possibili di salvare credenziali di git sono coperti: se usi un sistema diverso, ricontrolla cosa è leggibile.
 - L'oscuramento dei dati sensibili verso i modelli è a espressioni regolari: non riconosce segreti scritti in prosa.
 - In modalità `auto` i comandi con effetti solo nella cartella, recuperabili con «annulla», non chiedono conferma.
 - Le chat sono salvate in chiaro in `~/.local/share/vabs/` (permessi 700/600).

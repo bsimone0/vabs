@@ -18,6 +18,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - **File protetti**: hook e configurazione di git, `.agentignore`, `.claude/`, `.vscode/`, `.envrc` in sola lettura;
   regole dei segreti valide con qualsiasi maiuscola (`.ENV`, `KEY.PEM`), anche su filesystem che non le distinguono.
 - **Claude Code**: anche i comandi «di sola lettura» che approvava da solo passano ora dalle regole di V.A.B.S.
+- **Credenziali di git nascoste nella gabbia**: `~/.git-credentials*`, `~/.config/git/credentials*` (anche sotto
+  `$XDG_CONFIG_HOME`), i file di `credential.helper store --file` / `cache --socket`, `~/.git-credential-cache/` e
+  `~/.gcm/`; di `~/.config/git/` entrano solo `config`, `ignore` e `attributes`. Limiti in [SECURITY.md](SECURITY.md).
 - **App web**: sessioni lato server legate al dispositivo e revocabili davvero (logout, blocco, cambio password o token);
   fiducia a tempo (7 giorni) per i comandi admin; dispositivi nuovi «in attesa» con il link pubblico; solo il
   dispositivo principale o il PC gestiscono gli altri; Content-Security-Policy con hash, `X-Frame-Options: DENY`,

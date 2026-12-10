@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .agentignore import AgentIgnore
 
-__all__ = ["available", "wrap", "wrap_shell", "wrap_host_shell", "jail_env", "host_env", "ENV_ALLOW", "run", "masks", "status", "HOME_SECRETS", "PROTECTED", "is_protected",
+__all__ = ["available", "wrap", "wrap_shell", "wrap_host_shell", "jail_env", "host_env", "ENV_ALLOW", "run", "masks", "status", "HOME_SECRETS", "GIT_CREDENTIAL_GLOBS", "git_credential_paths", "PROTECTED", "is_protected",
            "protected_state", "enforce_protected", "pasta_available"]
 
 # percorsi relativi alla home da coprire sempre (cartelle o file)
@@ -46,13 +46,20 @@ HOME_SECRETS = (
     ".pgpass", ".pypirc", ".npmrc", ".bash_history", ".zsh_history", ".python_history", ".psql_history",
     ".node_repl_history", ".mysql_history", ".lesshst", ".viminfo", ".Xauthority", ".ICEauthority",
     ".emulator_console_auth_token", ".android/adbkey",
+    # archivi delle credenziali di git (store XDG, socket di «cache», Git Credential Manager in chiaro)
+    ".config/git/credentials", ".git-credential-cache", ".gcm",
 )
+# varianti con suffisso (copie, backup, lock) delle credenziali di git, relative alla home; quelle sotto
+# $XDG_CONFIG_HOME/git/ e i file di `credential.helper store --file` / `cache --socket` li trova git_credential_paths()
+GIT_CREDENTIAL_GLOBS = (".git-credentials*", ".config/git/credentials*")
 # (audit finale V1): la home NON è più montata (prima: sola lettura con un elenco di segreti coperti, troppo
 # corto: rclone, trascrizioni di Claude, vault, Documenti… restavano leggibili). Nella gabbia la home è un tmpfs
 # vuoto e privato; tornano, in SOLA LETTURA, solo il progetto (scrivibile) e questi strumenti di sviluppo.
 # VABS_SANDBOX_HOME_ALLOW="a:b" aggiunge altri percorsi relativi alla home (scelta tua, sempre in sola lettura).
 HOME_TOOLS = (".local/bin", ".local/lib", ".cargo", ".rustup", ".nvm", ".npm-global", ".pyenv", ".deno", ".bun",
-              "go", ".sdkman", ".volta", ".local/share/pnpm", ".gitconfig", ".config/git")
+              "go", ".sdkman", ".volta", ".local/share/pnpm", ".gitconfig",
+              # di ~/.config/git solo i file di configurazione (mai la cartella: dentro c'è `credentials`)
+              ".config/git/config", ".config/git/ignore", ".config/git/attributes")
 # file del progetto che vengono USATI o ESEGUITI fuori dalla gabbia (git, editor, direnv, Claude Code, regole di V.A.B.S)
 PROTECTED = (".agentignore", ".git/config", ".git/hooks", ".git/info", ".git/modules", ".claude", ".vscode", ".idea",
              ".envrc", ".direnv", ".pre-commit-config.yaml", ".husky", ".gitmodules", ".devcontainer", ".mcp.json")
@@ -197,6 +204,8 @@ def masks(root: Path, guard: "AgentIgnore | None") -> tuple[list[str], list[str]
     for rel in HOME_SECRETS:
         if (home / rel).exists():
             add(home / rel)
+    for p in git_credential_paths(home):
+        add(p)
     try:
         from .config import data_dir
         add(data_dir())            # chiavi cifrate, dispositivi, sessioni web, chat di V.A.B.S
@@ -362,11 +371,69 @@ def net_jail_available() -> bool:
     return pasta_available() and _bin("ip") is not None
 
 
+def _helper_files(home: Path, key: tuple) -> tuple[str, ...]:
+    """File indicati da `credential.helper store --file X` e `cache --socket X` nella configurazione globale di git
+    (letta, mai modificata). key = impronte dei file di configurazione: si rilegge solo se cambiano."""
+    hit = _HELPER_CACHE.get(key)
+    if hit is not None:
+        return hit
+    out: list[str] = []
+    git = _bin("git")
+    if git:
+        try:
+            r = subprocess.run([git, "config", "--global", "--get-regexp", r"^credential\..*helper$"],
+                               capture_output=True, text=True, timeout=3, env={**os.environ, "HOME": str(home)})
+            lines = r.stdout.splitlines()
+        except (OSError, subprocess.SubprocessError):
+            lines = []
+        for line in lines:
+            try:
+                toks = shlex.split(line.partition(" ")[2])
+            except ValueError:
+                continue
+            for i, t in enumerate(toks):
+                val = None
+                if t.startswith(("--file=", "--socket=")):
+                    val = t.split("=", 1)[1]
+                elif t in ("--file", "--socket") and i + 1 < len(toks):
+                    val = toks[i + 1]
+                if val:
+                    out.append(str(home / val[2:]) if val.startswith("~/") else val)
+    _HELPER_CACHE.clear()
+    _HELPER_CACHE[key] = tuple(out)
+    return _HELPER_CACHE[key]
+
+
+_HELPER_CACHE: dict[tuple, tuple[str, ...]] = {}
+
+
+def git_credential_paths(home: Path) -> list[Path]:
+    """file di credenziali di git ESISTENTI (anche symlink rotti): ~/.git-credentials*, ~/.config/git/credentials*,
+    $XDG_CONFIG_HOME/git/credentials*, store --file e cache --socket della configurazione globale."""
+    found: list[Path] = []
+    for pat in GIT_CREDENTIAL_GLOBS:
+        found += sorted(home.glob(pat))
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    if xdg and os.path.isabs(xdg):
+        found += sorted(Path(xdg).glob("git/credentials*"))
+    cfgs = [home / ".gitconfig", Path(xdg) / "git/config" if xdg and os.path.isabs(xdg) else home / ".config/git/config"]
+    key = (str(home),) + tuple((str(c), c.stat().st_mtime_ns if c.exists() else 0) for c in cfgs)
+    found += [Path(x) for x in _helper_files(home, key)]
+    seen: set[str] = set()
+    out: list[Path] = []
+    for p in found:
+        if os.path.lexists(p) and str(p) not in seen:
+            seen.add(str(p))
+            out.append(p)
+    return out
+
+
 def home_tools(home: Path) -> list[str]:
     """strumenti della home da rimontare in sola lettura. Solo percorsi VERI dentro la home: un elemento che è
     (o passa per) un symlink non entra, così un link non porta nella gabbia cartelle non elencate."""
     extra = [x.strip().strip("/") for x in os.getenv("VABS_SANDBOX_HOME_ALLOW", "").split(":") if x.strip()]
     out: list[str] = []
+    creds = git_credential_paths(home)
     for rel in (*HOME_TOOLS, *extra):
         if not rel or ".." in Path(rel).parts or Path(rel).is_absolute():
             continue
@@ -375,6 +442,8 @@ def home_tools(home: Path) -> list[str]:
             continue
         if any(p == home / s or (home / s) in p.parents or p in (home / s).parents for s in HOME_SECRETS):
             continue   # mai un segreto noto (né ciò che lo contiene), nemmeno se elencato a mano
+        if any(p == c or p in c.parents or c in p.parents for c in creds):
+            continue   # né le credenziali di git (con i suffissi) né la cartella che le contiene
         out.append(str(p))
     return out
 
