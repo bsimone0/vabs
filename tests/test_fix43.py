@@ -5,9 +5,6 @@ test_fix43 — G7 macOS sulla chiavetta: build_usb (claude darwin-arm64/x64 con 
 """
 from __future__ import annotations
 
-import hashlib
-import io
-import json
 import os
 import subprocess
 import sys
@@ -23,16 +20,8 @@ import build_usb  # noqa: E402
 import start  # noqa: E402
 
 
-class _Resp(io.BytesIO):
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-
 def test_build_usb_has_mac():
-    assert set(build_usb.MAC_CLAUDE) <= set(build_usb.CLAUDE_PLATS) and set(build_usb.MAC_WHEELS) <= set(build_usb.PLATFORMS)
+    assert set(build_usb.MAC_WHEELS) <= set(build_usb.PLATFORMS)
     assert "macosx_14_0_arm64" in build_usb.PLATFORMS["macos-arm64"]   # fix69: anche i pacchetti fino a macOS 14
     for f in ("avvia.command", "remoto.command"):
         assert f in build_usb.LAUNCHERS and (build_usb.HERE / f).is_file()
@@ -40,58 +29,23 @@ def test_build_usb_has_mac():
     assert "MACOS" in leg and "avvia.command" in leg and "python.org" in leg
 
 
-def test_fetch_claude_mac_sha256():
-    with tempfile.TemporaryDirectory() as d:
-        d = Path(d)
-        local = d / "versions" / "9.9.9"
-        local.parent.mkdir()
-        local.write_bytes(b"ELF linux")
-        bins = {"win32-x64": b"MZ", "darwin-arm64": b"MACHO arm", "darwin-x64": b"MACHO x64"}
-        sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
-        man = {"platforms": {"linux-x64": {"checksum": sha(b"ELF linux")}, **{k: {"checksum": sha(v)} for k, v in bins.items()}}}
-        calls = []
-
-        def fetch(url, timeout=0):
-            calls.append(url)
-            if url.endswith("manifest.json"):
-                return _Resp(json.dumps(man).encode())
-            plat = url.split("/")[-2]
-            return _Resp(bins.get(plat, b"?"))
-        old = build_usb.local_claude
-        build_usb.local_claude = lambda: ("9.9.9", local)
-        try:
-            dest = d / "claude"
-            assert build_usb.fetch_claude(dest, fetch) == []
-            assert (dest / "darwin-arm64" / "claude").read_bytes() == b"MACHO arm"
-            assert (dest / "darwin-x64" / "claude").read_bytes() == b"MACHO x64"
-            assert any(u.endswith("/9.9.9/darwin-arm64/claude") for u in calls)
-            nomac = {k: v for k, v in build_usb.CLAUDE_PLATS.items() if k not in build_usb.MAC_CLAUDE}
-            calls.clear()
-            d2 = d / "claude2"
-            assert build_usb.fetch_claude(d2, fetch, targets=nomac) == [] and not (d2 / "darwin-arm64").exists()
-            assert not any("darwin" in u for u in calls)
-        finally:
-            build_usb.local_claude = old
-
-
 def test_main_no_mac_flag():
     seen = {}
-    olds = (build_usb.export_app, build_usb.fetch_claude, build_usb.download_wheels)
+    olds = (build_usb.export_app, build_usb.download_wheels)
     build_usb.export_app = lambda dest: "abc"
-    build_usb.fetch_claude = lambda dest, targets=None: seen.setdefault("claude", targets) and []
     build_usb.download_wheels = lambda w, r, plats=None, lock=None: (seen.setdefault("lock", lock),
                                                                       seen.setdefault("wheels", plats))[1] and []
     try:
         with tempfile.TemporaryDirectory() as d:
             assert build_usb.main([d, "--no-mac"]) == 0
-            assert "darwin-arm64" not in seen["claude"] and "macos-arm64" not in seen["wheels"]
+            assert "macos-arm64" not in seen["wheels"] and not (Path(d) / "vabs-usb" / "claude").exists()
             assert seen["lock"].name == "requirements.lock"   # fix107: la chiavetta scarica dal lock con hash
             assert os.access(Path(d) / "vabs-usb" / "avvia.command", os.X_OK)
             seen.clear()
             assert build_usb.main([d]) == 0
-            assert "darwin-x64" in seen["claude"] and "macos-x86_64" in seen["wheels"]
+            assert "macos-x86_64" in seen["wheels"]
     finally:
-        build_usb.export_app, build_usb.fetch_claude, build_usb.download_wheels = olds
+        build_usb.export_app, build_usb.download_wheels = olds
 
 
 def test_start_recognizes_mac_and_unquarantines():

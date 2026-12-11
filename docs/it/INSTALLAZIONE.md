@@ -61,13 +61,19 @@ L'avvio vocale («agente svegliati») usa Vosk e un modello italiano piccolo sca
 Prepara su un PC Linux una chiavetta che installa V.A.B.S in una cartella temporanea del computer dove la inserisci:
 
 ```bash
-.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # --no-mac / --no-claude per risparmiare spazio
+.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # chiavetta personale (--no-mac per risparmiare spazio)
+.venv/bin/python portable/build_usb.py /percorso/della/chiavetta --per-terzi   # chiavetta da dare ad altri
 ./vabs.sh --vault-create /percorso/della/chiavetta/vabs-usb/chiavi.vault   # chiavi cifrate con una password
 ```
 
 Sulla chiavetta finiscono: l'app (solo i file tracciati da git, mai `.env` o dati personali), i pacchetti Python per
-Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 e Python 3.10–3.13 (scaricati dal lock con hash verificati) e, se
-presente sul PC, Claude Code verificato con lo SHA-256 del manifest ufficiale. Avvio: `avvia.sh` (Linux),
+Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 e Python 3.10–3.13 (scaricati dal lock con hash verificati).
+Claude Code non va mai sulla chiavetta (non è ridistribuibile): sul computer ospite si usa solo se è già installato.
+Senza opzioni la chiavetta è **personale** (`SOLO-USO-PERSONALE.txt`: può avere vault, chiavi cifrate e l'impronta del
+tuo PC, e porta piper-tts senza il suo sorgente). Con `--per-terzi` l'app è la copia pubblica, la chiavetta deve
+essere priva di `vault`, `chiavi.vault`, `casa.json` e `claude/`, e in `sorgenti-gpl/` arrivano il sorgente
+corrispondente di piper-tts 1.9.0 ed espeak-ng (SHA-256 fissati e controllati), le licenze, `MAPPA-SORGENTI.txt` e
+`SHA256SUMS`; se manca qualcosa si ferma (codice 4) e non scrive `PER-TERZI.txt`. Avvio: `avvia.sh` (Linux),
 `avvia.bat` (Windows), `avvia.command` (macOS). Prima di costruire puoi controllare che il lock vada bene per tutte le
 piattaforme: `.venv/bin/python portable/build_usb.py --verifica-lock`. La chiavetta non porta la voce sul PC.
 Istruzioni sulla chiavetta: `LEGGIMI.txt` (italiano) e `README-EN.txt` (inglese).
@@ -86,7 +92,8 @@ Istruzioni sulla chiavetta: `LEGGIMI.txt` (italiano) e `README-EN.txt` (inglese)
   distribuiti. Prima di installare, `start.py` segnala file **mancanti**, **modificati** o **non previsti** e non avvia
   niente. Fuori dal manifesto, perché cambiano durante l'uso o sono già verificati in altro modo: `vault/` (memoria
   lunga), `chiavi.vault`, `wheels/` (protetti dagli hash del lock), `__pycache__`, i file `._*`/`.DS_Store` aggiunti
-  da macOS. Il programma `claude` del computer in uso viene ricontrollato con il manifesto al momento di avviarlo.
+  da macOS. Sulle vecchie chiavette personali che hanno ancora `claude/`, il programma viene ricontrollato con il
+  manifesto al momento di avviarlo.
 - **Limiti del manifesto**: rileva copie incomplete, file rovinati e modifiche ai file dell'applicazione. Non protegge
   da chi può modificare insieme il programma (`start.py`) e il manifesto, perché il controllo gira sulla stessa
   chiavetta: non è una firma. Una chiavetta creata con una versione precedente (senza manifesto) va ricostruita per

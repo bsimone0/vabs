@@ -51,18 +51,18 @@ def test_hardware_and_budget():
 
 
 def test_runtime_and_report():
-    rt = lm.runtime(fake_http(tags={"qwen2.5:3b": 1.9}))
-    assert rt["server"] and rt["installed"] == {"qwen2.5:3b": 1.9}
+    rt = lm.runtime(fake_http(tags={"qwen2.5:1.5b": 1.9}))
+    assert rt["server"] and rt["installed"] == {"qwen2.5:1.5b": 1.9}
     assert not lm.runtime(fake_http(fail=True))["server"]
-    rep = "\n".join(lm.report(fake_http(tags={"qwen2.5:3b": 1.9}), lambda: HW))
+    rep = "\n".join(lm.report(fake_http(tags={"qwen2.5:1.5b": 1.9}), lambda: HW))
     assert "budget per un modello locale: 3.0 GB" in rep and "scaricato" in rep and "CPUQuota=600%" in rep
 
 
 def test_benchmark_verdicts():
     async def go():
-        ok = await lm.benchmark("qwen2.5:3b", fake_http(gen={"eval_count": 100, "eval_duration": 10e9, "load_duration": 2e9,
+        ok = await lm.benchmark("qwen2.5:1.5b", fake_http(gen={"eval_count": 100, "eval_duration": 10e9, "load_duration": 2e9,
                                                              "response": "Il limite..."},
-                                                        ps={"models": [{"name": "qwen2.5:3b", "size": int(2.2 * 2**30)}]}), lambda: HW)
+                                                        ps={"models": [{"name": "qwen2.5:1.5b", "size": int(2.2 * 2**30)}]}), lambda: HW)
         assert ok["ok"] and ok["tok_s"] == 10.0 and ok["ram_gb"] == 2.2 and ok["verdict"] == "ok" and ok["threads"] == 6
         slow = await lm.benchmark("x", fake_http(gen={"eval_count": 10, "eval_duration": 10e9},
                                                  ps={"models": [{"name": "x", "size": 5 * 2**30}]}), lambda: HW)
@@ -74,14 +74,14 @@ def test_benchmark_verdicts():
 
 def test_apply_adds_local_provider_and_router_needs_no_key():
     with env() as e:
-        assert "aggiunto" in lm.apply(e.home, "qwen2.5:3b")
+        assert "aggiunto" in lm.apply(e.home, "qwen2.5:1.5b")
         assert "aggiunto" in lm.apply(e.home, "gemma2:2b")
         assert "già" in lm.apply(e.home, "gemma2:2b")
         provs, _, errors = load_providers(e.home)
         p = provs["ollama"]
-        assert not errors and p.base_url.startswith("http://127.0.0.1:11434") and list(p.default_models) == ["qwen2.5:3b", "gemma2:2b"]
+        assert not errors and p.base_url.startswith("http://127.0.0.1:11434") and list(p.default_models) == ["qwen2.5:1.5b", "gemma2:2b"]
         e.router.reload()
-        assert any(s.model == "qwen2.5:3b" for s in e.router.slots)     # attivo senza chiave (localhost)
+        assert any(s.model == "qwen2.5:1.5b" for s in e.router.slots)     # attivo senza chiave (localhost)
         assert "locale-senza-chiave" in e.router._keys(p)
 
 
@@ -89,18 +89,18 @@ def test_adding_a_local_model_always_asks():
     async def go():
         with env() as e:
             p, a = perms(e.work, answer=False)
-            ok, _ = await core.decide(p, "mcp__vabs__aggiungi_modello_locale", {"modello": "qwen2.5:3b"})
+            ok, _ = await core.decide(p, "mcp__vabs__aggiungi_modello_locale", {"modello": "qwen2.5:1.5b"})
             assert not ok and a.asked
             assert not (await core.decide(None, "mcp__vabs__aggiungi_modello_locale", {}))[0]
             assert (await core.decide(p, "mcp__vabs__prova_modello_locale", {}))[0]
             orig = lm.runtime
             try:
                 lm.runtime = lambda: {"ollama": None, "server": False, "installed": {}}
-                out = await Team(e.work, home=e.home, data=e.data).prova_modello_locale("qwen2.5:3b")
+                out = await Team(e.work, home=e.home, data=e.data).prova_modello_locale("qwen2.5:1.5b")
                 assert out.startswith("ERRORE") and "installato" in out
                 lm.runtime = lambda: {"ollama": "/x", "server": True, "installed": {"gemma2:2b": 1.6}}
-                out = await Team(e.work, home=e.home, data=e.data).prova_modello_locale("qwen2.5:3b")
-                assert "scarica_modello_locale" in out and "2.4 GB" in out
+                out = await Team(e.work, home=e.home, data=e.data).prova_modello_locale("qwen2.5:1.5b")
+                assert "scarica_modello_locale" in out and "1.4 GB" in out
             finally:
                 lm.runtime = orig
     run(go())

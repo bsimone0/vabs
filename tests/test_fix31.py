@@ -5,8 +5,6 @@ legge da VABS_FREE_ATTESTATIONS, build_usb.fetch_claude (SHA-256 del manifest uf
 """
 from __future__ import annotations
 
-import hashlib
-import io
 import json
 import os
 import sys
@@ -68,51 +66,11 @@ def test_freeguard_conferme_dalla_chiavetta():
         _envrestore(old)
 
 
-class _Resp(io.BytesIO):
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        self.close()
-
-
-LW = {"linux-x64": "claude", "win32-x64": "claude.exe"}   # manifest finto: solo Linux e Windows (macOS in test_fix43)
-
-
-def test_fetch_claude_verifica_sha256():
-    with tempfile.TemporaryDirectory() as d:
-        d = Path(d)
-        local = d / "versions" / "9.9.9"
-        local.parent.mkdir()
-        local.write_bytes(b"ELF linux")
-        win = b"MZ windows"
-        sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
-        manifest = {"platforms": {"linux-x64": {"checksum": sha(b"ELF linux")}, "win32-x64": {"checksum": sha(win), "size": 10}}}
-        calls = []
-
-        def fetch(url, timeout=0):
-            calls.append(url)
-            if url.endswith("manifest.json"):
-                return _Resp(json.dumps(manifest).encode())
-            return _Resp(win if url.endswith("claude.exe") else b"altro")
-
-        old = build_usb.local_claude
-        build_usb.local_claude = lambda: ("9.9.9", local)
-        try:
-            dest = d / "usb" / "claude"
-            assert build_usb.fetch_claude(dest, fetch, targets=LW) == []
-            assert (dest / "linux-x64" / "claude").read_bytes() == b"ELF linux"       # copiato da questo PC, non scaricato
-            assert (dest / "win32-x64" / "claude.exe").read_bytes() == win
-            assert (dest / "VERSION").read_text().strip() == "9.9.9"
-            assert sum(u.endswith("/9.9.9/win32-x64/claude.exe") for u in calls) == 1
-            calls.clear()
-            assert build_usb.fetch_claude(dest, fetch, targets=LW) == [] and len(calls) == 1      # già presente: solo il manifest
-            manifest["platforms"]["win32-x64"]["checksum"] = sha(b"diverso")
-            errs = build_usb.fetch_claude(dest, fetch, targets=LW)
-            assert errs and "SHA-256" in errs[0], errs
-            assert not (dest / "win32-x64" / "claude.exe.part").exists()
-        finally:
-            build_usb.local_claude = old
+def test_build_usb_non_copia_claude_code():
+    """fix120: Claude Code non va più sulla chiavetta (non è ridistribuibile): niente download né copia."""
+    src = (build_usb.HERE / "build_usb.py").read_text(encoding="utf-8")
+    assert not hasattr(build_usb, "fetch_claude") and not hasattr(build_usb, "local_claude")
+    assert "downloads.claude.ai" not in src and "claude-code-releases" not in src
 
 
 def test_prepare_claude_isolato():

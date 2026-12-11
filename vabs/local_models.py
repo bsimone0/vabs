@@ -32,12 +32,20 @@ MIN_FREE_AFTER = 1.0    # GB di RAM che devono restare liberi durante la prova
 PROVIDER = "ollama"
 PROMPT = "Rispondi in italiano in due frasi: che cos'è il limite di una funzione?"
 
+# Modello locale PREDEFINITO (providers.json, esempi, documentazione): Apache-2.0, ~1,4 GB di RAM, strumenti sì.
+# qwen2.5:3b NON è più il predefinito: resta selezionabile, ma con la sua licenza (Qwen Research, sotto).
+DEFAULT_MODEL = "qwen2.5:1.5b"
+# Modelli del catalogo con licenza NON aperta: Qwen Research License (19/09/2024), solo ricerca o valutazione non commerciale.
+# Si possono scaricare e usare, ma l'utente deve saperlo prima (report e pull lo dicono). Dettagli: docs licenze di terze parti.
+RESEARCH_ONLY = {"qwen2.5:3b", "qwen2.5-coder:3b"}
+LICENSE_NOTE = "licenza Qwen Research: solo ricerca/valutazione non commerciale (vedi licenze di terze parti)"
+
 # (nome Ollama, miliardi di parametri, RAM stimata in GB con quantizzazione Q4 e contesto 4k, nota)
 CATALOG: list[tuple[str, float, float, str]] = [
     ("qwen2.5:1.5b", 1.5, 1.4, "leggerissimo, strumenti sì, italiano discreto"),
     ("gemma2:2b", 2.6, 2.0, "buon italiano, niente strumenti"),
     ("llama3.2:3b", 3.2, 2.4, "strumenti sì, generalista"),
-    ("qwen2.5:3b", 3.1, 2.4, "strumenti sì, buon rapporto qualità/RAM"),
+    ("qwen2.5:3b", 3.1, 2.4, "strumenti sì, buon rapporto qualità/RAM (non più predefinito)"),
     ("qwen2.5-coder:3b", 3.1, 2.4, "codice"),
     ("phi3.5:3.8b", 3.8, 2.9, "ragionamento, italiano medio"),
     ("qwen3:4b", 4.0, 3.0, "strumenti sì, ragiona (più lento)"),
@@ -246,7 +254,9 @@ def report(http: Callable[..., dict[str, Any]] = _http, hw_fn: Callable[[], dict
     out.append("Candidati (RAM stimata Q4):")
     for c in candidates(hw):
         out.append(f"  {'✓' if c['fits'] else '✗'} {c['model']:<18} ~{c['ram_gb']} GB · {c['note']}"
-                   + ("" if c["fits"] else " (oltre il budget)") + (" · scaricato" if c["model"] in rt["installed"] else ""))
+                   + ("" if c["fits"] else " (oltre il budget)") + (" · scaricato" if c["model"] in rt["installed"] else "")
+                   + (" · predefinito" if c["model"] == DEFAULT_MODEL else "")
+                   + (f" · {LICENSE_NOTE}" if c["model"] in RESEARCH_ONLY else ""))
     out.append("Procedura: scarica_modello_locale (chiede Sì/No) → prova_modello_locale → proposta all'utente → "
                "aggiungi_modello_locale (chiede Sì/No). Limiti consigliati: " + systemd_limits(hw))
     return out
@@ -275,7 +285,8 @@ def pull(model: str, http: Callable[..., dict[str, Any]] = _http, hw_fn: Callabl
         return f"ERRORE: Ollama: {r['error']}"
     size = runtime(http)["installed"].get(model) or runtime(http)["installed"].get(f"{model}:latest")
     return f"✓ {model} scaricato" + (f" ({size} GB su disco)" if size else "") + ": ora provalo con prova_modello_locale." + (
-        "" if est is not None else " (non è nel catalogo: RAM non stimata, controlla la prova)")
+        "" if est is not None else " (non è nel catalogo: RAM non stimata, controlla la prova)") + (
+        f" ATTENZIONE: {LICENSE_NOTE}." if model in RESEARCH_ONLY else "")
 
 
 def apply(home: str | Path, model: str) -> str:

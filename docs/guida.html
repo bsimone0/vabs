@@ -199,7 +199,7 @@ footer{color:var(--soft);font-size:14px}
 <section class="band" id="chiavetta"><div class="wrap cols">
  <div>
   <h2>Chiavetta: V.A.B.S su qualsiasi PC</h2>
-  <p>Si prepara con <code>.venv/bin/python portable/build_usb.py /media/…/CHIAVETTA</code>. Contiene il programma, i pacchetti per Linux, Windows e macOS, Claude Code e le chiavi nel vault cifrato.</p>
+  <p>Si prepara con <code>.venv/bin/python portable/build_usb.py /media/…/CHIAVETTA</code>. Contiene il programma, i pacchetti per Linux, Windows e macOS e le chiavi nel vault cifrato: è una chiavetta <b>personale</b> (<code>SOLO-USO-PERSONALE.txt</code>). Claude Code non va mai sulla chiavetta (non è ridistribuibile): si usa solo se è già installato sul computer. Per una chiavetta da dare ad altri: <code>--per-terzi</code> (niente vault, chiavi o dati del tuo PC; in <code>sorgenti-gpl/</code> il sorgente verificato di piper-tts ed espeak-ng; se manca qualcosa si ferma).</p>
   <ul>
    <li><b>Sul tuo PC</b>: inserendola compare «Apri / Ignora» (<code>--usb-watch on</code>) e si apre il V.A.B.S installato, senza password.</li>
    <li><b>Su un altro PC</b>: <code>sh …/vabs-usb/avvia.sh</code> (Windows: <code>avvia.bat</code>, Mac: <code>avvia.command</code>), password del vault, installazione temporanea che sparisce quando chiudi.</li>
@@ -272,7 +272,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 94 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 97 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, chiavetta, autoavvio, altri PC: servono le tue mani</li>
   </ul>

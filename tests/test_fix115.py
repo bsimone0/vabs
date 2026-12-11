@@ -254,15 +254,14 @@ def test_claude_controllato_col_manifesto():
 
 def test_build_scrive_il_manifesto():
     with tempfile.TemporaryDirectory() as d:
-        olds = (bu.export_app, bu.fetch_claude, bu.download_wheels)
+        olds = (bu.export_app, bu.download_wheels)
         bu.export_app = lambda dest: (dest.mkdir(parents=True, exist_ok=True), (dest / "main.py").write_text("x"), "abc")[2]
-        bu.fetch_claude = lambda dest, targets=None: []
         bu.download_wheels = lambda w, r, plats=None, lock=None: []
         try:
             with redirect_stdout(io.StringIO()):
                 assert bu.main([d, "--no-mac"]) == 0
         finally:
-            bu.export_app, bu.fetch_claude, bu.download_wheels = olds
+            bu.export_app, bu.download_wheels = olds
         root = Path(d) / "vabs-usb"
         rels = set(st.read_manifest(root))
         assert {"app/main.py", "start.py", "avvia.sh"} <= rels and st.check_manifest(root) == []
@@ -270,15 +269,14 @@ def test_build_scrive_il_manifesto():
 
 def test_build_lock_assente_si_ferma_senza_manifesto():
     with tempfile.TemporaryDirectory() as d:
-        olds = (bu.export_app, bu.fetch_claude)
+        olds = bu.export_app
         bu.export_app = lambda dest: (dest.mkdir(parents=True, exist_ok=True), "abc")[1]
-        bu.fetch_claude = lambda dest, targets=None: []
         try:
             out = io.StringIO()
             with redirect_stdout(out):
                 assert bu.main([d, "--no-mac"]) == 3
         finally:
-            bu.export_app, bu.fetch_claude = olds
+            bu.export_app = olds
         assert "requirements.lock" in out.getvalue() and not (Path(d) / "vabs-usb" / st.MANIFEST).exists()
 
 

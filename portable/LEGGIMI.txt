@@ -4,7 +4,8 @@ V.A.B.S PORTATILE — installazione temporanea da chiavetta
 Cosa c'è qui
   app/           V.A.B.S (copia del progetto, senza chiavi né cronologia)
   wheels/        pacchetti Python per installare senza internet (Linux x86_64/ARM64, Windows x64, macOS Apple Silicon/Intel, Python 3.10-3.13)
-  claude/        Claude Code (il «cervello»): Linux x64, Windows x64, macOS Apple Silicon e Intel. Il suo token sta cifrato in chiavi.vault
+  sorgenti-gpl/  solo nelle chiavette per altri (--per-terzi): sorgente di piper-tts 1.9.0 ed espeak-ng, licenze, MAPPA-SORGENTI.txt
+  SOLO-USO-PERSONALE.txt / PER-TERZI.txt   dice per chi è stata preparata questa chiavetta
   chiavi.vault   le tue chiavi API cifrate con password (+ token Claude + conferme /free del PC)
   start.py       avvio vero e proprio · avvia.sh (Linux/Android) · avvia.bat (Windows) · avvia.command (Mac)
   remoto.py      TELECOMANDO: usa il V.A.B.S del PC di casa via Tailscale · remoto.sh (Linux) · remoto.bat (Windows) · remoto.command (Mac)
@@ -14,7 +15,8 @@ All'avvio V.A.B.S viene copiato in una cartella temporanea del computer, install
 (anche la cronologia delle chat). Con --keep resta, così il prossimo avvio è più veloce.
 La password delle chiavi viene chiesta a ogni avvio; le chiavi stanno solo in memoria, mai su disco in chiaro.
 Password giusta → V.A.B.S parte subito: le conferme /free del PC sono nel vault, non serve ridarle.
-Claude Code usa una configurazione temporanea (non tocca il ~/.claude del computer) e si cancella all'uscita.
+Claude Code NON è sulla chiavetta (non è ridistribuibile): V.A.B.S lo usa solo se è già installato sul computer.
+Una chiavetta vecchia con la cartella claude/ funziona ancora per te, ma non va data ad altri.
 Su un computer non Linux/Windows x64 né Mac (es. Android) restano i soli modelli gratuiti.
 Per usare i modelli serve internet (le API gratuite sono online).
 
@@ -68,6 +70,11 @@ TELEFONO / TABLET (Android e iPhone/iPad) — senza chiavetta
 
 Aggiornare la chiavetta (dal PC con il progetto):
   .venv/bin/python portable/build_usb.py /media/$USER/<CHIAVETTA>
+  È una chiavetta PERSONALE (scrive SOLO-USO-PERSONALE.txt): contiene pacchetti GPL senza il loro sorgente e i tuoi dati.
+Chiavetta da DARE AD ALTRI (chiavetta vuota: niente vault, chiavi, casa.json, claude/):
+  .venv/bin/python portable/build_usb.py /media/$USER/<CHIAVETTA> --per-terzi [--sorgenti CARTELLA]
+  Mette in sorgenti-gpl/ il sorgente di piper-tts ed espeak-ng (SHA-256 fissati, controllati) e scrive PER-TERZI.txt;
+  se manca qualcosa si ferma e non la segna come pronta. Controlli automatici, non una certificazione legale.
 Cambiare le chiavi (chiede anche il token Claude: prima fai  claude setup-token  e copia il token sk-ant-…):
   ./vabs.sh --vault-create /media/$USER/<CHIAVETTA>/vabs-usb/chiavi.vault
 Se perdi la chiavetta: le chiavi sono cifrate, ma per sicurezza rigenerale dai siti dei provider

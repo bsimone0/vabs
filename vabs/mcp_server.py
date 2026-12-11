@@ -66,7 +66,7 @@ TOOLS: list[dict[str, Any]] = [
           "Non applica nulla: le proposte vanno mostrate all'utente.", {}, []),
     _tool("ripara", "Diagnostica di V.A.B.S senza LLM e azzeramento dei cooldown dei provider. Usalo se la delega fallisce.", {}, []),
     _tool("scarica_modello_locale",
-          "Scarica un modello LOCALE gratuito in Ollama (es. qwen2.5:3b). Chiede SEMPRE Sì/No all'utente. Usalo quando l'utente "
+          "Scarica un modello LOCALE gratuito in Ollama (es. qwen2.5:1.5b, il predefinito). Chiede SEMPRE Sì/No all'utente. Usalo quando l'utente "
           "chiede un modello più capace o quando la squadra gratuita non basta: scegli dal catalogo di trova_modelli_gratis un "
           "modello che sta nel budget di RAM.", {"modello": {"type": "string"}}, ["modello"]),
     _tool("prova_modello_locale",

@@ -70,16 +70,23 @@ The voice wake-up («agente svegliati», "agent, wake up") uses Vosk and a small
 Prepare, on a Linux PC, a USB stick that installs V.A.B.S into a temporary folder of the computer you plug it into:
 
 ```bash
-.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # --no-mac / --no-claude per risparmiare spazio
+.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # chiavetta personale (--no-mac per risparmiare spazio)
+.venv/bin/python portable/build_usb.py /percorso/della/chiavetta --per-terzi   # chiavetta da dare ad altri
 ./vabs.sh --vault-create /percorso/della/chiavetta/vabs-usb/chiavi.vault   # chiavi cifrate con una password
 ```
 
-`/percorso/della/chiavetta` is the path of the stick (`--no-mac` / `--no-claude` save space); the second command stores
+`/percorso/della/chiavetta` is the path of the stick (`--no-mac` saves space); the last command stores
 the keys encrypted with a password.
 
 The stick receives: the app (only the files tracked by git, never `.env` or personal data), the Python packages for
 Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 and Python 3.10–3.13 (downloaded from the lock with verified
-hashes) and, if present on the PC, Claude Code verified with the SHA-256 of the official manifest. Start: `avvia.sh`
+hashes). Claude Code never goes on the stick (it is not redistributable): on the host computer it is used only if it
+is already installed. Without options the stick is **personal** (`SOLO-USO-PERSONALE.txt`: it may hold the vault,
+encrypted keys and your PC's fingerprint, and it carries piper-tts without its source). With `--per-terzi` the app is
+the public copy, the stick must be free of `vault`, `chiavi.vault`, `casa.json` and `claude/`, and `sorgenti-gpl/`
+receives the Corresponding Source of piper-tts 1.9.0 and espeak-ng (pinned, checked SHA-256), the licenses,
+`MAPPA-SORGENTI.txt` and `SHA256SUMS`; if anything is missing it stops (code 4) and does not write `PER-TERZI.txt`.
+Start: `avvia.sh`
 (Linux), `avvia.bat` (Windows), `avvia.command` (macOS). Before building you can check that the lock works for all
 platforms: `.venv/bin/python portable/build_usb.py --verifica-lock`. The stick does not carry voice on the PC.
 Instructions on the stick: `LEGGIMI.txt` (Italian) and `README-EN.txt` (English).
@@ -99,8 +106,8 @@ Instructions on the stick: `LEGGIMI.txt` (Italian) and `README-EN.txt` (English)
   distributed files. Before installing, `start.py` reports **missing**, **modified** or **unexpected** files and does
   not start anything. Outside the manifest, because they change during use or are already verified in another way:
   `vault/` (long-term memory), `chiavi.vault`, `wheels/` (protected by the lock's hashes), `__pycache__`, the
-  `._*`/`.DS_Store` files added by macOS. The `claude` program of the computer in use is checked against the manifest
-  again when it is started.
+  `._*`/`.DS_Store` files added by macOS. On old personal sticks that still have `claude/`, the program is checked
+  against the manifest again when it is started.
 - **Limits of the manifest**: it detects incomplete copies, damaged files and changes to the application's files. It
   does not protect against someone who can modify both the program (`start.py`) and the manifest, because the check
   runs on the same stick: it is not a signature. A stick created with an earlier version (without a manifest) must be

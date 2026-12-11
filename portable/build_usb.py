@@ -6,10 +6,16 @@ Scrive DESTINAZIONE/vabs-usb/ con:
   app/          V.A.B.S dall'ultimo commit git (solo file tracciati: niente .env, log, venv, cronologia)
   wheels/       pacchetti Python per installare offline: Linux x86_64 e aarch64, Windows x64, macOS Apple Silicon e Intel;
                 Python 3.10–3.13
-  claude/       programma Claude Code (linux-x64, win32-x64, darwin-arm64, darwin-x64: ~400 MB l'uno), verificato con SHA-256
-                (stessa versione di questo PC; --no-claude per saltarlo). Il token va nel vault, mai in chiaro.
+  sorgenti-gpl/ solo con --per-terzi: sorgente corrispondente di piper-tts 1.9.0 (sdist + tag) e di espeak-ng al commit
+                fissato, licenze estratte, MAPPA-SORGENTI.txt (binari ↔ sorgenti ↔ dipendenze) e SHA256SUMS.
+Claude Code NON va sulla chiavetta (non è ridistribuibile): sul PC ospite si usa solo se è già installato lì.
   start.py · avvia.sh · avvia.bat · avvia.command · remoto.py · remoto.sh · remoto.bat · remoto.command · LEGGIMI.txt · README-EN.txt
---no-mac: niente macOS (risparmia ~800 MB di claude + i suoi pacchetti).
+--no-mac: niente pacchetti per macOS.
+Due usi, separati:
+  (predefinito)  chiavetta PERSONALE: app dal repository, PC principale, vault; scrive SOLO-USO-PERSONALE.txt (non darla ad altri).
+  --per-terzi    chiavetta da DARE AD ALTRI: app dalla copia pubblica, niente vault/chiavi/casa.json/claude, sorgenti GPL
+                 verificati sulla chiavetta (--sorgenti CARTELLA = archivi già scaricati, altrimenti li scarica con hash
+                 fissato). Se manca qualcosa si ferma (codice 4) e NON scrive PER-TERZI.txt.
 I pacchetti vengono da requirements.lock (versioni fissate + hash SHA-256, verificati da pip con --require-hashes).
 --verifica-lock: controlla solo che il lock si installi su ogni piattaforma/Python (scarica i metadati, non i pacchetti).
 Le chiavi NON vengono copiate: cifrale tu con   ./vabs.sh --vault-create DESTINAZIONE/vabs-usb/chiavi.vault
@@ -43,10 +49,8 @@ PLATFORMS = {
     "macos-arm64": ["macosx_11_0_arm64", "macosx_14_0_arm64"],
     "macos-x86_64": ["macosx_10_13_x86_64", "macosx_14_0_x86_64"],
 }
-CLAUDE_URL = "https://downloads.claude.ai/claude-code-releases"
-CLAUDE_PLATS = {"linux-x64": "claude", "win32-x64": "claude.exe", "darwin-arm64": "claude", "darwin-x64": "claude"}
 LAUNCHERS = ["start.py", "avvia.sh", "avvia.bat", "avvia.command", "remoto.py", "remoto.sh", "remoto.bat", "remoto.command", "LEGGIMI.txt", "README-EN.txt"]
-MAC_WHEELS, MAC_CLAUDE = ("macos-arm64", "macos-x86_64"), ("darwin-arm64", "darwin-x64")
+MAC_WHEELS = ("macos-arm64", "macos-x86_64")
 # Marcatori PEP 508 dei computer di destinazione: pip download --platform li valuterebbe con quelli di QUESTO PC
 # (verificato: su Linux py3.13 sceglieva numpy 2.5.5 anche per py3.10 e niente colorama per Windows).
 TARGET_ENV = {
@@ -195,55 +199,190 @@ def sha256(path: Path) -> str:
     return start.sha256_file(path)
 
 
-def local_claude() -> tuple[str, Path] | None:
-    """(versione, file) del claude di questo PC: l'installatore ufficiale lo mette in .../versions/<versione>."""
-    sys.path.insert(0, str(PROJECT))
-    from vabs.escalate import find_claude
-    found = find_claude()
-    if not found:
-        return None
-    real = Path(found).resolve()
-    if real.parent.name == "versions":
-        return real.name, real
-    out = subprocess.run([str(real), "--version"], capture_output=True, text=True, timeout=30).stdout.split()
-    return (out[0], real) if out else None
+# ───────────── sorgenti GPL per le chiavette date ad altri (piper-tts è GPL-3.0-or-later) ─────────────
+# I wheel di piper-tts sulla chiavetta (5 piattaforme, tutti nel lock con hash) contengono espeakbridge compilato con
+# espeak-ng e i dati di espeak-ng. Chi dà la chiavetta ad altri deve dare anche il Corresponding Source (GPL-3.0 §6):
+# qui va SULLO STESSO SUPPORTO (§6(a)); un link non basta e un'offerta scritta (§6(b)) non è un sostituto automatico.
+# Fonti verificate il 2026-12-11: i 5 wheel PyPI hanno attestazione Trusted Publishing di OHF-Voice/piper1-gpl
+# (publish.yml) dal commit 6383ff2c30fcae15d2a6a32aab6e9ebb5cd82d84 = tag v1.9.0; il suo CMakeLists.txt scarica
+# espeak-ng con GIT_TAG 724808c5a83f9ef95fdd0db886ba7ba537ff224a (non è nell'sdist). Archivi scaricati due volte: stessi hash.
+PIPER_VERSION = "1.9.0"
+PIPER_COMMIT = "6383ff2c30fcae15d2a6a32aab6e9ebb5cd82d84"
+ESPEAK_COMMIT = "724808c5a83f9ef95fdd0db886ba7ba537ff224a"
+GPL_DIR = "sorgenti-gpl"
+GPL_SOURCES = [
+    {"file": f"piper_tts-{PIPER_VERSION}.tar.gz", "sha256": "1934ffb206587cf19503dfb3f80d9ff6d85504bce28c452cbd7c04dceab15f6c",
+     "url": f"https://files.pythonhosted.org/packages/source/p/piper-tts/piper_tts-{PIPER_VERSION}.tar.gz",
+     "what": "sdist PyPI di piper-tts 1.9.0 (stesso hash pubblicato da PyPI) / piper-tts 1.9.0 PyPI sdist"},
+    {"file": f"piper1-gpl-v{PIPER_VERSION}.tar.gz", "sha256": "191c2d9c3d58887f20c68cb42669098852c295d57a1b6c9858dbf028dc6296c8",
+     "url": f"https://github.com/OHF-Voice/piper1-gpl/archive/refs/tags/v{PIPER_VERSION}.tar.gz",
+     "what": f"tag v{PIPER_VERSION} = commit {PIPER_COMMIT}, con gli script di build dei wheel (.github/workflows) / "
+             f"tag v{PIPER_VERSION} with the wheel build scripts"},
+    {"file": f"espeak-ng-{ESPEAK_COMMIT[:12]}.tar.gz", "sha256": "7d8ebd78201923a443245362a928999977d1721c3eeba596eafc6ea8db7e243c",
+     "url": f"https://github.com/espeak-ng/espeak-ng/archive/{ESPEAK_COMMIT}.tar.gz",
+     "what": f"espeak-ng al commit {ESPEAK_COMMIT} (GIT_TAG di CMakeLists.txt) / espeak-ng at the pinned commit"},
+]
+PIPER_DEPS = ("onnxruntime", "pathvalidate")      # Requires-Dist di piper-tts senza extra
+LICENSE_NAMES = ("COPYING", "LICENSE", "NOTICE", "AUTHORS")
+PERSONAL_ONLY, FOR_OTHERS = "SOLO-USO-PERSONALE.txt", "PER-TERZI.txt"
 
 
-def fetch_claude(dest: Path, fetch=urllib.request.urlopen, targets: dict[str, str] | None = None) -> list[str]:
-    """Copia/scarica claude per Linux x64, Windows x64 e macOS (arm64/x64) nella chiavetta, controllando lo SHA-256
-    del manifest ufficiale."""
-    loc = local_claude()
-    if not loc:
-        return ["claude non trovato su questo PC: installalo prima (curl -fsSL https://claude.ai/install.sh | bash)"]
-    version, local = loc
-    with fetch(f"{CLAUDE_URL}/{version}/manifest.json", timeout=60) as r:
-        plats = json.loads(r.read())["platforms"]
+def lock_version(lock_text: str, name: str) -> str | None:
+    """Versione fissata nel lock per un pacchetto (None se manca)."""
+    norm = name.lower().replace("_", "-")
+    for req, _marker, _hashes in lock_entries(lock_text):
+        n, sep, v = req.partition("==")
+        if sep and n.strip().lower().replace("_", "-") == norm:
+            return v.strip()
+    return None
+
+
+def fetch_gpl_sources(dest: Path, local: Path | None = None, fetch=urllib.request.urlopen) -> list[str]:
+    """Mette in dest i tre archivi sorgente con SHA-256 fissato: già presenti e giusti → restano; poi dalla cartella
+    local (--sorgenti), altrimenti li scarica. Un file con hash diverso non entra mai. Ritorna gli errori ([] = tutto ok)."""
+    dest.mkdir(parents=True, exist_ok=True)
     errors = []
-    for plat, name in (targets or CLAUDE_PLATS).items():
-        want = plats.get(plat, {}).get("checksum")
-        out = dest / plat / name
-        if not want:
-            errors.append(f"{plat}: assente nel manifest {version}")
+    for src in GPL_SOURCES:
+        out = dest / src["file"]
+        if out.is_file() and sha256(out) == src["sha256"]:
             continue
-        if out.is_file() and (dest / "VERSION").is_file() and (dest / "VERSION").read_text().strip() == version and sha256(out) == want:
-            print(f"  claude {plat} {version}: già presente")
-            continue
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_name(name + ".part")
-        if plat == "linux-x64" and sha256(local) == want:
-            shutil.copyfile(local, tmp)
-        else:
-            print(f"  scarico claude {plat} {version} (~{plats[plat].get('size', 0) / 2**20:.0f} MB)…")
-            with fetch(f"{CLAUDE_URL}/{version}/{plat}/{name}", timeout=600) as r, tmp.open("wb") as f:
-                shutil.copyfileobj(r, f, 1 << 20)
-        if sha256(tmp) != want:
+        tmp = out.with_name(out.name + ".part")
+        try:
+            if local is not None and (local / src["file"]).is_file():
+                shutil.copyfile(local / src["file"], tmp)
+            elif fetch is not None:
+                print(f"  scarico {src['file']}…")
+                with fetch(src["url"], timeout=600) as r, tmp.open("wb") as f:
+                    shutil.copyfileobj(r, f, 1 << 20)
+            else:
+                errors.append(f"{src['file']}: manca (né nella chiavetta né in --sorgenti)")
+                continue
+        except (OSError, ValueError) as e:
             tmp.unlink(missing_ok=True)
-            errors.append(f"{plat}: SHA-256 sbagliato, scartato")
+            errors.append(f"{src['file']}: non ottenuto ({type(e).__name__}: {e})")
+            continue
+        if sha256(tmp) != src["sha256"]:
+            tmp.unlink(missing_ok=True)
+            errors.append(f"{src['file']}: SHA-256 diverso da quello fissato, scartato")
             continue
         os.replace(tmp, out)
-        print(f"  claude {plat} {version}: ok")
-    (dest / "VERSION").write_text(version + "\n")
     return errors
+
+
+def _tar_text(path: Path, member: str) -> str:
+    with tarfile.open(path) as tf:
+        f = tf.extractfile(member)
+        if f is None:
+            raise KeyError(member)
+        return f.read().decode("utf-8", "replace")
+
+
+def check_gpl_sources(dest: Path) -> list[str]:
+    """Controlli sul contenuto: hash, sdist che punta a quel commit di espeak-ng, archivio espeak-ng di quel commit."""
+    problems = [f"{s['file']}: manca o SHA-256 diverso" for s in GPL_SOURCES
+                if not (dest / s["file"]).is_file() or sha256(dest / s["file"]) != s["sha256"]]
+    if problems:
+        return problems
+    sdist, tag, espeak = (dest / s["file"] for s in GPL_SOURCES)
+    try:
+        for arch, top in ((sdist, f"piper_tts-{PIPER_VERSION}"), (tag, f"piper1-gpl-{PIPER_VERSION}")):
+            if f"GIT_TAG {ESPEAK_COMMIT}" not in _tar_text(arch, f"{top}/CMakeLists.txt"):
+                problems.append(f"{arch.name}: CMakeLists.txt non fissa espeak-ng a {ESPEAK_COMMIT[:12]}")
+        if not _tar_text(espeak, f"espeak-ng-{ESPEAK_COMMIT}/COPYING").strip():
+            problems.append(f"{espeak.name}: COPYING vuoto")
+    except (OSError, KeyError, tarfile.TarError) as e:
+        problems.append(f"archivio illeggibile o incompleto: {type(e).__name__}: {e}")
+    return problems
+
+
+def _wheel_license(whl: Path) -> str:
+    import zipfile
+    try:
+        with zipfile.ZipFile(whl) as z:
+            meta = next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))
+            lines = z.read(meta).decode("utf-8", "replace").split("\n\n", 1)[0].splitlines()
+    except (OSError, StopIteration, zipfile.BadZipFile):
+        return "non letta / not read"
+    for key in ("License-Expression: ", "License: "):
+        vals = [ln[len(key):].strip() for ln in lines if ln.startswith(key)]
+        if vals and vals[0] and len(vals[0]) < 120:
+            return vals[0]
+    cls = [ln.rsplit("::", 1)[-1].strip() for ln in lines if ln.startswith("Classifier: License ::")]
+    return ", ".join(cls) or "non dichiarata nei metadati / not declared in metadata"
+
+
+def write_gpl_notes(dest: Path, wheels: Path) -> int:
+    """Licenze estratte dagli archivi, mappa binari ↔ sorgenti ↔ dipendenze (IT + EN) e SHA256SUMS. Ritorna i wheel mappati."""
+    lic = dest / "licenze"
+    if lic.exists():
+        shutil.rmtree(lic)
+    for s in GPL_SOURCES:
+        with tarfile.open(dest / s["file"]) as tf:
+            for m in tf.getmembers():
+                base = m.name.rsplit("/", 1)[-1]
+                if m.isfile() and m.size < 2 * 2**20 and base.upper().startswith(LICENSE_NAMES) and ".." not in m.name.split("/"):
+                    out = lic / s["file"].removesuffix(".tar.gz") / m.name.split("/", 1)[-1].replace("/", "__")
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    out.write_bytes(tf.extractfile(m).read())
+    piper = sorted(wheels.glob(f"piper_tts-{PIPER_VERSION}-*.whl"))
+    deps = {d: sorted(w for w in wheels.glob("*.whl") if w.name.split("-")[0].lower() == d) for d in PIPER_DEPS}
+    rows = ["MAPPA BINARI ↔ SORGENTI ↔ DIPENDENZE / BINARY ↔ SOURCE ↔ DEPENDENCY MAP", "",
+            f"piper-tts {PIPER_VERSION} — GPL-3.0-or-later — https://github.com/OHF-Voice/piper1-gpl",
+            "Binari sulla chiavetta / Binaries on this stick (wheels/):"]
+    rows += [f"  {w.name}  sha256 {sha256(w)}" for w in piper] or ["  (nessuno / none)"]
+    rows += ["", "Contengono / They contain: piper_tts/espeakbridge (C, linkato con / linked with espeak-ng) e/and "
+             "piper_tts/espeak-ng-data.", f"Costruiti da / Built from: OHF-Voice/piper1-gpl commit {PIPER_COMMIT} "
+             f"(tag v{PIPER_VERSION}; attestazione PyPI / PyPI attestation: publish.yml).", "",
+             "Sorgente corrispondente in questa cartella / Corresponding Source in this folder:"]
+    rows += [f"  {s['file']}  sha256 {s['sha256']}\n    {s['what']}\n    origine / origin: {s['url']}" for s in GPL_SOURCES]
+    rows += ["", "Come si ricostruisce / How it is built: CMakeLists.txt (ExternalProject espeak-ng, GIT_TAG "
+             f"{ESPEAK_COMMIT}, patch inline) e/and .github/workflows/ del tag.",
+             "", "Dipendenze a runtime (pacchetti separati, non GPL) / Runtime dependencies (separate packages, not GPL):"]
+    for d, ws in deps.items():
+        rows += [f"  {d}: " + (", ".join(f"{w.name} [{_wheel_license(w)}]" for w in ws) if ws else "(nessun wheel / no wheel)")]
+    rows += ["", "Licenze / Licenses: licenze/ (estratte dagli archivi / extracted from the archives).",
+             "Testo GPL-3.0 / GPL-3.0 text: licenze/*/COPYING.", "Claude Code NON è su questa chiavetta / is NOT on this stick."]
+    (dest / "MAPPA-SORGENTI.txt").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+    files = sorted(p for p in dest.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
+    (dest / "SHA256SUMS").write_text("".join(f"{sha256(p)}  {p.relative_to(dest).as_posix()}\n" for p in files),
+                                     encoding="utf-8", newline="\n")
+    return len(piper)
+
+
+def third_party_blockers(root: Path, lock_text: str) -> list[str]:
+    """Cosa impedisce di dare questa chiavetta ad altri, PRIMA di scrivere qualcosa."""
+    out = []
+    if (root / "claude").exists():
+        out.append("c'è la cartella claude/ (Claude Code, da una build vecchia): non va ridistribuito, toglila tu")
+    for name in ("vault", "chiavi.vault", "casa.json"):
+        if (root / name).exists():
+            out.append(f"c'è {name}: dati personali, toglilo tu (la chiavetta per altri parte vuota)")
+    v = lock_version(lock_text, "piper-tts")
+    if v != PIPER_VERSION:
+        out.append(f"il lock fissa piper-tts {v or '(assente)'}, i sorgenti verificati sono della {PIPER_VERSION}")
+    return out
+
+
+def export_public_app(dest: Path, project: Path = PROJECT) -> str:
+    """App per una chiavetta data ad altri: la copia PUBBLICA (pubblico/esporta.py) se questo è il repository privato,
+    altrimenti HEAD del repository (già pubblico)."""
+    tool = project / "pubblico" / "esporta.py"
+    if not tool.is_file():
+        return export_app(dest)
+    import importlib.util
+    import tempfile
+    spec = importlib.util.spec_from_file_location("vabs_esporta", tool)
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    with tempfile.TemporaryDirectory(prefix="vabs-usb-app-") as tmp:
+        code = ex.build(Path(tmp) / "app", out=lambda m: print("    " + m))
+        if code != 0:
+            raise RuntimeError(f"esportazione pubblica non riuscita (codice {code}): nessuna app per terzi")
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(Path(tmp) / "app", dest)
+    rev = subprocess.run(["git", "-C", str(project), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    return f"{rev} (copia pubblica)"
 
 
 def write_home(root: Path, project: Path = PROJECT, fp: str | None = None) -> bool:
@@ -311,15 +450,29 @@ def write_autorun(target: Path) -> None:
             pass
 
 
+def _option(argv: list[str], name: str) -> tuple[list[str], str | None]:
+    if name not in argv:
+        return argv, None
+    k = argv.index(name)
+    if k + 1 >= len(argv):
+        raise ValueError(f"{name} vuole una cartella")
+    return argv[:k] + argv[k + 2:], argv[k + 1]
+
+
 def main(argv: list[str]) -> int:
-    with_claude, with_mac = "--no-claude" not in argv, "--no-mac" not in argv
+    with_mac, for_others = "--no-mac" not in argv, "--per-terzi" in argv
     plats = {k: v for k, v in PLATFORMS.items() if with_mac or k not in MAC_WHEELS}
     if "--verifica-lock" in argv:
         failed = verify_lock(PROJECT / "requirements.lock", plats)
         print("✓ lock installabile ovunque" if not failed else f"✗ lock non installabile per: {', '.join(failed)}")
         return 1 if failed else 0
-    argv = [a for a in argv if a not in ("--no-claude", "--no-mac")]
-    claude_targets = {k: v for k, v in CLAUDE_PLATS.items() if with_mac or k not in MAC_CLAUDE}
+    if "--no-claude" in argv:
+        print("  (--no-claude non serve più: Claude Code non va mai sulla chiavetta)")
+    try:
+        argv, local_src = _option([a for a in argv if a not in ("--no-claude", "--no-mac", "--per-terzi")], "--sorgenti")
+    except ValueError as e:
+        print(f"✗ {e}")
+        return 2
     if len(argv) != 1:
         print(__doc__)
         return 2
@@ -328,16 +481,34 @@ def main(argv: list[str]) -> int:
         print(f"✗ {target} non esiste (la chiavetta è montata?)")
         return 2
     root = target / "vabs-usb"
+    lock_path = PROJECT / "requirements.lock"
+    if for_others:
+        blockers = third_party_blockers(root, lock_path.read_text(encoding="utf-8") if lock_path.is_file() else "")
+        if blockers:
+            print("✗ chiavetta per altri NON preparata (nessun file scritto):\n" + "\n".join(f"  - {b}" for b in blockers))
+            return 4
     root.mkdir(exist_ok=True)
-    print(f"→ {root}")
-    rev = export_app(root / "app")
+    print(f"→ {root}" + ("  [per altri]" if for_others else "  [uso personale]"))
+    for stale in (PERSONAL_ONLY, FOR_OTHERS):      # lo stato si riscrive solo alla fine, se tutto è andato bene
+        (root / stale).unlink(missing_ok=True)
+    if for_others:
+        print("  sorgenti GPL (piper-tts + espeak-ng)…")
+        errs = fetch_gpl_sources(root / GPL_DIR, Path(local_src).expanduser() if local_src else None)
+        problems = errs or check_gpl_sources(root / GPL_DIR)
+        if problems:
+            print("✗ sorgenti GPL incompleti o non verificati: la chiavetta NON si può dare ad altri.\n"
+                  + "\n".join(f"  - {e}" for e in problems)
+                  + "\n  Per uso personale rilancia senza --per-terzi.")
+            return 4
+    rev = export_public_app(root / "app") if for_others else export_app(root / "app")
     print(f"  app: commit {rev}")
-    if write_home(root):
-        print("  PC principale registrato (casa.json): qui la chiavetta avvierà il V.A.B.S installato")
-        print("  Per farla proporre da sola quando la inserisci:  ./vabs.sh --usb-watch on")
-    synced = sync_vault(root)
-    if synced is not None:
-        print(f"  memoria lunga: vault sincronizzato sulla chiavetta ({synced[0]} note copiate dal PC, {synced[1]} dalla chiavetta)")
+    if not for_others:
+        if write_home(root):
+            print("  PC principale registrato (casa.json): qui la chiavetta avvierà il V.A.B.S installato")
+            print("  Per farla proporre da sola quando la inserisci:  ./vabs.sh --usb-watch on")
+        synced = sync_vault(root)
+        if synced is not None:
+            print(f"  memoria lunga: vault sincronizzato sulla chiavetta ({synced[0]} note copiate dal PC, {synced[1]} dalla chiavetta)")
     write_autorun(target)
     print("  autoavvio: autorun.inf (Windows: nome+icona) · autorun.sh/.autorun (GNOME: «Esegui»)")
     for f in LAUNCHERS:
@@ -347,22 +518,33 @@ def main(argv: list[str]) -> int:
                 (root / f).chmod(0o755)
             except OSError:
                 pass
-    if with_claude:
-        try:
-            for e in fetch_claude(root / "claude", targets=claude_targets):
-                print(f"  ! {e}")
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
-            print(f"  ! claude non copiato ({type(e).__name__}: {e}): sulla chiavetta solo modelli gratuiti")
     try:
         failed = download_wheels(root / "wheels", root / "app" / "requirements.txt", plats, lock=root / "app" / "requirements.lock")
     except start.LockError as e:
         print(f"✗ {e}")
         return 3
+    if for_others:
+        n_piper = write_gpl_notes(root / GPL_DIR, root / "wheels")
+        if n_piper == 0:
+            print("✗ nessun wheel di piper-tts trovato in wheels/: mappa sorgenti incompleta, chiavetta NON per altri")
+            return 4
+        (root / FOR_OTHERS).write_text(
+            "Chiavetta preparata per altri / Stick prepared for other people\n"
+            f"Sorgente corrispondente GPL in {GPL_DIR}/ (piper-tts {PIPER_VERSION}, espeak-ng {ESPEAK_COMMIT}),\n"
+            f"verificato con SHA-256 fissati; {n_piper} wheel di piper-tts mappati in {GPL_DIR}/MAPPA-SORGENTI.txt.\n"
+            "Controlli automatici, non una certificazione legale / Automatic checks, not a legal certification.\n"
+            "Niente Claude Code, chiavi, vault o dati del PC di chi l'ha preparata.\n", encoding="utf-8", newline="\n")
+    else:
+        (root / PERSONAL_ONLY).write_text(
+            "Chiavetta PERSONALE: non darla ad altri / PERSONAL stick: do not give it to other people.\n"
+            "Contiene pacchetti GPL (piper-tts) senza il loro sorgente e può contenere vault, chiavi cifrate e l'impronta del\n"
+            "tuo PC. Per una chiavetta da dare ad altri: build_usb.py --per-terzi.\n", encoding="utf-8", newline="\n")
     n = start.write_manifest(root)
     print(f"  manifesto: {start.MANIFEST} con {n} file (SHA-256; start.py lo controlla prima di installare)")
     size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) / 2**20
-    print(f"✓ chiavetta pronta ({size:.0f} MB)." + (f" Pacchetti mancanti per: {', '.join(failed)} (lì servirà --online)." if failed else ""))
-    if not (root / "chiavi.vault").exists():
+    print(f"✓ chiavetta pronta ({size:.0f} MB, {'per altri' if for_others else 'solo uso personale'})."
+          + (f" Pacchetti mancanti per: {', '.join(failed)} (lì servirà --online)." if failed else ""))
+    if not for_others and not (root / "chiavi.vault").exists():
         print(f"  Ora cifra le chiavi:  ./vabs.sh --vault-create {root / 'chiavi.vault'}")
     return 0
 

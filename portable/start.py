@@ -11,7 +11,8 @@ Cosa fa (installazione TEMPORANEA, niente resta sul computer ospite):
   2. crea lì un ambiente Python (venv) e installa i pacchetti di requirements.lock (versioni fissate, hash SHA-256 verificati
      da pip con --require-hashes) dalla cartella wheels/ della chiavetta; con --online scarica da internet quelli mancanti.
      Niente ripiego senza hash: se il lock non si installa qui, si ferma e spiega cosa fare;
-  3. se la chiavetta ha claude/ (Linux x64, Windows x64, macOS Apple Silicon/Intel) lo copia lì e lo usa come cervello: token dal vault (solo in RAM),
+  3. solo per le chiavette personali vecchie: se c'è claude/ (build_usb.py non lo mette più: Claude Code non va ridistribuito)
+     lo copia lì e lo usa come cervello: token dal vault (solo in RAM),
      configurazione di Claude Code in una cartella temporanea (niente tocca il ~/.claude del computer ospite);
   4. avvia V.A.B.S (TUI a pannelli) nella cartella di lavoro scelta, chiedendo la password di chiavi.vault;
   5. all'uscita cancella tutto (app, venv, cronologia), salvo --keep (riavvii successivi più veloci).
@@ -189,7 +190,7 @@ def pip_install_cmds(py: Path, lock: Path, wheels: Path, online: bool, pip: list
 
 
 def claude_plat() -> tuple[str, str] | None:
-    """Cartella e nome del programma claude per questo computer (solo quelli messi da build_usb.py)."""
+    """Cartella e nome del programma claude per questo computer (chiavette personali vecchie: build_usb.py non lo copia più)."""
     mach = platform.machine().lower()
     if sys.platform == "darwin":   # Python Intel sotto Rosetta dice x86_64: va bene anche il claude Intel
         return ("darwin-arm64", "claude") if mach == "arm64" else ("darwin-x64", "claude") if mach == "x86_64" else None

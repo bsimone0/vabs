@@ -7,6 +7,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non rilasciato] — 0.3.0
 
+### Modificato
+- **Modello locale predefinito `qwen2.5:1.5b`** (Apache-2.0, ~1,4 GB di RAM) al posto di `qwen2.5:3b`. I modelli 3B
+  restano selezionabili, ma `qwen2.5:3b` e `qwen2.5-coder:3b` hanno la Qwen Research License (solo ricerca o
+  valutazione): il resoconto dei modelli locali e il download lo dicono.
+- **Chiavetta senza Claude Code**: `portable/build_usb.py` non lo copia né lo scarica più (non è ridistribuibile);
+  `--no-claude` non serve più. Una chiavetta fatta senza opzioni è personale e lo dice in
+  `SOLO-USO-PERSONALE.txt`.
+- **Chiavetta per altri** (`--per-terzi`): copia pubblica del programma, niente vault, chiavi o `casa.json`, e il
+  sorgente corrispondente GPL sulla stessa chiavetta in `sorgenti-gpl/` (sdist e tag di piper-tts 1.9.0, espeak-ng al
+  commit fissato da piper, licenze, `MAPPA-SORGENTI.txt`, `SHA256SUMS`). SHA-256 fissati, contenuto controllato; se
+  manca qualcosa la preparazione si ferma con codice 4. Controlli automatici, non una certificazione legale.
+- **Nuova icona** `assets/vabs.svg`, disegnata nel repository con sole forme geometriche (la precedente aveva una
+  provenienza non documentata).
+
 ### Documentazione
 - **Documentazione in inglese**: `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/en/` e la guida
   HTML `docs/guide.html` sono in inglese; le versioni italiane sono `README.it.md`, `SECURITY.it.md`,

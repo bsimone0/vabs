@@ -7,6 +7,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased] — 0.3.0
 
+### Changed
+- **Default local model `qwen2.5:1.5b`** (Apache-2.0, ~1.4 GB of RAM) instead of `qwen2.5:3b`. The 3B models stay
+  selectable, but `qwen2.5:3b` and `qwen2.5-coder:3b` are under the Qwen Research License (research or evaluation
+  only): the local model report and the download say so.
+- **USB stick without Claude Code**: `portable/build_usb.py` no longer copies or downloads it (it is not
+  redistributable); `--no-claude` is no longer needed. A stick built without options is personal and says so in
+  `SOLO-USO-PERSONALE.txt`.
+- **Stick for other people** (`--per-terzi`): public copy of the program, no vault, keys or `casa.json`, and the GPL
+  Corresponding Source on the same stick in `sorgenti-gpl/` (piper-tts 1.9.0 sdist and tag, espeak-ng at the commit
+  pinned by piper, licenses, `MAPPA-SORGENTI.txt`, `SHA256SUMS`). Pinned SHA-256, contents checked; if anything is
+  missing the build stops with code 4. Automatic checks, not a legal certification.
+- **New icon** `assets/vabs.svg`, drawn in the repository with geometric shapes only (the previous one had
+  undocumented provenance).
+
 ### Documentation
 - **English documentation**: `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/en/` and the HTML
   guide `docs/guide.html` are in English; the Italian versions are `README.it.md`, `SECURITY.it.md`,

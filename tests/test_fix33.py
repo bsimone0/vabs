@@ -56,9 +56,9 @@ def test_quota_command_shows_claude_quota():
 
 def test_pull_local_model():
     hw = lambda: HW  # noqa: E731
-    assert "non attivo" in lm.pull("qwen2.5:3b", fake_http(fail=True), hw)
+    assert "non attivo" in lm.pull("qwen2.5:1.5b", fake_http(fail=True), hw)
     assert lm.pull("x; rm -rf /", fake_http(), hw).startswith("ERRORE")
-    assert "già scaricato" in lm.pull("qwen2.5:3b", fake_http(tags={"qwen2.5:3b": 1.9}), hw)
+    assert "già scaricato" in lm.pull("qwen2.5:1.5b", fake_http(tags={"qwen2.5:1.5b": 1.9}), hw)
     big = max(lm.CATALOG, key=lambda c: c[2])[0]
     small = lambda: {**HW, "ram_total": 2.0, "ram_free": 1.0}  # noqa: E731
     assert "oltre il budget" in lm.pull(big, fake_http(), small)
@@ -72,7 +72,7 @@ def test_download_tool_always_asks_and_is_offered():
         with env() as e:
             assert any(t["name"] == "scarica_modello_locale" for t in TOOLS)
             p, a = perms(e.work, answer=False)
-            ok, _ = await core.decide(p, "mcp__vabs__scarica_modello_locale", {"modello": "qwen2.5:3b"})
+            ok, _ = await core.decide(p, "mcp__vabs__scarica_modello_locale", {"modello": "qwen2.5:1.5b"})
             assert not ok and a.asked
             assert not (await core.decide(None, "mcp__vabs__scarica_modello_locale", {}))[0]   # senza utente: mai
             assert "scarica_modello_locale" in core.CORE_PROMPT and "DELEGA sempre" in core.CORE_PROMPT

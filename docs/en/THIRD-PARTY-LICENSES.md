@@ -5,37 +5,403 @@
 This is a translation of [LICENZE-TERZE-PARTI.md](../it/LICENZE-TERZE-PARTI.md): if the two versions differ, the
 Italian version prevails. The license texts themselves are those shipped with each package.
 
-V.A.B.S is distributed under the **GPL-3.0-or-later** license. The Python dependencies are not included in the
-repository: `pip` downloads them from PyPI. The portable USB stick, instead, **redistributes** the packages (wheels) and
-the Claude Code program: every wheel contains its own license; the sources are on PyPI and in the projects'
-repositories.
+V.A.B.S is distributed under the **GPL-3.0-or-later** license (text in [LICENSE](../../LICENSE)). The repository does
+not contain the Python dependencies: `pip` downloads them from PyPI with verified hashes (`requirements.lock`,
+`requirements-voice.lock`). The portable USB stick, instead, **redistributes** the packages (wheels) of
+`requirements.lock` only; Claude Code and the voice packages do not go on the stick. The one prepared for other people
+(`--per-terzi`) also carries the GPL source of piper-tts and espeak-ng in `sorgenti-gpl/`.
 
-Licenses declared by the packages installed from `requirements.lock` + `requirements-voice.lock` (checked on
-2026-12-10 from the packages' metadata). All of them are compatible with GPL-3.0.
+This page is a technical review, not legal advice.
 
-| License | Packages |
+## How it was verified (2026-12-11)
+
+- For every version pinned in the two locks, the metadata published on PyPI was read: `License-Expression`, the
+  `License` field and the `License ::` classifiers. Where the metadata only give a family (for example "BSD"), the
+  table reports that, without guessing the variant.
+- The markers of the locks were evaluated for Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 with Python
+  3.10–3.13 (base program) and 3.11–3.13 (voice), to know what is really installed and where.
+- Models, voices, piper-tts and icon: in-depth review with official sources and degree of certainty in "Models,
+  voices and icon: review of 2026-12-11"; the font is in "Other material".
+
+All the package licenses are compatible with GPL-3.0.
+
+## Base program (`requirements.lock`): installed with `setup.sh` and carried on the USB stick
+
+| License (metadata) | Packages and versions |
 |---|---|
-| GPL-3.0-or-later | piper-tts (for this reason V.A.B.S, too, cannot be distributed under more permissive licenses) |
-| MIT / MIT-0 | annotated-types, anyio, cffi, charset-normalizer, ctranslate2, faster-whisper, filelock, h11, jiter, linkify-it-py, markdown-it-py, mdit-py-plugins, mdurl, onnxruntime, pathvalidate, platformdirs, pydantic, pydantic-core, pyyaml, rich, srt, textual, truststore, typing-inspection, urllib3 |
-| BSD-2/3-Clause | av, click, fsspec, httpcore, httpcore2, httpx, httpx2, idna, protobuf, psutil, pycparser, pygments, python-dotenv, websockets |
-| Apache-2.0 | distro, flatbuffers, hf-xet, huggingface-hub, openai, requests, tokenizers, vosk |
-| Apache-2.0 or BSD | cryptography, packaging |
-| MPL-2.0 | certifi, pathspec, tqdm (MPL-2.0 and MIT) |
-| PSF-2.0 | typing-extensions |
-| BSD-3-Clause, 0BSD, MIT, Zlib, CC0-1.0 | numpy |
-| MIT or Apache-2.0 | sniffio |
+| GPL-3.0-or-later | piper-tts 1.9.0 (for this reason V.A.B.S, too, cannot be distributed under more permissive licenses) |
+| MIT | annotated-types 0.8.0, anyio 4.16.0, coloredlogs 15.0.1, exceptiongroup 1.3.2, h11 0.16.0, humanfriendly 10.1, jiter 0.18.0 / 0.19.0, linkify-it-py 2.2.0, markdown-it-py 4.3.0, mdit-py-plugins 0.7.0, mdurl 0.1.2, onnxruntime 1.23.2 / 1.32.0, pathvalidate 3.3.1, platformdirs 4.12.4 / 4.14.9, pydantic 2.14.4, pydantic-core 2.50.5, rich 15.0.0, textual 8.2.8, typing-inspection 0.4.5 |
+| MIT-0 | cffi 2.1.1 |
+| BSD-3-Clause | httpcore 1.0.9, httpx 0.29.0, idna 3.20, protobuf 7.36.2, psutil 7.2.2, pycparser 3.11 / 3.12, python-dotenv 1.2.4 |
+| BSD-2-Clause | pygments 2.21.0 |
+| BSD (variant not stated) | colorama 0.4.6, mpmath 1.3.0, pyreadline3 3.5.6, sympy 1.14.0 |
+| Apache-2.0 | distro 1.9.0, flatbuffers 25.12.19, openai 2.54.0 |
+| Apache-2.0 OR BSD-3-Clause | cryptography 48.0.1 / 51.0.0 |
+| Apache-2.0 OR BSD-2-Clause | packaging 26.4 |
+| MIT OR Apache-2.0 | sniffio 1.3.1 |
+| MPL-2.0 | certifi 2026.11.20, pathspec 1.1.1 |
+| MPL-2.0 AND MIT | tqdm 4.70.1 |
+| PSF-2.0 | typing-extensions 4.16.0 |
+| BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | numpy 2.4.6 / 2.5.5 |
+| BSD (classifier; license text of the NumPy Developers) | numpy 2.2.6 |
 
-Only on some platforms or Python versions: colorama (BSD, Windows), coloredlogs and humanfriendly (MIT),
-exceptiongroup (MIT), mpmath and sympy (BSD), pyreadline3 (BSD), tomli (MIT), httpx2-jsfetch (BSD-3-Clause, browser
-only).
+## Voice on the PC only (`requirements-voice.lock`, Python 3.11+, installed with `setup_voice.sh`)
 
-Other material:
+Packages in addition to the base program (the common ones are in the table above):
+
+| License (metadata) | Packages and versions |
+|---|---|
+| MIT | charset-normalizer 3.5.3, ctranslate2 4.9.1, faster-whisper 1.2.1, filelock 4.3.2, pyyaml 6.0.4, srt 3.5.3, truststore 0.10.5, urllib3 2.8.0 |
+| BSD-3-Clause | av 18.1.1 / 19.0.2, click 8.5.1, fsspec 2026.9.0, httpcore2 2.17.0, httpx2 2.17.0, websockets 17.4 |
+| Apache-2.0 | hf-xet 1.8.0, huggingface-hub 2.5.0, requests 2.34.2, tokenizers 0.23.3, vosk 0.3.45 |
+
+## Packages only on some platforms or Python versions
+
+- **Windows only**: colorama 0.4.6; pyreadline3 3.5.6 (only Windows with Python 3.10).
+- **Python 3.10 only**: exceptiongroup 1.3.2, jiter 0.18.0, numpy 2.2.6, platformdirs 4.12.4, pycparser 3.11.
+- **Python 3.10 and Intel macOS**: onnxruntime 1.23.2 with coloredlogs, humanfriendly, mpmath and sympy.
+- **Intel macOS only**: cryptography 48.0.1 (51.0.0 elsewhere).
+- **Voice, not on macOS**: vosk, charset-normalizer, requests, urllib3, srt, websockets.
+- The double versions (for example av 18.1.1 / 19.0.2, numpy 2.4.6 / 2.5.5) depend on the Python version.
+
+## Entries removed or never installed
+
+- **Removed from the voice lock** when voice became installable only from Python 3.11: av 17.1.0, filelock 4.1.0,
+  httpcore2 2.14.0, httpx2 2.14.0, websockets 16.1.1, tomli 2.5.0 and the 3.10 versions of exceptiongroup, jiter,
+  numpy, platformdirs, pycparser and pyreadline3. **tomli** is no longer in any lock and leaves the list.
+- **httpx2-jsfetch 1.0** (BSD-3-Clause) appears in `requirements-voice.lock` but its marker only applies in the browser
+  (Pyodide): it is not installed on any supported platform.
+
+## Attribution and redistribution obligations
+
+- With `setup.sh` and `setup_voice.sh` the packages come from PyPI: V.A.B.S does not redistribute them.
+- The USB stick copies the wheels **unmodified**: every wheel contains its own license and any notices, which must be
+  kept. The sources are on PyPI and in the projects' repositories (MPL-2.0: certifi, pathspec, tqdm).
+- **piper-tts** is GPL-3.0-or-later: whoever gives a USB stick to other people redistributes its wheel and must ensure
+  the complete Corresponding Source, espeak-ng included (it is not in the sdist), on the medium or with a written
+  offer (GPL §6(a) or §6(b)); a plain link to the project is not enough. `portable/build_usb.py --per-terzi` puts it
+  on the same stick (§6(a)) or stops; without this option the stick is personal only (`SOLO-USO-PERSONALE.txt`).
+  Details in "Piper TTS (speech-synthesis engine)".
+
+## Other material
+
 - `vabs/claude_plugin/`: skills from the superpowers project, MIT, © 2025 Jesse Vincent
   (`vabs/claude_plugin/LICENSE-superpowers`).
-- **Claude Code** (`claude`) is Anthropic software with its own terms: V.A.B.S does not include it in the repository;
-  the USB stick copies its official, unmodified version for the personal use of whoever prepares the stick.
-- **Models downloaded on first use** (Piper voices, Vosk model, faster-whisper models, Ollama models) have their own
-  licenses, stated on their pages: they are not included in the repository or on the USB stick.
+- **Claude Code** (`claude`) is Anthropic software with its own terms: V.A.B.S does not include it in the repository
+  or on the USB stick (since 2026-12-11 `portable/build_usb.py` no longer copies it). Personal sticks made earlier,
+  with the `claude/` folder, must not be given to other people.
+- **Downloaded on first use**, not included in the repository or on the USB stick, with their own licenses (not
+  re-verified in this review):
+  - faster-whisper speech-recognition model `small` (Systran/faster-whisper-small on Hugging Face): MIT;
+  - Vosk model `vosk-model-small-it-0.22` (voice wake-up): Apache 2.0 according to the Vosk models page;
+  - Piper voices and Ollama models: see the following sections.
+- **Font** Hanken Grotesk (SIL Open Font License, Google Fonts): loaded by the HTML guides from Google Fonts, not
+  included in the repository.
+- `assets/vabs.svg`: the project's icon, drawn in the repository on 2026-12-11 (see "Project icon" below).
 
-To regenerate the list after a change in the dependencies: install the locks in a clean environment and read the
-metadata (`License-Expression` or the `License ::` classifiers) of each package.
+## Models, voices and icon: review of 2026-12-11
+
+Two review passes, both on 2026-12-11 (full list in "Sources"). **Verified** = license text read at the official
+source; **partially verified** = metadata only, some clauses only or an archived copy only; **not verifiable** =
+insufficient evidence. No model and no voice was downloaded; the piper-tts 1.9.0 sdist was downloaded to a temporary
+folder only to list its contents (SHA-256 compared with PyPI), without installing it.
+
+### Local models (Ollama)
+
+- **Who distributes**: V.A.B.S neither contains nor copies any model (not in the repository, not on the USB stick).
+  The models are downloaded by the Ollama program from its own registry, only after the user confirms. Ollama is a
+  separate program licensed under MIT.
+- **Weights, code and runtime are different things**: the licenses in the table apply to the weights. The V.A.B.S
+  code that talks to Ollama is GPL-3.0-or-later; the Ollama runtime is MIT; the text of the weights' license travels
+  inside the Ollama package ("license" layer).
+- **Tag → model correspondence**: for every tag the Ollama library page shows a license file identical to the one in
+  the official repository; the exact variant (Instruct) is inferred from name, parameters and license, because Ollama
+  does not publish the fingerprint of the original weights. On the reference PC `qwen2.5:3b` has digest
+  `357c53fb659c` (the same as on the library page) and its license layer (`b5c0e5cf74cf`, read read-only through the
+  local API) is the Qwen Research License.
+- **Variants of the same family**: the terms really do differ. In the Qwen2.5 family only the 3B models (and the 72B,
+  not suggested) use the Qwen Research License; all the other suggested ones are Apache-2.0. The official Qwen2.5 and
+  Qwen2.5-Coder blog posts confirm it. **Discrepancy**: the QwenLM/Qwen2.5 address now leads to the QwenLM/Qwen3
+  repository, whose README says that all open-weight models are Apache 2.0; the LICENSE file of the specific model
+  prevails.
+- **Ollama registry**: Ollama's Terms of Service (updated August 2026) neither grant nor change the model licenses;
+  they require lawful use, no infringement of others' rights, a minimum age of 18, and forbid automated access without
+  permission. Whether downloading through the official Ollama program falls under that last prohibition is not
+  clarified (interpretation: it is the program's intended use).
+
+| Ollama tag | Official model (producer) | Weights license | Status |
+|---|---|---|---|
+| `qwen2.5:3b` | Qwen2.5-3B-Instruct (Alibaba Cloud, Qwen) | **Qwen Research License** of 2024-09-19 | verified |
+| `qwen2.5-coder:3b` | Qwen2.5-Coder-3B-Instruct (Alibaba Cloud) | **Qwen Research License** of 2024-09-19 | verified |
+| `qwen2.5:1.5b`, `qwen2.5:7b`, `qwen2.5:14b` | Qwen2.5 Instruct 1.5B, 7B, 14B (Alibaba Cloud) | Apache-2.0 | verified |
+| `qwen2.5-coder:7b`, `qwen2.5-coder:14b`, `qwen2.5-coder:32b` | Qwen2.5-Coder Instruct (Alibaba Cloud) | Apache-2.0 | verified (official metadata, blog and license in the Ollama package) |
+| `qwen3:4b`, `qwen3:8b`, `qwen3:14b` | Qwen3 4B, 8B, 14B (Alibaba Cloud) | Apache-2.0 | verified |
+| `llama3.2:3b` | Llama-3.2-3B-Instruct (Meta) | Llama 3.2 Community License (2024-09-25) + Acceptable Use Policy | verified |
+| `llama3.1:8b` | Llama-3.1-8B-Instruct (Meta) | Llama 3.1 Community License (2024-07-23) + Acceptable Use Policy | verified (same text as 3.2 apart from names, dates and addresses) |
+| `gemma2:2b`, `gemma3:4b`, `gemma3:12b`, `gemma3:27b` | Gemma 2 and Gemma 3 (Google) | Gemma Terms of Use (modified 2026-04-01) + Prohibited Use Policy (2024-02-21) | verified |
+| `phi3.5:3.8b` | Phi-3.5-mini-instruct (Microsoft) | MIT | verified |
+
+**Qwen Research License** (`qwen2.5:3b`, which until 2026-12-11 was the default local model for use without
+internet, and `qwen2.5-coder:3b`; the default is now `qwen2.5:1.5b`, Apache-2.0):
+
+- it grants use, copying, modification and distribution **for non-commercial purposes only** and defines
+  "Non-Commercial" as "for research or evaluation purposes only" (§1.i, §2.a); whoever uses the materials
+  "commercially" must request a license from Alibaba Cloud (§2.b). The word "commercial" is not defined; the official
+  sources found contain no exception for personal use;
+- whoever redistributes the weights or makes them available in a product or service must provide a copy of the
+  agreement, flag modified files and keep a "Notice" file with the sentence "Qwen is licensed under the Qwen RESEARCH
+  LICENSE AGREEMENT, Copyright (c) Alibaba Cloud. All Rights Reserved." (§3); whoever uses the model or its outputs to
+  train a distributed model must display "Built with Qwen" or "Improved using Qwen" (§4.b);
+- Chinese law and the courts of Hangzhou (§8); the license terminates on breach (§7); there is an indemnity (§6.d);
+  separate licenses are needed for any use not expressly provided for (§9.a).
+
+| Case | What the text says | Classification | Question to put to Alibaba Cloud |
+|---|---|---|---|
+| everyday personal use as an assistant without internet | grant only for "research or evaluation" | not determined | does private, free use as a personal assistant fall under "Non-Commercial purposes"? |
+| personal study and experimentation | "research or evaluation" | favourable interpretation plausible, not confirmed | is trying and studying the model without publishing results "research or evaluation"? |
+| development and testing of V.A.B.S | evaluating the model inside a piece of software | not determined, favourable interpretation plausible | is testing the model inside non-commercial open-source software "evaluation"? |
+| use for professional activities | commercial use only with a separate license (§2.b) | not covered without a separate license if the activity is commercial | is using the model as a tool in one's work, without selling it, "commercially using"? |
+| distribution of V.A.B.S, which lets you download the model | §3 concerns whoever distributes the materials; V.A.B.S does not contain them | not determined (interpretation: obligations fall on whoever downloads and uses) | must software that asks Ollama to download the model carry the agreement or the Notice? |
+| web app shared with other people | "make … available as part of a product or service that contains any of them" (§3) | not determined | is letting other people use the model through a private web app "making available"? |
+
+**Llama 3.2 and 3.1** (texts read in full, identical apart from names, dates and addresses): whoever distributes the
+Llama materials, or a product or service containing them, must provide the agreement, display "Built with Llama" and
+keep the "Notice" file; above 700 million monthly active users a license from Meta is needed. The Acceptable Use Policy
+forbids using **or allowing others to use** the model for illegal, dangerous or deceptive activities and requires
+informing end users of the known dangers of one's AI system (item 4). The exclusion of people living in the European
+Union only concerns the multimodal Llama 3.2 models, not the text-only 3B.
+
+**Gemma**: the Terms of Use apply to Gemma 2 and Gemma 3 (listed in the appendix). "Distribution" also includes making
+Gemma available as a service via web or API ("Hosted Service"): whoever distributes must impose the use restrictions
+(§3.2) as an enforceable provision, provide the Terms, flag modifications and, outside hosted services, include the
+"Notice" file. The Prohibited Use Policy forbids using **or allowing others to use** Gemma for content that infringes
+rights, illegal or dangerous activities, misinformation, automated decisions in areas affecting people's rights,
+unlicensed practice of professions and sexually explicit content. Google claims no rights in the outputs (§3.3).
+Google archives the previous versions of the Terms: which version applies to a model downloaded before 2026-04-01 has
+not been verified.
+
+**Phi-3.5 (MIT) and Apache-2.0 models**: whoever redistributes the weights keeps the license and notices (for
+Apache-2.0 also the NOTICE file, if present).
+
+**Situations to tell apart** (web access is not the same as distributing the weights):
+
+- **distribution of the weights** (copying them to someone, putting them on a USB stick): obligations of §3 Qwen, §1.b
+  Llama, §3.1 Gemma, license and notices for MIT and Apache-2.0. V.A.B.S does not do this;
+- **download by the user** through Ollama: the user receives the weights together with the license file and, by using
+  them, accepts the model's terms ("by using…" in Qwen, Llama and Gemma); Ollama's Terms do not change them;
+- **local use by the owner**: the use restrictions apply (Qwen research or evaluation only, Llama Acceptable Use
+  Policy, Gemma Prohibited Use Policy); no distribution obligation;
+- **web service offered to others** through the V.A.B.S web app (guest role, public link): the weights do not leave
+  the PC, but for Gemma it is explicitly a "Hosted Service" (hence "Distribution"); for Llama and Qwen the licenses
+  speak of "make available … a product or service" without defining it; in all cases the use policies also cover what
+  the other users do. Classification: not determined for Llama and Qwen, distribution obligations likely for Gemma;
+- **commercial access**: excluded for Qwen Research without a separate license; allowed for Llama (700 million
+  threshold), Gemma (within the Terms), MIT and Apache-2.0.
+
+### Piper TTS (speech-synthesis engine)
+
+- **Pinned version**: piper-tts 1.9.0 (`requirements.lock`, with hashes). PyPI metadata: `License: GPL-3.0-or-later`,
+  authors "The Home Assistant Authors", project OHF-Voice/piper1-gpl (repository license GPL-3.0, file `COPYING`, tag
+  `v1.9.0`). Verified.
+- **Contents of the sdist** `piper_tts-1.9.0.tar.gz` (128 entries, SHA-256 equal to PyPI): piper's code, `COPYING`,
+  `licenses/LICENSE.g2pW-Apache-2.0`, data with their own licenses (`hebrew/` MIT, `lithuanian/` derived from CC BY
+  4.0 works, `rules/` GPL-3.0-or-later) and `CMakeLists.txt`, which contains the espeak-ng patch script inline. **It
+  does not contain the espeak-ng source**: there is only the bridge `espeakbridge.c`. The build downloads espeak-ng
+  from `https://github.com/espeak-ng/espeak-ng.git` at commit `724808c5a83f` (2026-04-03), modifies it with the patch
+  and copies `espeak-ng-data` into the package.
+- **espeak-ng at that commit**: GPL-3.0-or-later (`COPYING`, README), with parts under `COPYING.BSD2` (getopt for
+  Windows), `COPYING.APACHE` and `COPYING.UCD`. The installed wheel contains `espeakbridge.so` (compiled espeak-ng)
+  and `espeak-ng-data` (about 20 MB).
+- **Personal installation** (PyPI with `setup.sh` or `setup_voice.sh`): V.A.B.S does not convey piper-tts; the
+  GPL-3.0 lets you run and use works you do not convey "without conditions" (§2). No obligation.
+- **USB stick given to others**: this is conveying object code on a physical medium. For this case GPL-3.0 §6
+  provides §6(a) (Corresponding Source on a durable medium accompanying the object code, for example on the same
+  stick) or §6(b) (written offer valid for at least 3 years). §6(c) is not available, because the wheel comes from
+  PyPI without a written offer; §6(d) covers distribution from a designated place, for example a server, and even
+  there the distributor remains obligated to ensure the source is available. **Conclusion**: a plain link to the
+  upstream repository does not on its own satisfy the obligations for a stick handed over in person. The Corresponding
+  Source comprises the sdist **plus** the espeak-ng source at commit `724808c5a83f` (the patch is in `CMakeLists.txt`)
+  and the scripts to rebuild the wheel.
+- **What V.A.B.S does** (since 2026-12-11): `portable/build_usb.py --per-terzi` puts on the same stick, in
+  `sorgenti-gpl/`, the sdist (same SHA-256 as PyPI), the archive of tag v1.9.0 with the wheel build scripts (commit
+  `6383ff2c30fc`: the PyPI attestation of the 5 wheels names this commit and the `publish.yml` workflow), espeak-ng at
+  commit `724808c5a83f`, the extracted licenses, `MAPPA-SORGENTI.txt` (wheels ↔ sources ↔ dependencies) and
+  `SHA256SUMS`. SHA-256 pinned in the code and contents checked (the `CMakeLists.txt` files point to that commit); if
+  anything is missing or does not match it stops and the stick is not marked as ready for other people. No written
+  offer in place of the source. It is an automatic check, not a legal certification.
+- **Distribution of the program with its dependencies** (folder or stick with all the wheels): the same obligations as
+  the stick for piper-tts and espeak-ng; the other wheels follow their own licenses (notices already inside the
+  wheels, to be kept intact); the V.A.B.S source is already included because it is Python.
+- **Modifications**: V.A.B.S does not modify piper-tts (wheels copied intact, hashes verified). Whoever modified it
+  would have to mark the modifications with a date (§5.a), keep the GPL (§5.c) and provide the source of the modified
+  version.
+- **Limits**: rebuilding the wheel from source has not been tried; whether the stick legally counts as a "physical
+  product" and the choice between §6(a) and §6(b) remain to be confirmed with a professional.
+
+### Piper voices
+
+The Piper project grants no license of its own over voices: the rights come from the training data and from whoever
+trained the voice; the `License` line of the `MODEL_CARD` only covers the voice's own dataset, not that of the voice it
+was derived from; whether a trained model is a derivative work of its data is an open question on which Piper takes
+no position. The voices come from the rhasspy/piper-voices repository (repository metadata: MIT) and piper-tts
+downloads them on first use: V.A.B.S does not include them and does not copy them to the USB stick.
+
+- **`it_IT-paola-medium`** (default voice), partially verified:
+  - `paola` dataset by Nabu Casa (OHF-Voice/voice-datasets repository): the README declares it **CC0**; the
+    repository has no separate license file;
+  - retrained on 2026-11-13 starting from the base voice `en_US-hifi_tts_92-medium`, trained from scratch on reader 92
+    (Cori Samuel) of **Hi-Fi TTS** (NVIDIA, OpenSLR 109, **CC BY 4.0**, from public-domain LibriVox audiobooks);
+  - the copy on the reference PC, downloaded on 2026-12-06, has the same SHA-256 as the current file on Hugging Face
+    (`f9b8658a…`): it is the retrained version. Copies downloaded **before 2026-11-13** are the previous version
+    (other recordings and another chain) and according to Piper do not qualify for the commercial-use list: download
+    them again;
+  - **Hi-Fi TTS dataset** (certain obligation): CC BY 4.0 §3(a) requires attribution from whoever **shares** the
+    licensed material, even modified: creator, copyright notice, reference to the license and to the disclaimer, link
+    where practicable, indication of modifications; it can be done "in any reasonable manner" (§3(a)(2));
+  - **base model and derived voice** (not determined): they are "Adapted Material" only if they derive from the
+    protected material in a way that requires permission; Piper extends the requirement to every voice derived from
+    hifi_tts_92, but this is the project's position. Moreover the source audio is public-domain LibriVox: CC BY covers
+    what NVIDIA added (selection, segmentation, transcripts). The Creative Commons guidance on AI training suggests, for
+    a cautious approach, a link to the dataset used and warns that this probably leads to doing more than required;
+  - **generated audio** (not determined): no source found requires attribution for the synthesised voice, which is a
+    different voice in a different language;
+  - attribution given out of caution: "Voice it_IT-paola-medium: paola dataset by Nabu Casa (CC0); base voice trained
+    on the Hi-Fi Multi-Speaker English TTS Dataset (Bakhturina, Lavrukhin, Ginsburg, Zhang, 2021; NVIDIA), reader Cori
+    Samuel, CC BY 4.0 (https://www.openslr.org/109/)".
+- **`it_IT-riccardo-x_low`**, partially verified:
+  - trained from scratch, with no base voice, on the Italian **M-AILABS** dataset; the `MODEL_CARD` only says
+    "License: See URL";
+  - the dataset's website (caito.de) and the file server (data.solak.de) did not respond on 2026-12-11; the Internet
+    Archive copy of the page (2024-04-21) shows a BSD-style license: "Copyright (c) 2017-2019 by the original creators
+    @ M-AILABS", redistribution and use "in any form, including any commercial use", provided the copyright notice is
+    kept when the data are redistributed and the names are not used to promote products; the page also declares
+    removed any restriction found in the downloaded data; the Italian texts and audio come from Project Gutenberg and
+    LibriVox (public domain);
+  - the original `info.txt` files are inside `it_IT.tgz` (about 10 GB): Internet Archive keeps a copy of 2023-03-09,
+    but on 2026-12-11 it answered with error 502. They were not read;
+  - there is no specific license for the voice model: the general uncertainties above apply;
+  - Piper's "Commercial use" list does not include this voice, without giving a reason: this is a discrepancy;
+  - the local copy matches the file on Hugging Face (`1368de15…`, published on 2023-06-26).
+
+### Project icon
+
+- **Current icon** (since 2026-12-11): `assets/vabs.svg` was drawn in the repository as SVG code, with geometric shapes
+  only (rounded square, ring, "V"); no text, fonts, images, links or external resources. Provenance and license (the
+  project's, GPL-3.0-or-later) are written in a comment in the file; `tests/test_fix118.py` checks that it stays so.
+  The web app's PNG icons and the USB stick's icon are drawn by the project's code (`vabs/webui.py`,
+  `portable/build_usb.py`).
+- **Previous icon** (2026-11-30 → 2026-12-11), described below: replaced, it remains only in the git history, which is
+  not rewritten, and in copies made earlier (published commits, sticks already prepared). File created on disk on
+  2026-11-30 at 16:59; it enters the first commit (2216124, 2026-12-03) as `assets/jarvis.svg` and is renamed without
+  changes to `assets/vabs.svg` (ff5d39d, 2026-12-04). It was a 683-byte SVG with a gradient square, two circles and a
+  "J", without author or license.
+- **Claude Code sessions** (read read-only): no session on this PC precedes 2026-12-03 17:27, so the file was not
+  created in Claude Code here; the session of 2026-12-04 only contains the rename.
+- **Origin**: in the first message of the first session the user writes that the earlier work came "from a previous
+  session with another assistant", delivered as zip files. `APPLICA.md` in the first commit says to copy the
+  `jarvis-step11` folder over the project and the README of the same commit lists `assets/jarvis.svg` among the Step 11
+  files ("Status (2026-11-30): Step 11 completed"). The Step 11 zip is no longer on the PC (in `~/Scaricati` the zips
+  start on 2026-11-30 at 22:15) and the conversation with that assistant is not available.
+- **Classification**: created independently by the user: no evidence; generated with an AI tool: **strongly
+  indicated** (it is part of a package produced by an assistant), not proven, assistant not identified; derived from a
+  pre-existing resource: no evidence found (search limited to the PC, no similarity search on the internet); modified
+  or renamed: **yes, only renamed** (identical content).
+- **Ownership and license: not determined.** They depend on the terms of service of the assistant used (not
+  identified) and on the protection, uncertain and different from country to country, of AI-generated content. The
+  project's GPL-3.0 is not assigned to it by default. Closing the question requires the identity of the assistant and
+  the original conversation; for the current icon the question no longer arises.
+
+## Summary matrix
+
+| Component | License | Official source | Distributed by V.A.B.S | Main obligations | Status | Risk or open question |
+|---|---|---|---|---|---|---|
+| qwen2.5:3b, qwen2.5-coder:3b | Qwen Research License | Hugging Face Qwen (LICENSE), Qwen blog | no: Ollama, on confirmation; no longer the default | research or evaluation only; agreement and Notice if redistributed | verified | personal use, development, work and web app: not determined |
+| qwen2.5:1.5b (default), other Qwen2.5, Qwen2.5-Coder 7B+, Qwen3 | Apache-2.0 | Hugging Face Qwen | no | license and NOTICE if redistributed | verified | none known |
+| llama3.2:3b, llama3.1:8b | Llama Community License + AUP | meta-llama/llama-models, llama.com | no | agreement, "Built with Llama", Notice, AUP also for other users | verified | service to others through the web app |
+| gemma2, gemma3 | Gemma Terms of Use + Prohibited Use Policy | gemma.ai | no | binding use restrictions, Notice, also for hosted services | verified | the shared web app is a "Hosted Service" |
+| phi3.5:3.8b | MIT | Hugging Face Microsoft | no | copyright notice | verified | none known |
+| Ollama (runtime and registry) | MIT; Terms of Service (August 2026) | GitHub ollama/ollama, ollama.com/terms | no | lawful use, age 18 | verified | automated access: not clarified |
+| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, data MIT and CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | only on the USB stick | §6(a): with `--per-terzi` source of piper-tts and espeak-ng on the same stick | verified | rebuilding the wheel from source not tried |
+| paola voice | CC0 dataset + Hi-Fi TTS base voice CC BY 4.0 | MODEL_CARD, voice-datasets, OpenSLR 109, CC | no: downloaded on first use | Hi-Fi TTS attribution when sharing the dataset; precautionary for the voice | partially verified | derived model, voice and audio: not determined |
+| riccardo voice | M-AILABS, BSD-style | archived copy of 2024-04-21 | no: downloaded on first use | copyright notice if the data are redistributed | partially verified | `info.txt` not retrievable; missing from Piper's commercial list |
+| icon assets/vabs.svg | GPL-3.0-or-later (the project's) | file and git history | yes (repository and USB stick) | as the rest of the project | verified (drawn in the repository) | the previous version remains in the git history and in copies already made |
+
+## Personal distribution and distribution to others
+
+- **Personal use**: piper-tts imposes no obligations; the default model `qwen2.5:1.5b` is Apache-2.0; for
+  `qwen2.5:3b` (no longer the default, chosen only by the user) everyday personal use remains not determined.
+- **Public repository**: it contains no models, voices or third-party packages (except the MIT skills); the icon is
+  the project's; the previous one remains in the commits already published.
+- **USB stick given to others**: only with `--per-terzi` (public copy of the program, no Claude Code, vault, keys or
+  `casa.json`, source of piper-tts **and espeak-ng** on the same stick); without complete sources the preparation
+  stops. Models and voices are not on it, but whoever added them would have to follow their redistribution terms
+  (Notice, copy of the license, attributions).
+- **Web app shared with other people**: for Gemma it is a "Hosted Service"; for Llama and Qwen it is not determined;
+  the use policies also apply to what the guests do.
+- **Professional legal review** recommended before commercial distribution or distribution to others for: Qwen
+  Research License, piper-tts and espeak-ng on USB sticks, Gemma and Llama in a service for others, paola voice
+  (CC BY).
+
+## Sources
+
+All consulted on 2026-12-11.
+
+| Source | Publisher | Date or version | What it confirms |
+|---|---|---|---|
+| https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE | Alibaba Cloud (Qwen) | 2024-09-19 | full text of the Qwen Research License |
+| https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE | Alibaba Cloud (Qwen) | 2024-09-19 | same license for Coder 3B |
+| https://huggingface.co/Qwen | Alibaba Cloud (Qwen) | cards 2024-2025 | Apache-2.0 for the other suggested Qwen2.5, Qwen2.5-Coder and Qwen3 |
+| https://qwenlm.github.io/blog/qwen2.5/ | Qwen | September 2024 | "all Apache 2.0 except 3B and 72B" |
+| https://qwenlm.github.io/blog/qwen2.5-llm/ | Qwen | September 2024 | 3B under the Qwen Research License |
+| https://qwenlm.github.io/blog/qwen2.5-coder-family/ | Qwen | current page | Coder 3B under the Qwen Research License, the others Apache 2.0 |
+| https://github.com/QwenLM/Qwen3 | Qwen | current README | generic sentence "all Apache 2.0" (discrepancy) |
+| https://ollama.com/library/qwen2.5 | Ollama | library page | license in each tag's package; digest `357c53fb659c` for 3b |
+| https://ollama.com/terms | Ollama Inc. | updated August 2026 | Terms of Service of the registry |
+| https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE | Meta | 2024-09-25 | Llama 3.2 Community License |
+| https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE | Meta | 2024-07-23 | Llama 3.1 Community License, full text |
+| https://www.llama.com/llama3_2/use-policy | Meta | current page | Acceptable Use Policy 3.2; EU exclusion only for multimodal models |
+| https://www.llama.com/llama3_1/use-policy | Meta | current page | Acceptable Use Policy 3.1 |
+| https://ai.google.dev/gemma/terms | Google | modified 2026-04-01 | Gemma Terms of Use (redirects to gemma.ai) |
+| https://ai.google.dev/gemma/prohibited_use_policy | Google | 2024-02-21 | Gemma Prohibited Use Policy |
+| https://huggingface.co/microsoft/Phi-3.5-mini-instruct | Microsoft | card of 2025-12-10 | MIT license |
+| https://github.com/ollama/ollama | Ollama | current page | runtime licensed under MIT |
+| https://pypi.org/project/piper-tts/1.9.0/ | The Home Assistant Authors | 1.9.0, files of 2026-12-03 | GPL-3.0-or-later; sdist examined |
+| https://github.com/OHF-Voice/piper1-gpl/blob/v1.9.0/CMakeLists.txt | OHF-Voice (Home Assistant) | v1.9.0 | espeak-ng downloaded at the pinned commit and modified during the build |
+| https://pypi.org/integrity/piper-tts/1.9.0/piper_tts-1.9.0-cp39-abi3-win_amd64.whl/provenance | PyPI | read on 2026-12-11 (also for the other 4 wheels) | Trusted Publishing from OHF-Voice/piper1-gpl, `publish.yml`, commit `6383ff2c30fc` = tag v1.9.0 |
+| https://github.com/espeak-ng/espeak-ng/tree/724808c5a83f9ef95fdd0db886ba7ba537ff224a | eSpeak NG | commit of 2026-04-03 | GPL-3.0-or-later and additional license files |
+| https://www.gnu.org/licenses/gpl-3.0.html | Free Software Foundation | GPL version 3 | §2, §5, §6 (same text as the LICENSE file) |
+| https://github.com/OHF-Voice/piper1-gpl/blob/v1.9.0/docs/LICENSING.md | OHF-Voice (Home Assistant) | v1.9.0 | no license of its own over voices; training chains |
+| https://github.com/OHF-Voice/piper1-gpl/blob/v1.9.0/docs/COMMERCIAL_USE.md | OHF-Voice (Home Assistant) | v1.9.0 | paola retrained (CC0); hifi_tts_92 base CC BY 4.0 |
+| https://huggingface.co/rhasspy/piper-voices | Rhasspy / OHF-Voice | MODEL_CARD paola 2026-11-13, riccardo 2023-06-26 | datasets, training and file fingerprints |
+| https://github.com/OHF-Voice/voice-datasets | Nabu Casa | current README | paola dataset CC0 |
+| https://www.openslr.org/109/ | OpenSLR (NVIDIA dataset) | current page | Hi-Fi TTS CC BY 4.0 |
+| https://creativecommons.org/licenses/by/4.0/legalcode | Creative Commons | CC BY 4.0 | §1 Adapted Material, §3(a) attribution |
+| https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/ | Creative Commons | current page | cautious guidance on attribution and AI training |
+| https://web.archive.org/web/20240421010552/https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/ | M-AILABS (Internet Archive copy) | 2024-04-21 | license of the M-AILABS dataset |
+| https://web.archive.org/web/20230309145245/https://data.solak.de/data/Training/stt_tts/it_IT.tgz | M-AILABS (Internet Archive copy) | 2023-03-09 | archive with the `info.txt` files: error 502, not read |
+
+If a secondary source contradicts these official sources, these prevail. Discrepancies found: riccardo is missing from
+Piper's commercial list although the M-AILABS license allows commercial use; the generic sentence "all Apache 2.0" in
+the QwenLM/Qwen3 README versus the LICENSE files of the 3B models.
+
+## Open questions
+
+- **`qwen2.5:3b` and `qwen2.5-coder:3b`**: no longer the default (since 2026-12-11 the default is `qwen2.5:1.5b`,
+  Apache-2.0); for whoever chooses them the questions in the table of cases remain, to be put to Alibaba Cloud.
+- **piper-tts on USB sticks given to others**: sources on the stick with `--per-terzi`; rebuilding the wheel from
+  source remains untried and whether the stick counts as a "physical product" remains to be confirmed.
+- **`paola` voice**: attribution requirement for model, voice and generated audio (unresolved interpretation).
+- **`riccardo` voice**: original `info.txt` files not retrievable (server down, archive with error 502); missing from
+  Piper's commercial list.
+- **Previous icon** (now replaced): the assistant that produced it and the original conversation are not available;
+  ownership and license not determined; it remains in the git history and in copies already distributed.
+- **Other**: version of the Gemma Terms applicable to models downloaded before 2026-04-01; automated access in the
+  Ollama Terms; Claude Code must not be redistributed (it no longer goes on the stick; old ones with `claude/` remain
+  personal); the font from Google Fonts makes readers of the guides contact Google.
+
+## Regenerating the list
+
+After a change in the dependencies: for each `name==version` line of the two locks read the metadata on PyPI
+(`https://pypi.org/pypi/NOME/VERSIONE/json`: `license_expression`, `license`, `classifiers`) or install the locks in a
+clean environment and read the packages' metadata; then evaluate the markers for the supported platforms and Python
+versions.
