@@ -48,13 +48,19 @@ fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 info "Installo le dipendenze Python (PEP 668: solo dentro il venv)..."
-pip install --upgrade pip
-if [[ -f requirements.lock ]] && pip install --require-hashes --no-deps -r requirements.lock; then
-  info "Dipendenze installate alle versioni provate, hash SHA-256 verificati (requirements.lock)."
-else
-  warn "requirements.lock non installabile qui (Python fuori 3.10-3.13?): uso gli intervalli di requirements.txt, SENZA hash."
-  pip install -r requirements.txt
-fi
+# pip: stessa versione fissata della chiavetta (portable/start.py), con il suo SHA-256
+PIP_PIN="$(python - <<'PY'
+import re
+s = open("portable/start.py", encoding="utf-8").read()
+v, h = re.search(r'PIP_VERSION = "([^"]+)"', s)[1], re.search(r'PIP_SHA256 = "([0-9a-f]{64})"', s)[1]
+print(f"pip=={v} --hash=sha256:{h}")
+PY
+)"
+pip install --require-hashes --no-deps -r <(echo "$PIP_PIN") || die "aggiornamento di pip (versione fissata, hash verificato) non riuscito."
+[[ -f requirements.lock ]] || die "Manca requirements.lock: senza hash verificati non installo niente (rigeneralo con ./aggiorna_lock.sh)."
+pip install --require-hashes --no-deps -r requirements.lock || die "requirements.lock non si installa qui. Non installo versioni senza hash: usa Python 3.10-3.13 (Linux x86_64/aarch64) oppure rigenera il lock con ./aggiorna_lock.sh."
+info "Dipendenze installate alle versioni provate, hash SHA-256 verificati (requirements.lock)."
+python -c 'import sys; sys.exit(sys.version_info < (3, 11))' || warn "Python 3.10: il programma base funziona; la voce (./setup_voice.sh) richiede Python 3.11 o più recente."
 
 mkdir -p logs
 if [[ ! -f .env ]]; then

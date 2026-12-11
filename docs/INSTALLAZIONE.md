@@ -5,17 +5,18 @@ Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md).
 ## Linux (Debian, Ubuntu e derivate) — consigliato
 
 ```bash
-git clone https://github.com/<utente>/vabs-agent.git
-cd vabs-agent
+git clone https://github.com/<utente>/vabs.git
+cd vabs
 ./setup.sh
 ```
 
 `setup.sh`:
 1. installa con `apt` i pacchetti di sistema: `python3`, `python3-venv`, `python3-pip`, `git`, `ripgrep`, `curl`,
    `ca-certificates`, `bubblewrap` e `passt` (gabbia dei comandi e sua rete);
-2. crea `.venv` e installa le dipendenze da `requirements.lock` con `pip --require-hashes` (versioni provate, hash
-   SHA-256 verificati). Se il lock non è installabile (Python fuori 3.10–3.13) ripiega sugli intervalli di
-   `requirements.txt` **senza hash** e lo dice;
+2. crea `.venv`, porta pip alla versione fissata (con il suo SHA-256) e installa le dipendenze da `requirements.lock`
+   con `pip --require-hashes` (versioni provate, hash SHA-256 verificati). **Nessun ripiego senza hash**: se il lock
+   non si installa (per esempio Python fuori 3.10–3.13) si ferma e dice cosa fare: usare Python 3.10–3.13 oppure
+   rigenerare il lock con `./aggiorna_lock.sh` (serve `uv`);
 3. crea `.env` da `.env.example` con permessi 600.
 
 Altre distribuzioni: installa a mano gli stessi pacchetti (nomi simili), poi
@@ -33,11 +34,17 @@ Poi incolla almeno una chiave gratuita in `.env` (vedi README) e controlla:
 ./vabs.sh --controlli            # gli stessi controlli d'integrità di ogni avvio
 ```
 
-### Voce (facoltativo, tutto offline)
+### Voce (facoltativo, tutto offline) — richiede Python 3.11 o più recente
 
 ```bash
 ./setup_voice.sh                 # faster-whisper + Vosk da requirements-voice.lock, modello scaricato una volta
 ```
+
+Con Python 3.10 il programma base funziona normalmente, ma la voce sul PC non è disponibile: `setup_voice.sh` si ferma
+prima di installare qualsiasi cosa, `/voice` e `--wake on` spiegano il motivo e la diagnostica lo segnala. Il lock voce
+esiste solo per 3.11+ perché su 3.10 servirebbe `filelock` 4.1.0, con vulnerabilità note corrette solo per 3.11+. Per
+usare la voce ricrea `.venv` con Python 3.11+ (`rm -rf .venv && ./setup.sh`). Anche qui nessun ripiego senza hash.
+La voce dell'app sul telefono (riconoscimento nel browser, sintesi Piper) fa parte del programma base.
 
 L'avvio vocale («agente svegliati») usa Vosk e un modello italiano piccolo scaricato al primo uso.
 
@@ -60,7 +67,27 @@ Sulla chiavetta finiscono: l'app (solo i file tracciati da git, mai `.env` o dat
 Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 e Python 3.10–3.13 (scaricati dal lock con hash verificati) e, se
 presente sul PC, Claude Code verificato con lo SHA-256 del manifest ufficiale. Avvio: `avvia.sh` (Linux),
 `avvia.bat` (Windows), `avvia.command` (macOS). Prima di costruire puoi controllare che il lock vada bene per tutte le
-piattaforme: `.venv/bin/python portable/build_usb.py --verifica-lock`.
+piattaforme: `.venv/bin/python portable/build_usb.py --verifica-lock`. La chiavetta non porta la voce sul PC.
+
+#### Verifiche di integrità della chiavetta
+
+- **pip della chiavetta** (serve sui PC senza `python3-venv`): versione e SHA-256 fissati in `portable/start.py`.
+  La build lo scarica con `--require-hashes`; all'avvio il file viene copiato nella cartella temporanea e la copia viene
+  ricontrollata prima di eseguirla. Hash diverso o pip di un'altra versione: l'installazione si ferma con un errore e
+  il file non viene eseguito. Rimedio: ricostruire la chiavetta.
+- **Solo pacchetti con hash**: si installa solo `requirements.lock` con `--require-hashes` (prima dai pacchetti della
+  chiavetta, con `--online` anche da internet). Se il lock manca o non è installabile su quel computer, l'avvio si ferma
+  e spiega cosa fare (Python 3.10–3.13, `--online`, oppure ricostruire la chiavetta con un lock aggiornato). Non c'è
+  nessun ripiego senza hash, né automatico né manuale. Anche la build si ferma se manca `requirements.lock`.
+- **Manifesto** `vabs-usb/MANIFESTO.sha256` (formato di `sha256sum`), scritto alla fine della build: elenca tutti i file
+  distribuiti. Prima di installare, `start.py` segnala file **mancanti**, **modificati** o **non previsti** e non avvia
+  niente. Fuori dal manifesto, perché cambiano durante l'uso o sono già verificati in altro modo: `vault/` (memoria
+  lunga), `chiavi.vault`, `wheels/` (protetti dagli hash del lock), `__pycache__`, i file `._*`/`.DS_Store` aggiunti
+  da macOS. Il programma `claude` del computer in uso viene ricontrollato con il manifesto al momento di avviarlo.
+- **Limiti del manifesto**: rileva copie incomplete, file rovinati e modifiche ai file dell'applicazione. Non protegge
+  da chi può modificare insieme il programma (`start.py`) e il manifesto, perché il controllo gira sulla stessa
+  chiavetta: non è una firma. Una chiavetta creata con una versione precedente (senza manifesto) va ricostruita per
+  l'uso sugli altri PC; sul PC principale continua ad avviare il V.A.B.S installato.
 
 ## Aggiornare
 

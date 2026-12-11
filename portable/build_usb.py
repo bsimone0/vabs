@@ -14,10 +14,11 @@ I pacchetti vengono da requirements.lock (versioni fissate + hash SHA-256, verif
 --verifica-lock: controlla solo che il lock si installi su ogni piattaforma/Python (scarica i metadati, non i pacchetti).
 Le chiavi NON vengono copiate: cifrale tu con   ./vabs.sh --vault-create DESTINAZIONE/vabs-usb/chiavi.vault
 Rieseguilo per aggiornare la chiavetta (app/ e i lanciatori vengono sostituiti, wheels/ e chiavi.vault restano).
+Senza requirements.lock la build si ferma: la chiavetta non porta pacchetti senza hash. pip (per i PC senza python3-venv)
+è la versione fissata in start.py con il suo SHA-256. Alla fine scrive MANIFESTO.sha256 (start.py lo controlla).
 """
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import os
@@ -30,6 +31,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
+sys.path.insert(0, str(HERE))
+import start  # noqa: E402  (solo libreria standard: versione di pip, hash e manifesto condivisi con la chiavetta)
 PYVERS = ["3.10", "3.11", "3.12", "3.13"]
 PLATFORMS = {
     "linux-x86_64": ["manylinux2014_x86_64", "manylinux_2_17_x86_64", "manylinux_2_28_x86_64"],
@@ -140,30 +143,47 @@ def verify_lock(lock: Path, platforms: dict[str, list[str]] | None = None) -> li
     return failed
 
 
+def fetch_pip(wheels: Path, run=None) -> bool:
+    """pip per i PC senza python3-venv (start.make_venv): solo la versione fissata, scaricata con --require-hashes e
+    ricontrollata; via i pip-*.whl diversi (non verificati). False = niente pip sulla chiavetta."""
+    import tempfile
+    run = run or subprocess.run
+    for old in wheels.glob("pip-*.whl"):
+        if old.name != start.PIP_WHEEL:
+            old.unlink()
+    whl = wheels / start.PIP_WHEEL
+    if whl.is_file() and start.sha256_file(whl) == start.PIP_SHA256:
+        return True
+    whl.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        req = Path(d) / "pip.txt"
+        req.write_text(f"pip=={start.PIP_VERSION} --hash=sha256:{start.PIP_SHA256}\n")
+        run([sys.executable, "-m", "pip", "download", "-q", "--disable-pip-version-check", "--no-deps", "--require-hashes",
+             "--only-binary=:all:", "-r", str(req), "-d", str(wheels)], capture_output=True)
+    if whl.is_file() and start.sha256_file(whl) == start.PIP_SHA256:
+        return True
+    whl.unlink(missing_ok=True)
+    return False
+
+
 def download_wheels(wheels: Path, req: Path, platforms: dict[str, list[str]] | None = None,
                     lock: Path | None = None) -> list[str]:
-    """Scarica i pacchetti per ogni piattaforma/Python. Con lock (requirements.lock): versioni fissate e hash verificati;
-    senza (o se il lock manca): gli intervalli di req, come prima."""
+    """Scarica i pacchetti per ogni piattaforma/Python SOLO da lock (requirements.lock): versioni fissate e hash
+    verificati. Senza lock si ferma (start.LockError): niente pacchetti senza hash sulla chiavetta."""
     import tempfile
+    if not lock or not lock.is_file():
+        raise start.LockError(f"manca requirements.lock ({lock}): la chiavetta non porta pacchetti senza hash. "
+                              "Rigeneralo con ./aggiorna_lock.sh")
     wheels.mkdir(parents=True, exist_ok=True)
-    failed = []
-    # pip stesso (py3-none-any): serve dove manca python3-venv (Debian/Ubuntu di serie) → start.make_venv
-    if subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--disable-pip-version-check", "--no-deps",
-                       "--only-binary=:all:", "pip", "-d", str(wheels)], capture_output=True).returncode != 0:
-        failed.append("pip")
-    print(f"  pip per i PC senza python3-venv: {'NON riuscito' if 'pip' in failed else 'ok'}")
-    text = lock.read_text() if lock and lock.is_file() else None
-    print(f"  pacchetti da {'requirements.lock (hash verificati)' if text else req.name + ' (SENZA lock: niente hash)'}")
+    failed = [] if fetch_pip(wheels) else ["pip"]
+    print(f"  pip {start.PIP_VERSION} per i PC senza python3-venv: {'NON riuscito' if failed else 'ok, SHA-256 verificato'}")
+    text = lock.read_text()
+    print("  pacchetti da requirements.lock (hash verificati)")
     with tempfile.TemporaryDirectory() as tmp:
         for name, plats in (platforms or PLATFORMS).items():
             for v in PYVERS:
                 base = [sys.executable, "-m", "pip", "download", "-q", "--disable-pip-version-check", "-d", str(wheels)]
-                if text:
-                    cmd = _lock_cmd(base, text, name, v, plats, Path(tmp))
-                else:
-                    cmd = base + ["-r", str(req), "--only-binary=:all:", "--implementation", "cp", "--python-version", v]
-                    for p in plats:
-                        cmd += ["--platform", p]
+                cmd = _lock_cmd(base, text, name, v, plats, Path(tmp))
                 ok = subprocess.run(cmd, capture_output=True).returncode == 0
                 print(f"  wheels {name} py{v}: {'ok' if ok else 'NON riuscito'}")
                 if not ok:
@@ -172,11 +192,7 @@ def download_wheels(wheels: Path, req: Path, platforms: dict[str, list[str]] | N
 
 
 def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        while chunk := f.read(1 << 20):
-            h.update(chunk)
-    return h.hexdigest()
+    return start.sha256_file(path)
 
 
 def local_claude() -> tuple[str, Path] | None:
@@ -232,9 +248,7 @@ def fetch_claude(dest: Path, fetch=urllib.request.urlopen, targets: dict[str, st
 
 def write_home(root: Path, project: Path = PROJECT, fp: str | None = None) -> bool:
     """casa.json = impronta di QUESTO computer + cartella di V.A.B.S: la chiavetta lo riconosce come PC principale (G9c)."""
-    sys.path.insert(0, str(HERE))
-    from start import machine_fingerprint
-    fp = machine_fingerprint() if fp is None else fp
+    fp = start.machine_fingerprint() if fp is None else fp
     if not fp:
         return False
     (root / "casa.json").write_text(json.dumps({"id": fp, "path": str(project)}, indent=1), encoding="utf-8")
@@ -339,7 +353,13 @@ def main(argv: list[str]) -> int:
                 print(f"  ! {e}")
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
             print(f"  ! claude non copiato ({type(e).__name__}: {e}): sulla chiavetta solo modelli gratuiti")
-    failed = download_wheels(root / "wheels", root / "app" / "requirements.txt", plats, lock=root / "app" / "requirements.lock")
+    try:
+        failed = download_wheels(root / "wheels", root / "app" / "requirements.txt", plats, lock=root / "app" / "requirements.lock")
+    except start.LockError as e:
+        print(f"✗ {e}")
+        return 3
+    n = start.write_manifest(root)
+    print(f"  manifesto: {start.MANIFEST} con {n} file (SHA-256; start.py lo controlla prima di installare)")
     size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) / 2**20
     print(f"✓ chiavetta pronta ({size:.0f} MB)." + (f" Pacchetti mancanti per: {', '.join(failed)} (lì servirà --online)." if failed else ""))
     if not (root / "chiavi.vault").exists():

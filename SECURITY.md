@@ -54,9 +54,13 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 - L'oscuramento dei dati sensibili verso i modelli è a espressioni regolari: non riconosce segreti scritti in prosa.
 - In modalità `auto` i comandi con effetti solo nella cartella, recuperabili con «annulla», non chiedono conferma.
 - Le chat sono salvate in chiaro in `~/.local/share/vabs/` (permessi 700/600).
-- Dipendenze su piattaforme secondarie (vedi [docs/PIATTAFORME.md](docs/PIATTAFORME.md)): con Python 3.10 il lock voce
-  usa `filelock` 4.1.0 (avvisi noti, le correzioni richiedono Python 3.11); su macOS Intel `cryptography` 48.0.1 (avvisi
-  noti su verifica X.509 e PKCS#7, funzioni che V.A.B.S non usa: usa solo AES-GCM ed EC). Preferisci Python 3.11+.
+- Dipendenze su piattaforme secondarie (vedi [docs/PIATTAFORME.md](docs/PIATTAFORME.md)): su macOS Intel
+  `cryptography` 48.0.1 (avvisi noti su verifica X.509 e PKCS#7, funzioni che V.A.B.S non usa: usa solo AES-GCM ed
+  EC). La voce sul PC richiede Python 3.11+: su 3.10 non si installa, così `filelock` 4.1.0 (vulnerabile) non entra mai.
+- Installazione: solo pacchetti con hash verificati (`--require-hashes`), senza ripieghi; se il lock non va bene
+  l'installazione si ferma. La chiavetta controlla il pip che porta (versione e SHA-256 fissati) e un manifesto SHA-256
+  dei suoi file; il manifesto rileva file mancanti, modificati o aggiunti ma **non** chi modifica insieme programma e
+  manifesto (non è una firma). Dettagli in [docs/INSTALLAZIONE.md](docs/INSTALLAZIONE.md).
 
 Nessun software è sicuro al 100%: leggi cosa confermi.
 

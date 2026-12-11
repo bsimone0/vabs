@@ -169,7 +169,7 @@ def check_autostart(data: Path) -> list[Check]:
         import textual  # noqa: F401
     except Exception:  # noqa: BLE001
         return [Check("autostart", WARN, "acceso, ma Textual manca: partirebbe l'interfaccia classica",
-                      ".venv/bin/pip install -r requirements.txt")]
+                      ".venv/bin/pip install --require-hashes --no-deps -r requirements.lock")]
     return [Check("autostart", OK, "acceso, apre la TUI")]
 
 
@@ -232,6 +232,13 @@ def check_sandbox() -> list[Check]:
     if sandbox.available():
         return [Check("isolamento", OK, sandbox.status())]
     return [Check("isolamento", WARN, sandbox.status(), "su Linux: sudo apt install bubblewrap")]
+
+
+def check_voice() -> list[Check]:
+    """Voce (faster-whisper/Vosk) solo da Python 3.11: su 3.10 riga informativa, non un errore (il resto funziona)."""
+    from .voice import unavailable_reason
+    reason = unavailable_reason()
+    return [Check("voce", OK, "Python 3.10: voce non disponibile (richiede 3.11+), il resto funziona normalmente")] if reason else []
 
 
 def check_legacy(data: Path) -> list[Check]:
@@ -317,6 +324,7 @@ async def run_all(router: Any, free: Any, data: Path, live: bool = False) -> lis
         except Exception as e:  # noqa: BLE001
             checks.append(Check("interno", ERR, f"{type(e).__name__}: {str(e)[:100]}", "segnalalo"))
     checks += check_sandbox()
+    checks += check_voice()
     try:
         checks += check_web_dir()
     except Exception as e:  # noqa: BLE001

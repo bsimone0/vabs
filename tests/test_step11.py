@@ -4,6 +4,8 @@ Esecuzione:   python -m tests.test_step11        (non servono rete né le librer
 """
 from __future__ import annotations
 
+from unittest import mock
+
 import asyncio
 import contextlib
 import json
@@ -591,6 +593,7 @@ def test_selfimprove_tune_and_maintain():
 
 
 # ====================================================================== voce
+@mock.patch("vabs.voice.unavailable_reason", lambda version=None: None)   # meccanica, non la politica 3.10 (test_fix114)
 def test_voice_pipeline_with_synthetic_microphone():
     import math, struct
     from vabs import voice

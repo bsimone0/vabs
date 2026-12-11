@@ -29,6 +29,7 @@ from typing import Callable
 
 __all__ = ["VoiceError", "Vad", "rms", "recorder_cmd", "stt_cmd", "record", "transcribe", "listen"]
 
+VOICE_MIN_PY = (3, 11)   # la voce (faster-whisper, Vosk) richiede Python 3.11+: vedi unavailable_reason
 RATE = 16000
 FRAME = RATE // 10 * 2   # 100 ms di PCM s16 = 3200 byte
 
@@ -98,8 +99,22 @@ def recorder_cmd() -> list[str]:
     raise VoiceError("nessun programma di registrazione: sudo apt install alsa-utils (oppure imposta VABS_REC_CMD)")
 
 
+def unavailable_reason(version: tuple[int, ...] | None = None) -> str | None:
+    """Perché la voce non è disponibile con questo Python (None = disponibile). Su 3.10 il lock della voce non esiste:
+    servirebbe filelock 4.1.0, con vulnerabilità note corrette solo nelle versioni per 3.11+. Il resto funziona."""
+    v = tuple(version or sys.version_info)[:2]
+    if v >= VOICE_MIN_PY:
+        return None
+    return (f"la voce richiede Python 3.11 o più recente (qui: {v[0]}.{v[1]}). Con Python 3.10 V.A.B.S funziona normalmente, "
+            "ma i pacchetti della voce non si installano (servirebbero versioni con vulnerabilità note). "
+            "Per la voce ricrea il venv con Python 3.11+ (./setup.sh) e poi esegui ./setup_voice.sh")
+
+
 def stt_cmd(language: str = "it") -> list[str]:
     """Comando di trascrizione con segnaposto {wav} e {lang} già nei token (da sostituire prima dell'esecuzione)."""
+    reason = unavailable_reason()
+    if reason:
+        raise VoiceError(reason)
     custom = os.getenv("VABS_STT_CMD", "").strip()
     if custom:
         return shlex.split(custom)

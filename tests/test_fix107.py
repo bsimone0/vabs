@@ -36,10 +36,13 @@ def test_ogni_voce_dei_lock_ha_hash_e_versione_fissa():
 
 
 def test_lock_voce_coerente_col_lock_base():
-    base = {(r, m) for r, m, _ in bu.lock_entries((ROOT / "requirements.lock").read_text())}
-    voice = {r.lower() for r, _, _ in bu.lock_entries((ROOT / "requirements-voice.lock").read_text())}
-    missing = [r for r, _ in base if r.lower() not in voice]
-    assert not missing, f"il lock voce deve contenere le stesse versioni del lock base: {missing}"
+    """fix114: la voce è solo per Python 3.11+: lì il lock voce ha le stesse versioni del lock base, su ogni piattaforma."""
+    base, voice = ((ROOT / f).read_text() for f in ("requirements.lock", "requirements-voice.lock"))
+    for name in bu.TARGET_ENV:
+        for v in ("3.11", "3.12", "3.13"):
+            b, vo = _pins(bu.lock_for(base, name, v)), _pins(bu.lock_for(voice, name, v))
+            missing = [f"{k}=={x}" for k, x in b.items() if vo.get(k) != x]
+            assert not missing, f"{name} py{v}: il lock voce deve avere le versioni del lock base: {missing}"
 
 
 def test_lock_for_valuta_i_marcatori_della_destinazione():
@@ -75,30 +78,35 @@ def test_download_wheels_usa_il_lock_filtrato_con_hash():
             seen.append((cmd, Path(cmd[cmd.index("-r") + 1]).read_text()))
         return SimpleNamespace(returncode=0)
 
-    old = bu.subprocess.run
-    bu.subprocess.run = run
+    old, old_pip = bu.subprocess.run, bu.fetch_pip
+    bu.subprocess.run, bu.fetch_pip = run, lambda w: True   # pip fissato: test_fix115
     try:
         with tempfile.TemporaryDirectory() as d:
             failed = bu.download_wheels(Path(d) / "w", ROOT / "requirements.txt", {"windows-x64": bu.PLATFORMS["windows-x64"]},
                                         lock=ROOT / "requirements.lock")
     finally:
-        bu.subprocess.run = old
+        bu.subprocess.run, bu.fetch_pip = old, old_pip
     assert failed == [] and len(seen) == len(bu.PYVERS)
     for cmd, content in seen:
         assert "--require-hashes" in cmd and "--no-deps" in cmd and "win_amd64" in cmd
         assert "colorama==" in content and ";" not in content
 
 
-def test_download_wheels_senza_lock_come_prima():
+def test_download_wheels_senza_lock_si_ferma():
+    """fix115: niente più pacchetti senza hash sulla chiavetta: senza lock la build si ferma prima di scaricare."""
     seen = []
     old = bu.subprocess.run
     bu.subprocess.run = lambda c, **k: seen.append(c) or SimpleNamespace(returncode=0)
     try:
         with tempfile.TemporaryDirectory() as d:
             bu.download_wheels(Path(d) / "w", Path("req.txt"), {"linux-x86_64": ["x"]}, lock=Path(d) / "manca.lock")
+    except bu.start.LockError:
+        pass
+    else:
+        raise AssertionError("senza lock doveva fermarsi")
     finally:
         bu.subprocess.run = old
-    assert all("--require-hashes" not in c for c in seen) and any("req.txt" in c for c in seen)
+    assert seen == []
 
 
 def test_verify_lock_segnala_le_piattaforme_che_falliscono():
@@ -111,7 +119,8 @@ def test_verify_lock_segnala_le_piattaforme_che_falliscono():
     assert failed == ["linux-x86_64 py3.10"]
 
 
-def test_start_installa_prima_dal_lock_poi_ripiega():
+def test_start_installa_solo_dal_lock_senza_ripiego():
+    """fix115: solo il lock con hash (prima offline, poi online); il ripiego sugli intervalli senza hash non c'è più."""
     st = _load("start")
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -119,13 +128,17 @@ def test_start_installa_prima_dal_lock_poi_ripiega():
         (d / "wheels" / "x.whl").write_bytes(b"")
         lock = d / "requirements.lock"
         lock.write_text("x==1\n")
-        cmds = st.pip_install_cmds(d / "py", d / "requirements.txt", d / "wheels", True, lock=lock)
-        assert len(cmds) == 4
+        cmds = st.pip_install_cmds(d / "py", lock, d / "wheels", True)
+        assert len(cmds) == 2
         assert "--require-hashes" in cmds[0] and "--no-index" in cmds[0], "prima: lock con hash, offline dalla chiavetta"
-        assert "--require-hashes" not in cmds[1] and "--no-index" in cmds[1]
-        assert "--require-hashes" in cmds[2] and "--no-index" not in cmds[2]
-        assert str(d / "requirements.txt") in cmds[3]
-        assert len(st.pip_install_cmds(d / "py", d / "requirements.txt", d / "wheels", False, lock=d / "manca")) == 1
+        assert "--require-hashes" in cmds[1] and "--no-index" not in cmds[1]
+        assert not any("requirements.txt" in " ".join(c) for c in cmds)
+        try:
+            st.pip_install_cmds(d / "py", d / "manca", d / "wheels", False)
+        except st.LockError:
+            pass
+        else:
+            raise AssertionError("senza lock niente installazione")
 
 
 def test_script_di_installazione_usano_i_lock():

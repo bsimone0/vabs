@@ -15,6 +15,13 @@ PY="${VABS_PYTHON:-$HERE/.venv/bin/python}"
 [ -x "$PY" ] || { echo "Non trovo il venv ($PY): esegui prima ./setup.sh" >&2; exit 1; }
 SIZE="${VABS_WHISPER_SIZE:-small}"
 cd "$HERE"
+# La voce richiede Python 3.11+: su 3.10 il lock voce non c'è (servirebbe filelock 4.1.0, vulnerabile). Il resto di V.A.B.S
+# funziona anche con 3.10. Controllo PRIMA di installare qualsiasi cosa (anche alsa-utils).
+if ! "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+  echo "✗ La voce richiede Python 3.11 o più recente (qui: $("$PY" -c 'import platform; print(platform.python_version())'))." >&2
+  echo "  Il programma base funziona normalmente con Python 3.10; per la voce ricrea il venv con Python 3.11+ (./setup.sh)." >&2
+  exit 3
+fi
 
 if [ "${1:-}" = "--test" ]; then
   exec "$PY" - <<'PY'
@@ -46,13 +53,14 @@ if ! command -v arecord >/dev/null && ! command -v parecord >/dev/null && ! comm
 fi
 command -v arecord >/dev/null && echo "     ok: $(command -v arecord)" || true
 
-echo "2/3  Installo faster-whisper nel venv (gratuito, open source)…"
-if [[ -f "$HERE/requirements-voice.lock" ]] && "$PY" -m pip install --quiet --require-hashes --no-deps -r "$HERE/requirements-voice.lock"; then
-  echo "     versioni provate, hash SHA-256 verificati (requirements-voice.lock)"
-else
-  echo "     ! requirements-voice.lock non installabile qui: uso gli intervalli (senza hash)"
-  "$PY" -m pip install --quiet -r "$HERE/requirements-voice.txt"
+echo "2/3  Installo faster-whisper e Vosk nel venv (gratuiti, open source)…"
+[[ -f "$HERE/requirements-voice.lock" ]] || { echo "✗ manca requirements-voice.lock: senza hash verificati non installo niente (rigeneralo con ./aggiorna_lock.sh)." >&2; exit 1; }
+if ! "$PY" -m pip install --quiet --require-hashes --no-deps -r "$HERE/requirements-voice.lock"; then
+  echo "✗ requirements-voice.lock non si installa con questo Python/sistema. Non installo versioni senza hash." >&2
+  echo "  Usa Python 3.11–3.13 su Linux, Windows o macOS supportati, oppure rigenera il lock con ./aggiorna_lock.sh." >&2
+  exit 1
 fi
+echo "     versioni provate, hash SHA-256 verificati (requirements-voice.lock)"
 
 echo "3/3  Scarico il modello '$SIZE' (una sola volta; poi funziona offline)…"
 VABS_WHISPER_SIZE="$SIZE" "$PY" - <<'PY'

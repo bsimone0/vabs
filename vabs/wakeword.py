@@ -218,10 +218,15 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         out(f"✓ soglia: {conf['threshold']:.0f}")
         return 0
     if act in ("on", "attiva"):
+        from vabs.voice import unavailable_reason
+        reason = unavailable_reason()
+        if reason:
+            out(f"✗ avvio vocale non disponibile: {reason}")
+            return 2
         try:
             import vosk  # noqa: F401
         except ImportError:
-            out(f"✗ manca vosk (gratuito, offline): {home / '.venv/bin/pip'} install vosk")
+            out(f"✗ manca vosk (gratuito, offline): esegui {home / 'setup_voice.sh'} (versioni con hash verificati)")
             return 2
         ensure_model(data, out)
         conf.setdefault("phrase", DEFAULT_PHRASE)

@@ -27,6 +27,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   `Permissions-Policy`, `Referrer-Policy`; QR e link di collegamento usa-e-getta (senza token); tentativi di password
   admin limitati per dispositivo; i vecchi cookie dei dispositivi valgono una sola volta e per 14 giorni, con avviso.
 - **Annulla e conferme**: le cancellazioni che «annulla» non può recuperare (`.git`, file ignorati) chiedono sempre Sì/No.
+- **Nessun pacchetto senza hash**: `setup.sh`, `setup_voice.sh` e la chiavetta installano solo dai lock con
+  `--require-hashes`; il ripiego automatico sugli intervalli senza hash è stato tolto (se il lock non va bene si
+  fermano spiegando cosa fare). `setup.sh` porta pip a una versione fissata con SHA-256.
+- **Chiavetta**: pip portato sulla chiavetta con versione e SHA-256 fissati, verificato sulla copia prima di eseguirlo;
+  manifesto `MANIFESTO.sha256` dei file distribuiti, controllato prima di installare (file mancanti, modificati o non
+  previsti); il programma `claude` è ricontrollato al momento dell'avvio. Limiti in [SECURITY.md](SECURITY.md).
+- **Voce solo con Python 3.11+**: su 3.10 il lock voce richiedeva `filelock` 4.1.0 (vulnerabile); ora
+  `requirements-voice.lock` vale solo da 3.11 e su 3.10 la voce non si installa e lo spiega. Il programma base
+  continua a supportare Python 3.10.
 
 ### Cambiato
 - **Dipendenze riproducibili**: `requirements.lock` e `requirements-voice.lock` fissano ogni pacchetto con hash
@@ -35,6 +44,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   destinazione. `./aggiorna_lock.sh` rigenera i lock; `portable/build_usb.py --verifica-lock` li prova ovunque.
 - `vosk` (avvio vocale) entra in `requirements-voice.txt` (non su macOS: nessun pacchetto disponibile).
 - Il servizio web lavora su `~/progetti` invece che sulla home.
+- La distribuzione pubblica è generata con un'esportazione atomica: copia, personalizzazioni, controllo dei dati
+  personali e verifica finale avvengono in una cartella di lavoro e la copia compare solo se tutto è riuscito.
 - Memoria massima dei modelli locali calcolata in automatico dall'hardware.
 
 ## [0.2.0] — 2026-12-09

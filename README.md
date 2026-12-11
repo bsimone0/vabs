@@ -39,12 +39,12 @@ ad altre persone o come servizio usa una chiave API di Anthropic, non l'abboname
 
 ## Avvio rapido
 
-Requisiti: Linux, Python 3.10–3.13 (consigliato 3.11+), `git`, `bubblewrap` e `passt` per l'isolamento, almeno una chiave
+Requisiti: Linux, Python 3.10–3.13 (consigliato 3.11+; la voce sul PC richiede 3.11+), `git`, `bubblewrap` e `passt` per l'isolamento, almeno una chiave
 gratuita (consigliata Gemini). Bastano 4 GB di RAM senza modelli locali.
 
 ```bash
-git clone https://github.com/<utente>/vabs-agent.git
-cd vabs-agent
+git clone https://github.com/<utente>/vabs.git
+cd vabs
 ./setup.sh                 # pacchetti di sistema + .venv + dipendenze con hash verificati (requirements.lock)
 nano .env                  # incolla le TUE chiavi (il file è creato da setup.sh con permessi 600)
 ./vabs.sh --diagnostica    # controlla chiavi, provider, isolamento e hardware

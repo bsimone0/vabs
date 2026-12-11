@@ -1,6 +1,9 @@
 """fix57: chiavetta su Debian/Ubuntu di serie (manca python3-venv → ensurepip assente): start.make_venv ripiega su
-venv --without-pip + pip della chiavetta (wheels/pip-*.whl); build_usb scarica anche pip."""
+venv --without-pip + pip della chiavetta (wheels/pip-*.whl); build_usb scarica anche pip.
+fix115: il pip della chiavetta è solo quello fissato in start.py, con SHA-256 verificato (dettagli in test_fix115)."""
 from __future__ import annotations
+
+import hashlib
 
 import importlib.util
 import sys
@@ -31,14 +34,16 @@ def test_no_ensurepip_falls_back_to_usb_pip():
     st = _load("start")
     d = Path(tempfile.mkdtemp())
     (d / "wheels").mkdir()
-    (d / "wheels" / "pip-25.3-py3-none-any.whl").write_bytes(b"x")
+    (d / "wheels" / st.PIP_WHEEL).write_bytes(b"x")
+    st.PIP_SHA256 = hashlib.sha256(b"x").hexdigest()
     calls = []
     run = lambda c, **k: calls.append(c) or SimpleNamespace(returncode=1 if len(calls) == 1 else 0)
     pip = st.make_venv(d / "venv", d / "wheels", run=run)
     assert "--without-pip" in calls[1]
-    assert pip[1].endswith("pip-25.3-py3-none-any.whl/pip")
-    cmd = st.pip_install_cmds(Path("py"), Path("req"), d / "wheels", False, pip)[0]
-    assert cmd[:2] == pip and cmd[2] == "install" and "--no-index" in cmd
+    assert pip[1].endswith(f"{st.PIP_WHEEL}/pip")
+    (d / "requirements.lock").write_text("x==1\n")
+    cmd = st.pip_install_cmds(Path("py"), d / "requirements.lock", d / "wheels", False, pip)[0]
+    assert cmd[:2] == pip and cmd[2] == "install" and "--no-index" in cmd and "--require-hashes" in cmd
 
 
 def test_no_ensurepip_no_pip_wheel_clear_error():
@@ -57,11 +62,15 @@ def test_build_downloads_pip():
     seen = []
     old = bu.subprocess.run
     bu.subprocess.run = lambda c, **k: seen.append(c) or SimpleNamespace(returncode=0)
+    old_lock_for = bu.lock_for
+    bu.lock_for = lambda text, name, v: text
     try:
-        assert bu.download_wheels(Path(tempfile.mkdtemp()), Path("req"), {"linux": ["x"]}) == []
+        assert bu.download_wheels(Path(tempfile.mkdtemp()), Path("req"), {"linux": ["x"]},
+                                  lock=ROOT / "requirements.lock") == ["pip"], "pip non verificato = mancante"
     finally:
-        bu.subprocess.run = old
-    assert any("pip" in c and "-r" not in c for c in seen)
+        bu.subprocess.run, bu.lock_for = old, old_lock_for
+    pip_cmd = seen[0]
+    assert "--require-hashes" in pip_cmd and "--no-deps" in pip_cmd
 
 
 def main() -> int:

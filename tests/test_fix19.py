@@ -91,13 +91,14 @@ def test_main_unlocks_vault_before_sanitizer_and_router():
 def test_start_helpers():
     st = _load(PROJECT / "portable" / "start.py", "vabs_start")
     tmp = Path(tempfile.mkdtemp())
-    py, req, wh = tmp / "py", tmp / "req.txt", tmp / "wheels"
-    assert len(st.pip_install_cmds(py, req, wh, False)) == 1 and "--no-index" not in st.pip_install_cmds(py, req, wh, False)[0]
+    py, lock, wh = tmp / "py", tmp / "requirements.lock", tmp / "wheels"
+    lock.write_text("x==1\n")
+    assert len(st.pip_install_cmds(py, lock, wh, False)) == 1 and "--no-index" not in st.pip_install_cmds(py, lock, wh, False)[0]
     wh.mkdir()
     (wh / "x.whl").write_bytes(b"")
-    c = st.pip_install_cmds(py, req, wh, False)
-    assert len(c) == 1 and "--no-index" in c[0]
-    assert len(st.pip_install_cmds(py, req, wh, True)) == 2, "--online: prima offline, poi da internet"
+    c = st.pip_install_cmds(py, lock, wh, False)
+    assert len(c) == 1 and "--no-index" in c[0] and "--require-hashes" in c[0]
+    assert len(st.pip_install_cmds(py, lock, wh, True)) == 2, "--online: prima offline, poi da internet"
     e = st.child_env(tmp / "data")
     assert e["XDG_DATA_HOME"] == str(tmp / "data") and e["VABS_PORTABLE"] == "1"
     app = tmp / "app"
@@ -122,6 +123,8 @@ def test_start_end_to_end_with_fake_app_cleans_up():
         "import json, os, sys\n"
         f"json.dump({{'argv': sys.argv[1:], 'xdg': os.getenv('XDG_DATA_HOME'), 'exe': sys.executable}}, open({str(report)!r}, 'w'))\n")
     (usb / "chiavi.vault").write_bytes(b"finto")
+    (usb / "app" / "requirements.lock").write_text("\n")   # fix115: solo il lock con hash (qui vuoto)
+    _load(PROJECT / "portable" / "start.py", "vabs_start_m").write_manifest(usb)   # fix115: manifesto della chiavetta
     work = tmp / "progetto"
     work.mkdir()
     sysroot = tmp / "systmp"

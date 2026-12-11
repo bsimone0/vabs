@@ -32,7 +32,7 @@ def _aes():
     try:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     except ImportError as e:  # pragma: no cover - dipende dall'installazione
-        raise VaultError("manca il pacchetto 'cryptography' (pip install -r requirements.txt)") from e
+        raise VaultError("manca il pacchetto 'cryptography' (.venv/bin/pip install --require-hashes --no-deps -r requirements.lock)") from e
     return AESGCM
 
 

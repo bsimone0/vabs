@@ -63,6 +63,7 @@ def test_listen_launches_once_with_cooldown():
     assert launched == [1]                                   # seconda volta in cooldown, terza non corrisponde
 
 
+@mock.patch("vabs.voice.unavailable_reason", lambda version=None: None)   # meccanica, non la politica 3.10 (test_fix114)
 def test_wake_cli_phrase_and_unit():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)

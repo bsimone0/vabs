@@ -61,6 +61,8 @@ def test_start_sul_pc_principale_e_temp():
         (usb / "app" / "main.py").write_text("")
         home = _install(d)
         build_usb.write_home(usb, home, fp="f" * 32)
+        (usb / "app" / "requirements.lock").write_text("\n")
+        start.write_manifest(usb)   # fix115: la chiavetta temporanea parte solo con il manifesto a posto
         runs = []
 
         class R:
