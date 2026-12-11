@@ -76,7 +76,7 @@ python -m vabs.sanitizer
 
 echo
 info "Setup completato. Prossimi passi:"
-echo "   1) nano .env                        # incolla le API key (vedi README, sezione «Chiavi gratuite»)"
+echo "   1) nano .env                        # incolla le API key (vedi README.it.md, sezione «Chiavi gratuite»; README.md, «Free API keys»)"
 echo "   2) source .venv/bin/activate"
 echo "   3) python -m vabs.llm_router --status"
 echo "   4) python -m vabs.llm_router --ping    # verifica che le chiavi funzionino"

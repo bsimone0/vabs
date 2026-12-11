@@ -1,0 +1,54 @@
+# Glossary / Glossario — IT ⇄ EN
+
+The program's interface is in Italian; the documentation is in English and Italian. This glossary keeps the terms
+consistent across both languages and helps English readers understand the Italian messages.
+L'interfaccia del programma è in italiano; la documentazione è in inglese e in italiano. Questo glossario tiene coerenti
+i termini nelle due lingue e aiuta chi legge in inglese a capire i messaggi italiani.
+
+Commands, options, file names, paths, variables and identifiers are **never translated** (for example `--diagnostica`,
+`/chiave`, `annulla`, `MANIFESTO.sha256`, `chiavi.vault`). / Comandi, opzioni, nomi di file, percorsi, variabili e
+identificatori **non si traducono mai**.
+
+| Italiano | English | Note |
+|---|---|---|
+| agente | agent | |
+| annulla, istantanea | undo, snapshot | `annulla` / `/annulla` is the command; «annulla l'ultima modifica» = "undo the last change" |
+| app web | web app | |
+| autocollaudo | full self-test | development environment only |
+| avvio vocale («agente svegliati») | voice wake-up ("agent, wake up") | Vosk; the phrase is Italian |
+| cervello | brain | Claude Code, optional |
+| chiave (API) | (API) key | `/chiave` |
+| chiavetta (portatile) | (portable) USB stick | `vabs-usb/`, `avvia.*` = start, `remoto.*` = remote control |
+| conferma Sì/No | Yes/No confirmation | the dialog shows «Sì/No» |
+| controlli d'integrità | integrity checks | `--controlli` |
+| controllo di salute, diagnostica | health check, diagnostics | `--diagnostica` |
+| dispositivo principale, ospite | main device, guest | web app |
+| fiducia (a tempo) | (time-limited) trust | `VABS_TRUST_DAYS` |
+| gabbia (dei comandi), isolamento | (command) sandbox, isolation | bubblewrap |
+| impronta, hash | hash | SHA-256 |
+| lavori programmati | scheduled jobs | `--jobs`, `/jobs` |
+| lock (file di) | lock file | `requirements.lock` |
+| manifesto | manifest | `MANIFESTO.sha256` |
+| memoria del progetto | project memory | `VABS.md`, `STATO.md` |
+| modalità strict / normal / auto | strict / normal / auto mode | |
+| modelli gratuiti, squadra gratuita | free models, free team | |
+| modello locale | local model | Ollama |
+| ripiego | fallback | |
+| smistamento | routing | |
+| sorveglianza, autoriparazione | watchdog, self-repair | `/ripara` |
+| telecomando | remote control | `remoto.sh` / `.bat` / `.command` |
+| vault (chiavi cifrate) | vault (encrypted keys) | `--vault-create` |
+| vault Obsidian, note | Obsidian vault, notes | `~/vabs-vault` |
+
+## Common Italian messages / Messaggi italiani frequenti
+
+| Italiano | English |
+|---|---|
+| ATTENZIONE | WARNING |
+| ERRORE | ERROR |
+| gira SENZA isolamento | runs WITHOUT isolation |
+| isolamento | isolation (diagnostics line of the sandbox) |
+| manca … | … is missing |
+| modificato … / non previsto … | modified … / unexpected … |
+| Non installo versioni senza hash | I do not install versions without hashes |
+| Turno N/10 | Turn N/10 (one chat lasts 10 replies) |

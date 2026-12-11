@@ -1,5 +1,7 @@
 # Installazione
 
+**Lingua / Language:** Italiano · [English](../en/INSTALL.md)
+
 Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md).
 
 ## Linux (Debian, Ubuntu e derivate) — consigliato
@@ -27,7 +29,7 @@ python3 -m venv .venv
 cp .env.example .env && chmod 600 .env
 ```
 
-Poi incolla almeno una chiave gratuita in `.env` (vedi README) e controlla:
+Poi incolla almeno una chiave gratuita in `.env` (vedi README, sezione «Chiavi gratuite») e controlla:
 
 ```bash
 ./vabs.sh --diagnostica          # chiavi, provider, isolamento, hardware (--live: prova anche i provider)
@@ -68,6 +70,7 @@ Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 e Python 3.10–3.13 (scar
 presente sul PC, Claude Code verificato con lo SHA-256 del manifest ufficiale. Avvio: `avvia.sh` (Linux),
 `avvia.bat` (Windows), `avvia.command` (macOS). Prima di costruire puoi controllare che il lock vada bene per tutte le
 piattaforme: `.venv/bin/python portable/build_usb.py --verifica-lock`. La chiavetta non porta la voce sul PC.
+Istruzioni sulla chiavetta: `LEGGIMI.txt` (italiano) e `README-EN.txt` (inglese).
 
 #### Verifiche di integrità della chiavetta
 

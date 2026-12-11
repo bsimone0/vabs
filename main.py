@@ -320,7 +320,7 @@ async def amain(args: argparse.Namespace) -> int:
         return await autotest.cli(args.autocollaudo, HERE, data, lambda root: autotest_agent(root, router, free, data),
                                   cli_admin.notify)
     if not router.has_providers:
-        console.print(Panel("Nessuna API key valida.\nCompila [bold]%s[/] (vedi README, sezione «Chiavi gratuite») e riprova." % (HERE / ".env"), border_style="red"))
+        console.print(Panel("Nessuna API key valida.\nCompila [bold]%s[/] (vedi README.it.md, sezione «Chiavi gratuite») e riprova." % (HERE / ".env"), border_style="red"))
         return 1
     try:
         await asyncio.wait_for(free.verify_live(), 8)   # prezzi OpenRouter (cache 12 h); senza rete = solo un avviso

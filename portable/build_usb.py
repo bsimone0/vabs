@@ -8,7 +8,7 @@ Scrive DESTINAZIONE/vabs-usb/ con:
                 Python 3.10–3.13
   claude/       programma Claude Code (linux-x64, win32-x64, darwin-arm64, darwin-x64: ~400 MB l'uno), verificato con SHA-256
                 (stessa versione di questo PC; --no-claude per saltarlo). Il token va nel vault, mai in chiaro.
-  start.py · avvia.sh · avvia.bat · avvia.command · remoto.py · remoto.sh · remoto.bat · remoto.command · LEGGIMI.txt
+  start.py · avvia.sh · avvia.bat · avvia.command · remoto.py · remoto.sh · remoto.bat · remoto.command · LEGGIMI.txt · README-EN.txt
 --no-mac: niente macOS (risparmia ~800 MB di claude + i suoi pacchetti).
 I pacchetti vengono da requirements.lock (versioni fissate + hash SHA-256, verificati da pip con --require-hashes).
 --verifica-lock: controlla solo che il lock si installi su ogni piattaforma/Python (scarica i metadati, non i pacchetti).
@@ -45,7 +45,7 @@ PLATFORMS = {
 }
 CLAUDE_URL = "https://downloads.claude.ai/claude-code-releases"
 CLAUDE_PLATS = {"linux-x64": "claude", "win32-x64": "claude.exe", "darwin-arm64": "claude", "darwin-x64": "claude"}
-LAUNCHERS = ["start.py", "avvia.sh", "avvia.bat", "avvia.command", "remoto.py", "remoto.sh", "remoto.bat", "remoto.command", "LEGGIMI.txt"]
+LAUNCHERS = ["start.py", "avvia.sh", "avvia.bat", "avvia.command", "remoto.py", "remoto.sh", "remoto.bat", "remoto.command", "LEGGIMI.txt", "README-EN.txt"]
 MAC_WHEELS, MAC_CLAUDE = ("macos-arm64", "macos-x86_64"), ("darwin-arm64", "darwin-x64")
 # Marcatori PEP 508 dei computer di destinazione: pip download --platform li valuterebbe con quelli di QUESTO PC
 # (verificato: su Linux py3.13 sceglieva numpy 2.5.5 anche per py3.10 e niente colorama per Windows).

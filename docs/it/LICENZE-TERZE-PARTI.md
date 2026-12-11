@@ -1,5 +1,7 @@
 # Licenze di terze parti
 
+**Lingua / Language:** Italiano · [English](../en/THIRD-PARTY-LICENSES.md)
+
 V.A.B.S è distribuito con licenza **GPL-3.0-or-later**. Le dipendenze Python non sono incluse nel repository: `pip` le
 scarica da PyPI. La chiavetta portatile invece **ridistribuisce** i pacchetti (wheel) e il programma Claude Code: ogni
 wheel contiene la propria licenza; i sorgenti sono su PyPI e nei repository dei progetti.

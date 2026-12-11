@@ -1,21 +1,25 @@
-# Contribuire a V.A.B.S
+# Contributing to V.A.B.S
 
-Grazie! Ogni contributo è distribuito con la licenza del progetto (GPL-3.0-or-later): inviando una modifica accetti che
-venga pubblicata con quella licenza.
+**Language:** English · [Italiano](CONTRIBUTING.it.md)
 
-## Regole del progetto
+Thank you! Every contribution is distributed under the project's license (GPL-3.0-or-later): by submitting a change you
+agree that it is published under that license.
 
-1. **Solo gratuito.** Niente API, librerie o servizi a pagamento. Un provider nuovo deve avere un livello gratuito
-   documentato (link nel campo `free_evidence` di `vabs/providers.py`); `vabs/freeguard.py` blocca il resto.
-2. **Sicurezza prima di tutto.** Nessun segreto verso i modelli (passa sempre dal sanitizer), nessun comando nuovo che
-   scavalchi `vabs/safety.py` o la gabbia di `vabs/sandbox.py`, chiavi solo in `.env`. Se una modifica tocca questi file,
-   spiega nella richiesta cosa cambia per la sicurezza.
-3. **Codice completo.** Niente TODO o funzioni a metà.
-4. **Ogni modifica ha un test** in `tests/` (`tests/test_<nome>.py`, eseguibile con `python -m tests.test_<nome>`).
-   I test non usano la rete: `tests/stubs.py` simula openai/httpx. Un test deve fallire senza la tua modifica.
-5. **Testi in italiano**, messaggi all'utente brevi e chiari.
+## Project rules
 
-## Ambiente di sviluppo
+1. **Free only.** No paid APIs, libraries or services. A new provider must have a documented free tier (link in the
+   `free_evidence` field of `vabs/providers.py`); `vabs/freeguard.py` blocks the rest.
+2. **Security first.** No secrets sent to the models (always go through the sanitizer), no new command that bypasses
+   `vabs/safety.py` or the sandbox in `vabs/sandbox.py`, keys only in `.env`. If a change touches these files, explain
+   in the request what changes for security.
+3. **Complete code.** No TODOs or half-finished functions.
+4. **Every change has a test** in `tests/` (`tests/test_<nome>.py`, runnable with `python -m tests.test_<nome>`; `<nome>` = name).
+   Tests do not use the network: `tests/stubs.py` simulates openai/httpx. A test must fail without your change.
+5. **Languages**: the program's interface is in Italian, with short and clear messages. The public documentation exists
+   in English and Italian: a change to a document must also be made in the other language (glossary in
+   [docs/GLOSSARY.md](docs/GLOSSARY.md)). Issues and pull requests can be written in English or Italian.
+
+## Development environment
 
 ```bash
 ./setup.sh
@@ -25,25 +29,29 @@ for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | 
 ./vabs.sh --diagnostica    # salute generale, senza modelli
 ```
 
-Su un PC con poca memoria limita ogni test: `(ulimit -v 2000000; timeout -s KILL 120 python -m tests.test_x)`.
+`--controlli` runs the integrity checks (the same as at every start); `--diagnostica` checks the overall health,
+without models.
 
-## Dipendenze
+On a PC with little memory, limit each test: `(ulimit -v 2000000; timeout -s KILL 120 python -m tests.test_x)`.
 
-- Aggiungi il pacchetto con un intervallo di versioni in `requirements.txt` (o `requirements-voice.txt`), con limite
-  superiore e un commento sul perché serve. Controlla che la licenza sia compatibile con la GPL-3.0
-  ([docs/LICENZE-TERZE-PARTI.md](docs/LICENZE-TERZE-PARTI.md)).
-- Rigenera i lock con `./aggiorna_lock.sh` (serve [uv](https://github.com/astral-sh/uv), solo per questo passo): le
-  versioni già presenti non cambiano se non serve. Per aggiornarne una: `./aggiorna_lock.sh --upgrade-package NOME`.
-- Verifica: `python portable/build_usb.py --verifica-lock` (tutte le piattaforme della chiavetta) e
+## Dependencies
+
+- Add the package with a version range in `requirements.txt` (or `requirements-voice.txt`), with an upper bound and a
+  comment on why it is needed. Check that the license is compatible with GPL-3.0
+  ([docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md)).
+- Regenerate the locks with `./aggiorna_lock.sh` (requires [uv](https://github.com/astral-sh/uv), only for this step):
+  versions already present do not change unless needed. To upgrade one: `./aggiorna_lock.sh --upgrade-package NOME`.
+- Check: `python portable/build_usb.py --verifica-lock` (all the USB stick's platforms) and
   `pip-audit -r requirements-voice.lock --no-deps --disable-pip`.
 
-## Richieste di modifica
+## Pull requests
 
-- Una modifica per richiesta, con descrizione di cosa cambia e come l'hai provata (comandi e risultato).
-- Aggiorna `CHANGELOG.md` (sezione «Non rilasciato») e la documentazione se cambia l'uso.
-- Non includere mai file `.env`, log, chat, sessioni, database, token o dati personali. Prima di inviare:
-  `git diff --check` e una scansione dei segreti, per esempio `gitleaks git`.
+- One change per request, with a description of what changes and how you tested it (commands and result).
+- Update `CHANGELOG.md` and `CHANGELOG.it.md` ("Unreleased" / «Non rilasciato» section) and the documentation in both
+  languages if the usage changes.
+- Never include `.env` files, logs, chats, sessions, databases, tokens or personal data. Before submitting:
+  `git diff --check` and a secret scan, for example `gitleaks git`.
 
-## Segnalare un problema di sicurezza
+## Reporting a security problem
 
-Non aprire una issue pubblica: segui [SECURITY.md](SECURITY.md).
+Do not open a public issue: follow [SECURITY.md](SECURITY.md).

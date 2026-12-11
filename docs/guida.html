@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guida V.A.B.S</title>
 <meta name="claude:search" content="Guida completa a V.A.B.S, un assistente di programmazione da terminale, telefono e voce che usa modelli gratuiti e Claude come cervello. Mostra chi risponde a ogni richiesta, la sicurezza, tutti i comandi e le opzioni di avvio, e un testo pronto da dare all'assistente per fargli controllare i propri test. Manuale d'uso a sezioni su fondo blu notte.">
+<link rel="alternate" hreflang="it" href="guida.html">
+<link rel="alternate" hreflang="en" href="guide.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -67,12 +69,17 @@ pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-r
 .copy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .note{font-size:14px;color:var(--soft)}
 footer{color:var(--soft);font-size:14px}
+.langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
+.langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
+.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs span{background:var(--panel);color:var(--ink);font-weight:600}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
 </style>
 </head>
 <body>
 <header class="band">
  <div class="wrap">
+  <div class="langs" role="navigation" aria-label="Lingua / Language"><span aria-current="page">Italiano</span><a id="lang" href="guide.html" hreflang="en" lang="en">English</a></div>
   <h1>V.A.B.S: tutto quello che sa fare</h1>
   <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono, a voce o da una chiavetta. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così l'abbonamento dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
   <div class="route" aria-label="Percorso di una richiesta">
@@ -315,6 +322,9 @@ const opts = [
 ];
 document.getElementById("cmds").innerHTML = cmds.map(row).join("");
 document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Comando"', 'data-l="Opzione"')).join("");
+const lang = document.getElementById("lang");
+const keepAnchor = () => { lang.href = "guide.html" + location.hash; };
+addEventListener("hashchange", keepAnchor); keepAnchor();
 const btn = document.getElementById("cp");
 btn.addEventListener("click", async () => {
  try { await navigator.clipboard.writeText(document.getElementById("prompt").textContent); btn.textContent = "Copiato"; }

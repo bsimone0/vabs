@@ -45,7 +45,7 @@ def check_keys(router: Any) -> list[Check]:
     missing = sorted(set(getattr(router, "providers", {}) or {}) - set(per))
     if missing:
         out.append(Check("chiavi", OK if per else ERR, ("senza chiave (facoltativi): " if per else "nessuna chiave per: ") + ", ".join(missing),
-                         "aggiungi la chiave gratuita nel file .env (vedi README, sezione «Chiavi gratuite»)"))
+                         "aggiungi la chiave gratuita nel file .env (vedi README.it.md, sezione «Chiavi gratuite»)"))
     if not per and not missing:
         out.append(Check("chiavi", ERR, "nessuna API key valida", "compila .env partendo da .env.example"))
     for e in getattr(router, "config_errors", []) or []:

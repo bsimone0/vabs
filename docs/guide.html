@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V.A.B.S Guide</title>
+<meta name="claude:search" content="Complete guide to V.A.B.S, a coding assistant for the terminal, phone and voice that uses free models and Claude as its brain. Shows who answers each request, security, all commands and start options, and a ready-made text to give the assistant so it checks its own tests. Sectioned user manual on a midnight-blue background.">
+<link rel="alternate" hreflang="it" href="guida.html">
+<link rel="alternate" hreflang="en" href="guide.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: manuale d'uso, denso e ordinato, da consultare
+   IDEA una tavola d'atlante: il percorso di una richiesta come una rotta con stazioni
+   PICTURE la rotta dall'utente fino alla verifica, con le quattro corsie di chi risponde
+   COLOUR mare profondo #0a2540 in entrambi i temi, cielo #8fd3ff, bianco, rosa segnale #ff5c8a per ciò che è bloccato
+   TYPE Hanken Grotesk 300 molto grande per i titoli, Hanken Grotesk per il testo
+   LAYOUT titolo e conclusione in alto, rotta a tutta larghezza; sezioni a due colonne sopra 900px, una sotto */
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071b30;--panel:#0f2f50;--line:#24507a;--ink:#f3f8fc;--soft:#b9d3e8;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7ee0b5}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-weight:600;font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--soft);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--deep);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(max-width:900px){nav{position:static}}
+.route{display:grid;grid-template-columns:1fr 1.15fr 2.2fr 1.2fr 1fr;gap:0;margin-top:26px}
+.stop{position:relative;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-right:22px}
+.stop:not(:last-child)::after{content:"";position:absolute;right:-22px;top:50%;width:22px;height:2px;background:var(--sky)}
+.stop:not(:last-child)::before{content:"";position:absolute;right:-22px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--sky);transform:translateX(6px)}
+.stop b{display:block;font-size:17px;margin-bottom:4px}
+.stop small{display:block;color:var(--soft);font-size:14px;line-height:1.45}
+.lanes{display:grid;gap:8px;padding:10px;background:var(--deep)}
+.lane{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:9px 11px;border-radius:10px;background:var(--panel);border-left:4px solid var(--c)}
+.lane i{font-style:normal;font-weight:700;color:var(--c);white-space:nowrap;font-size:14px}
+.lane span{font-size:14px;color:var(--soft);line-height:1.4}
+@media(max-width:1000px){.route{grid-template-columns:1fr}.stop{margin:0 0 26px}.stop:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-26px;width:2px;height:26px}.stop:not(:last-child)::before{right:auto;left:calc(50% - 5px);top:auto;bottom:-26px;border-left-color:transparent;border-top-color:var(--sky);transform:translateY(6px)}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--deep)}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin:3px 0}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;background:var(--deep);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere;color:#dcefff}
+.alt code{background:var(--panel)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--sky);border-bottom:1px solid var(--line);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+@media(max-width:700px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.mode b{display:block;font-size:18px;color:var(--sky)}
+.block{border-left:4px solid var(--pink);padding:10px 14px;background:color-mix(in srgb,var(--pink) 10%,var(--panel));border-radius:0 10px 10px 0;margin:12px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.tag.y{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.tag.n{color:var(--pink);border-color:color-mix(in srgb,var(--pink) 50%,transparent)}
+pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:#dcefff;margin:0}
+.copy{font:600 15px "Hanken Grotesk",sans-serif;background:var(--sky);color:#06213b;border:0;border-radius:10px;padding:11px 18px;min-height:44px;cursor:pointer;margin:0 0 10px}
+.copy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.note{font-size:14px;color:var(--soft)}
+footer{color:var(--soft);font-size:14px}
+.langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
+.langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
+.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs span{background:var(--panel);color:var(--ink);font-weight:600}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a></div>
+  <h1>V.A.B.S: everything it can do</h1>
+  <p class="lead">A coding assistant you use from the keyboard, from your phone, by voice or from a USB stick. The free models do most of the work; Claude decides, reviews and does the hard parts, so the subscription lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
+  <p class="note">The program's interface is in Italian: messages, chat commands and built-in phrases appear here in their original Italian form, with the English meaning next to them. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
+  <div class="route" aria-label="Path of a request">
+   <div class="stop"><b>You</b><small>keyboard (terminal or TUI), app on the phone, voice, USB stick on another PC</small></div>
+   <div class="stop"><b>Routing</b><small>chooses who answers based on the request, Claude's quota and the connection</small></div>
+   <div class="stop lanes">
+    <div class="lane" style="--c:#ffffff"><i>No model</i><span>arithmetic, time and date, «annulla l'ultima modifica» (undo the last change): zero tokens, always right</span></div>
+    <div class="lane" style="--c:#7ee0b5"><i>Free team</i><span>greetings, general questions, reading, summaries, searches (Gemini, Groq, OpenRouter, NVIDIA; offline Ollama on the PC)</span></div>
+    <div class="lane" style="--c:#8fd3ff"><i>Claude Haiku</i><span>reading and explaining code; double-checks the free models' answers</span></div>
+    <div class="lane" style="--c:#ff5c8a"><i>Sonnet · Opus</i><span>every code change (at least Sonnet); hard tasks to Opus with maximum reasoning</span></div>
+   </div>
+   <div class="stop"><b>Protected tools</b><small>files and commands go through the security checks; before every change, a snapshot for /annulla (undo)</small></div>
+   <div class="stop"><b>Verification</b><small>related tests, known dangerous commands, review of sensitive changes; if it fails, Claude fixes it</small></div>
+  </div>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="#avvio">Start</a><a href="#chi-risponde">Who answers</a><a href="#sicurezza">Security</a><a href="#telefono">Phone and voice</a><a href="#chiavetta">USB stick</a><a href="#memoria">Memory</a><a href="#comandi">Commands</a><a href="#opzioni">Start options</a><a href="#cura">Maintenance</a><a href="#autocontrollo">Let V.A.B.S check itself</a>
+</div></nav>
+
+<section class="band" id="avvio"><div class="wrap cols">
+ <div>
+  <h2>Start: four doors, the same V.A.B.S</h2>
+  <p>In the folder of the project you want to work on:</p>
+  <ul>
+   <li><code>./vabs.sh</code>: classic terminal. <code>./vabs.sh --tui</code>: panel interface (status, providers, context, RAM).</li>
+   <li><code>./vabs.sh -p "domanda"</code>: a single request, then it exits ("domanda" = your question). <code>--dir CARTELLA</code> changes the working folder.</li>
+   <li><code>./vabs.sh --resume</code> resumes the last chat; <code>--history</code> lists them.</li>
+  </ul>
+  <p>At start V.A.B.S runs the integrity checks (with a serious error it does not start), starts Ollama if needed, and once a day makes a copy of its data.</p>
+ </div>
+ <div>
+  <h3>A chat lasts 10 replies</h3>
+  <p>Every reply shows <code>[Turno N/10]</code> (turn N of 10); at the 8th and 9th it warns you, at the 10th it wraps up the work and updates <code>STATO.md</code>. Then type <code>/clear</code>: the new chat starts again from <code>STATO.md</code> and from the summaries of the previous chats, without losing the thread.</p>
+  <h3>The same rules as Claude Code</h3>
+  <p>V.A.B.S reads the same <code>CLAUDE.md</code> files (global and per project, with the <code>@imported</code> files): the rules you give Claude also apply to it.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="chi-risponde"><div class="wrap cols">
+ <div>
+  <h2>Who answers, and why</h2>
+  <p>Routing looks at every message before spending tokens:</p>
+  <ul>
+   <li><b>Arithmetic, time and date</b> («quanto fa 17 per 23» = "how much is 17 times 23", «che ore sono» = "what time is it"): V.A.B.S computes them, without models.</li>
+   <li><b>Greetings and thanks</b>: free models, a single answer. A short but unclear message goes to the free models, and Haiku checks that they did not make things up.</li>
+   <li><b>General questions</b> (recipes, culture, translations): free models, reviewed by Haiku; if Haiku rejects the answer, Claude answers and those words go to Claude until the team improves.</li>
+   <li><b>Work on the project</b>: Claude. Haiku to read and explain, Sonnet for any code change, Opus (reasoning <code>xhigh</code>) for hard tasks or if you write «chiedi a Claude» ("ask Claude").</li>
+   <li><b>Short follow-ups</b> («continua» = "continue", «riprendi» = "resume"): whoever was working carries on.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>When Claude is not available</h3>
+  <ul>
+   <li><b>High Claude quota</b> (70% or 90% over 5 hours and 7 days): more work for the free models; at the limit only the free models continue, then Claude resumes with a summary of what happened in the meantime.</li>
+   <li><b>Without internet</b>: the local model answers (Ollama, qwen2.5 3B), slower and simpler.</li>
+   <li><code>/cervello off</code> (brain off): free models only, by choice.</li>
+  </ul>
+  <h3>How Claude works</h3>
+  <p>Claude delegates reading, searches, summaries and drafts to the free team, one piece at a time and with excerpts with line numbers; it keeps plans, reviews and hard code for itself. If the team gets it wrong, Claude answers and looks by itself for a better free model, local ones included (it downloads it, tests it and adds it, asking you Yes/No).</p>
+  <p class="note">The reasoning level changes on the fly, without restarting the session.</p>
+ </div>
+</div></section>
+
+<section class="band" id="sicurezza"><div class="wrap">
+ <h2>Security: three modes, some things always blocked</h2>
+ <div class="modes">
+  <div class="mode"><b>strict</b>Asks Yes/No for everything that is not read-only. <code>/mode strict</code></div>
+  <div class="mode"><b>normal</b> (default)Automatic writes with a snapshot; Yes/No for risky commands. <code>/mode normal</code></div>
+  <div class="mode"><b>auto</b>No Yes/No. Commands that stay in the folder start by themselves; for those with effects outside (system, network, <code>git push</code>, installations) you choose between run, skip or stop. <code>/mode auto</code></div>
+ </div>
+ <div class="block"><b>Blocked in every mode:</b> deleting the home or the system, writing to disks, reading or copying secrets (<code>.env</code>, ssh keys), touching the files listed in <code>.agentignore</code>. They also apply to Claude.</div>
+ <div class="cols">
+  <div>
+   <h3>You can always go back</h3>
+   <p>Before every change (including those by Claude and by the team) V.A.B.S saves a private snapshot. Write «annulla l'ultima modifica» ("undo the last change") or <code>/annulla</code>: the whole request is reverted, with a Yes/No. <code>/annulla lista</code> shows the recent snapshots.</p>
+   <h3>Automatic verification after every change</h3>
+   <p>It runs the tests related to the changed files (with memory and time limits); if the security code changes it tries 27 known dangerous commands, which must never pass without confirmation; if sensitive files change Haiku re-reads the diff. If something fails, Sonnet fixes it once and the verification is repeated.</p>
+  </div>
+  <div>
+   <h3>Secrets and free only</h3>
+   <ul>
+    <li>Keys are only in <code>.env</code> (on the USB stick: encrypted vault); the sanitizer removes them from everything that goes to the models.</li>
+    <li>The FreeGuard blocks V.A.B.S if a provider turns out to be paid. The only intended exception: your Claude subscription.</li>
+    <li>Reads outside the folder only with <code>/allow-outside</code>.</li>
+   </ul>
+   <h3>Devices</h3>
+   <p>The first phone with the admin password is the main one. The others are guests: app only, a folder of their own, no files of the PC until you approve them.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="telefono"><div class="wrap cols">
+ <div>
+  <h2>Phone and voice</h2>
+  <p>The web app goes through Tailscale, over HTTPS. <code>./vabs.sh --web-setup</code> prints the link with the QR code; <code>--admin-password</code> sets the password.</p>
+  <ul>
+   <li><b>ADMIN</b>: the full chat, with the buttons for status, read-only, auto, usage, devices, notifications, voice.</li>
+   <li><b>VOCE</b> (voice): large screen, you speak and it answers by voice (Piper, Italian voices Paola or Riccardo: «cambia voce» = "change voice"). After the answer it keeps listening for 7 seconds.</li>
+   <li>In the ADMIN app it answers by voice only if you spoke; if you type, it answers in writing.</li>
+   <li>«… e avvisami» ("… and let me know") or <code>/bg</code>: the job runs in the background (at most 2) and you get a notification that opens the result.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Voice on the PC</h3>
+  <ul>
+   <li><code>/voice</code> or the F4 key in the TUI: you speak, and when you stop the request starts by itself.</li>
+   <li>Wake phrase «agente svegliati» ("agent, wake up"): <code>./vabs.sh --wake on</code>, try it with <code>--wake prova</code> (test).</li>
+  </ul>
+  <p class="note">Voice on the PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) requires <b>Python 3.11 or newer</b>. With Python 3.10 the rest of V.A.B.S works normally, but <code>setup_voice.sh</code>, <code>/voice</code> and <code>--wake on</code> stop and explain the reason: the voice packages for 3.10 would have known vulnerabilities. The voice of the phone app does not depend on this.</p>
+  <h3>Scheduled jobs</h3>
+  <p>«Ogni lunedì alle 9 controlla i test e avvisami» ("Every Monday at 9 check the tests and let me know"): V.A.B.S prepares the job, asks Yes/No and on which devices to notify you. From the command line: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
+ </div>
+</div></section>
+
+<section class="band" id="chiavetta"><div class="wrap cols">
+ <div>
+  <h2>USB stick: V.A.B.S on any PC</h2>
+  <p>It is prepared with <code>.venv/bin/python portable/build_usb.py /media/…/CHIAVETTA</code> (<code>CHIAVETTA</code> = the stick). It contains the program, the packages for Linux, Windows and macOS, Claude Code and the keys in the encrypted vault.</p>
+  <ul>
+   <li><b>On your PC</b>: when you plug it in, «Apri / Ignora» ("Open / Ignore") appears (<code>--usb-watch on</code>) and the installed V.A.B.S opens, without a password.</li>
+   <li><b>On another PC</b>: <code>sh …/vabs-usb/avvia.sh</code> (Windows: <code>avvia.bat</code>, Mac: <code>avvia.command</code>), vault password, temporary installation that disappears when you close it.</li>
+  </ul>
+  <p class="note">Before installing, the stick checks its SHA-256 manifest (<code>MANIFESTO.sha256</code>): with a missing, modified or unexpected file it stops. It installs only the packages of <code>requirements.lock</code> with verified hashes, without fallbacks: if the lock does not work for that PC it stops and explains what to do. The pip carried for PCs without <code>python3-venv</code> has a pinned version and SHA-256. The manifest detects incomplete copies and altered files, but not someone who modifies both the program and the manifest.</p>
+ </div>
+ <div>
+  <h3>Remote control</h3>
+  <p><code>remoto.sh</code> / <code>remoto.bat</code> on the stick: from another PC it opens the app of your V.A.B.S via Tailscale, without installing anything.</p>
+  <h3>Vault</h3>
+  <p><code>--vault-create FILE</code> encrypts the keys and the Claude token; <code>--vault-check FILE</code> tests that the token works, without showing it.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="memoria"><div class="wrap cols">
+ <div>
+  <h2>Project memory</h2>
+  <ul>
+   <li><code>STATO.md</code>: goal, changes, decisions and next steps, updated at every reply that changes something.</li>
+   <li><code>VABS.md</code>: notes («ricorda che…» = "remember that…") and summaries of the closed chats; <code>/memory</code> shows it.</li>
+   <li>At the start of a chat Claude receives a project card: rules, code map and recent status, in less than 3,000 tokens.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Chats</h3>
+  <p>Closed chats are archived compressed and resumed with <code>/resume</code>. <code>/copy</code> copies the last answer, <code>/copy tutto</code> (all) the whole chat.</p>
+ </div>
+</div></section>
+
+<section class="band" id="comandi"><div class="wrap">
+ <h2>Chat commands</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody id="cmds"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="opzioni"><div class="wrap">
+ <h2>Start options: <code>./vabs.sh …</code></h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+  <tbody id="opts"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="cura"><div class="wrap cols">
+ <div>
+  <h2>Maintenance: mostly by itself</h2>
+  <ul>
+   <li><b>Watchdog</b>: every now and then it runs the diagnostics again and repairs what it can without models (cooldowns, free substitutes, services); it passes the rest to Claude.</li>
+   <li><b>New free models</b>: once a day it looks for new free models; <code>/maintain</code> suggests substitutes, <code>/tune</code> reorders the providers from real results.</li>
+   <li><b>Data backup</b>: one a day at start, the last 7 in <code>~/.local/share/vabs/backups</code> (without <code>.env</code>). Right now: <code>--backup</code>.</li>
+   <li><b>Claude Code updates</b>: at every new version V.A.B.S checks that the options it uses are still there (diagnostics «claude-cli»).</li>
+  </ul>
+ </div>
+ <div>
+  <h3>When something is wrong</h3>
+  <ul>
+   <li><code>./vabs.sh --diagnostica</code> (add <code>--live</code> to test the providers) and <code>--controlli</code>.</li>
+   <li><code>/ripara</code> (repair): safe repairs, then Claude with the tests.</li>
+   <li><code>/quota</code>: tokens used and when they recharge; <code>/quota riprova</code> (retry) resets the waits.</li>
+   <li><code>/chiave groq</code> (or gemini, openrouter, nvidia): adds a key; only you type it.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band alt" id="autocontrollo"><div class="wrap cols">
+ <div>
+  <h2>Let V.A.B.S check itself</h2>
+  <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
+  <h3>What it can check by itself</h3>
+  <ul>
+   <li><span class="tag y">yes</span> the 94 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
+   <li><span class="tag n">no</span> phone, notifications, voice, USB stick, autostart, other PCs: they need your hands</li>
+  </ul>
+  <p class="note">The tests use fake models and no network: "all green" means that the code does what the tests expect, not that every feature has been tried for real.</p>
+  <h3>Full self-test: every check, and it fixes itself</h3>
+  <p class="note"><b>Only in the author's development environment:</b> the full self-test uses test documents and scripts that are not part of this distribution. Here <code>/autocollaudo</code> and <code>--autocollaudo</code> say so and run no checks; the health check next to this works always.</p>
+  <p>In this distribution the health check next to this is the way to have V.A.B.S verify itself: it runs the test suite, the diagnostics and the integrity checks, and reports the results without modifying anything.</p>
+ </div>
+ <div>
+  <button class="copy" id="cp" type="button">Copy the text for V.A.B.S</button>
+  <pre id="prompt">V.A.B.S health check. Do NOT modify any file and do not fix anything: only report the results. Reply in English.
+1) Run ./vabs.sh --controlli and ./vabs.sh --diagnostica and report all the lines with ATTENZIONE (warning) or ERRORE (error) (if there are none, write "none").
+2) Run the test suite with run_bash and timeout 600: for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) &lt; /dev/null | tail -1; done (it is the command of the "Contributing and tests" section of the README). If it does not finish in time, split the list of tests into two halves and run the two halves one after the other.
+3) For each test report its last line as it is. Then write: how many tests are OK, and for each failed test the name and the exact error copied from the output (run it again alone with python -m tests.NAME to see the full error).
+4) End with one line: "ALL OK" or "PROBLEMS: …". Do not make up results: if a command does not start, say so.</pre>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Guide updated on 11 December 2026 (translation of the Italian guide; if the two differ, the Italian version prevails). The features added in the last few days pass the tests but have not all been tried for real yet.</div></footer>
+
+<script>
+{
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const row = ([a, b]) => `<tr><td data-l="Command"><code>${esc(a)}</code></td><td data-l="What it does">${esc(b)}</td></tr>`;
+const cmds = [
+ ["/help", "list of commands"], ["/status", "status of the free models"], ["/mode strict|normal|auto", "how it asks for confirmation (see Security)"],
+ ["/clear", "new chat from scratch"], ["/new", "new chat; the previous one stays in the history"], ["/history [attive|chiuse|programmate]", "chat history (active | closed | scheduled)"],
+ ["/resume [id|ultima]", "resumes a saved chat (ultima = the last one)"], ["/ctx", "summary of the conversation"], ["/copy [tutto|schermo]", "copies the last answer, the whole chat (tutto) or the screen (schermo)"],
+ ["/autocollaudo [rapido|ripristina]", "(development environment only) runs all the checks by itself (rapido = quick), fixes itself in auto mode, goes back to the backup (ripristina = restore) if things get worse"],
+ ["/annulla [lista]", "undoes the last change to the files (Yes/No) or shows the snapshots (lista = list)"], ["/voice [lingua]", "dictate the request with the microphone (lingua = language); it starts by itself when you stop speaking"],
+ ["/cervello [on|off]", "Claude (the brain) on or off, usage"], ["/quota [riprova]", "tokens used and recharge of the models (riprova = retry)"], ["/memory", "shows VABS.md"],
+ ["/free [confirm X|all|recheck]", "\"free only\" status and confirmations"], ["/providers", "providers and models"], ["/chiave NOME [togli|come]", "adds or removes the key of a free provider (NOME = name, togli = remove, come = how)"],
+ ["/tune [apply]", "reorders the providers from real results"], ["/maintain [apply]", "checks the models and suggests substitutes"],
+ ["/watch add|remove|list|check|summary", "watches files and system health without tokens"], ["/jobs [on|off|remove|run NOME]", "scheduled jobs"],
+ ["/bg [N]", "background jobs (web app)"], ["/diagnostica [live]", "health check"], ["/ripara [solo]", "self-repair"],
+ ["/allow-outside", "allows reads outside the folder"], ["/quit", "exits"]
+];
+const opts = [
+ ["--tui", "panel interface"], ["-p \"…\"", "a single request, then exits"], ["--dir CARTELLA", "working folder"], ["--mode strict|normal|auto", "confirmation mode at start"],
+ ["--resume [ID]", "resumes a chat (without ID the last one)"], ["--history", "list of chats"], ["--diagnostica [--live]", "health check (0 ok, 1 warning, 2 errors)"],
+ ["--controlli", "the integrity checks done at start"], ["--backup", "data backup now"], ["--autocollaudo [rapido|ripristina]", "(development environment only) full self-test (see below)"], ["--web", "server for the phone app"], ["--web-setup", "link and QR code of the app"],
+ ["--admin-password", "password of the ADMIN entrance"], ["--wake on|off|status|prova", "voice wake phrase (prova = test)"], ["--usb-watch on|off|status", "«Apri / Ignora» (Open / Ignore) when the USB stick is plugged in"],
+ ["--autostart on|off|status", "opens V.A.B.S at every desktop login"], ["--desktop", "desktop shortcut"], ["--ollama-permesso", "rule to start Ollama without a password"],
+ ["--vault-create FILE", "encrypts the keys for the USB stick"], ["--vault-check FILE", "tests the Claude token of the vault"], ["--vault FILE", "uses the keys of a vault"],
+ ["--jobs · --job-add · --job-remove", "scheduled jobs (with --schedule and --job-prompt)"], ["--maintain · --tune [--apply]", "maintenance of the free models"],
+ ["--watch …", "watching a folder"], ["--free", "\"free only\" status"]
+];
+document.getElementById("cmds").innerHTML = cmds.map(row).join("");
+document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Command"', 'data-l="Option"')).join("");
+const lang = document.getElementById("lang");
+const keepAnchor = () => { lang.href = "guida.html" + location.hash; };
+addEventListener("hashchange", keepAnchor); keepAnchor();
+const btn = document.getElementById("cp");
+btn.addEventListener("click", async () => {
+ try { await navigator.clipboard.writeText(document.getElementById("prompt").textContent); btn.textContent = "Copied"; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById("prompt")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: press Ctrl+C"; }
+ setTimeout(() => { btn.textContent = "Copy the text for V.A.B.S"; }, 2500);
+});
+}
+</script>
+</body>
+</html>

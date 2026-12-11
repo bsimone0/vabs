@@ -1,5 +1,7 @@
 # Piattaforme: requisiti e limiti
 
+**Lingua / Language:** Italiano · [English](../en/PLATFORMS.md)
+
 | | Linux x86_64 | Linux aarch64 | Windows x64 | macOS Apple Silicon | macOS Intel |
 |---|---|---|---|---|---|
 | Installazione | `setup.sh` (Debian/Ubuntu) | `setup.sh` | solo chiavetta | solo chiavetta | solo chiavetta |
@@ -11,10 +13,15 @@
 | Avvio vocale (Vosk), Python 3.11+ | sì | sì | sì | **no** (nessun pacchetto) | **no** |
 | Servizi systemd, app web | sì | sì | no | no | no |
 
+In questa tabella «sì» fuori dalla prima colonna vuol dire che i pacchetti si risolvono e il codice lo prevede, non che
+sia stato provato su quella piattaforma (vedi la riga «Provata su macchina vera»).
+
 **Python:** 3.10, 3.11, 3.12, 3.13 per il programma base. Consigliato **3.11 o successivo**. La **voce sul PC**
 (faster-whisper, Vosk) richiede **Python 3.11+**: con 3.10 non è disponibile e lo spiega (vedi sotto). Python 3.14 e
 successivi non sono ancora nel lock: `setup.sh` e la chiavetta si fermano con una spiegazione (nessun ripiego senza
 hash).
+
+**Lingua:** l'interfaccia del programma è in italiano su ogni piattaforma; la documentazione è in italiano e in inglese.
 
 ## Come è stato verificato (2026-12-10)
 

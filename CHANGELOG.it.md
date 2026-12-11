@@ -1,0 +1,71 @@
+# Changelog
+
+**Lingua / Language:** Italiano · [English](CHANGELOG.md)
+
+Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [SemVer](https://semver.org/lang/it/)
+(prima della 1.0 ogni versione minore può cambiare comportamenti).
+
+## [Non rilasciato] — 0.3.0
+
+### Documentazione
+- **Documentazione in inglese**: `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/en/` e la guida
+  HTML `docs/guide.html` sono in inglese; le versioni italiane sono `README.it.md`, `SECURITY.it.md`,
+  `CONTRIBUTING.it.md`, `CHANGELOG.it.md`, `docs/it/` e `docs/guida.html`, con il cambio di lingua in cima a ogni
+  pagina e un glossario IT/EN (`docs/GLOSSARY.md`). L'interfaccia del programma resta in italiano.
+
+### Sicurezza
+- **Gabbia dei comandi più stretta** (Linux, bubblewrap): processi, rete, `/tmp`, `/run` e `~/.cache` separati dal PC;
+  niente accesso a D-Bus, X11/Wayland, ssh-agent (chiusa l'uscita dalla gabbia via `systemd-run --user`).
+- **Home privata** nella gabbia: i comandi vedono solo il progetto e, in sola lettura, gli strumenti di sviluppo
+  (`~/.local/bin`, `~/.cargo`, `~/.nvm`, …); documenti, vault, credenziali e configurazioni non esistono per loro.
+- **Rete solo su richiesta**: chiusa per difetto; un comando che ne ha bisogno chiede Sì/No e poi raggiunge solo
+  internet pubblica (LAN, tailnet e il PC stesso restano irraggiungibili).
+- **Limiti di risorse e syscall**: filtro seccomp (keyctl, bpf, mount, nuovi namespace, io_uring…), memoria 3 GB,
+  512 processi, CPU a bassa priorità per comando (regolabili, vedi `docs/it/INSTALLAZIONE.md`).
+- **Ambiente ripulito**: nella gabbia entra solo un elenco di variabili consentite; token e chiavi restano fuori.
+- **File protetti**: hook e configurazione di git, `.agentignore`, `.claude/`, `.vscode/`, `.envrc` in sola lettura;
+  regole dei segreti valide con qualsiasi maiuscola (`.ENV`, `KEY.PEM`), anche su filesystem che non le distinguono.
+- **Claude Code**: anche i comandi «di sola lettura» che approvava da solo passano ora dalle regole di V.A.B.S.
+- **Credenziali di git nascoste nella gabbia**: `~/.git-credentials*`, `~/.config/git/credentials*` (anche sotto
+  `$XDG_CONFIG_HOME`), i file di `credential.helper store --file` / `cache --socket`, `~/.git-credential-cache/` e
+  `~/.gcm/`; di `~/.config/git/` entrano solo `config`, `ignore` e `attributes`. Limiti in [SECURITY.it.md](SECURITY.it.md).
+- **App web**: sessioni lato server legate al dispositivo e revocabili davvero (logout, blocco, cambio password o token);
+  fiducia a tempo (7 giorni) per i comandi admin; dispositivi nuovi «in attesa» con il link pubblico; solo il
+  dispositivo principale o il PC gestiscono gli altri; Content-Security-Policy con hash, `X-Frame-Options: DENY`,
+  `Permissions-Policy`, `Referrer-Policy`; QR e link di collegamento usa-e-getta (senza token); tentativi di password
+  admin limitati per dispositivo; i vecchi cookie dei dispositivi valgono una sola volta e per 14 giorni, con avviso.
+- **Annulla e conferme**: le cancellazioni che «annulla» non può recuperare (`.git`, file ignorati) chiedono sempre Sì/No.
+- **Nessun pacchetto senza hash**: `setup.sh`, `setup_voice.sh` e la chiavetta installano solo dai lock con
+  `--require-hashes`; il ripiego automatico sugli intervalli senza hash è stato tolto (se il lock non va bene si
+  fermano spiegando cosa fare). `setup.sh` porta pip a una versione fissata con SHA-256.
+- **Chiavetta**: pip portato sulla chiavetta con versione e SHA-256 fissati, verificato sulla copia prima di eseguirlo;
+  manifesto `MANIFESTO.sha256` dei file distribuiti, controllato prima di installare (file mancanti, modificati o non
+  previsti); il programma `claude` è ricontrollato al momento dell'avvio. Limiti in [SECURITY.it.md](SECURITY.it.md).
+- **Voce solo con Python 3.11+**: su 3.10 il lock voce richiedeva `filelock` 4.1.0 (vulnerabile); ora
+  `requirements-voice.lock` vale solo da 3.11 e su 3.10 la voce non si installa e lo spiega. Il programma base
+  continua a supportare Python 3.10.
+
+### Cambiato
+- **Dipendenze riproducibili**: `requirements.lock` e `requirements-voice.lock` fissano ogni pacchetto con hash
+  SHA-256 per Linux, Windows e macOS, Python 3.10–3.13; `setup.sh`, `setup_voice.sh` e la chiavetta installano con
+  `pip --require-hashes`. La chiavetta scarica i pacchetti per ogni piattaforma valutando i marcatori del computer di
+  destinazione. `./aggiorna_lock.sh` rigenera i lock; `portable/build_usb.py --verifica-lock` li prova ovunque.
+- `vosk` (avvio vocale) entra in `requirements-voice.txt` (non su macOS: nessun pacchetto disponibile).
+- Il servizio web lavora su `~/progetti` invece che sulla home.
+- La distribuzione pubblica è generata con un'esportazione atomica: copia, personalizzazioni, controllo dei dati
+  personali e verifica finale avvengono in una cartella di lavoro e la copia compare solo se tutto è riuscito.
+- Memoria massima dei modelli locali calcolata in automatico dall'hardware.
+
+## [0.2.0] — 2026-12-09
+
+### Sicurezza
+- Isolamento dei comandi con bubblewrap per i modelli gratuiti e per Claude Code; senza bubblewrap ogni comando che
+  esegue codice chiede Sì/No.
+- Claude Code mai avviato senza permessi (`--dangerously-skip-permissions` eliminato) e senza leggere le impostazioni
+  `.claude/` del progetto.
+- Tentativi di password admin limitati anche in parallelo; dipendenze con limiti di versione e lock.
+
+## [0.1.0] — 2026-12-08
+
+- Prima pubblicazione: chat da terminale e TUI, router dei provider gratuiti, FreeGuard, Claude Code come cervello
+  facoltativo, app web via Tailscale, voce offline, chiavetta portatile, lavori programmati, vault Obsidian.
