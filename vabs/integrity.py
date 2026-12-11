@@ -100,34 +100,55 @@ def check_rules(workdir: Path) -> list[Check]:
 
 def check_local(router: Any) -> list[Check]:
     """Modelli locali (Ollama): spento = solo un avviso, i gratuiti in cloud bastano."""
-    urls = {getattr(p, "base_url", "") for p in getattr(router, "providers", {}).values()}
-    local = sorted(u for u in urls if u and ("127.0.0.1" in u or "localhost" in u))
+    wanted: dict[str, list[str]] = {}
+    for p in getattr(router, "providers", {}).values():
+        u = getattr(p, "base_url", "")
+        if u and ("127.0.0.1" in u or "localhost" in u):
+            wanted.setdefault(u, []).extend(getattr(p, "default_models", ()) or ())
     out: list[Check] = []
-    for u in local:
-        base = u.rstrip("/").removesuffix("/v1")
+    for u in sorted(wanted):
+        base, models = u.rstrip("/").removesuffix("/v1"), list(dict.fromkeys(wanted[u]))
         try:
             with urllib.request.urlopen(base + "/api/version", timeout=1.5) as r:
                 ver = json.loads(r.read().decode() or "{}").get("version", "?")
-            out.append(Check("locali", OK, f"{base} attivo (versione {ver})"))
+            c = Check("locali", OK, f"{base} attivo (versione {ver})")
         except Exception:  # noqa: BLE001
-            out.append(_start_local(base))
+            c = _start_local(base, models=models)
+        out.append(_models_check(c, base, models))
     return out
 
 
-def _start_local(base: str, wait: float = 8.0) -> Check:
-    """Ollama spento: lo avvia (servizio di sistema, regola polkit di --ollama-permesso) e aspetta che risponda."""
+def _models_check(c: Check, base: str, models: list[str]) -> Check:
+    """Server acceso: ha davvero i modelli del provider? (il servizio di sistema non vede ~/.ollama/models)"""
     from . import local_models
-    why = local_models.start_service()
+    if c.level != OK or not models:
+        return c
+    miss = local_models.missing_models(base, models)
+    if not miss:
+        return Check("locali", OK, c.msg + " · modello " + ", ".join(models))
+    return Check("locali", WARN, f"{base} attivo ma senza il modello {', '.join(miss)}", local_models.missing_hint(miss[0]))
+
+
+def _start_local(base: str, wait: float = 8.0, models: list[str] | tuple[str, ...] = ()) -> Check:
+    """Ollama spento: lo avvia (server dell'utente se ~/.ollama/models ha i modelli, altrimenti il servizio di sistema
+    con la regola polkit di --ollama-permesso) e aspetta che risponda."""
+    from . import local_models
+    why = local_models.start_local(base, models)
     if not why:
         end = time.monotonic() + wait
         while time.monotonic() < end:
+            dead = local_models.user_server_exited()
+            if dead:
+                why = dead
+                break
             try:
                 with urllib.request.urlopen(base + "/api/version", timeout=1) as r:
                     ver = json.loads(r.read().decode() or "{}").get("version", "?")
                 return Check("locali", OK, f"{base} avviato ora (versione {ver})")
             except Exception:  # noqa: BLE001
                 time.sleep(0.4)
-        why = "avviato ma non risponde ancora: riprova tra poco"
+        else:
+            why = "avviato ma non risponde ancora: riprova tra poco"
     return Check("locali", WARN, f"{base} spento: il modello locale non risponde (ripiego non disponibile)", why)
 
 

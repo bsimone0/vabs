@@ -217,6 +217,196 @@ def start_service(run: Callable[..., Any] = subprocess.run, which: Callable[[str
     return "avvio non riuscito: " + (err.splitlines()[-1][:160] if err else f"codice {r.returncode}")
 
 
+# --- Server Ollama DELL'UTENTE -------------------------------------------------------------------------
+# Il servizio di sistema (utente «ollama», archivio /usr/share/ollama) non vede i modelli scaricati dall'utente in
+# ~/.ollama/models. Se l'archivio dell'utente contiene modelli, V.A.B.S avvia un `ollama serve` suo, come l'utente,
+# con OLLAMA_MODELS = quell'archivio e OLLAMA_HOST = l'indirizzo del provider; lo ferma quando V.A.B.S si chiude
+# (atexit + PR_SET_PDEATHSIG se V.A.B.S muore). Non tocca mai il servizio di sistema né processi non suoi.
+USER_PID = "ollama-utente.pid"
+USER_LOG = "ollama-utente.log"
+USER_LOCK = "ollama-utente.lock"
+_STARTED: dict[str, Any] = {}     # processo avviato da QUESTO V.A.B.S: {"proc": Popen, "pid_file": Path}
+
+
+def user_models_dir() -> Path:
+    """Archivio dei modelli dell'utente: OLLAMA_MODELS se impostata, altrimenti ~/.ollama/models."""
+    env = os.getenv("OLLAMA_MODELS", "").strip()   # percorso (Ollama); un elenco di modelli (override del router) no
+    return Path(env).expanduser() if env and ("/" in env or env.startswith("~")) else Path.home() / ".ollama" / "models"
+
+
+def has_model(store: Path, model: str) -> bool:
+    """Il modello (es. qwen2.5:1.5b) è nell'archivio? Cerca il manifest di Ollama (nessuna rete, nessun server)."""
+    name, _, tag = model.partition(":")
+    tag = tag or "latest"
+    parts = name.split("/")
+    if len(parts) == 1:
+        parts = ["registry.ollama.ai", "library"] + parts
+    elif len(parts) == 2:
+        parts = ["registry.ollama.ai"] + parts
+    return (store / "manifests" / Path(*parts) / tag).is_file()
+
+
+def store_models(store: Path) -> list[str]:
+    """Modelli presenti nell'archivio (nome:tag; libreria ufficiale senza prefisso)."""
+    root = store / "manifests"
+    out = []
+    if root.is_dir():
+        for f in root.rglob("*"):
+            if f.is_file():
+                rel = f.relative_to(root).parts
+                name = "/".join(rel[2:-1]) if rel[:2] == ("registry.ollama.ai", "library") else "/".join(rel[:-1])
+                out.append(f"{name}:{rel[-1]}")
+    return sorted(out)
+
+
+def _host_port(base: str) -> tuple[str, int]:
+    from urllib.parse import urlsplit
+    u = urlsplit(base if "//" in base else "http://" + base)
+    return (u.hostname or "127.0.0.1"), (u.port or 11434)
+
+
+def port_busy(host: str, port: int) -> bool:
+    import socket
+    try:
+        with socket.create_connection((host, port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def _is_ollama_pid(pid: int) -> bool:
+    """Il processo pid è un `ollama serve`? (legge /proc: mai segnali a processi che non lo sono)."""
+    try:
+        argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return False
+    return bool(argv) and Path(argv[0].decode(errors="replace")).name == "ollama" and b"serve" in argv[1:]
+
+
+def _pdeathsig() -> None:
+    """Nel figlio (Linux): se V.A.B.S muore anche di SIGKILL, il server riceve SIGTERM. Niente processi orfani."""
+    try:
+        import ctypes
+        import signal
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGTERM)   # 1 = PR_SET_PDEATHSIG
+    except Exception:  # noqa: BLE001 — non Linux/glibc: resta atexit
+        pass
+
+
+def start_user_server(base: str = OLLAMA, data: Path | None = None, *, popen: Callable[..., Any] = subprocess.Popen,
+                      which: Callable[[str], Any] = shutil.which, busy: Callable[[str, int], bool] = port_busy,
+                      store: Path | None = None) -> str:
+    """Avvia `ollama serve` come l'utente sull'indirizzo del provider. '' = avviato (o già avviato da V.A.B.S)."""
+    import atexit
+    import fcntl
+    exe = which("ollama")
+    if not exe:
+        return "Ollama non installato (https://ollama.com/download)"
+    store = store or user_models_dir()
+    host, port = _host_port(base)
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        return f"{host} non è un indirizzo locale: V.A.B.S avvia Ollama solo su questo PC"
+    if data is None:
+        from .config import data_dir
+        data = data_dir()
+    pid_file = data / USER_PID
+    with open(data / USER_LOCK, "a+") as lock:       # due V.A.B.S che partono insieme: uno solo avvia il server
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            old = int(pid_file.read_text().strip() or 0) if pid_file.exists() else 0
+        except (OSError, ValueError):
+            old = 0
+        if old and _is_ollama_pid(old):
+            return ""                                 # avviato da un altro V.A.B.S ancora aperto: si riusa, niente doppioni
+        pid_file.unlink(missing_ok=True)
+        if busy(host, port):
+            return (f"la porta {port} è occupata da un altro programma che non risponde come Ollama: "
+                    f"V.A.B.S non avvia un secondo server (controlla con: ss -ltnp | grep {port})")
+        env = dict(os.environ, OLLAMA_HOST=f"{host}:{port}", OLLAMA_MODELS=str(store))
+        env.setdefault("OLLAMA_KEEP_ALIVE", "2m")
+        try:
+            log = open(data / USER_LOG, "ab")
+            proc = popen([exe, "serve"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                         start_new_session=True, preexec_fn=_pdeathsig, close_fds=True)
+            log.close()
+        except OSError as e:
+            return f"avvio di `ollama serve` non riuscito ({type(e).__name__}: {e})"[:200]
+        pid_file.write_text(str(proc.pid))
+        _STARTED.update(proc=proc, pid_file=pid_file)
+        atexit.register(stop_user_server)
+    return ""
+
+
+def user_server_exited() -> str:
+    """Il server avviato da V.A.B.S è già terminato? Motivo (ultime righe del log) o ''."""
+    proc = _STARTED.get("proc")
+    if proc is None or proc.poll() is None:
+        return ""
+    tail = ""
+    try:
+        lines = (Path(_STARTED["pid_file"]).parent / USER_LOG).read_text(errors="replace").strip().splitlines()
+        tail = lines[-1][:160] if lines else ""
+    except OSError:
+        pass
+    return f"`ollama serve` si è chiuso subito (codice {proc.returncode})" + (f": {tail}" if tail else "")
+
+
+def stop_user_server(timeout: float = 5.0) -> bool:
+    """Ferma SOLO il server avviato da questo V.A.B.S (pid controllato). True se c'era qualcosa da fermare."""
+    proc, pid_file = _STARTED.pop("proc", None), _STARTED.pop("pid_file", None)
+    if proc is None:
+        return False
+    try:
+        if proc.poll() is None and _is_ollama_pid(proc.pid):
+            proc.terminate()
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=timeout)
+    finally:
+        try:
+            if pid_file and pid_file.read_text().strip() == str(proc.pid):
+                pid_file.unlink()
+        except OSError:
+            pass
+    return True
+
+
+def start_local(base: str = OLLAMA, models: tuple[str, ...] | list[str] = (), data: Path | None = None) -> str:
+    """Ollama spento all'avvio di V.A.B.S: server dell'utente se il suo archivio ha i modelli, altrimenti il servizio
+    di sistema (comportamento di prima). '' = avviato, altrimenti il motivo."""
+    if os.getenv("VABS_OLLAMA_AUTOSTART", "").lower() in ("off", "0", "no"):
+        return "avvio automatico spento (VABS_OLLAMA_AUTOSTART=off)"
+    mode = os.getenv("VABS_OLLAMA_AVVIO", "auto").strip().lower()   # auto | utente | sistema
+    store = user_models_dir()
+    if mode == "utente" or (mode != "sistema" and (any(has_model(store, m) for m in models) or store_models(store)
+                                                   or not shutil.which("systemctl"))):
+        return start_user_server(base, data, store=store)
+    return start_service()
+
+
+def missing_models(base: str, models: tuple[str, ...] | list[str], timeout: float = 2.0) -> list[str]:
+    """Modelli del provider che il server Ollama attivo NON ha (via /api/tags). [] se tutti presenti o non verificabile."""
+    try:
+        with urllib.request.urlopen(base.rstrip("/").removesuffix("/v1") + "/api/tags", timeout=timeout) as r:
+            have = {m.get("name", "") for m in json.loads(r.read().decode() or "{}").get("models", [])}
+    except Exception:  # noqa: BLE001
+        return []
+    have |= {h.removesuffix(":latest") for h in have}
+    return [m for m in models if m not in have and m.removesuffix(":latest") not in have]
+
+
+def missing_hint(model: str, store: Path | None = None) -> str:
+    """Cosa fare se il server attivo non ha il modello."""
+    store = store or user_models_dir()
+    if has_model(store, model):
+        return (f"{model} è nell'archivio dell'utente ({store}), ma il server Ollama attivo non lo vede (di solito è il "
+                "servizio di sistema, che usa /usr/share/ollama): fermalo (sudo systemctl stop ollama) e riapri V.A.B.S, "
+                "che avvierà il server dell'utente")
+    return f"scaricalo una volta con: ollama pull {model}"
+
+
 def cli_permission(data: Path, out: Callable[[str], Any] = print, user: str | None = None) -> int:
     """./vabs.sh --ollama-permesso: scrive la regola e dice l'unico comando con sudo da lanciare (una volta)."""
     import getpass

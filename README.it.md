@@ -88,6 +88,19 @@ Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modif
 4. Il modello locale predefinito è `qwen2.5:1.5b` (Apache-2.0): V.A.B.S non lo scarica da solo, quindi prima dell'uso
    senza internet scaricalo con `ollama pull qwen2.5:1.5b`. I modelli 3B di Qwen restano selezionabili ma hanno una
    licenza solo per ricerca o valutazione ([licenze di terze parti](docs/it/LICENZE-TERZE-PARTI.md)).
+5. Come V.A.B.S avvia Ollama: a ogni avvio, se all'indirizzo del provider `ollama` (`http://127.0.0.1:11434`) non
+   risponde nessuno, V.A.B.S guarda l'archivio dei tuoi modelli (`~/.ollama/models`, o `OLLAMA_MODELS` se è un
+   percorso). Se contiene modelli, avvia un suo `ollama serve` come tuo utente con `OLLAMA_MODELS` impostato su
+   quell'archivio (log: `~/.local/share/vabs/ollama-utente.log`) e lo ferma quando V.A.B.S si chiude. Se l'archivio
+   è vuoto avvia invece il servizio di sistema `ollama.service` (senza password solo dopo `./vabs.sh --ollama-permesso`).
+   Se un server Ollama è già acceso, V.A.B.S lo usa e non lo ferma mai. Requisiti: il comando `ollama` nel `PATH`, il
+   modello già scaricato; l'installazione di Ollama e il suo servizio non vengono modificati.
+   `VABS_OLLAMA_AVVIO=utente|sistema` forza uno dei due modi, `VABS_OLLAMA_AUTOSTART=off` spegne l'avvio.
+6. Diagnosi: `./vabs.sh --controlli` mostra la riga `locali`. «attivo ma senza il modello qwen2.5:1.5b» con il
+   modello in `~/.ollama/models` vuol dire che il server acceso è il servizio di sistema (che usa `/usr/share/ollama`):
+   fermalo (`sudo systemctl stop ollama`) e riapri V.A.B.S. «porta 11434 è occupata» vuol dire che un altro programma
+   tiene la porta (`ss -ltnp | grep 11434`). Prova offline: `VABS_OFFLINE=1 ./vabs.sh -p "..."` risponde con
+   `ollama/qwen2.5:1.5b`. Provato solo su Linux con Ollama 0.40.21.
 
 ### Controllo da telefono o da un altro PC (facoltativo)
 

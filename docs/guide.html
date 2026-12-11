@@ -111,7 +111,7 @@ footer{color:var(--soft);font-size:14px}
    <li><code>./vabs.sh -p "domanda"</code>: a single request, then it exits ("domanda" = your question). <code>--dir CARTELLA</code> changes the working folder.</li>
    <li><code>./vabs.sh --resume</code> resumes the last chat; <code>--history</code> lists them.</li>
   </ul>
-  <p>At start V.A.B.S runs the integrity checks (with a serious error it does not start), starts Ollama if needed, and once a day makes a copy of its data.</p>
+  <p>At start V.A.B.S runs the integrity checks (with a serious error it does not start), starts Ollama if needed (its own server, started as your user, that sees the models in ~/.ollama/models, and stopped when V.A.B.S closes), and once a day makes a copy of its data.</p>
  </div>
  <div>
   <h3>A chat lasts 10 replies</h3>
@@ -137,7 +137,7 @@ footer{color:var(--soft);font-size:14px}
   <h3>When Claude is not available</h3>
   <ul>
    <li><b>High Claude quota</b> (70% or 90% over 5 hours and 7 days): more work for the free models; at the limit only the free models continue, then Claude resumes with a summary of what happened in the meantime.</li>
-   <li><b>Without internet</b>: the local model answers (Ollama, qwen2.5 3B), slower and simpler.</li>
+   <li><b>Without internet</b>: the local model answers (Ollama, qwen2.5:1.5b), slower and simpler.</li>
    <li><code>/cervello off</code> (brain off): free models only, by choice.</li>
   </ul>
   <h3>How Claude works</h3>
@@ -273,7 +273,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 98 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 99 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, USB stick, autostart, other PCs: they need your hands</li>
   </ul>
@@ -316,7 +316,7 @@ const opts = [
  ["--resume [ID]", "resumes a chat (without ID the last one)"], ["--history", "list of chats"], ["--diagnostica [--live]", "health check (0 ok, 1 warning, 2 errors)"],
  ["--controlli", "the integrity checks done at start"], ["--backup", "data backup now"], ["--autocollaudo [rapido|ripristina]", "(development environment only) full self-test (see below)"], ["--web", "server for the phone app"], ["--web-setup", "link and QR code of the app"],
  ["--admin-password", "password of the ADMIN entrance"], ["--wake on|off|status|prova", "voice wake phrase (prova = test)"], ["--usb-watch on|off|status", "«Apri / Ignora» (Open / Ignore) when the USB stick is plugged in"],
- ["--autostart on|off|status", "opens V.A.B.S at every desktop login"], ["--desktop", "desktop shortcut"], ["--ollama-permesso", "rule to start Ollama without a password"],
+ ["--autostart on|off|status", "opens V.A.B.S at every desktop login"], ["--desktop", "desktop shortcut"], ["--ollama-permesso", "rule to start the Ollama system service without a password (only needed if ~/.ollama/models is empty)"],
  ["--vault-create FILE", "encrypts the keys for the USB stick"], ["--vault-check FILE", "tests the Claude token of the vault"], ["--vault FILE", "uses the keys of a vault"],
  ["--jobs · --job-add · --job-remove", "scheduled jobs (with --schedule and --job-prompt)"], ["--maintain · --tune [--apply]", "maintenance of the free models"],
  ["--watch …", "watching a folder"], ["--free", "\"free only\" status"]

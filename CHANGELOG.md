@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased] — 0.3.0
 
+### Fixed
+- **Ollama did not see the models of the user**: V.A.B.S started the system service `ollama.service`, which runs as
+  the `ollama` user with the store in `/usr/share/ollama`, so a model downloaded with `ollama pull` into
+  `~/.ollama/models` (e.g. `qwen2.5:1.5b`) was missing. Now, if the user store holds models, V.A.B.S starts its own
+  `ollama serve` as the user with `OLLAMA_MODELS` set to that store, reuses a server that is already running, never
+  starts a second one on a busy port, and stops only the process it started (also if V.A.B.S is killed). The
+  integrity check says when the running server lacks the configured model and what to do.
+
 ### Changed
 - **Default local model `qwen2.5:1.5b`** (Apache-2.0, ~1.4 GB of RAM) instead of `qwen2.5:3b`. The 3B models stay
   selectable, but `qwen2.5:3b` and `qwen2.5-coder:3b` are under the Qwen Research License (research or evaluation

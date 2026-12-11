@@ -7,6 +7,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non rilasciato] — 0.3.0
 
+### Corretto
+- **Ollama non vedeva i modelli dell'utente**: V.A.B.S avviava il servizio di sistema `ollama.service`, che gira come
+  utente `ollama` con l'archivio in `/usr/share/ollama`, quindi un modello scaricato con `ollama pull` in
+  `~/.ollama/models` (es. `qwen2.5:1.5b`) mancava. Ora, se l'archivio dell'utente contiene modelli, V.A.B.S avvia un
+  suo `ollama serve` come utente con `OLLAMA_MODELS` su quell'archivio, riusa un server già acceso, non ne avvia un
+  secondo su una porta occupata e ferma solo il processo che ha avviato (anche se V.A.B.S viene ucciso). Il controllo
+  d'integrità dice quando il server acceso non ha il modello configurato e cosa fare.
+
 ### Modificato
 - **Modello locale predefinito `qwen2.5:1.5b`** (Apache-2.0, ~1,4 GB di RAM) al posto di `qwen2.5:3b`. I modelli 3B
   restano selezionabili, ma `qwen2.5:3b` e `qwen2.5-coder:3b` hanno la Qwen Research License (solo ricerca o

@@ -110,7 +110,7 @@ footer{color:var(--soft);font-size:14px}
    <li><code>./vabs.sh -p "domanda"</code>: una sola richiesta e poi esce. <code>--dir CARTELLA</code> cambia la cartella di lavoro.</li>
    <li><code>./vabs.sh --resume</code> riprende l'ultima chat; <code>--history</code> le elenca.</li>
   </ul>
-  <p>All'avvio V.A.B.S fa i controlli d'integrità (con un errore grave non parte), accende Ollama se serve, e una volta al giorno fa una copia dei suoi dati.</p>
+  <p>All'avvio V.A.B.S fa i controlli d'integrità (con un errore grave non parte), accende Ollama se serve (un server suo, avviato come utente, che vede i modelli in ~/.ollama/models, e che spegne alla chiusura), e una volta al giorno fa una copia dei suoi dati.</p>
  </div>
  <div>
   <h3>Una chat dura 10 risposte</h3>
@@ -136,7 +136,7 @@ footer{color:var(--soft);font-size:14px}
   <h3>Quando Claude non c'è</h3>
   <ul>
    <li><b>Quota Claude alta</b> (70% o 90% su 5 ore e 7 giorni): più lavoro ai gratuiti; al limite si continua solo coi gratuiti, poi Claude riprende con il riassunto di cosa è successo nel frattempo.</li>
-   <li><b>Senza internet</b>: risponde il modello locale (Ollama, qwen2.5 3B), più lento e semplice.</li>
+   <li><b>Senza internet</b>: risponde il modello locale (Ollama, qwen2.5:1.5b), più lento e semplice.</li>
    <li><code>/cervello off</code>: solo gratuiti, per scelta.</li>
   </ul>
   <h3>Come lavora Claude</h3>
@@ -272,7 +272,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 98 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 99 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, chiavetta, autoavvio, altri PC: servono le tue mani</li>
   </ul>
@@ -315,7 +315,7 @@ const opts = [
  ["--resume [ID]", "riprende una chat (senza ID l'ultima)"], ["--history", "elenco delle chat"], ["--diagnostica [--live]", "controllo di salute (0 ok, 1 attenzione, 2 errori)"],
  ["--controlli", "i controlli d'integrità dell'avvio"], ["--backup", "copia dei dati adesso"], ["--autocollaudo [rapido|ripristina]", "(solo ambiente di sviluppo) autocollaudo completo (vedi sotto)"], ["--web", "server per l'app sul telefono"], ["--web-setup", "link e QR dell'app"],
  ["--admin-password", "password dell'ingresso ADMIN"], ["--wake on|off|status|prova", "frase di avvio a voce"], ["--usb-watch on|off|status", "«Apri / Ignora» all'inserimento della chiavetta"],
- ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere Ollama senza password"],
+ ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere senza password il servizio di sistema di Ollama (serve solo se ~/.ollama/models è vuoto)"],
  ["--vault-create FILE", "cifra le chiavi per la chiavetta"], ["--vault-check FILE", "prova il token Claude del vault"], ["--vault FILE", "usa le chiavi di un vault"],
  ["--jobs · --job-add · --job-remove", "lavori programmati (con --schedule e --job-prompt)"], ["--maintain · --tune [--apply]", "manutenzione dei modelli gratuiti"],
  ["--watch …", "sorveglianza di una cartella"], ["--free", "stato «solo gratuito»"]

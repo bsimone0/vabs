@@ -68,11 +68,11 @@ def test_integrity_avvia_e_aspetta():
         if tries["n"] < 3:
             raise OSError("spento")
         return Resp()
-    with mock.patch.object(local_models, "start_service", lambda: ""), mock.patch.object(integrity.urllib.request, "urlopen", urlopen), \
+    with mock.patch.object(local_models, "start_local", lambda *a, **k: ""), mock.patch.object(integrity.urllib.request, "urlopen", urlopen), \
             mock.patch.object(integrity.time, "sleep", lambda s: None):
         c = integrity._start_local("http://127.0.0.1:11434")
         assert c.level == integrity.OK and "avviato ora" in c.msg, c
-    with mock.patch.object(local_models, "start_service", lambda: local_models.PERM_HINT):
+    with mock.patch.object(local_models, "start_local", lambda *a, **k: local_models.PERM_HINT):
         c = integrity._start_local("http://127.0.0.1:11434")
         assert c.level == integrity.WARN and "--ollama-permesso" in c.fix
 
