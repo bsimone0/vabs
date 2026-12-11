@@ -50,7 +50,8 @@ def test_desktop_usa_la_nuova_icona_e_nessun_riferimento_a_jarvis_svg():
     except (OSError, subprocess.CalledProcessError):
         files = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file()
                  and not {".venv", "__pycache__", "logs", ".git"} & set(p.relative_to(ROOT).parts)]
-    history = {"pubblico/docs/en/THIRD-PARTY-LICENSES.md", "pubblico/docs/it/LICENZE-TERZE-PARTI.md"}  # raccontano la storia
+    history = {"pubblico/docs/en/THIRD-PARTY-LICENSES.md", "pubblico/docs/it/LICENZE-TERZE-PARTI.md",  # raccontano la storia
+               "docs/en/THIRD-PARTY-LICENSES.md", "docs/it/LICENZE-TERZE-PARTI.md"}  # stessi file nella copia pubblica
     hits = [f for f in files if f.endswith((".py", ".sh", ".md", ".html", ".json", ".txt", ".desktop")) and f not in history
             and (ROOT / f).is_file() and re.search(r"assets/jarvis\.svg", (ROOT / f).read_text(encoding="utf-8", errors="ignore"))]
     assert hits == [], hits
