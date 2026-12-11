@@ -1,4 +1,6 @@
-"""fix120: chiavetta per altri con il sorgente GPL sullo stesso supporto; Claude Code mai sulla chiavetta.
+"""fix120: sorgente GPL per la (futura) chiavetta per altri; Claude Code mai sulla chiavetta.
+
+Dal fix121 --per-terzi è SOSPESA: qui si provano le funzioni conservate per la riattivazione, non main.
 
 build_usb.py --per-terzi: blocchi prima di scrivere (claude/, vault, chiavi, casa.json, lock diverso dai sorgenti),
 archivi sorgente con SHA-256 fissato (piper-tts 1.9.0 sdist + tag, espeak-ng al commit di CMakeLists.txt), controllo
@@ -143,11 +145,6 @@ def test_blocchi_prima_di_scrivere():
         (root / "casa.json").write_text("{}")
         b = bu.third_party_blockers(root, LOCK.replace("piper-tts==1.9.0", "piper-tts==1.9.1"))
         assert len(b) == 5 and "claude/" in b[0] and "1.9.1" in b[-1]
-        out = io.StringIO()
-        with redirect_stdout(out):
-            assert bu.main([d, "--per-terzi"]) == 4
-        assert "nessun file scritto" in out.getvalue() and sorted(p.name for p in root.iterdir()) == \
-            ["casa.json", "chiavi.vault", "claude", "vault"]
 
 
 def _stubs(seen: dict):
@@ -161,44 +158,26 @@ def _stubs(seen: dict):
         w.mkdir(parents=True, exist_ok=True)
         _wheel(w / "piper_tts-1.9.0-cp39-abi3-manylinux_2_17_x86_64.whl", "piper_tts-1.9.0", "License: GPL-3.0-or-later")
         return []
-    return dict(export_app=export, export_public_app=export, download_wheels=wheels,
+    def export_public(dest):
+        seen["export_public"] = True
+        return export(dest)
+    return dict(export_app=export, export_public_app=export_public, download_wheels=wheels,
                 write_home=lambda root: seen.setdefault("home", True), sync_vault=lambda root: (seen.setdefault("vault", True), (0, 0))[1])
 
 
-def test_per_terzi_completa_e_verificata():
+def test_preparazione_sorgenti_conservata_per_la_riattivazione():
+    """fix121: --per-terzi è sospesa, ma la catena dei sorgenti resta funzionante (senza main, che la rifiuta)."""
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         srcs = _fake_sources(d / "arch")
-        stick = d / "stick"
-        stick.mkdir()
-        seen: dict = {}
-        with _Patch(GPL_SOURCES=srcs, **_stubs(seen)), redirect_stdout(io.StringIO()):
-            assert bu.main([str(stick), "--per-terzi", "--sorgenti", str(d / "arch"), "--no-mac"]) == 0
-        root = stick / "vabs-usb"
-        assert (root / bu.FOR_OTHERS).is_file() and not (root / bu.PERSONAL_ONLY).exists()
-        assert "home" not in seen and "vault" not in seen and not (root / "claude").exists()
-        rels = set(st.read_manifest(root))
-        assert {f"sorgenti-gpl/{s['file']}" for s in srcs} | {"sorgenti-gpl/MAPPA-SORGENTI.txt", bu.FOR_OTHERS} <= rels
-        assert st.check_manifest(root) == []
-        # rifatta come personale: lo stato «per altri» sparisce
-        with _Patch(**_stubs(seen)), redirect_stdout(io.StringIO()):
-            assert bu.main([str(stick), "--no-mac"]) == 0
-        assert (root / bu.PERSONAL_ONLY).is_file() and not (root / bu.FOR_OTHERS).exists() and seen.get("home")
-
-
-def test_per_terzi_senza_sorgenti_si_ferma():
-    with tempfile.TemporaryDirectory() as d:
-        seen: dict = {}
-
-        def fetch(url, timeout=0):
-            raise OSError("niente rete")
-        out = io.StringIO()
-        orig = bu.fetch_gpl_sources
-        with _Patch(**_stubs(seen), fetch_gpl_sources=lambda dest, local=None: orig(dest, local, fetch=fetch)), redirect_stdout(out):
-            assert bu.main([d, "--per-terzi", "--no-mac"]) == 4
-        root = Path(d) / "vabs-usb"
-        assert "NON si può dare ad altri" in out.getvalue() and "export" not in seen
-        assert not (root / bu.FOR_OTHERS).exists() and not (root / st.MANIFEST).exists()
+        wheels = d / "usb" / "wheels"
+        wheels.mkdir(parents=True)
+        _wheel(wheels / "piper_tts-1.9.0-cp39-abi3-manylinux_2_17_x86_64.whl", "piper_tts-1.9.0", "License: GPL-3.0-or-later")
+        with _Patch(GPL_SOURCES=srcs):
+            gpl = d / "usb" / bu.GPL_DIR
+            assert bu.fetch_gpl_sources(gpl, d / "arch", fetch=None) == [] and bu.check_gpl_sources(gpl) == []
+            assert bu.write_gpl_notes(gpl, wheels) == 1
+        assert (gpl / "MAPPA-SORGENTI.txt").is_file() and (gpl / "SHA256SUMS").is_file()
 
 
 def test_uso_personale_e_opzioni():
@@ -207,10 +186,11 @@ def test_uso_personale_e_opzioni():
         out = io.StringIO()
         with _Patch(**_stubs(seen)), redirect_stdout(out):
             assert bu.main([d, "--no-claude", "--no-mac"]) == 0
-            assert bu.main([d, "--sorgenti"]) == 2
         root = Path(d) / "vabs-usb"
-        assert (root / bu.PERSONAL_ONLY).is_file() and not (root / bu.GPL_DIR).exists()
+        assert (root / bu.PERSONAL_ONLY).is_file() and not (root / bu.GPL_DIR).exists() and not (root / bu.FOR_OTHERS).exists()
+        assert seen.get("home") and seen.get("vault") and "export_public" not in seen
         assert "non serve più" in out.getvalue() and "solo uso personale" in out.getvalue()
+        assert st.check_manifest(root) == []
 
 
 def test_documentazione_chiavetta():

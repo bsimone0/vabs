@@ -71,7 +71,6 @@ Prepare, on a Linux PC, a USB stick that installs V.A.B.S into a temporary folde
 
 ```bash
 .venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # chiavetta personale (--no-mac per risparmiare spazio)
-.venv/bin/python portable/build_usb.py /percorso/della/chiavetta --per-terzi   # chiavetta da dare ad altri
 ./vabs.sh --vault-create /percorso/della/chiavetta/vabs-usb/chiavi.vault   # chiavi cifrate con una password
 ```
 
@@ -82,11 +81,11 @@ The stick receives: the app (only the files tracked by git, never `.env` or pers
 Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 and Python 3.10–3.13 (downloaded from the lock with verified
 hashes). Claude Code never goes on the stick (it is not redistributable): on the host computer it is used only if it
 is already installed. Without options the stick is **personal** (`SOLO-USO-PERSONALE.txt`: it may hold the vault,
-encrypted keys and your PC's fingerprint, and it carries piper-tts without its source). With `--per-terzi` the app is
-the public copy, the stick must be free of `vault`, `chiavi.vault`, `casa.json` and `claude/`, and `sorgenti-gpl/`
-receives the Corresponding Source of piper-tts 1.9.0 and espeak-ng (pinned, checked SHA-256), the licenses,
-`MAPPA-SORGENTI.txt` and `SHA256SUMS`; if anything is missing it stops (code 4) and does not write `PER-TERZI.txt`.
-Start: `avvia.sh`
+encrypted keys and your PC's fingerprint, and it carries piper-tts without its source): do not give it to other
+people. The stick for other people (`--per-terzi`) is **suspended** pending legal review (definitive correspondence
+between the piper-tts wheels and the sources, the stick as a physical product, overall assessment): `--per-terzi` and
+`--sorgenti` exit with code 5 without writing anything. The code that prepares `sorgenti-gpl/` stays for a future
+reactivation. Start: `avvia.sh`
 (Linux), `avvia.bat` (Windows), `avvia.command` (macOS). Before building you can check that the lock works for all
 platforms: `.venv/bin/python portable/build_usb.py --verifica-lock`. The stick does not carry voice on the PC.
 Instructions on the stick: `LEGGIMI.txt` (Italian) and `README-EN.txt` (English).

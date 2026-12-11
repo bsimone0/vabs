@@ -10,14 +10,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Changed
 - **Default local model `qwen2.5:1.5b`** (Apache-2.0, ~1.4 GB of RAM) instead of `qwen2.5:3b`. The 3B models stay
   selectable, but `qwen2.5:3b` and `qwen2.5-coder:3b` are under the Qwen Research License (research or evaluation
-  only): the local model report and the download say so.
+  only): the local model report and the download say so. Before using it offline, download the default model:
+  `ollama pull qwen2.5:1.5b`.
 - **USB stick without Claude Code**: `portable/build_usb.py` no longer copies or downloads it (it is not
   redistributable); `--no-claude` is no longer needed. A stick built without options is personal and says so in
   `SOLO-USO-PERSONALE.txt`.
-- **Stick for other people** (`--per-terzi`): public copy of the program, no vault, keys or `casa.json`, and the GPL
-  Corresponding Source on the same stick in `sorgenti-gpl/` (piper-tts 1.9.0 sdist and tag, espeak-ng at the commit
-  pinned by piper, licenses, `MAPPA-SORGENTI.txt`, `SHA256SUMS`). Pinned SHA-256, contents checked; if anything is
-  missing the build stops with code 4. Automatic checks, not a legal certification.
+- **Stick for other people suspended** (`--per-terzi`, `--sorgenti`): pending legal review it exits with code 5
+  without writing anything; there is no option or variable to bypass it. The code that prepares the GPL
+  Corresponding Source in `sorgenti-gpl/` (piper-tts 1.9.0 sdist and tag, espeak-ng at the commit pinned by piper,
+  licenses, `MAPPA-SORGENTI.txt`, `SHA256SUMS`) stays, tested, for a future reactivation.
 - **New icon** `assets/vabs.svg`, drawn in the repository with geometric shapes only (the previous one had
   undocumented provenance).
 

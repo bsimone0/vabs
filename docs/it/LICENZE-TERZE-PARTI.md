@@ -5,8 +5,8 @@
 V.A.B.S è distribuito con licenza **GPL-3.0-or-later** (testo in [LICENSE](../../LICENSE)). Il repository non contiene
 le dipendenze Python: `pip` le scarica da PyPI con hash verificati (`requirements.lock`, `requirements-voice.lock`).
 La chiavetta portatile invece **ridistribuisce** i pacchetti (wheel) del solo `requirements.lock`; Claude Code e i
-pacchetti della voce non vanno sulla chiavetta. Quella preparata per altri (`--per-terzi`) porta anche il sorgente GPL
-di piper-tts ed espeak-ng in `sorgenti-gpl/`.
+pacchetti della voce non vanno sulla chiavetta. La chiavetta per altri (`--per-terzi`) è **sospesa** in attesa di
+verifica legale: oggi si prepara solo la chiavetta personale.
 
 Questa pagina è una ricognizione tecnica, non una consulenza legale.
 
@@ -76,8 +76,8 @@ Pacchetti in più rispetto al programma base (quelli comuni sono nella tabella s
   vanno conservati. I sorgenti sono su PyPI e nei repository dei progetti (MPL-2.0: certifi, pathspec, tqdm).
 - **piper-tts** è GPL-3.0-or-later: chi dà una chiavetta ad altre persone ridistribuisce il suo wheel e deve garantire
   il sorgente corrispondente completo, espeak-ng compreso (non è nell'sdist), sul supporto o con un'offerta scritta
-  (GPL §6(a) o §6(b)); un semplice link al progetto non basta. `portable/build_usb.py --per-terzi` lo mette sulla
-  stessa chiavetta (§6(a)) o si ferma; senza questa opzione la chiavetta è solo personale (`SOLO-USO-PERSONALE.txt`).
+  (GPL §6(a) o §6(b)); un semplice link al progetto non basta. Per questo `portable/build_usb.py --per-terzi` è
+  sospesa (codice 5, nessun file scritto): la chiavetta è solo personale (`SOLO-USO-PERSONALE.txt`).
   Dettagli in «Piper TTS (motore di sintesi vocale)».
 
 ## Altro materiale
@@ -219,12 +219,13 @@ file NOTICE, se presente).
   semplice link al repository upstream non soddisfa da solo gli obblighi per una chiavetta consegnata a mano. Il
   sorgente corrispondente comprende l'sdist **più** il sorgente di espeak-ng al commit `724808c5a83f` (la patch è nel
   `CMakeLists.txt`) e gli script per ricostruire il wheel.
-- **Cosa fa V.A.B.S** (dal 2026-12-11): `portable/build_usb.py --per-terzi` mette sulla stessa chiavetta, in
+- **Cosa fa V.A.B.S**: la chiavetta per altri è **sospesa** in attesa di verifica legale (`--per-terzi` esce con codice
+  5 senza scrivere nulla). Il codice preparato il 2026-12-11 per riattivarla metterebbe sulla stessa chiavetta, in
   `sorgenti-gpl/`, l'sdist (stesso SHA-256 di PyPI), l'archivio del tag v1.9.0 con gli script di build dei wheel
   (commit `6383ff2c30fc`: l'attestazione PyPI dei 5 wheel indica questo commit e il workflow `publish.yml`), espeak-ng
   al commit `724808c5a83f`, le licenze estratte, `MAPPA-SORGENTI.txt` (wheel ↔ sorgenti ↔ dipendenze) e
   `SHA256SUMS`. SHA-256 fissati nel codice e contenuto controllato (i `CMakeLists.txt` puntano a quel commit); se
-  qualcosa manca o non torna si ferma e la chiavetta non è segnata come pronta per altri. Nessuna offerta scritta al
+  qualcosa mancasse o non tornasse si fermerebbe. Nessuna offerta scritta al
   posto del sorgente. È un controllo automatico, non una certificazione legale.
 - **Distribuzione del programma con le dipendenze** (cartella o chiavetta con tutti i wheel): stessi obblighi della
   chiavetta per piper-tts ed espeak-ng; per gli altri wheel valgono le loro licenze (avvisi già dentro i wheel, che
@@ -317,7 +318,7 @@ piper-tts al primo uso: V.A.B.S non le include e non le copia sulla chiavetta.
 | gemma2, gemma3 | Gemma Terms of Use + Prohibited Use Policy | gemma.ai | no | restrizioni d'uso vincolanti, Notice, anche per servizi ospitati | verificata | l'app web condivisa è un «Hosted Service» |
 | phi3.5:3.8b | MIT | Hugging Face Microsoft | no | avviso di copyright | verificata | nessuno noto |
 | Ollama (runtime e registro) | MIT; Termini del servizio (agosto 2026) | GitHub ollama/ollama, ollama.com/terms | no | uso lecito, 18 anni | verificata | accesso automatizzato: non chiarito |
-| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, dati MIT e CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | solo sulla chiavetta | §6(a): con `--per-terzi` sorgente di piper-tts ed espeak-ng sulla stessa chiavetta | verificata | ricostruzione del wheel dai sorgenti non provata |
+| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, dati MIT e CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | solo sulla chiavetta | §6(a) o §6(b) per le chiavette date ad altri: oggi sospese | verificata | corrispondenza wheel/sorgenti non dimostrata in modo definitivo; ricostruzione non provata |
 | voce paola | dataset CC0 + voce base Hi-Fi TTS CC BY 4.0 | MODEL_CARD, voice-datasets, OpenSLR 109, CC | no: scaricata al primo uso | attribuzione Hi-Fi TTS se si condivide il dataset; prudenziale per la voce | parzialmente verificata | modello, voce e audio derivati: non determinati |
 | voce riccardo | M-AILABS, tipo BSD | copia d'archivio del 2024-04-21 | no: scaricata al primo uso | avviso di copyright se si ridistribuiscono i dati | parzialmente verificata | `info.txt` non recuperabili; assente dall'elenco commerciale di Piper |
 | icona assets/vabs.svg | GPL-3.0-or-later (del progetto) | file e cronologia git | sì (repository e chiavetta) | come il resto del progetto | verificata (disegnata nel repository) | la versione precedente resta nella cronologia git e nelle copie già fatte |
@@ -328,9 +329,9 @@ piper-tts al primo uso: V.A.B.S non le include e non le copia sulla chiavetta.
   `qwen2.5:3b` (non più predefinito, scelto solo dall'utente) l'uso personale quotidiano resta non determinato.
 - **Repository pubblico**: non contiene modelli, voci né pacchetti di terzi (salvo le skill MIT); l'icona è del
   progetto; la precedente resta nei commit già pubblicati.
-- **Chiavetta data ad altri**: solo con `--per-terzi` (copia pubblica del programma, niente Claude Code, vault, chiavi
-  o `casa.json`, sorgente di piper-tts **ed espeak-ng** sulla stessa chiavetta); senza sorgenti completi la
-  preparazione si ferma. Modelli e voci non ci sono, ma chi li aggiungesse dovrebbe rispettare le loro condizioni di
+- **Chiavetta data ad altri**: **sospesa** in attesa di verifica legale; `--per-terzi` esce con codice 5 senza scrivere
+  nulla. Una riattivazione richiede il sorgente di piper-tts **ed espeak-ng** sulla stessa chiavetta (codice già
+  pronto) e la chiusura delle questioni aperte. Modelli e voci non ci sono, ma chi li aggiungesse dovrebbe rispettare le loro condizioni di
   ridistribuzione (Notice, copia della licenza, attribuzioni).
 - **App web condivisa con altre persone**: per Gemma è un «Hosted Service»; per Llama e Qwen non è determinato; le
   politiche d'uso valgono anche per quello che fanno gli ospiti.
@@ -383,8 +384,9 @@ generica «tutti Apache 2.0» del README QwenLM/Qwen3 rispetto ai file LICENSE d
 
 - **`qwen2.5:3b` e `qwen2.5-coder:3b`**: non più predefiniti (dal 2026-12-11 il predefinito è `qwen2.5:1.5b`,
   Apache-2.0); per chi li sceglie restano le domande della tabella dei casi, da porre ad Alibaba Cloud.
-- **piper-tts sulle chiavette date ad altri**: sorgenti sulla chiavetta con `--per-terzi`; restano non provata la
-  ricostruzione del wheel dai sorgenti e da confermare la qualificazione della chiavetta come «physical product».
+- **piper-tts sulle chiavette date ad altri**: distribuzione **sospesa**; prima di riattivarla servono la dimostrazione
+  definitiva che i wheel corrispondono ai sorgenti (la ricostruzione del wheel dai sorgenti non è stata provata), la
+  qualificazione della chiavetta come «physical product» e la valutazione legale complessiva.
 - **Voce `paola`**: obbligo di attribuzione per modello, voce e audio generato (interpretazione non risolta).
 - **Voce `riccardo`**: `info.txt` originali non recuperabili (server spento, archivio con errore 502); assente
   dall'elenco commerciale di Piper.

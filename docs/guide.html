@@ -200,7 +200,7 @@ footer{color:var(--soft);font-size:14px}
 <section class="band" id="chiavetta"><div class="wrap cols">
  <div>
   <h2>USB stick: V.A.B.S on any PC</h2>
-  <p>It is prepared with <code>.venv/bin/python portable/build_usb.py /media/…/CHIAVETTA</code> (<code>CHIAVETTA</code> = the stick). It contains the program, the packages for Linux, Windows and macOS and the keys in the encrypted vault: it is a <b>personal</b> stick (<code>SOLO-USO-PERSONALE.txt</code>). Claude Code never goes on the stick (it is not redistributable): it is used only if it is already installed on the computer. For a stick to give to other people: <code>--per-terzi</code> (no vault, keys or data of your PC; <code>sorgenti-gpl/</code> holds the verified source of piper-tts and espeak-ng; if anything is missing it stops).</p>
+  <p>It is prepared with <code>.venv/bin/python portable/build_usb.py /media/…/CHIAVETTA</code> (<code>CHIAVETTA</code> = the stick). It contains the program, the packages for Linux, Windows and macOS and the keys in the encrypted vault: it is a <b>personal</b> stick (<code>SOLO-USO-PERSONALE.txt</code>). Claude Code never goes on the stick (it is not redistributable): it is used only if it is already installed on the computer. Do not give it to other people: the stick for other people (<code>--per-terzi</code>) is <b>suspended</b> pending legal review (it exits with code 5 without writing anything).</p>
   <ul>
    <li><b>On your PC</b>: when you plug it in, «Apri / Ignora» ("Open / Ignore") appears (<code>--usb-watch on</code>) and the installed V.A.B.S opens, without a password.</li>
    <li><b>On another PC</b>: <code>sh …/vabs-usb/avvia.sh</code> (Windows: <code>avvia.bat</code>, Mac: <code>avvia.command</code>), vault password, temporary installation that disappears when you close it.</li>
@@ -273,7 +273,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 97 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 98 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, USB stick, autostart, other PCs: they need your hands</li>
   </ul>

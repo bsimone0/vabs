@@ -85,6 +85,9 @@ Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modif
 2. Chiedi in chat «trova un modello locale adatto a questo PC»: V.A.B.S mostra RAM, GPU e modelli compatibili, li prova e
    chiede conferma.
 3. `VABS_LOCAL_MAX_GB=6` in `.env` fissa a mano la memoria massima per un modello.
+4. Il modello locale predefinito è `qwen2.5:1.5b` (Apache-2.0): V.A.B.S non lo scarica da solo, quindi prima dell'uso
+   senza internet scaricalo con `ollama pull qwen2.5:1.5b`. I modelli 3B di Qwen restano selezionabili ma hanno una
+   licenza solo per ricerca o valutazione ([licenze di terze parti](docs/it/LICENZE-TERZE-PARTI.md)).
 
 ### Controllo da telefono o da un altro PC (facoltativo)
 

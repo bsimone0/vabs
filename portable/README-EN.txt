@@ -5,8 +5,8 @@ PORTABLE V.A.B.S — temporary installation from a USB stick
 What is here
   app/           V.A.B.S (copy of the project, without keys or history)
   wheels/        Python packages to install without internet (Linux x86_64/ARM64, Windows x64, macOS Apple Silicon/Intel, Python 3.10-3.13)
-  sorgenti-gpl/  only on sticks for other people (--per-terzi): source of piper-tts 1.9.0 and espeak-ng, licenses, MAPPA-SORGENTI.txt
-  SOLO-USO-PERSONALE.txt / PER-TERZI.txt   says who this stick was prepared for
+  sorgenti-gpl/  not present: sticks for other people (--per-terzi) are SUSPENDED pending legal review
+  SOLO-USO-PERSONALE.txt   this stick is for you only: do not give it to other people
   chiavi.vault   your API keys encrypted with a password (+ Claude token + the PC's /free confirmations)
   start.py       the actual start · avvia.sh (Linux/Android) · avvia.bat (Windows) · avvia.command (Mac)
   remoto.py      REMOTE CONTROL: use the V.A.B.S of your home PC via Tailscale · remoto.sh (Linux) · remoto.bat (Windows) · remoto.command (Mac)
@@ -73,10 +73,9 @@ PHONE / TABLET (Android and iPhone/iPad) — without the stick
 Updating the stick (from the PC with the project):
   .venv/bin/python portable/build_usb.py /media/$USER/<CHIAVETTA>
   It is a PERSONAL stick (it writes SOLO-USO-PERSONALE.txt): it holds GPL packages without their source, and your data.
-Stick to GIVE TO OTHER PEOPLE (empty stick: no vault, keys, casa.json, claude/):
-  .venv/bin/python portable/build_usb.py /media/$USER/<CHIAVETTA> --per-terzi [--sorgenti CARTELLA]
-  It puts the source of piper-tts and espeak-ng in sorgenti-gpl/ (pinned, checked SHA-256) and writes PER-TERZI.txt;
-  if anything is missing it stops and does not mark the stick as ready. Automatic checks, not a legal certification.
+Stick to GIVE TO OTHER PEOPLE: SUSPENDED pending legal review (definitive correspondence between the piper-tts wheels
+  and the sources, the stick as a physical product, overall assessment). --per-terzi and --sorgenti exit with code 5
+  without writing anything. Do not give a V.A.B.S stick to other people.
 Changing the keys (it also asks for the Claude token: first run  claude setup-token  and copy the sk-ant-… token):
   ./vabs.sh --vault-create /media/$USER/<CHIAVETTA>/vabs-usb/chiavi.vault
 If you lose the stick: the keys are encrypted, but for safety regenerate them on the providers' websites

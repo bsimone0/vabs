@@ -8,8 +8,8 @@ Italian version prevails. The license texts themselves are those shipped with ea
 V.A.B.S is distributed under the **GPL-3.0-or-later** license (text in [LICENSE](../../LICENSE)). The repository does
 not contain the Python dependencies: `pip` downloads them from PyPI with verified hashes (`requirements.lock`,
 `requirements-voice.lock`). The portable USB stick, instead, **redistributes** the packages (wheels) of
-`requirements.lock` only; Claude Code and the voice packages do not go on the stick. The one prepared for other people
-(`--per-terzi`) also carries the GPL source of piper-tts and espeak-ng in `sorgenti-gpl/`.
+`requirements.lock` only; Claude Code and the voice packages do not go on the stick. The stick for other people
+(`--per-terzi`) is **suspended** pending legal review: today only the personal stick is prepared.
 
 This page is a technical review, not legal advice.
 
@@ -79,8 +79,9 @@ Packages in addition to the base program (the common ones are in the table above
   kept. The sources are on PyPI and in the projects' repositories (MPL-2.0: certifi, pathspec, tqdm).
 - **piper-tts** is GPL-3.0-or-later: whoever gives a USB stick to other people redistributes its wheel and must ensure
   the complete Corresponding Source, espeak-ng included (it is not in the sdist), on the medium or with a written
-  offer (GPL §6(a) or §6(b)); a plain link to the project is not enough. `portable/build_usb.py --per-terzi` puts it
-  on the same stick (§6(a)) or stops; without this option the stick is personal only (`SOLO-USO-PERSONALE.txt`).
+  offer (GPL §6(a) or §6(b)); a plain link to the project is not enough. For this reason
+  `portable/build_usb.py --per-terzi` is suspended (code 5, no file written): the stick is personal only
+  (`SOLO-USO-PERSONALE.txt`).
   Details in "Piper TTS (speech-synthesis engine)".
 
 ## Other material
@@ -222,12 +223,13 @@ Apache-2.0 also the NOTICE file, if present).
   upstream repository does not on its own satisfy the obligations for a stick handed over in person. The Corresponding
   Source comprises the sdist **plus** the espeak-ng source at commit `724808c5a83f` (the patch is in `CMakeLists.txt`)
   and the scripts to rebuild the wheel.
-- **What V.A.B.S does** (since 2026-12-11): `portable/build_usb.py --per-terzi` puts on the same stick, in
+- **What V.A.B.S does**: the stick for other people is **suspended** pending legal review (`--per-terzi` exits with
+  code 5 without writing anything). The code prepared on 2026-12-11 to reactivate it would put on the same stick, in
   `sorgenti-gpl/`, the sdist (same SHA-256 as PyPI), the archive of tag v1.9.0 with the wheel build scripts (commit
   `6383ff2c30fc`: the PyPI attestation of the 5 wheels names this commit and the `publish.yml` workflow), espeak-ng at
   commit `724808c5a83f`, the extracted licenses, `MAPPA-SORGENTI.txt` (wheels ↔ sources ↔ dependencies) and
   `SHA256SUMS`. SHA-256 pinned in the code and contents checked (the `CMakeLists.txt` files point to that commit); if
-  anything is missing or does not match it stops and the stick is not marked as ready for other people. No written
+  anything were missing or did not match it would stop. No written
   offer in place of the source. It is an automatic check, not a legal certification.
 - **Distribution of the program with its dependencies** (folder or stick with all the wheels): the same obligations as
   the stick for piper-tts and espeak-ng; the other wheels follow their own licenses (notices already inside the
@@ -321,7 +323,7 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
 | gemma2, gemma3 | Gemma Terms of Use + Prohibited Use Policy | gemma.ai | no | binding use restrictions, Notice, also for hosted services | verified | the shared web app is a "Hosted Service" |
 | phi3.5:3.8b | MIT | Hugging Face Microsoft | no | copyright notice | verified | none known |
 | Ollama (runtime and registry) | MIT; Terms of Service (August 2026) | GitHub ollama/ollama, ollama.com/terms | no | lawful use, age 18 | verified | automated access: not clarified |
-| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, data MIT and CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | only on the USB stick | §6(a): with `--per-terzi` source of piper-tts and espeak-ng on the same stick | verified | rebuilding the wheel from source not tried |
+| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, data MIT and CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | only on the USB stick | §6(a) or §6(b) for sticks given to others: suspended today | verified | wheel/source correspondence not definitively proven; rebuild not tried |
 | paola voice | CC0 dataset + Hi-Fi TTS base voice CC BY 4.0 | MODEL_CARD, voice-datasets, OpenSLR 109, CC | no: downloaded on first use | Hi-Fi TTS attribution when sharing the dataset; precautionary for the voice | partially verified | derived model, voice and audio: not determined |
 | riccardo voice | M-AILABS, BSD-style | archived copy of 2024-04-21 | no: downloaded on first use | copyright notice if the data are redistributed | partially verified | `info.txt` not retrievable; missing from Piper's commercial list |
 | icon assets/vabs.svg | GPL-3.0-or-later (the project's) | file and git history | yes (repository and USB stick) | as the rest of the project | verified (drawn in the repository) | the previous version remains in the git history and in copies already made |
@@ -332,9 +334,9 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
   `qwen2.5:3b` (no longer the default, chosen only by the user) everyday personal use remains not determined.
 - **Public repository**: it contains no models, voices or third-party packages (except the MIT skills); the icon is
   the project's; the previous one remains in the commits already published.
-- **USB stick given to others**: only with `--per-terzi` (public copy of the program, no Claude Code, vault, keys or
-  `casa.json`, source of piper-tts **and espeak-ng** on the same stick); without complete sources the preparation
-  stops. Models and voices are not on it, but whoever added them would have to follow their redistribution terms
+- **USB stick given to others**: **suspended** pending legal review; `--per-terzi` exits with code 5 without writing
+  anything. Reactivating it requires the source of piper-tts **and espeak-ng** on the same stick (code already
+  prepared) and closing the open questions. Models and voices are not on it, but whoever added them would have to follow their redistribution terms
   (Notice, copy of the license, attributions).
 - **Web app shared with other people**: for Gemma it is a "Hosted Service"; for Llama and Qwen it is not determined;
   the use policies also apply to what the guests do.
@@ -388,8 +390,9 @@ the QwenLM/Qwen3 README versus the LICENSE files of the 3B models.
 
 - **`qwen2.5:3b` and `qwen2.5-coder:3b`**: no longer the default (since 2026-12-11 the default is `qwen2.5:1.5b`,
   Apache-2.0); for whoever chooses them the questions in the table of cases remain, to be put to Alibaba Cloud.
-- **piper-tts on USB sticks given to others**: sources on the stick with `--per-terzi`; rebuilding the wheel from
-  source remains untried and whether the stick counts as a "physical product" remains to be confirmed.
+- **piper-tts on USB sticks given to others**: distribution **suspended**; reactivating it requires definitive proof
+  that the wheels match the sources (rebuilding the wheel from source has not been tried), whether the stick counts as
+  a "physical product" and the overall legal assessment.
 - **`paola` voice**: attribution requirement for model, voice and generated audio (unresolved interpretation).
 - **`riccardo` voice**: original `info.txt` files not retrievable (server down, archive with error 502); missing from
   Piper's commercial list.

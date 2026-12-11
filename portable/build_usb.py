@@ -6,16 +6,15 @@ Scrive DESTINAZIONE/vabs-usb/ con:
   app/          V.A.B.S dall'ultimo commit git (solo file tracciati: niente .env, log, venv, cronologia)
   wheels/       pacchetti Python per installare offline: Linux x86_64 e aarch64, Windows x64, macOS Apple Silicon e Intel;
                 Python 3.10–3.13
-  sorgenti-gpl/ solo con --per-terzi: sorgente corrispondente di piper-tts 1.9.0 (sdist + tag) e di espeak-ng al commit
-                fissato, licenze estratte, MAPPA-SORGENTI.txt (binari ↔ sorgenti ↔ dipendenze) e SHA256SUMS.
+  (sorgenti-gpl/ solo nella futura chiavetta per altri, oggi SOSPESA: sorgente di piper-tts 1.9.0 ed espeak-ng,
+                licenze, MAPPA-SORGENTI.txt e SHA256SUMS; le funzioni che lo preparano restano qui sotto.)
 Claude Code NON va sulla chiavetta (non è ridistribuibile): sul PC ospite si usa solo se è già installato lì.
   start.py · avvia.sh · avvia.bat · avvia.command · remoto.py · remoto.sh · remoto.bat · remoto.command · LEGGIMI.txt · README-EN.txt
 --no-mac: niente pacchetti per macOS.
-Due usi, separati:
-  (predefinito)  chiavetta PERSONALE: app dal repository, PC principale, vault; scrive SOLO-USO-PERSONALE.txt (non darla ad altri).
-  --per-terzi    chiavetta da DARE AD ALTRI: app dalla copia pubblica, niente vault/chiavi/casa.json/claude, sorgenti GPL
-                 verificati sulla chiavetta (--sorgenti CARTELLA = archivi già scaricati, altrimenti li scarica con hash
-                 fissato). Se manca qualcosa si ferma (codice 4) e NON scrive PER-TERZI.txt.
+Solo chiavetta PERSONALE: app dal repository, PC principale, vault; scrive SOLO-USO-PERSONALE.txt (non darla ad altri).
+--per-terzi (e --sorgenti) SOSPESA in attesa di verifica legale: esce con codice 5 senza scrivere nulla. Le funzioni dei
+sorgenti GPL (fetch_gpl_sources, check_gpl_sources, write_gpl_notes, third_party_blockers, export_public_app) restano
+per una futura riattivazione, che richiede una modifica al codice.
 I pacchetti vengono da requirements.lock (versioni fissate + hash SHA-256, verificati da pip con --require-hashes).
 --verifica-lock: controlla solo che il lock si installi su ogni piattaforma/Python (scarica i metadati, non i pacchetti).
 Le chiavi NON vengono copiate: cifrale tu con   ./vabs.sh --vault-create DESTINAZIONE/vabs-usb/chiavi.vault
@@ -450,17 +449,24 @@ def write_autorun(target: Path) -> None:
             pass
 
 
-def _option(argv: list[str], name: str) -> tuple[list[str], str | None]:
-    if name not in argv:
-        return argv, None
-    k = argv.index(name)
-    if k + 1 >= len(argv):
-        raise ValueError(f"{name} vuole una cartella")
-    return argv[:k] + argv[k + 2:], argv[k + 1]
+# Chiavetta per altri SOSPESA (decisione del 2026-12-11) in attesa di verifica legale: dimostrazione definitiva che i wheel
+# di piper-tts corrispondono ai sorgenti, qualificazione della chiavetta come prodotto fisico, valutazione complessiva.
+# Nessuna variabile d'ambiente o opzione la riattiva: serve una modifica al codice (e ai test di). Le funzioni dei
+# sorgenti GPL qui sopra restano, provate dai test, per la riattivazione futura.
+EXIT_THIRD_PARTY_SUSPENDED = 5
+THIRD_PARTY_FLAGS = ("--per-terzi", "--sorgenti")
+SUSPENDED_MSG = (
+    "✗ Chiavetta per altri (--per-terzi) SOSPESA in attesa di verifica legale: nessun file scritto.\n"
+    "  Non sono ancora risolti: la dimostrazione definitiva che i wheel di piper-tts corrispondono ai sorgenti, la\n"
+    "  qualificazione della chiavetta come prodotto fisico e la valutazione legale complessiva della distribuzione.\n"
+    "  Non dare ad altri una chiavetta V.A.B.S. Per uso personale: build_usb.py DESTINAZIONE (senza --per-terzi).")
 
 
 def main(argv: list[str]) -> int:
-    with_mac, for_others = "--no-mac" not in argv, "--per-terzi" in argv
+    if any(a.split("=", 1)[0] in THIRD_PARTY_FLAGS for a in argv):     # prima di tutto: niente cartelle, niente download, niente export
+        print(SUSPENDED_MSG)
+        return EXIT_THIRD_PARTY_SUSPENDED
+    with_mac = "--no-mac" not in argv
     plats = {k: v for k, v in PLATFORMS.items() if with_mac or k not in MAC_WHEELS}
     if "--verifica-lock" in argv:
         failed = verify_lock(PROJECT / "requirements.lock", plats)
@@ -468,12 +474,8 @@ def main(argv: list[str]) -> int:
         return 1 if failed else 0
     if "--no-claude" in argv:
         print("  (--no-claude non serve più: Claude Code non va mai sulla chiavetta)")
-    try:
-        argv, local_src = _option([a for a in argv if a not in ("--no-claude", "--no-mac", "--per-terzi")], "--sorgenti")
-    except ValueError as e:
-        print(f"✗ {e}")
-        return 2
-    if len(argv) != 1:
+    argv = [a for a in argv if a not in ("--no-claude", "--no-mac")]
+    if len(argv) != 1 or argv[0].startswith("-"):
         print(__doc__)
         return 2
     target = Path(argv[0]).expanduser().resolve()
@@ -481,34 +483,18 @@ def main(argv: list[str]) -> int:
         print(f"✗ {target} non esiste (la chiavetta è montata?)")
         return 2
     root = target / "vabs-usb"
-    lock_path = PROJECT / "requirements.lock"
-    if for_others:
-        blockers = third_party_blockers(root, lock_path.read_text(encoding="utf-8") if lock_path.is_file() else "")
-        if blockers:
-            print("✗ chiavetta per altri NON preparata (nessun file scritto):\n" + "\n".join(f"  - {b}" for b in blockers))
-            return 4
     root.mkdir(exist_ok=True)
-    print(f"→ {root}" + ("  [per altri]" if for_others else "  [uso personale]"))
+    print(f"→ {root}  [uso personale]")
     for stale in (PERSONAL_ONLY, FOR_OTHERS):      # lo stato si riscrive solo alla fine, se tutto è andato bene
         (root / stale).unlink(missing_ok=True)
-    if for_others:
-        print("  sorgenti GPL (piper-tts + espeak-ng)…")
-        errs = fetch_gpl_sources(root / GPL_DIR, Path(local_src).expanduser() if local_src else None)
-        problems = errs or check_gpl_sources(root / GPL_DIR)
-        if problems:
-            print("✗ sorgenti GPL incompleti o non verificati: la chiavetta NON si può dare ad altri.\n"
-                  + "\n".join(f"  - {e}" for e in problems)
-                  + "\n  Per uso personale rilancia senza --per-terzi.")
-            return 4
-    rev = export_public_app(root / "app") if for_others else export_app(root / "app")
+    rev = export_app(root / "app")
     print(f"  app: commit {rev}")
-    if not for_others:
-        if write_home(root):
-            print("  PC principale registrato (casa.json): qui la chiavetta avvierà il V.A.B.S installato")
-            print("  Per farla proporre da sola quando la inserisci:  ./vabs.sh --usb-watch on")
-        synced = sync_vault(root)
-        if synced is not None:
-            print(f"  memoria lunga: vault sincronizzato sulla chiavetta ({synced[0]} note copiate dal PC, {synced[1]} dalla chiavetta)")
+    if write_home(root):
+        print("  PC principale registrato (casa.json): qui la chiavetta avvierà il V.A.B.S installato")
+        print("  Per farla proporre da sola quando la inserisci:  ./vabs.sh --usb-watch on")
+    synced = sync_vault(root)
+    if synced is not None:
+        print(f"  memoria lunga: vault sincronizzato sulla chiavetta ({synced[0]} note copiate dal PC, {synced[1]} dalla chiavetta)")
     write_autorun(target)
     print("  autoavvio: autorun.inf (Windows: nome+icona) · autorun.sh/.autorun (GNOME: «Esegui»)")
     for f in LAUNCHERS:
@@ -523,28 +509,17 @@ def main(argv: list[str]) -> int:
     except start.LockError as e:
         print(f"✗ {e}")
         return 3
-    if for_others:
-        n_piper = write_gpl_notes(root / GPL_DIR, root / "wheels")
-        if n_piper == 0:
-            print("✗ nessun wheel di piper-tts trovato in wheels/: mappa sorgenti incompleta, chiavetta NON per altri")
-            return 4
-        (root / FOR_OTHERS).write_text(
-            "Chiavetta preparata per altri / Stick prepared for other people\n"
-            f"Sorgente corrispondente GPL in {GPL_DIR}/ (piper-tts {PIPER_VERSION}, espeak-ng {ESPEAK_COMMIT}),\n"
-            f"verificato con SHA-256 fissati; {n_piper} wheel di piper-tts mappati in {GPL_DIR}/MAPPA-SORGENTI.txt.\n"
-            "Controlli automatici, non una certificazione legale / Automatic checks, not a legal certification.\n"
-            "Niente Claude Code, chiavi, vault o dati del PC di chi l'ha preparata.\n", encoding="utf-8", newline="\n")
-    else:
-        (root / PERSONAL_ONLY).write_text(
-            "Chiavetta PERSONALE: non darla ad altri / PERSONAL stick: do not give it to other people.\n"
-            "Contiene pacchetti GPL (piper-tts) senza il loro sorgente e può contenere vault, chiavi cifrate e l'impronta del\n"
-            "tuo PC. Per una chiavetta da dare ad altri: build_usb.py --per-terzi.\n", encoding="utf-8", newline="\n")
+    (root / PERSONAL_ONLY).write_text(
+        "Chiavetta PERSONALE: non darla ad altri / PERSONAL stick: do not give it to other people.\n"
+        "Contiene pacchetti GPL (piper-tts) senza il loro sorgente e può contenere vault, chiavi cifrate e l'impronta del\n"
+        "tuo PC. La preparazione di chiavette per altri è sospesa in attesa di verifica legale.\n"
+        "Preparing sticks for other people is suspended pending legal review.\n", encoding="utf-8", newline="\n")
     n = start.write_manifest(root)
     print(f"  manifesto: {start.MANIFEST} con {n} file (SHA-256; start.py lo controlla prima di installare)")
     size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) / 2**20
-    print(f"✓ chiavetta pronta ({size:.0f} MB, {'per altri' if for_others else 'solo uso personale'})."
+    print(f"✓ chiavetta pronta ({size:.0f} MB, solo uso personale)."
           + (f" Pacchetti mancanti per: {', '.join(failed)} (lì servirà --online)." if failed else ""))
-    if not for_others and not (root / "chiavi.vault").exists():
+    if not (root / "chiavi.vault").exists():
         print(f"  Ora cifra le chiavi:  ./vabs.sh --vault-create {root / 'chiavi.vault'}")
     return 0
 
