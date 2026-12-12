@@ -5,7 +5,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/)
 (before 1.0, every minor version may change behavior).
 
-## [Unreleased] — 0.3.0
+## [0.3.0] — 2026-12-12
 
 ### Added
 - **Third-party skills, installed with checks** (`/skill`): a skill in the open Agent Skills format (a folder with

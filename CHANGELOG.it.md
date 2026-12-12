@@ -5,7 +5,7 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [SemVer](https://semver.org/lang/it/)
 (prima della 1.0 ogni versione minore può cambiare comportamenti).
 
-## [Non rilasciato] — 0.3.0
+## [0.3.0] — 2026-12-12
 
 ### Aggiunto
 - **Skill di terzi installate con controlli** (`/skill`): una skill nel formato aperto Agent Skills (cartella con
