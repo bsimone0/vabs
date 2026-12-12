@@ -113,6 +113,9 @@ def _is_system_path(p: str) -> bool:
     return any(p == s or p.startswith(s + "/") for s in SYSTEM_PREFIXES)
 
 
+_THIRD_SKILLS = re.compile(r"skills/+terzi(/|\b)")
+
+
 def classify_command(
     command: str,
     mode: str = "normal",
@@ -139,6 +142,8 @@ def classify_command(
         outside = guard.outside_paths(cmd, root_p)
         if outside:
             risk.escalate("confirm", f"fuori dalla cartella di lavoro (serve /allow-outside): {', '.join(outside[:3])}", host=True)
+    if _THIRD_SKILLS.search(cmd):   # script o file di una skill di terzi → sempre Sì/No (anche con cartella = home)
+        risk.escalate("confirm", "usa file di una skill di TERZI (skills/terzi): controlla cosa esegue", host=True)
     if re.search(r":\(\)\s*\{", cmd):
         risk.escalate("blocked", "fork bomb")
         return risk

@@ -7,6 +7,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non rilasciato] — 0.3.0
 
+### Aggiunto
+- **Skill di terzi installate con controlli** (`/skill`): una skill nel formato aperto Agent Skills (cartella con
+  `SKILL.md`) da una cartella locale o da un repository `https` su github.com, gitlab.com o codeberg.org
+  (`/skill installa github:OWNER/REPO/path@REF`). Git parte senza la configurazione dell'utente (nessuna
+  credenziale inviata), senza hook, sottomoduli né LFS, e scarica solo la cartella scelta. Solo file di testo entro i
+  limiti; niente link simbolici, file nascosti o binari. Rifiutata senza appello per caratteri invisibili o di
+  direzione, frasi da prompt injection, lettura di chiavi SSH o credenziali, `curl | sh`, shell remote, cancellazioni
+  distruttive; gli avvisi (sudo, invio di dati, `.env`, script, `allowed-tools`) si vedono prima del Sì/No. Salvata
+  con un manifesto SHA-256: se un file cambia, la skill non viene più usata. A Claude arriva racchiusa e marcata «di
+  terzi»; ogni comando che tocca `skills/terzi` chiede Sì/No; una skill propria con lo stesso nome vince sempre.
+  `/skill togli NAME` la toglie.
+- **Le skill imparano dagli esiti**: una verifica automatica riuscita o fallita, o un «annulla», dopo un turno con
+  skill conta come esito buono o cattivo; un esito cattivo disimpara le parole di quel messaggio e una skill che
+  fallisce spesso pesa la metà nella scelta.
+- **Ordine adattivo dei provider**: il router ricorda gli esiti delle ultime 2 ore (solo tempi ed esiti); un provider
+  che fallisce spesso (limiti di quota esclusi) va in fondo e le richieste brevi partono dal più veloce. Non aggiunge
+  mai un provider fuori dall'ordine configurato. `VABS_ROUTER_ADAPT=off` tiene l'ordine fisso. Il pannello 📊 mostra
+  la latenza di ogni provider.
+
 ### Corretto
 - **Ollama non vedeva i modelli dell'utente**: V.A.B.S avviava il servizio di sistema `ollama.service`, che gira come
   utente `ollama` con l'archivio in `/usr/share/ollama`, quindi un modello scaricato con `ollama pull` in

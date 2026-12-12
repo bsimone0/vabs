@@ -62,6 +62,7 @@ HELP_ROWS = [
     ("/watch add|remove|list|check|summary", "cambiamenti di file e salute del sistema (senza token)"),
     ("/jobs [on|off|remove|run NOME]", "lavori programmati"), ("/memory", "mostra VABS.md (memoria di progetto)"),
     ("/note [parole]", "memoria lunga (vault ~/vabs-vault, apribile con Obsidian): senza parole dice dov'è e quante note ha"),
+    ("/skill [installa FONTE|togli NOME|esiti]", "skill (formato Agent Skills): elenco · installa di terzi da cartella o https github/gitlab/codeberg, controllata e con Sì/No · esiti = quanto aiutano"),
     ("/quota [riprova]", "token usati, stato e tra quanto si ricaricano i modelli"),
     ("/diagnostica [live]", "controllo di salute: chiavi, slot, strumenti, lavori, autostart, RAM (live = ping ai provider)"),
     ("/ripara [solo]", "autoriparazione: riparazioni sicure senza LLM; se restano problemi li passa a Claude (solo = senza Claude)"),
@@ -471,6 +472,44 @@ class Commands:
     async def _c_memory(self, *_: Any) -> CmdResult:
         p = self.workdir / "VABS.md"
         return CmdResult([p.read_text(encoding="utf-8")] if p.is_file() else ["Nessun VABS.md: chiedi a V.A.B.S di ricordare un fatto (strumento remember)."])
+
+    async def _c_skill(self, rest: str = "", *_: Any) -> CmdResult:
+        """skill di terzi installate in modo controllato (skill_import.py) + esiti delle skill."""
+        from . import skill_import as si
+        if self.data is None:
+            return CmdResult(["cartella dati di V.A.B.S non disponibile"])
+        root = Path(self.data) / "skills" / si.THIRD_DIR
+        idx = getattr(self.agent, "skills", None)
+        words = rest.split(maxsplit=1)
+        op, arg = (words[0].lower() if words else ""), (words[1].strip() if len(words) > 1 else "")
+        if op in ("installa", "install"):
+            taken = {n for n, sk in (idx.skills().items() if idx is not None else []) if not sk.origin}
+            try:
+                plan = await asyncio.to_thread(si.prepare, arg, root, taken)
+            except si.SkillImportError as e:
+                return CmdResult([f"✗ skill non installata: {e}"])
+            if plan.blocked:
+                return CmdResult(["✗ skill RIFIUTATA per sicurezza (non si può forzare):", *plan.summary()])
+            if not await self.toolbox.confirm(f"Installare la skill di terzi «{plan.name}»?", "\n".join(plan.summary())):
+                return CmdResult(["installazione annullata: nulla è cambiato"])
+            dest = await asyncio.to_thread(si.commit, plan, root)
+            return CmdResult([f"✓ skill «{plan.name}» installata in {dest}", "V.A.B.S la proporrà a Claude quando il messaggio "
+                              "c'entra, marcata «di terzi». Se un suo file cambia, smette di essere usata."])
+        if op in ("togli", "rimuovi", "remove"):
+            if not arg or not await self.toolbox.confirm(f"Togliere la skill di terzi «{arg}»?", f"Viene cancellata {root / arg}."):
+                return CmdResult(["uso: /skill togli NOME (solo skill di terzi)"] if not arg else ["nulla è cambiato"])
+            ok = await asyncio.to_thread(si.remove, arg, root)
+            return CmdResult([f"✓ skill «{arg}» tolta" if ok else f"«{arg}» non è una skill di terzi installata"])
+        if op == "esiti":
+            rows = idx.report() if idx is not None else []
+            return CmdResult(rows or ["nessun esito ancora: si conta dopo le verifiche automatiche e gli «annulla»"])
+        own = sorted(n for n, sk in idx.skills().items() if not sk.origin) if idx is not None else []
+        third = si.listing(root)
+        out = [f"Skill proprie ({len(own)}): " + (", ".join(own) if own else "nessuna"),
+               f"Skill di terzi ({len(third)}):", *(["  " + r for r in third] or ["  nessuna"])]
+        if idx is not None and idx.rejected:
+            out += ["Ignorate: " + "; ".join(f"{n} ({w})" for n, w in sorted(idx.rejected.items()))]
+        return CmdResult(out + ["Comandi: /skill installa CARTELLA|https://github.com/…/tree/RIF/percorso · /skill togli NOME · /skill esiti"])
 
     async def _c_note(self, rest: str = "", *_: Any) -> CmdResult:
         """memoria lunga in un vault compatibile Obsidian."""

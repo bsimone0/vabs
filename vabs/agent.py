@@ -211,6 +211,7 @@ class Agent:
         self.skills = None                             # skill attivate per messaggio (skills.py)
         self._skills_now: list[str] = []               # skill scelte per il turno in corso
         self._skills_sent: set[str] = set()            # skill il cui testo Claude ha già ricevuto in questa chat
+        self._skills_last: tuple[list[str], str] = ([], "")   # skill dell'ultimo turno di Claude (per «annulla»)
         self._models_task: asyncio.Task[Any] | None = None
         if core is not None and not unattended:
             from .triage import Triage
@@ -222,7 +223,8 @@ class Agent:
             from .skills import SkillIndex, default_roots
             dd = st.parent if st else None
             self.models = Catalog(dd, getattr(core, "binary", None), {**child_env(), **ISOLATION_ENV})   # piano letto dal CLI
-            self.skills = SkillIndex(default_roots(dd), dd / "skills_learned.json" if dd else None) if SKILLS_ON else None
+            self.skills = SkillIndex(default_roots(dd), dd / "skills_learned.json" if dd else None,
+                                     dd / "skills" / "terzi" if dd else None) if SKILLS_ON else None   # terzi
             self.triage = Triage(dd, getattr(core, "binary", None), getattr(core, "log_path", None),
                                  team_file=providers_path(home) if home else None, catalog=self.models, skills=self.skills)
         self._tried: list[str] = []
@@ -439,6 +441,11 @@ class Agent:
         rep = await verify.verify(self.tools.root, files, haiku, san.redact if san is not None else None, redteam)
         if not (rep.tests or rep.attacks or rep.review):
             return
+        used = list(self._skills_now)
+        if used and self.skills is not None:   # le skill usate imparano dall'esito della verifica
+            self.skills.outcome(used, not rep.failed, user_text)
+            if rep.failed:
+                self._skills_last = ([], "")   # già contato: un «annulla» dopo non conta due volte
         if not rep.failed:
             self.ui.notice(f"✓ verifica automatica: {rep.summary()}")
             return
@@ -480,6 +487,10 @@ class Agent:
                 reply = conto
             else:   # «annulla l'ultima modifica»: niente LLM, istantanea git + Sì/No
                 reply = await undo.undo_last(self.tools.root, self.tools.confirm)
+                used, said = self._skills_last
+                if reply.startswith("✓") and used and self.skills is not None:   # annullato = esito negativo
+                    self.skills.outcome(used, False, said)
+                self._skills_last = ([], "")
             for role, text in (("user", user_text), ("assistant", reply)):
                 self.ctx.add({"role": role, "content": text})
                 self.transcript_add(role, text)
@@ -801,6 +812,7 @@ class Agent:
                 prompt = f"(Nel frattempo, con i modelli gratuiti:\n{hist})\n\n{prompt}"
         if self.skills is not None and self._skills_now:   # solo le skill scelte per questo messaggio
             prompt = self.skills.inject(self._skills_now, self._skills_sent) + prompt
+            self._skills_last = (list(self._skills_now), user_text)
         san = getattr(self.router, "san", None)
         self._show_claude(model, effort)
         out = await core.ask(prompt, self.ui, san.redact if san is not None else None, effort=effort, model=model)   # type: ignore[union-attr]

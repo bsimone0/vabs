@@ -82,12 +82,20 @@ def free_stats(router: Any, days: float = 1.0, now: float | None = None) -> dict
         if _epoch(r) < since:
             continue
         name = str(r.get("slot", "?")).split("/", 1)[0]
-        p = prov.setdefault(name, {"req": 0, "tok": 0, "fail": 0, "local": name in local_names})
+        p = prov.setdefault(name, {"req": 0, "tok": 0, "fail": 0, "local": name in local_names, "_ms": []})
         if r.get("event") == "ok":
             p["req"] += 1
             p["tok"] += int(r.get("tokens") or 0)
+            if isinstance(r.get("ms"), int) and r["ms"] > 0:
+                p["_ms"].append(r["ms"])
         elif r.get("event") in ("failure", "PIVOT"):
             p["fail"] += 1
+    perf = getattr(router, "perf", None)
+    for name, p in prov.items():   # latenza (mediana e 90° percentile) e salute recente usata dal router
+        ms = sorted(p.pop("_ms"))
+        p["ms_med"] = ms[len(ms) // 2] if ms else 0
+        p["ms_p90"] = ms[min(len(ms) - 1, int(len(ms) * 0.9))] if ms else 0
+        p["declassato"] = bool(perf(name)["bad"]) if callable(perf) else False
     mono = time.monotonic()
     slots = []
     for s in getattr(router, "slots", []):

@@ -7,6 +7,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased] — 0.3.0
 
+### Added
+- **Third-party skills, installed with checks** (`/skill`): a skill in the open Agent Skills format (a folder with
+  `SKILL.md`) from a local folder or an `https` repository on github.com, gitlab.com or codeberg.org
+  (`/skill installa github:OWNER/REPO/path@REF`). Git runs without the user's configuration (no credentials sent), no
+  hooks, submodules or LFS, and fetches only the chosen folder. Only text files within size limits; no symlinks,
+  hidden or binary files. Rejected outright for hidden/bidi characters, prompt-injection phrases, reading SSH keys or
+  credentials, `curl | sh`, remote shells, destructive deletes; warnings (sudo, sending data, `.env`, scripts,
+  `allowed-tools`) are shown before the yes/no. Stored with a SHA-256 manifest: if any file changes, the skill is no
+  longer used. Claude receives it wrapped and marked as third-party; any command touching `skills/terzi` asks yes/no;
+  a user's own skill with the same name always wins. `/skill togli NAME` removes it.
+- **Skills learn from outcomes**: a passed or failed automatic check, or an «annulla» (undo), after a turn that used
+  skills counts as good or bad; a bad outcome unlearns the words of that message and a skill that often fails weighs
+  half when choosing.
+- **Adaptive provider order**: the router remembers the outcomes of the last 2 hours (timings and results only); a
+  provider that often fails (rate limits excluded) goes last, and short requests start from the fastest. It never
+  adds a provider outside the configured order. `VABS_ROUTER_ADAPT=off` keeps the fixed order. The 📊 panel shows the
+  latency of each provider.
+
 ### Fixed
 - **Ollama did not see the models of the user**: V.A.B.S started the system service `ollama.service`, which runs as
   the `ollama` user with the store in `/usr/share/ollama`, so a model downloaded with `ollama pull` into

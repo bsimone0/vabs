@@ -27,7 +27,9 @@ import asyncio
 import json
 import os
 import re
+import statistics
 import time
+from collections import deque
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -145,6 +147,16 @@ class Slot:
         return not self.dead and now >= self.cooldown_until
 
 
+# ordine ADATTIVO dai risultati recenti (solo tempi ed esiti, mai il testo; solo dentro l'ordine già deciso per il
+# task, quindi mai un provider in più). Un provider che ultimamente fallisce spesso (non per quota: quella ha i cooldown)
+# va in fondo; per le richieste «fast» a parità di salute parte il più veloce. VABS_ROUTER_ADAPT=off = ordine fisso.
+PERF_WINDOW = 2 * 3600      # secondi di storia considerati
+PERF_KEEP = 30              # esiti tenuti per provider
+PERF_MIN = 6                # sotto, nessun giudizio
+PERF_BAD = 0.5              # quota di fallimenti oltre cui il provider va in fondo
+PERF_BUCKET_MS = 2000       # «fast»: latenze nella stessa fascia di 2 s contano uguali (resta l'ordine configurato)
+
+
 class LLMRouter:
     def __init__(
         self,
@@ -170,8 +182,10 @@ class LLMRouter:
         self.task_order: dict[str, list[str]] = {k: list(v) for k, v in BUILTIN_ORDER.items()}
         self.config_errors: list[str] = []
         self.guard = guard
+        self._perf: dict[str, deque[tuple[float, bool, int]]] = {}
         self._build_slots()
         self._restore_cooldowns()
+        self._seed_perf()
         if guard is not None:
             guard.bind(self)
             guard.refresh(force=True)
@@ -225,7 +239,47 @@ class LLMRouter:
     def _order(self, task: str) -> list[str]:
         override = _split(os.getenv("VABS_PROVIDER_ORDER", ""))
         order = override if override and task == "smart" else self.task_order.get(task, self.task_order["smart"])
-        return [p for p in order if p in self._by_provider]
+        return self._adapt([p for p in order if p in self._by_provider], task)
+
+    # ------------------------------------------------------------------ salute recente
+    def _note_perf(self, provider: str, ok: bool, ms: int, when: float | None = None) -> None:
+        q = self._perf.setdefault(provider, deque(maxlen=PERF_KEEP))
+        q.append((time.time() if when is None else when, ok, int(ms)))
+
+    def _seed_perf(self) -> None:
+        since = time.time() - PERF_WINDOW
+        for r in self._read_log():
+            when = self._epoch(r.get("ts", ""))
+            if when < since:
+                continue
+            name = str(r.get("slot", "")).split("/", 1)[0]
+            if r.get("event") == "ok":
+                self._note_perf(name, True, int(r.get("ms") or 0), when)
+            elif r.get("event") == "failure" and not re.search(r"429|contesto troppo grande|tool non supportati",
+                                                               str(r.get("reason", ""))):
+                self._note_perf(name, False, 0, when)
+
+    def perf(self, provider: str) -> dict[str, Any]:
+        """Esiti recenti: n, fallimenti (quota), latenza mediana in ms (solo risposte riuscite)."""
+        since = time.time() - PERF_WINDOW
+        rows = [r for r in self._perf.get(provider, ()) if r[0] >= since]
+        ms = [r[2] for r in rows if r[1] and r[2] > 0]
+        n = len(rows)
+        fail = (sum(1 for r in rows if not r[1]) / n) if n else 0.0
+        return {"n": n, "fail": round(fail, 2), "ms": int(statistics.median(ms)) if ms else 0,
+                "bad": n >= PERF_MIN and fail >= PERF_BAD}
+
+    def _adapt(self, order: list[str], task: str) -> list[str]:
+        if os.getenv("VABS_ROUTER_ADAPT", "on").lower() == "off" or not self._perf:
+            return order
+        info = {p: self.perf(p) for p in order}
+        good = [p for p in order if not info[p]["bad"]]
+        if task == "fast":   # stabile: misurati più veloci avanti, i non misurati restano nella fascia «normale»
+            good.sort(key=lambda p: (info[p]["ms"] // PERF_BUCKET_MS) if info[p]["n"] >= PERF_MIN and info[p]["ms"] else 1)
+        return good + [p for p in order if info[p]["bad"]]
+
+    def demoted(self) -> list[str]:
+        return [p for p in self._by_provider if self.perf(p)["bad"]]
 
     @property
     def has_providers(self) -> bool:
@@ -449,10 +503,14 @@ class LLMRouter:
                 self._on_success(slot)
                 api = bool(usage and usage.get("prompt"))
                 toks = (usage["prompt"] + (usage.get("completion") or 0)) if api else est + out_chars // 3
-                self._log("ok", slot, ms=int((time.monotonic() - t0) * 1000), tokens=int(toks), src="api" if api else "stima")
+                ms = int((time.monotonic() - t0) * 1000)
+                self._log("ok", slot, ms=ms, tokens=int(toks), src="api" if api else "stima")
+                self._note_perf(slot.provider.name, True, ms)
                 return
             except Exception as exc:  # GeneratorExit/CancelledError non vengono catturati (BaseException)
                 reason = self._on_failure(slot, exc)
+                if not re.search(r"429|contesto troppo grande|tool non supportati", reason):   # non è «salute»
+                    self._note_perf(slot.provider.name, False, 0)
                 if reason.startswith("contesto troppo grande"):
                     slot.too_big_at = min(slot.too_big_at or est, est)
                 errors.append(f"- {slot.label}: {reason}")

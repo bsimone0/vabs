@@ -54,7 +54,8 @@ def test_stats_and_days():
         assert st["triage"]["count"] == 1 and st["triage"]["tokens"] == 860 and abs(st["triage"]["cost_usd"] - 0.0002) < 1e-9
         r = fake_router(rl)
         f = usage.free_stats(r)
-        assert f["providers"]["groq"] == {"req": 1, "tok": 500, "fail": 0, "local": False}
+        g = f["providers"]["groq"]   # fix123: in più ms_med / ms_p90 / declassato
+        assert {k: g[k] for k in ("req", "tok", "fail", "local")} == {"req": 1, "tok": 500, "fail": 0, "local": False}, g
         assert f["providers"]["ollama"]["local"] and f["providers"]["gemini"]["fail"] == 1 and f["req"] == 2
         states = {s["slot"]: s for s in f["slots"]}
         assert states["gemini/flash"]["state"] == "ricarica" and 500 < states["gemini/flash"]["back_in"] <= 600

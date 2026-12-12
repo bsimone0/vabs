@@ -479,7 +479,8 @@ function renderUsage(u) {
   h += kv("smistamento Haiku", `${t.count || 0} domande · ${kfmt(t.tokens || 0)} token · ${(t.cost_usd || 0).toFixed(4)} $ di quota`);
   h += "</section><section><h3>Modelli gratuiti (oggi)</h3>" + kv("totale", `${f.req || 0} richieste · ~${kfmt(f.tok || 0)} token`);
   for (const [n, x] of Object.entries(f.providers || {}).sort((a, b) => b[1].req - a[1].req))
-    h += kv(n + (x.local ? " (locale)" : ""), `${x.req} ric · ~${kfmt(x.tok)} tk` + (x.fail ? ` · ${x.fail} err` : ""));
+    h += kv(n + (x.local ? " (locale)" : ""), `${x.req} ric · ~${kfmt(x.tok)} tk` + (x.fail ? ` · ${x.fail} err` : "")
+      + (x.ms_med ? ` · ${(x.ms_med / 1000).toFixed(1)} s` : "") + (x.declassato ? " · ⚠ in fondo (fallisce spesso)" : ""));
   const sl = f.slots || [], cnt = s => sl.filter(x => x.state === s).length;
   h += kv("slot", `${cnt("pronto")} pronti · ${cnt("ricarica")} in ricarica · ${cnt("spento")} spenti`);
   for (const x of sl.filter(x => x.state === "ricarica")) h += kv("  ⏳ " + x.slot, "torna tra " + Math.ceil(x.back_in / 60) + " min");
