@@ -6,6 +6,8 @@ V.A.B.S è un assistente di programmazione e di gestione del PC che gira **sul t
 (Gemini, Groq, OpenRouter, …), con **Claude Code facoltativo** come cervello a consumo ridotto. Legge e modifica file,
 esegue comandi con il tuo permesso, cerca sul web e si controlla anche dal telefono o da un altro PC.
 
+![V.A.B.S trova e corregge un bug con un modello gratuito (Gemini)](docs/demo.gif)
+
 > Stato: funziona su **Linux** (Debian/Ubuntu e derivate). Windows e macOS solo in modalità chiavetta, **sperimentale e
 > mai provata su macchine vere**. Dettagli in [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
