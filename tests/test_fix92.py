@@ -173,6 +173,8 @@ def test_bash_di_claude_isolato():
     ok, why, new = asyncio.run(core.decide_full(perms, "Bash", {"command": "python3 app.py"}))
     if sandbox.available():
         assert ok and new is not None and "-m vabs.sandbox" in new["command"] and "python3 app.py" in new["command"]   # fix93: lanciatore
+    elif os.name == "posix":   # fix125: senza gabbia, lanciatore --host che toglie le credenziali di Claude
+        assert new is not None and "vabs.sandbox --host" in new["command"]
     else:
         assert new is None
     ok, why, new = asyncio.run(core.decide_full(perms, "Bash", {"command": "cat .env"}))

@@ -83,7 +83,7 @@ def test_pasta_lancia_la_gabbia_tramite_env():
             b = sandbox.wrap(["true"], Path(t), None, False)
     finally:
         sandbox.pasta_available = old
-    i = a.index(sys.executable)
+    i = a.index(sys.executable, a.index("--dns-forward"))   # fix125: il primo python è il guardiano, prima di pasta
     assert a[i - 1] == "/usr/bin/env" and "--net" in a[i:], a[:i + 2]
     assert "/usr/bin/env" not in b[:b.index(sys.executable)], "senza rete niente pasta: nessun env in più"
 

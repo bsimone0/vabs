@@ -16,18 +16,26 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 - **Gabbia dei comandi** (Linux con `bubblewrap` e `passt`): ogni comando degli agenti — modelli gratuiti e Claude
   Code — gira in namespace separati (mount, processi, IPC, utente, rete). Sistema in sola lettura; si scrive solo nella
   cartella di lavoro; `/tmp`, `/run` e `~/.cache` sono privati e temporanei; la home è vuota tranne il progetto e, in
-  sola lettura, gli strumenti di sviluppo. Niente D-Bus, display, ssh-agent. Filtro seccomp sulle chiamate di sistema
-  pericolose, limiti di memoria/processi/CPU per comando. Stato: `./vabs.sh --diagnostica` (riga «isolamento»).
-- **Rete**: chiusa nella gabbia; quando un comando ne ha bisogno chiede Sì/No e poi raggiunge solo internet pubblica.
+  sola lettura, gli strumenti di sviluppo. Niente D-Bus, display, ssh-agent. Su x86_64 un filtro seccomp nega un elenco
+  fisso di chiamate di sistema (mount, creazione di namespace, moduli del kernel, bpf, keyring, io_uring e simili): non
+  è un elenco di sole chiamate permesse. Se `systemd-run --user --scope` funziona, un cgroup limita memoria (niente
+  swap) e numero di processi; la CPU ha solo un peso relativo basso (`CPUWeight`), non un tetto. I comandi hanno anche
+  un tempo massimo. Stato: `./vabs.sh --diagnostica` (riga «isolamento»): una protezione non attiva sul tuo PC compare
+  come avviso.
+- **Rete**: chiusa nella gabbia; quando un comando ne ha bisogno chiede Sì/No e poi raggiunge solo internet pubblica
+  (reti private, LAN e Tailscale in blackhole nel namespace di `pasta`, IPv4 e IPv6). Senza `passt` i comandi di rete
+  girano fuori dalla gabbia solo dopo il tuo Sì, e il dialogo lo dice; un comando isolato che chiede la rete senza
+  `passt` (es. `VABS_SANDBOX_NET=on`) viene rifiutato, mai con la rete del PC.
   Le ricerche web dell'agente rifiutano URL e query che contengono segreti e indirizzi non pubblici.
 - **File protetti**: `.env*`, chiavi, `~/.ssh`, `~/.gnupg`, credenziali di cloud, Claude e GitHub, storici della shell,
-  dati di V.A.B.S e tutto ciò che elenchi in `.agentignore` sono illeggibili da qualunque strumento (anche via link
-  simbolici, glob o script). Hook e configurazione di git, `.agentignore`, `.claude/` sono in sola lettura.
+  dati di V.A.B.S e tutto ciò che elenchi in `.agentignore` sono illeggibili da qualunque strumento (con la gabbia
+  attiva anche via link simbolici, glob o script; senza, valgono solo i controlli sul testo e le conferme Sì/No). Hook e configurazione di git, `.agentignore`, `.claude/` sono in sola lettura.
 - **Conferme**: comandi distruttivi, pacchetti, `sudo`, `git push`, percorsi fuori dalla cartella e cancellazioni non
   recuperabili chiedono Sì/No; `rm -rf /`, formattazioni, push forzati sono bloccati. I comandi che devono agire sul
   sistema vero girano fuori dalla gabbia **solo dopo il tuo Sì**, e il dialogo lo dice.
 - **Senza gabbia** (Windows, macOS, `bubblewrap` assente): ogni comando che esegue codice chiede Sì/No con l'avviso
-  «gira SENZA isolamento».
+  «gira SENZA isolamento». Su Linux/macOS i comandi di Claude Code partono comunque senza le credenziali di
+  Claude/Anthropic e le altre variabili dal nome «segreto».
 - **Claude Code** è avviato solo con i permessi attivi (ogni strumento passa dalle regole di V.A.B.S), senza leggere le
   impostazioni `.claude/` del progetto e mai con `--dangerously-skip-permissions`.
 - **App web**: ascolta solo su 127.0.0.1 (da fuori via Tailscale), sessioni lato server legate al dispositivo e
@@ -37,7 +45,12 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 
 ## Limiti noti
 
-- La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64.
+- La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
+  architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file), e non è stato provato
+  su ARM vero. Windows e macOS non hanno gabbia.
+- Senza `systemd-run --user --scope` funzionante non ci sono limiti di memoria/processi, solo il tempo massimo.
+- Provato su un solo PC Linux x86_64 (Debian, kernel 6.12) con bubblewrap, passt e systemd veri; altre distribuzioni,
+  politiche AppArmor/SELinux e kernel possono comportarsi diversamente. Non è un audit indipendente.
 - Se la cartella di lavoro è la home (`--dir ~`), la home È il progetto: restano coperti solo i segreti noti e
   `.agentignore`. Lavora in una sottocartella.
 - Gli strumenti rimontati in sola lettura (es. `~/.local/lib`, `~/.cargo`) sono leggibili per intero.

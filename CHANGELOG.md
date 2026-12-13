@@ -20,6 +20,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   the Vosk English model and the wake phrase "agent wake up". Voices and models are downloaded from a pinned revision
   with SHA-256 fingerprints checked; a different file is rejected.
 
+### Security
+- **Sandbox (security review).** A network-enabled sandboxed command no longer survives when its launcher is killed (for
+  example by Claude Code's timeout): `pasta` and the outer `bubblewrap` lose the parent-death signal when they enter a
+  user namespace, so a small watcher now kills them. A sandboxed command that asks for the network when `passt` is
+  missing is refused instead of getting the host network. On non-x86_64 CPUs the sandbox runs without the x86_64-only
+  seccomp filter (before: every command failed) and says so. Without `bubblewrap`, Claude Code's commands no longer
+  inherit the Claude/Anthropic credentials. Diagnostics warn when seccomp, cgroup limits or network isolation are not
+  active; CPU is described as a relative weight, not a cap.
+
 ### Notes
 - The web catalog is sent as data, not as a script: the page's Content-Security-Policy is unchanged.
 

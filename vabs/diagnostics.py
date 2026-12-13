@@ -230,7 +230,10 @@ def ram_available_mb() -> int | None:
 def check_sandbox() -> list[Check]:
     """isolamento vero dei comandi (bubblewrap). Mai ERR: senza, V.A.B.S chiede Sì/No per ogni esecuzione di codice."""
     from . import sandbox
-    if sandbox.available():
+    if sandbox.available():   # una protezione che manca (seccomp, cgroup, rete isolata) = avviso, non OK
+        miss = sandbox.degraded()
+        if miss:
+            return [Check("isolamento", WARN, sandbox.status(), "non attivo: " + "; ".join(miss))]
         return [Check("isolamento", OK, sandbox.status())]
     return [Check("isolamento", WARN, sandbox.status(), "su Linux: sudo apt install bubblewrap")]
 

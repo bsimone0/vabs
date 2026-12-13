@@ -11,13 +11,18 @@ rete) dove:
     (DISPLAY, WAYLAND_DISPLAY, SSH_AUTH_SOCK, DBUS_*…) non esistono dentro; la rete è un namespace VUOTO
     (niente localhost dell'host, niente socket astratti come quello di X11);
   - i file che verranno usati FUORI dalla gabbia (hook e config di git, .agentignore, .claude/, .vscode/, .envrc…)
-    sono in sola lettura; se un comando li CREA, il lanciatore (run()) li toglie dopo e lo dice;
+    sono in sola lettura; se un comando li CREA, il lanciatore (run) li toglie dopo e lo dice;
   - processi figli e demoni muoiono con il comando (namespace PID: bwrap è il loro init).
 Rete: solo per i comandi che la chiedono e che hai confermato (net=True), tramite `pasta` (passt) in un namespace
-proprio senza accesso al localhost dell'host; senza pasta la rete dell'host è condivisa (limite dichiarato).
-VABS_SANDBOX_NET=on dà la rete (pasta) a tutti i comandi isolati. Limiti: non è una VM; la home resta LEGGIBILE in
-sola lettura (segreti noti coperti); nessun limite di RAM/CPU oltre al timeout; nessun filtro seccomp.
-Su Windows/macOS o senza bwrap: available() = False e safety.py chiede Sì/No per ogni esecuzione di codice.
+proprio: reti private, LAN, tailnet e indirizzi del PC → blackhole (_net_jail), resta internet pubblica. Senza pasta
+safety.py manda i comandi di rete FUORI dalla gabbia solo dopo il Sì; wrap(net=True) senza pasta (o
+VABS_SANDBOX_NET=on senza pasta) RIFIUTA il comando invece di usare la rete dell'host. Manca `ip` → rifiuto.
+Home: tmpfs privato con solo progetto e strumenti di sviluppo in sola lettura; se il progetto È la home restano
+le coperture di HOME_SECRETS. seccomp (solo x86_64: altrove la gabbia gira SENZA filtro, status lo dice; non provato
+su ARM). Limiti RAM/processi via cgroup solo se `systemd-run --user --scope` funziona; CPU = peso relativo
+(CPUWeight), NON un tetto. Con la rete, un passaggio intermedio (_die_with_parent) fa morire pasta e la gabbia se il
+lanciatore muore (timeout di Claude Code). Non è una VM: condivide il kernel.
+Su Windows/macOS o senza bwrap: available = False e safety.py chiede Sì/No per ogni esecuzione di codice.
 VABS_SANDBOX=off lo spegne (sconsigliato).
 """
 from __future__ import annotations
@@ -36,7 +41,7 @@ if TYPE_CHECKING:
     from .agentignore import AgentIgnore
 
 __all__ = ["available", "wrap", "wrap_shell", "wrap_host_shell", "jail_env", "host_env", "ENV_ALLOW", "run", "masks", "status", "HOME_SECRETS", "GIT_CREDENTIAL_GLOBS", "git_credential_paths", "PROTECTED", "is_protected",
-           "protected_state", "enforce_protected", "pasta_available"]
+           "protected_state", "enforce_protected", "pasta_available", "seccomp_supported", "degraded"]
 
 # percorsi relativi alla home da coprire sempre (cartelle o file)
 HOME_SECRETS = (
@@ -168,16 +173,39 @@ def pasta_available() -> bool:
     return shutil.which("pasta") is not None
 
 
+def seccomp_supported() -> bool:
+    """il filtro (seccomp_program) conosce solo i numeri delle syscall x86_64. Altrove applicarlo negherebbe
+    OGNI syscall (nessun comando partirebbe): la gabbia gira senza filtro e status/diagnostica lo dicono."""
+    return os.uname().machine.lower() in ("x86_64", "amd64")
+
+
+def degraded() -> list[str]:
+    """protezioni della gabbia NON attive su questo PC (vuoto = tutto attivo). Per status e diagnostica."""
+    if not available():
+        return ["isolamento"]
+    out = []
+    if not seccomp_supported():
+        out.append(f"seccomp (filtro solo x86_64, qui {os.uname().machine})")
+    if not limits_available():
+        out.append("limiti RAM/processi (manca systemd-run --user --scope)")
+    if not net_jail_available():
+        out.append("rete isolata (manca pasta o ip)" + (": con VABS_SANDBOX_NET=on ogni comando è RIFIUTATO"
+                                                         if _net_all() else ""))
+    return out
+
+
 def status() -> str:
     if available():
         net = ("rete solo per i comandi confermati: internet pubblica, niente LAN/tailnet/servizi del PC" if net_jail_available()
                else "comandi di rete fuori dalla gabbia dopo il Sì (installa passt e iproute2 per isolarli)")
         if _net_all():
-            net = "rete per tutti i comandi (VABS_SANDBOX_NET=on)"
-        lim = (f"limiti RAM {MEM_MAX}, {TASKS_MAX} processi, CPU a bassa priorità" if limits_available()
-               else "senza limiti RAM/processi (manca systemd-run --user)")
+            net = ("rete pubblica per tutti i comandi (VABS_SANDBOX_NET=on)" if net_jail_available()
+                   else "VABS_SANDBOX_NET=on ma manca pasta/ip: ogni comando isolato viene RIFIUTATO")
+        lim = (f"limiti cgroup RAM {MEM_MAX}, {TASKS_MAX} processi, CPU a peso relativo {CPU_WEIGHT} (non un tetto)"
+               if limits_available() else "SENZA limiti RAM/processi (manca systemd-run --user --scope; resta il timeout)")
+        sec = "seccomp" if seccomp_supported() else f"SENZA seccomp (filtro solo x86_64, qui {os.uname().machine})"
         return (f"isolamento bubblewrap ATTIVO ({net}; home privata (solo progetto e strumenti di sviluppo), scritture solo nella cartella di lavoro, .git solo per git; "
-                f"niente D-Bus/X11/ssh-agent; seccomp; {lim})")
+                f"niente D-Bus/X11/ssh-agent; {sec}; {lim})")
     return "isolamento NON disponibile (manca bubblewrap o non è Linux): ogni esecuzione di codice chiede Sì/No"
 
 
@@ -476,14 +504,22 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
     jail = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(_INSTALL_DIR)!r}); "
             "from vabs.sandbox import _jail; _jail(sys.argv[1:])"]
     prefix: list[str] = []
+    dying: list[str] = []
     if not net:
         a.append("--unshare-net")          # namespace di rete vuoto: niente localhost dell'host né socket astratti (X11)
         prefix = jail + ["--"]
     elif pasta_available():
+        # pasta non muore col lanciatore (provato: ucciso `python -m vabs.sandbox`, il comando con rete restava
+        # vivo, senza timeout). Il passaggio _die_with_parent mette PDEATHSIG prima di systemd-run/pasta (exec sul posto).
+        dying = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(_INSTALL_DIR)!r}); "
+                 "from vabs.sandbox import _die_with_parent; _die_with_parent(sys.argv[1:])"]
         prefix = [shutil.which("pasta") or "pasta", "--config-net", "--quiet", "-t", "none", "-u", "none", "-T", "none",
                   "-U", "none", "--no-map-gw", "--dns-forward", DNS_FWD, "--"] + _via_env(jail) + ["--net", "--"]
     else:
-        prefix = jail + ["--"]
+        # rete chiesta ma niente pasta. Prima: rete DELL'HOST (localhost, LAN, tailnet, socket astratti) senza
+        # dirlo. Ora il comando NON parte (126) con un messaggio chiaro; safety.py manda già fuori, dopo il Sì, i comandi
+        # di rete quando pasta manca: qui arriva solo VABS_SANDBOX_NET=on o un chiamante diretto.
+        prefix = jail + ["--refuse-net", "--"]
     # canali verso processi FUORI dalla gabbia: /run (D-Bus, systemd utente, docker, tailscale…), /tmp dell'host
     a += ["--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/dev/shm"]
     if net and pasta_available():
@@ -528,7 +564,7 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
     for v in DESKTOP_ENV:   # _jail passa a bwrap solo jail_env; queste restano come seconda barriera
         a += ["--unsetenv", v]
     a += ["--setenv", "TMPDIR", "/tmp", "--setenv", "VABS_SANDBOX_ACTIVE", "1", "--"]   # cartella corrente: del chiamante
-    return _scope_prefix() + prefix + a + list(argv)
+    return dying + _scope_prefix() + prefix + a + list(argv)
 
 
 def seccomp_program() -> bytes:
@@ -573,28 +609,92 @@ def _net_jail() -> None:
                 run_ip(fam, "route", "add", "blackhole", c)
 
 
+def _children(pid: int) -> list[int]:
+    """Figli diretti di pid (da /proc/*/stat; Linux)."""
+    out: list[int] = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            stat = Path(f"/proc/{d}/stat").read_text()
+        except OSError:
+            continue
+        fields = stat[stat.rfind(")") + 2:].split()
+        if len(fields) > 1 and fields[1] == str(pid):
+            out.append(int(d))
+    return out
+
+
+def _die_with_parent(argv: list[str]) -> None:
+    """guardiano dei comandi con rete. pasta entra in un namespace utente e il kernel gli azzera PDEATHSIG
+    (provato): se il lanciatore moriva (timeout di Claude Code), pasta e la gabbia restavano vivi senza timeout.
+    Qui un processo piccolo con PDEATHSIG=SIGTERM lancia la catena (stesso gruppo: un killpg di tools.py prende
+    tutto) e, se il lanciatore muore o arriva un segnale, uccide pasta e i suoi figli (bwrap esterno).
+    Se non si riesce a impostarlo, il comando NON parte (126)."""
+    import ctypes
+    import signal
+    ppid = os.getppid()
+    try:
+        if not argv:
+            raise RuntimeError("niente da eseguire")
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(1, int(signal.SIGTERM), 0, 0, 0) != 0:   # 1 = PR_SET_PDEATHSIG
+            raise OSError(ctypes.get_errno(), "prctl(PR_SET_PDEATHSIG)")
+        if os.getppid() != ppid:
+            raise RuntimeError("il lanciatore è già terminato")
+    except Exception as e:  # noqa: BLE001
+        print(f"V.A.B.S: isolamento non completo ({e}): comando NON eseguito", file=sys.stderr)
+        os._exit(126)
+    child: list[subprocess.Popen] = []
+
+    def stop(signum: int, _frame: object) -> None:
+        for c in child:   # prima i figli di pasta (bwrap esterno: anche lui non muore con pasta, provato), poi pasta
+            for k in [*_children(c.pid), c.pid]:
+                try:
+                    os.kill(k, signal.SIGKILL)
+                except OSError:
+                    pass
+        os._exit(128 + signum)
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, stop)
+    try:
+        child.append(subprocess.Popen(argv))
+    except OSError as e:
+        print(f"V.A.B.S: comando NON eseguito ({e})", file=sys.stderr)
+        os._exit(126)
+    rc = child[0].wait()
+    os._exit(rc if rc >= 0 else 128 - rc)
+
+
 def _jail(args: list[str]) -> None:
     """Fase tra pasta e bwrap: rete ristretta (--net), niente core dump, seccomp; poi exec di bwrap. Se qualcosa
     non va il comando NON parte (126)."""
     import resource
+    refuse = args[:1] == ["--refuse-net"]
     net = args[:1] == ["--net"]
-    rest = args[1:] if net else args
+    rest = args[1:] if (net or refuse) else args
     bw = rest[1:] if rest[:1] == ["--"] else rest
+    seccomp: list[str] = []
     try:
+        if refuse:
+            raise RuntimeError("rete chiesta ma la rete isolata non è disponibile (manca pasta: installa passt); "
+                               "la rete dell'host non si usa")
         if not bw:
             raise RuntimeError("niente da eseguire")
         if net:
             _net_jail()
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        fd = os.memfd_create("vabs-seccomp", 0)
-        os.write(fd, seccomp_program())
-        os.lseek(fd, 0, os.SEEK_SET)
-        os.set_inheritable(fd, True)
+        if seccomp_supported():   # altrove il filtro x86_64 negherebbe tutto (status lo dichiara)
+            fd = os.memfd_create("vabs-seccomp", 0)
+            os.write(fd, seccomp_program())
+            os.lseek(fd, 0, os.SEEK_SET)
+            os.set_inheritable(fd, True)
+            seccomp = ["--seccomp", str(fd)]
     except Exception as e:  # noqa: BLE001
         print(f"V.A.B.S: isolamento non completo ({e}): comando NON eseguito", file=sys.stderr)
         os._exit(126)
     # bwrap (e quindi il comando) riceve SOLO l'allowlist, filtrata qui con l'ambiente VERO del momento
-    os.execve(bw[0], [bw[0], "--seccomp", str(fd), *bw[1:]], jail_env(os.environ))
+    os.execve(bw[0], [bw[0], *seccomp, *bw[1:]], jail_env(os.environ))
 
 
 def run(command: str, root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False, timeout: float | None = None,

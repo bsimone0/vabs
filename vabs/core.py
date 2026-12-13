@@ -254,6 +254,10 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
     cmd = str(inp.get("command") or "")
     risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
     if not sandbox.available():
+        # senza gabbia (macOS, Linux senza bwrap) il comando ereditava le credenziali di Claude/Anthropic
+        # (CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY…). Su POSIX passa dal lanciatore --host che le toglie.
+        if os.name == "posix":
+            return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd)}
         return ok, why, None
     if risk.host:   # fuori dalla gabbia per decisione dell'utente, ma senza le credenziali di Claude
         return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd)}

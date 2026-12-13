@@ -20,6 +20,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   dominio, il modello inglese di Vosk e la frase di avvio «agent wake up». Voci e modelli si scaricano da una revisione
   fissa con impronte SHA-256 controllate; un file diverso viene rifiutato.
 
+### Sicurezza
+- **Gabbia (revisione di sicurezza).** Un comando isolato con rete non sopravvive più se il lanciatore viene ucciso (per esempio
+  dal tempo massimo di Claude Code): `pasta` e il `bubblewrap` esterno perdono il segnale di morte del genitore quando
+  entrano in un namespace utente, ora li uccide un piccolo guardiano. Un comando isolato che chiede la rete senza
+  `passt` viene rifiutato invece di ricevere la rete del PC. Su CPU non x86_64 la gabbia gira senza il filtro seccomp
+  (solo x86_64; prima ogni comando falliva) e lo dice. Senza `bubblewrap` i comandi di Claude Code non ereditano più
+  le credenziali di Claude/Anthropic. La diagnostica avvisa se seccomp, limiti cgroup o rete isolata non sono attivi;
+  la CPU è descritta come peso relativo, non come tetto.
+
 ### Note
 - Il catalogo della pagina web viaggia come dato, non come script: la Content-Security-Policy della pagina non cambia.
 

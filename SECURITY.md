@@ -18,18 +18,25 @@ Supported versions: only the latest version of the main branch.
 - **Command sandbox** (Linux with `bubblewrap` and `passt`): every command run by the agents — free models and Claude
   Code — runs in separate namespaces (mount, processes, IPC, user, network). The system is read-only; writes are allowed
   only in the working folder; `/tmp`, `/run` and `~/.cache` are private and temporary; the home is empty except for the
-  project and, read-only, the development tools. No D-Bus, display or ssh-agent. A seccomp filter on dangerous system
-  calls, memory/process/CPU limits per command. Status: `./vabs.sh --diagnostica` (line «isolamento», isolation).
+  project and, read-only, the development tools. No D-Bus, display or ssh-agent. On x86_64, a seccomp filter denies a
+  fixed list of system calls (mount, namespace creation, kernel modules, bpf, keyrings, io_uring and similar); it is
+  not a general syscall allow-list. When `systemd-run --user --scope` works, a cgroup caps memory (swap off) and the
+  number of processes; CPU gets only a low relative weight (`CPUWeight`), not a hard cap. Commands also have a timeout.
+  Status: `./vabs.sh --diagnostica` (line «isolamento», isolation): a protection that is not active on your PC is
+  shown as a warning.
 - **Network**: closed inside the sandbox; when a command needs it, it asks Yes/No and then reaches only the public
-  internet. The agent's web searches refuse URLs and queries that contain secrets and non-public addresses.
+  internet (private, LAN and Tailscale ranges are blackholed inside `pasta`'s namespace, IPv4 and IPv6). Without
+  `passt`, network commands run outside the sandbox only after your Yes, and the dialog says so; a sandboxed command
+  that asks for the network without `passt` (e.g. `VABS_SANDBOX_NET=on`) is refused, never given the host network. The agent's web searches refuse URLs and queries that contain secrets and non-public addresses.
 - **Protected files**: `.env*`, keys, `~/.ssh`, `~/.gnupg`, cloud, Claude and GitHub credentials, shell histories,
-  V.A.B.S data and everything you list in `.agentignore` cannot be read by any tool (not even through symbolic links,
-  globs or scripts). Git hooks and configuration, `.agentignore` and `.claude/` are read-only.
+  V.A.B.S data and everything you list in `.agentignore` cannot be read by any tool (with the sandbox active, not even
+  through symbolic links, globs or scripts; without it, only the text checks and the Yes/No confirmations apply). Git hooks and configuration, `.agentignore` and `.claude/` are read-only.
 - **Confirmations**: destructive commands, packages, `sudo`, `git push`, paths outside the folder and deletions that
   cannot be recovered ask Yes/No; `rm -rf /`, formatting and forced pushes are blocked. Commands that must act on the
   real system run outside the sandbox **only after your Yes**, and the dialog says so.
 - **Without the sandbox** (Windows, macOS, `bubblewrap` missing): every command that runs code asks Yes/No with the
-  warning «gira SENZA isolamento» ("runs WITHOUT isolation").
+  warning «gira SENZA isolamento» ("runs WITHOUT isolation"). On Linux/macOS, Claude Code's commands are still started
+  without the Claude/Anthropic credentials and other variables whose names look like secrets.
 - **Claude Code** is started only with permissions enabled (every tool goes through V.A.B.S's rules), without reading
   the project's `.claude/` settings and never with `--dangerously-skip-permissions`.
 - **Web app**: listens only on 127.0.0.1 (from outside via Tailscale), server-side sessions bound to the device and
@@ -39,7 +46,12 @@ Supported versions: only the latest version of the main branch.
 
 ## Known limitations
 
-- The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64.
+- The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
+  architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and this has not
+  been tested on real ARM hardware. Windows and macOS have no sandbox at all.
+- Without a working `systemd-run --user --scope` there are no memory/process limits, only the timeout.
+- Tested on one Linux x86_64 PC (Debian, kernel 6.12) with real bubblewrap, passt and systemd; other distributions,
+  AppArmor/SELinux policies and kernels may behave differently. This is not an independent audit.
 - If the working folder is the home (`--dir ~`), the home IS the project: only the known secrets and `.agentignore`
   remain covered. Work in a subfolder.
 - Tools remounted read-only (e.g. `~/.local/lib`, `~/.cargo`) are fully readable.
