@@ -449,6 +449,14 @@ def web_catalog_json() -> str:
     return json.dumps(WEB, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
+def reply_rule() -> str:
+    """istruzione di lingua per i modelli gratuiti che rispondono all'utente (Agent._system_text). In inglese è
+    prompt_suffix (la stessa di Claude); in italiano l'istruzione esplicita. È un'istruzione al modello, non una garanzia."""
+    if is_en():
+        return prompt_suffix()
+    return "\nIMPORTANTE: l'interfaccia è in italiano. Rispondi sempre all'utente in italiano."
+
+
 def prompt_suffix() -> str:
     """Da aggiungere alle istruzioni dei modelli che rispondono all'utente: con l'inglese, rispondere in inglese."""
     return ("\nIMPORTANT: the user interface is in English. Always reply to the user in English, "

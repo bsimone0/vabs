@@ -29,6 +29,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   le credenziali di Claude/Anthropic. La diagnostica avvisa se seccomp, limiti cgroup o rete isolata non sono attivi;
   la CPU è descritta come peso relativo, non come tetto.
 
+### Corretto
+- **Lingua delle risposte dei modelli gratuiti.** Con l'interfaccia inglese solo a Claude si chiedeva di rispondere in
+  inglese; le istruzioni dei modelli gratuiti preferivano l'italiano e potevano rispondere in italiano. Ora ogni modello
+  che ti risponde riceve la lingua dell'interfaccia (`VABS_LANG`, `/lingua`, di base inglese) in fondo alle istruzioni.
+  Due righe di stato rimaste in italiano con l'interfaccia inglese (un riepilogo di strumento e l'avviso sui modelli
+  gratuiti nuovi) ora sono tradotte.
+
+### Documentazione
+- Apertura del README più chiara, sezioni «Perché V.A.B.S» e «Per chi è», avvio rapido copiabile con l'URL vero
+  (`https://github.com/bsimone0/vabs.git`), descrizione precisa dei controlli di gratuità e una demo inglese registrata
+  da un'esecuzione vera (`docs/demo-en.gif`).
+
 ### Note
 - Il catalogo della pagina web viaggia come dato, non come script: la Content-Security-Policy della pagina non cambia.
 

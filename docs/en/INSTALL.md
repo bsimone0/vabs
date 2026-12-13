@@ -9,12 +9,10 @@ Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are i
 ## Linux (Debian, Ubuntu and derivatives) — recommended
 
 ```bash
-git clone https://github.com/<utente>/vabs.git
+git clone https://github.com/bsimone0/vabs.git
 cd vabs
 ./setup.sh
 ```
-
-`<utente>` is the GitHub account that hosts the copy you are cloning.
 
 `setup.sh`:
 1. installs the system packages with `apt`: `python3`, `python3-venv`, `python3-pip`, `git`, `ripgrep`, `curl`,

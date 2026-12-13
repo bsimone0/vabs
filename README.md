@@ -1,31 +1,47 @@
-# V.A.B.S — a free, lightweight AI agent for the terminal
+# V.A.B.S — a terminal AI agent on free-tier models, with optional Claude Code
 
 **Language:** English · [Italiano](README.it.md)
 
-V.A.B.S is a coding and PC-management assistant that runs **on your computer** and uses **free AI models**
-(Gemini, Groq, OpenRouter, …), with **optional Claude Code** as a low-usage "brain". It reads and edits files,
-runs commands with your permission, searches the web, and can also be controlled from your phone or another PC.
+V.A.B.S is a terminal-based assistant for coding and managing your PC. It sends everyday work to **free-tier AI
+models** (Gemini, Groq, OpenRouter, or local models through Ollama) and, if you use **Claude Code**, it can hand it the
+harder coding tasks, so your Claude plan is spent where it matters. It reads and edits files, runs commands with your
+permission (isolated in a sandbox on Linux), and can be reached from your phone.
 
-![V.A.B.S finds and fixes a bug with a free model (Gemini); recorded with the Italian interface](docs/demo.gif)
+![V.A.B.S finds and fixes a bug with a free model (Gemini)](docs/demo-en.gif)
 
-> Status: works on **Linux** (Debian/Ubuntu and derivatives). Windows and macOS only in USB-stick mode, **experimental
-> and never tested on real machines**. Details in [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
+*A real run (`vabs -p`, free models only, Claude Code off); pauses longer than 1.5 s are shortened. The interface is
+also available in Italian (`/language it`).*
 
-> **Interface language:** English by default, or Italian. Switch with `/language it` (back with `/language en`; Italian
-> name `/lingua it`) in the chat, or with `VABS_LANG=it`. The switch changes everything: texts, spoken voice, wake phrase,
-> dictation and Claude's replies. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…);
-> the Italian ones keep working.
+> **Platform:** tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS and ARM have
+> **not been tested on real machines** (Windows/macOS only through the experimental USB-stick mode). Details:
+> [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
-## What it does
+## Why V.A.B.S
 
-- **Terminal chat** (classic interface or windowed `--tui`) that works in the folder where you open it.
-- **Free only**: rotates between several providers and models and moves to the next one when a quota runs out; a check
-  blocks anything that costs money.
-- **Security**: commands isolated in a sandbox (Linux), keys never sent to the models, Yes/No confirmations for anything
-  risky, every change can be undone (`annulla`). See [SECURITY.md](SECURITY.md).
-- **Optional local models** (Ollama): V.A.B.S measures RAM, cores and GPU and only suggests models that fit.
-- **Control from your phone / other PCs** (web app via Tailscale), notifications, offline voice commands.
-- **Scheduled jobs** (systemd), project memory, notes in an Obsidian vault.
+- **Free-tier models first, many providers**: it rotates between several providers and models and moves to the next one
+  when a quota runs out. A guard only accepts providers documented as having a free tier and models that pass each
+  provider's free rule (e.g. OpenRouter `:free`), asks you to confirm that each account has no billing, and stops
+  V.A.B.S if a provider answers "payment required". It cannot control how a provider bills your account: use accounts
+  without a payment method.
+- **Claude Code only when needed (optional)**: questions, searches and file reading go to the free models; Claude gets
+  what really needs it, with the smallest suitable model (details below).
+- **Commands checked, then isolated**: risky commands ask Yes/No, keys are never sent to the models, every change can be
+  undone, and on Linux each command runs in a `bubblewrap` sandbox. Limits and details: [SECURITY.md](SECURITY.md).
+- **Local and remote**: optional local models (Ollama; V.A.B.S suggests only those that fit your RAM/GPU), a web app
+  for your phone or other PCs (via Tailscale), offline voice commands, scheduled jobs, project memory and notes.
+
+## Who it is for
+
+- Developers who work in the terminal and want an AI coding agent there.
+- Claude Code users who want simple work to stop consuming their plan.
+- People interested in local AI models and in automating their PC.
+
+It is **not** a graphical app for beginners: you install it from the terminal, put your API keys in a file and read
+the confirmations it asks for.
+
+> **Interface language:** English by default, or Italian: `/language it` (back with `/language en`; Italian name
+> `/lingua it`) in the chat, or `VABS_LANG=it`. The switch changes texts, spoken voice, wake phrase, dictation and Claude's
+> replies. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…); the Italian ones keep working.
 
 ## Claude Code with far fewer tokens
 
@@ -37,9 +53,10 @@ If you already have **Claude Code** with your own subscription, V.A.B.S uses it 
 - **Delegation**: Claude does not read whole files or long logs; it asks the free "team" and only receives the summary.
 - **Quota under control**: close to the plan's limit, V.A.B.S switches to the free models by itself.
 
-In our own test on 5 programming tasks (same quality), V.A.B.S used about **8 times less** than Claude Code used
-directly. It is a small, indicative test: real savings depend on the tasks. Without Claude Code, V.A.B.S still works,
-only with the free models.
+In one internal test on 5 programming tasks, with results we judged of comparable quality, V.A.B.S used about
+**8 times less** of the Claude plan than Claude Code used directly. It is a small, indicative test, not independently
+reproduced: real savings depend on your tasks and can be much lower. Without Claude Code, V.A.B.S still works, only
+with the free models.
 
 V.A.B.S starts the **official, unmodified** `claude` program with **your** access (Anthropic login or your own token
 created with `claude setup-token`, which stays encrypted on your devices) and does not collect your credentials or send
@@ -48,24 +65,27 @@ other people or as a service, use an Anthropic API key, not the subscription.
 
 ## Quick start
 
-Requirements: Linux, Python 3.10–3.13 (3.11+ recommended; voice on the PC requires 3.11+), `git`, `bubblewrap` and
-`passt` for isolation, at least one free key (Gemini recommended). 4 GB of RAM is enough without local models.
+Before installing, check that you have: **Linux with `apt`** (Debian, Ubuntu and derivatives) and `sudo` for the system
+packages, **Python 3.10–3.13** (3.11+ recommended; voice on the PC requires 3.11+), `git`, and **at least one free API
+key** (Gemini recommended, see the table below). 4 GB of RAM is enough without local models.
 
 ```bash
-git clone https://github.com/<utente>/vabs.git
+git clone https://github.com/bsimone0/vabs.git
 cd vabs
-./setup.sh                 # pacchetti di sistema + .venv + dipendenze con hash verificati (requirements.lock)
-nano .env                  # incolla le TUE chiavi (il file è creato da setup.sh con permessi 600)
-./vabs.sh --diagnostica    # controlla chiavi, provider, isolamento e hardware
-./vabs.sh                  # avvio
+./setup.sh
+nano .env
+./vabs.sh --diagnostics
+./vabs.sh
 ```
 
-Line by line: `<utente>` is the GitHub account that hosts the copy you are cloning; `setup.sh` installs the system
-packages, creates `.venv` and installs the dependencies with verified hashes (`requirements.lock`); paste **your** keys
-into `.env` (created by `setup.sh` with permissions 600); `--diagnostica` checks keys, providers, isolation and hardware;
-the last line starts V.A.B.S. Every command and option also works with its Italian name (`--diagnostics` = `--diagnostica`).
+Line by line: `setup.sh` installs the system packages with `apt` (including `bubblewrap` and `passt` for the sandbox),
+creates `.venv` and installs the dependencies from `requirements.lock` with verified SHA-256 hashes (it stops instead of
+installing anything unverified); in `.env` (created by `setup.sh`, permissions 600) paste **your** free API keys, which
+never leave your PC except towards their own provider; `--diagnostics` checks keys, providers, sandbox and hardware and
+tells you what is missing; the last line starts the chat in the current folder. Every command and option also works
+with its Italian name (`--diagnostica`).
 
-Full guide, voice, USB stick and updates: [docs/en/INSTALL.md](docs/en/INSTALL.md).
+Full guide, voice, USB stick, updates and settings: **[docs/en/INSTALL.md](docs/en/INSTALL.md)**.
 
 ## Free API keys
 
@@ -81,17 +101,16 @@ You can also add keys from the chat with `/chiave`.
 ## Usage
 
 ```bash
-./vabs.sh                       # chat nella cartella corrente
-./vabs.sh --tui                 # interfaccia a finestre
-./vabs.sh --mode strict         # chiede conferma per ogni azione che non sia lettura
-./vabs.sh -p "spiegami main.py" # una domanda sola e poi esce
-./vabs.sh --resume              # riprende l'ultima chat
-./vabs.sh --controlli           # controlli d'integrità fatti a ogni avvio
+./vabs.sh
+./vabs.sh --tui
+./vabs.sh --mode strict
+./vabs.sh -p "explain main.py"
+./vabs.sh --resume
+./vabs.sh --checks
 ```
 
-In order: chat in the current folder; windowed interface; ask for confirmation for every action that is not a read;
-a single question, then exit; resume the
-last chat; the integrity checks done at every start.
+In order: chat in the current folder; windowed interface; ask before every action that is not a read; a single
+question, then exit; resume the last chat; the integrity checks done at every start.
 
 In the chat: `/help` lists the commands, `annulla` ("undo") reverts the last change, `/clear` opens a new chat.
 
@@ -160,7 +179,8 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
-  fingerprints checked. The free models reply in the language you write in.
+  fingerprints checked. Claude and the free models are instructed to reply in the interface language: it is an
+  instruction to the model, which a model can occasionally ignore.
 - The command sandbox exists only on Linux; voice on the PC requires Python 3.11+.
 - Security and privacy limits: [SECURITY.md](SECURITY.md#known-limitations).
 

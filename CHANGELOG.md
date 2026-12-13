@@ -29,6 +29,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   inherit the Claude/Anthropic credentials. Diagnostics warn when seccomp, cgroup limits or network isolation are not
   active; CPU is described as a relative weight, not a cap.
 
+### Fixed
+- **Reply language of the free models.** With the English interface only Claude was told to reply in English; the free
+  models' instructions preferred Italian, so they could answer in Italian. Now every model that replies to you gets the
+  interface language (`VABS_LANG`, `/language` or `/lingua`, default English) at the end of its instructions. Two status lines that
+  stayed in Italian in the English interface (a tool summary and the new-free-models notice) are now translated.
+
+### Documentation
+- Clearer README opening, "Why V.A.B.S" and "Who it is for" sections, copy-paste quick start with the real clone URL
+  (`https://github.com/bsimone0/vabs.git`), precise description of the free-tier checks, and an English demo recorded
+  from a real run (`docs/demo-en.gif`).
+
 ### Notes
 - The web catalog is sent as data, not as a script: the page's Content-Security-Policy is unchanged.
 

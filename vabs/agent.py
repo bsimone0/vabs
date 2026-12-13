@@ -31,7 +31,7 @@ from .context import ContextManager
 from .escalate import TOOL_NAME as CLAUDE_TOOL, TOOL_SCHEMA as CLAUDE_SCHEMA, ClaudeBridge, is_hard, ASKED
 from .triage import hard_tier, is_code_change, is_security
 from .freeguard import FreeGuard, FreeGuardLocked
-from . import calc, netcheck, undo
+from . import calc, i18n, netcheck, undo
 from .claude_models import CREDITS_RE
 from .orchestrator import Learner, classify, is_general, is_greeting
 
@@ -45,8 +45,9 @@ __all__ = ["Agent", "UI", "SYSTEM_PROMPT", "MEMORY_FILE"]
 MEMORY_FILE = "VABS.md"
 
 SYSTEM_PROMPT = """Sei V.A.B.S, un agente di coding da terminale (stile Claude Code) che lavora su Debian GNU/Linux 13.
-Cartella di lavoro: {cwd}. Rispondi nella lingua dell'utente (di solito italiano), in modo diretto e conciso, anche quando
-la risposta è una sola parola: nomi di luoghi e termini comuni nella forma di quella lingua (es. Lisbona, non Lisbon).
+Cartella di lavoro: {cwd}. Rispondi nella lingua dell'interfaccia (indicata in fondo), in modo diretto e conciso, anche
+quando la risposta è una sola parola: nomi di luoghi e termini comuni nella forma di quella lingua (Lisbona in italiano,
+Lisbon in inglese).
 
 STRUMENTI: read_file, list_dir, find_files, grep, edit_file, write_file, run_bash, web_search, web_fetch, list_providers,
 add_provider, check_changes, remember, search_notes, schedule_job.
@@ -304,7 +305,7 @@ class Agent:
                 return
             found = [ln.strip() for ln in lines if "✓" in ln]
             if found:
-                self.ui.notice("🔎 ho provato i modelli gratuiti nuovi dei tuoi provider: " + " | ".join(found)
+                self.ui.notice("🔎 ho provato i modelli gratuiti nuovi dei tuoi provider: " + " | ".join(i18n.tr(x) for x in found)
                                + " → /maintain apply per aggiungerli (in coda, non tolgono niente)")
         task = asyncio.get_running_loop().create_task(go())
         self._bg_tasks.add(task)
@@ -329,7 +330,9 @@ class Agent:
                 text += "\n\n## Regole (le stesse di Claude Code: valgono anche per te)\n" + rt + RULES_NOTE
             if self.replies and not chat:   # una chiacchiera non tocca STATO.md; il 3B locale ripeteva la nota
                 text += "\n\n## Turno\n" + rules.turn_note(self.replies)
-        return text
+        # lingua dell'interfaccia (VABS_LANG > /lingua > predefinita) anche per i modelli gratuiti, IN FONDO: vale
+        # anche contro regole (CLAUDE.md) che chiedono l'italiano. Prima solo Claude (core.py) la riceveva.
+        return text + i18n.reply_rule()
 
     def is_chat(self, user_text: str) -> bool:
         """Saluto o chiacchiera breve senza lavoro sul progetto (stesso criterio dello smistamento)."""

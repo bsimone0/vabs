@@ -138,6 +138,9 @@ EN = {
     " · rapporto: {0}": " · report: {0}",
     " · scaricato": " · downloaded",
     " · scartati: {0}": " · discarded: {0}",
+    "nuovi per {0}: {1} · scartati: {2}": "new for {0}: {1} · discarded: {2}",   # (selfimprove.discover)
+    "nuovi per {0}: {1}": "new for {0}: {1}",
+    "nessuno buono": "none good",
     " · strumenti: {0}": " · tools: {0}",
     " È l'ULTIMA risposta: completa il lavoro, aggiorna STATO.md e invita l'utente a scrivere /clear.": " This is the LAST response: complete the work, update STATO.md and invite the user to type /clear.",
     " — apri V.A.B.S e usa /ripara": " — open V.A.B.S and use /repair",

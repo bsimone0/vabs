@@ -154,7 +154,7 @@ class RichUI(UI):
 
     def notice(self, message: str) -> None:
         self.close()
-        console.print(Text(f"◆ {message}", style="magenta"))
+        console.print(Text(f"◆ {i18n.tr(message)}", style="magenta"))   # col «◆» davanti restava in italiano
 
     def tool_start(self, name: str, args: dict[str, Any]) -> None:
         self.close()
@@ -169,7 +169,8 @@ class RichUI(UI):
             shown = lines[-10:] if name == "run_bash" else lines[:6]
             for ln in shown:
                 console.print(i18n.raw(Text("  │ " + ln[:180], style="dim" if result.ok else "red dim")))   # output: com'è
-        console.print(Text(f"  {mark} {result.summary or ('ok' if result.ok else 'errore')}", style=style))
+        summary = i18n.tr(result.summary or ('ok' if result.ok else 'errore'))   # «avvisi» col «✓» davanti restava IT
+        console.print(Text(f"  {mark} {summary}", style=style))
 
     def turn_end(self) -> None:
         self.close()

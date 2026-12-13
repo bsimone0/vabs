@@ -8,7 +8,7 @@ Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: ing
 ## Linux (Debian, Ubuntu e derivate) — consigliato
 
 ```bash
-git clone https://github.com/<utente>/vabs.git
+git clone https://github.com/bsimone0/vabs.git
 cd vabs
 ./setup.sh
 ```

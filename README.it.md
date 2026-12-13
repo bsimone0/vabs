@@ -1,30 +1,48 @@
-# V.A.B.S — agente AI da terminale, gratuito e leggero
+# V.A.B.S — agente AI da terminale su modelli gratuiti, con Claude Code facoltativo
 
 **Lingua / Language:** Italiano · [English](README.md)
 
-V.A.B.S è un assistente di programmazione e di gestione del PC che gira **sul tuo computer** e usa **modelli AI gratuiti**
-(Gemini, Groq, OpenRouter, …), con **Claude Code facoltativo** come cervello a consumo ridotto. Legge e modifica file,
-esegue comandi con il tuo permesso, cerca sul web e si controlla anche dal telefono o da un altro PC.
+V.A.B.S è un assistente da terminale per programmare e gestire il PC. Manda il lavoro di tutti i giorni a **modelli AI
+gratuiti** (Gemini, Groq, OpenRouter, o modelli locali con Ollama) e, se usi **Claude Code**, può passargli i compiti di
+programmazione più impegnativi, così il tuo piano Claude si spende dove serve. Legge e modifica file, esegue comandi con il
+tuo permesso (isolati in una gabbia su Linux) e si raggiunge anche dal telefono.
 
 ![V.A.B.S trova e corregge un bug con un modello gratuito (Gemini)](docs/demo.gif)
 
-> Stato: funziona su **Linux** (Debian/Ubuntu e derivate). Windows e macOS solo in modalità chiavetta, **sperimentale e
-> mai provata su macchine vere**. Dettagli in [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
+*Esecuzione vera (`vabs -p`, solo modelli gratuiti, Claude Code spento) con l'interfaccia italiana (`/lingua it`); di
+base l'interfaccia è in inglese.*
 
-> **Lingua dell'interfaccia:** inglese di base, oppure italiano. Si cambia con `/lingua it` (si torna con `/language en`;
-> nome inglese `/language it`) nella chat, oppure con `VABS_LANG=it`. Il cambio vale per tutto: testi, voce che parla,
-> frase di avvio, dettatura e risposte di Claude. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
+> **Piattaforma:** provato su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS e ARM
+> **non sono stati provati su macchine vere** (Windows/macOS solo con la modalità chiavetta, sperimentale). Dettagli:
+> [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
-## Cosa fa
+## Perché V.A.B.S
 
-- **Chat da terminale** (interfaccia classica o a finestre `--tui`) che lavora nella cartella dove la apri.
-- **Solo gratuito**: alterna più provider e modelli, passa al successivo se uno finisce la quota; un controllo blocca tutto
-  ciò che è a pagamento.
-- **Sicurezza**: comandi isolati in una gabbia (Linux), chiavi mai inviate ai modelli, conferme Sì/No per ciò che è
-  rischioso, ogni modifica si annulla (`annulla`). Vedi [SECURITY.it.md](SECURITY.it.md).
-- **Modelli locali facoltativi** (Ollama): V.A.B.S misura RAM, core e GPU e propone solo i modelli che ci stanno.
-- **Controllo da telefono / altri PC** (app web via Tailscale), notifiche, comandi vocali offline.
-- **Lavori programmati** (systemd), memoria del progetto, note in un vault Obsidian.
+- **Prima i modelli gratuiti, tanti provider**: alterna più provider e modelli e passa al successivo quando una quota
+  finisce. Una guardia accetta solo provider documentati come gratuiti e modelli che rispettano la regola di gratuità
+  del provider (es. OpenRouter `:free`), ti chiede di confermare che ogni account non ha fatturazione e ferma V.A.B.S se
+  un provider risponde «pagamento richiesto». Non può controllare come un provider addebita il tuo account: usa account
+  senza metodo di pagamento.
+- **Claude Code solo quando serve (facoltativo)**: domande, ricerche e lettura di file vanno ai modelli gratuiti; a
+  Claude arriva ciò che serve davvero, col modello più piccolo adatto (dettagli sotto).
+- **Comandi controllati, poi isolati**: i comandi rischiosi chiedono Sì/No, le chiavi non vanno mai ai modelli, ogni
+  modifica si annulla e su Linux ogni comando gira in una gabbia `bubblewrap`. Limiti e dettagli:
+  [SECURITY.it.md](SECURITY.it.md).
+- **In locale e a distanza**: modelli locali facoltativi (Ollama; V.A.B.S propone solo quelli adatti a RAM/GPU), app web
+  per telefono o altri PC (via Tailscale), comandi vocali offline, lavori programmati, memoria del progetto e note.
+
+## Per chi è
+
+- Sviluppatori che lavorano nel terminale e vogliono lì un agente AI di programmazione.
+- Chi usa Claude Code e vuole che il lavoro semplice non consumi il piano.
+- Chi è interessato ai modelli AI locali e all'automazione del PC.
+
+**Non** è un'app grafica per principianti: si installa dal terminale, le chiavi API vanno in un file e le conferme che
+chiede vanno lette.
+
+> **Lingua dell'interfaccia:** inglese di base, oppure italiano: `/lingua it` (si torna con `/language en`)
+> nella chat, oppure `VABS_LANG=it`. Il cambio vale per testi, voce che parla, frase di avvio,
+> dettatura e risposte di Claude. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
 
 ## Claude Code con molti meno token
 
@@ -36,9 +54,10 @@ della quota del piano:
 - **Deleghe**: Claude non legge file interi né log lunghi; chiede alla «squadra» gratuita e riceve solo il riassunto.
 - **Quota sotto controllo**: vicino al limite del piano V.A.B.S passa da solo ai modelli gratuiti.
 
-In una nostra prova su 5 compiti di programmazione (qualità uguale) V.A.B.S ha consumato circa **8 volte meno** di Claude
-Code usato direttamente. È una prova piccola e indicativa: il risparmio reale dipende dai compiti. Senza Claude Code
-V.A.B.S funziona lo stesso, solo con i modelli gratuiti.
+In una nostra prova interna su 5 compiti di programmazione, con risultati che abbiamo giudicato di qualità
+paragonabile, V.A.B.S ha consumato circa **8 volte meno** del piano Claude rispetto a Claude Code usato direttamente. È
+una prova piccola e indicativa, non ripetuta da altri: il risparmio reale dipende dai tuoi compiti e può essere molto
+più basso. Senza Claude Code V.A.B.S funziona lo stesso, solo con i modelli gratuiti.
 
 V.A.B.S avvia il programma **ufficiale e non modificato** `claude` con il **tuo** accesso (login di Anthropic o un token
 tuo creato con `claude setup-token`, che resta cifrato sui tuoi dispositivi) e non raccoglie né invia a nessuno le tue
@@ -47,19 +66,26 @@ ad altre persone o come servizio usa una chiave API di Anthropic, non l'abboname
 
 ## Avvio rapido
 
-Requisiti: Linux, Python 3.10–3.13 (consigliato 3.11+; la voce sul PC richiede 3.11+), `git`, `bubblewrap` e `passt` per l'isolamento, almeno una chiave
-gratuita (consigliata Gemini). Bastano 4 GB di RAM senza modelli locali.
+Prima di installare controlla di avere: **Linux con `apt`** (Debian, Ubuntu e derivate) e `sudo` per i pacchetti di
+sistema, **Python 3.10–3.13** (consigliato 3.11+; la voce sul PC richiede 3.11+), `git` e **almeno una chiave API
+gratuita** (consigliata Gemini, vedi la tabella sotto). Bastano 4 GB di RAM senza modelli locali.
 
 ```bash
-git clone https://github.com/<utente>/vabs.git
+git clone https://github.com/bsimone0/vabs.git
 cd vabs
-./setup.sh                 # pacchetti di sistema + .venv + dipendenze con hash verificati (requirements.lock)
-nano .env                  # incolla le TUE chiavi (il file è creato da setup.sh con permessi 600)
-./vabs.sh --diagnostica    # controlla chiavi, provider, isolamento e hardware
-./vabs.sh                  # avvio
+./setup.sh
+nano .env
+./vabs.sh --diagnostics
+./vabs.sh
 ```
 
-Guida completa, voce, chiavetta e aggiornamenti: [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md).
+Riga per riga: `setup.sh` installa con `apt` i pacchetti di sistema (anche `bubblewrap` e `passt` per la gabbia), crea
+`.venv` e installa le dipendenze da `requirements.lock` con hash SHA-256 verificati (si ferma invece di installare
+qualcosa di non verificato); in `.env` (creato da `setup.sh`, permessi 600) incolla le **tue** chiavi API gratuite, che
+non escono dal PC se non verso il loro provider; `--diagnostics` (in italiano `--diagnostica`) controlla chiavi,
+provider, gabbia e hardware e dice cosa manca; l'ultima riga avvia la chat nella cartella corrente.
+
+Guida completa, voce, chiavetta, aggiornamenti e impostazioni: **[docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md)**.
 
 ## Chiavi gratuite
 
@@ -75,13 +101,16 @@ Puoi aggiungere le chiavi anche dalla chat con `/chiave`.
 ## Uso
 
 ```bash
-./vabs.sh                       # chat nella cartella corrente
-./vabs.sh --tui                 # interfaccia a finestre
-./vabs.sh --mode strict         # chiede conferma per ogni azione che non sia lettura
-./vabs.sh -p "spiegami main.py" # una domanda sola e poi esce
-./vabs.sh --resume              # riprende l'ultima chat
-./vabs.sh --controlli           # controlli d'integrità fatti a ogni avvio
+./vabs.sh
+./vabs.sh --tui
+./vabs.sh --mode strict
+./vabs.sh -p "explain main.py"
+./vabs.sh --resume
+./vabs.sh --checks
 ```
+
+Nell'ordine: chat nella cartella corrente; interfaccia a finestre; chiede conferma per ogni azione che non sia
+lettura; una domanda sola e poi esce; riprende l'ultima chat; i controlli d'integrità fatti a ogni avvio.
 
 Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova.
 
@@ -144,7 +173,8 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
-  controllate. I modelli gratuiti rispondono nella lingua in cui scrivi.
+  controllate. A Claude e ai modelli gratuiti si chiede di rispondere nella lingua dell'interfaccia: è un'istruzione al
+  modello, che un modello può ogni tanto non rispettare.
 - La gabbia dei comandi esiste solo su Linux; la voce sul PC richiede Python 3.11+.
 - Limiti di sicurezza e privacy: [SECURITY.it.md](SECURITY.it.md#limiti-noti).
 
