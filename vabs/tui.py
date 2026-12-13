@@ -29,6 +29,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Footer, Header, Input, ProgressBar, RichLog, SelectionList, Static
 
+from . import i18n
 from .agent import Agent, UI
 from .agentignore import AgentIgnore
 from .commands import CORE_ROWS, HELP_ROWS, Commands, suggest
@@ -44,15 +45,20 @@ try:
 except ImportError:  # opzionale
     psutil = None
 
-HELP = """Comandi:
+HELP_HEAD = """Comandi:
   /status              stato degli slot LLM
   /mode strict|normal|auto  strict = conferma tutto · auto = niente Sì/No (opzioni solo fuori cartella)
   /ctx                 riassunto della sessione   ·   /clear  azzera la conversazione
   /allow-outside       consenti LETTURE fuori dalla cartella di lavoro
-  /quit                esci
-""" + "\n".join(f"  {c:<38} {d}" for c, d in HELP_ROWS) + """
-Tasti: Esc/Ctrl+C interrompe · F2 pannello · F3 copia ultima risposta · F4 voce · Ctrl+L pulisci chat · Ctrl+D esci
+  /quit                esci"""
+HELP_KEYS = """Tasti: Esc/Ctrl+C interrompe · F2 pannello · F3 copia ultima risposta · F4 voce · Ctrl+L pulisci chat · Ctrl+D esci
 Selezionare col mouse: tieni premuto MAIUSC mentre trascini (poi Ctrl+Maiusc+C per copiare, Ctrl+Maiusc+V per incollare)."""
+
+
+def help_text() -> str:
+    """Aiuto della TUI nella lingua dell'interfaccia (nomi dei comandi inglesi con l'inglese)."""
+    rows = "\n".join(f"  {i18n.cmd_label(c):<38} {i18n.tr(d)}" for c, d in HELP_ROWS)
+    return "\n".join([i18n.tr(HELP_HEAD), rows, i18n.tr(HELP_KEYS)])
 
 
 def short_args(name: str, args: dict[str, Any]) -> str:
@@ -86,7 +92,7 @@ TITLE_MAX = 200
 class ConfirmScreen(ModalScreen[bool]):
     """Finestra di conferma y/N: il default è NO."""
 
-    BINDINGS = [Binding("y", "yes", "Sì"), Binding("n", "no", "No"), Binding("escape", "no", "No"), Binding("enter", "no", "No")]
+    BINDINGS = [Binding("y", "yes", i18n.tr("Sì")), Binding("n", "no", "No"), Binding("escape", "no", "No"), Binding("enter", "no", "No")]
 
     def __init__(self, title: str, detail: str) -> None:
         super().__init__()
@@ -98,15 +104,15 @@ class ConfirmScreen(ModalScreen[bool]):
         title = self._title
         if len(title) > TITLE_MAX:   # P20: un titolo lungo spingeva i pulsanti Sì/No fuori dallo schermo
             body = Text(f"{title}\n\n") + (body if isinstance(body, Text) else Text(self._detail[:4000]))
-            title = title[:TITLE_MAX].rsplit(" ", 1)[0] + " … (testo completo qui sotto)"
+            title = title[:TITLE_MAX].rsplit(" ", 1)[0] + i18n.tr(" … (testo completo qui sotto)")
         with Vertical(id="dialog"):
-            yield Static(Text(f"⚠ {title}", style="bold yellow"))
+            yield Static(Text(f"⚠ {i18n.tr(title)}", style="bold yellow"))
             with VerticalScroll(id="detail"):
                 yield Static(body)
-            yield Static(Text("Procedere?   y = sì    n / Invio / Esc = no", style="bold"))
+            yield Static(Text(i18n.tr("Procedere?   y = sì    n / Invio / Esc = no"), style="bold"))
             with Horizontal(id="buttons"):
                 yield Button("No (n)", id="no", variant="error")
-                yield Button("Sì (y)", id="yes", variant="success")
+                yield Button(i18n.tr("Sì (y)"), id="yes", variant="success")
 
     def on_mount(self) -> None:
         self.query_one("#no", Button).focus()  # Invio = NO, mai per sbaglio "sì"
@@ -124,7 +130,7 @@ class ConfirmScreen(ModalScreen[bool]):
 class ChooseScreen(ModalScreen["list[str] | None"]):
     """G9b: scelta multipla (spazio = segna/togli, Invio sul pulsante OK). Esc = nessuna risposta (valgono i predefiniti)."""
 
-    BINDINGS = [Binding("escape", "cancel", "Annulla")]
+    BINDINGS = [Binding("escape", "cancel", i18n.tr("Annulla"))]
 
     def __init__(self, title: str, options: list[tuple[str, str]], pre: list[str]) -> None:
         super().__init__()
@@ -132,9 +138,9 @@ class ChooseScreen(ModalScreen["list[str] | None"]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="dialog"):
-            yield Static(Text(f"☑ {self._title}", style="bold cyan"))
+            yield Static(Text(f"☑ {i18n.tr(self._title)}", style="bold cyan"))
             yield SelectionList[str](*[(lab, i, i in self._pre) for i, lab in self._options], id="choices")
-            yield Static(Text("spazio = segna/togli · Tab → OK · Esc = predefiniti", style="dim"))
+            yield Static(Text(i18n.tr("spazio = segna/togli · Tab → OK · Esc = predefiniti"), style="dim"))
             with Horizontal(id="buttons"):
                 yield Button("OK", id="ok", variant="success")
 
@@ -157,8 +163,8 @@ class SecretScreen(ModalScreen["str | None"]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="secdlg"):
-            yield Static(Text("🔑 " + self._prompt, style="bold yellow"))
-            yield Input(password=True, placeholder="incolla la chiave e premi Invio · Esc annulla", id="secret")
+            yield Static(Text("🔑 " + i18n.tr(self._prompt), style="bold yellow"))
+            yield Input(password=True, placeholder=i18n.tr("incolla la chiave e premi Invio · Esc annulla"), id="secret")
 
     def on_mount(self) -> None:
         self.query_one("#secret", Input).focus()
@@ -186,7 +192,7 @@ class TuiUI(UI):
 
     def commit(self) -> None:
         if self.buf.strip():
-            self.app.w_chat.write(Markdown(self.buf.strip()))
+            self.app.w_chat.write(i18n.raw(Markdown(self.buf.strip())))   # risposta del modello: mai tradotta
         self.buf = ""
         self.app.w_live.update("")
 
@@ -208,7 +214,7 @@ class TuiUI(UI):
 
     def thinking(self, delta: str) -> None:
         if not self.thinking_shown and not self.buf:
-            self.app.w_live.update(Text("… ragiona", style="dim italic"))
+            self.app.w_live.update(Text(i18n.tr("… ragiona"), style="dim italic"))
             self.thinking_shown = True
 
     def reset(self) -> None:
@@ -232,7 +238,7 @@ class TuiUI(UI):
 
     def tool_start(self, name: str, args: dict[str, Any]) -> None:
         self.commit()
-        self.app.w_chat.write(Text.assemble(("▸ ", "bold cyan"), (name, "bold cyan"), ("  " + short_args(name, args)[:200], "white")))
+        self.app.w_chat.write(i18n.raw(Text.assemble(("▸ ", "bold cyan"), (name, "bold cyan"), ("  " + short_args(name, args)[:200], "white"))))
         self.stamp(f"▸ {name}", "cyan")
 
     def tool_end(self, name: str, result: ToolResult) -> None:
@@ -243,7 +249,7 @@ class TuiUI(UI):
         elif not result.ok or name == "run_bash":
             lines = result.text.strip().splitlines()
             for ln in (lines[-10:] if name == "run_bash" else lines[:6]):
-                chat.write(Text("  │ " + ln[:200], style="dim" if result.ok else "red dim"))
+                chat.write(i18n.raw(Text("  │ " + ln[:200], style="dim" if result.ok else "red dim")))
         chat.write(Text(f"  {mark} {result.summary or ('ok' if result.ok else 'errore')}", style=style))
         self.stamp(f"  {mark} {name}: {result.summary}", style)
 
@@ -294,6 +300,7 @@ class ChatLog(RichLog):
     def write(self, content: Any, *a: Any, **k: Any) -> Any:   # type: ignore[override]
         # Prima che la larghezza sia nota RichLog rimanda la scrittura e la rifà (con write) al primo on_resize:
         # si ricorda l'elemento solo allora, altrimenti finiva due volte in _items («V.A.B.S online» doppio).
+        content = i18n.tr(content)   # lingua dell'interfaccia (in italiano resta lo stesso oggetto)
         if not self._reflowing and getattr(self, "_size_known", True):
             self._items.append(content)
             if len(self._items) > self.KEEP:
@@ -341,7 +348,7 @@ class PromptInput(Input):
     Textual, di serie, di un incolla su più righe tiene solo la PRIMA: un prompt con un elenco numerato arrivava al modello troncato.
     Qui le righe vengono unite in una sola (separate da spazio), così il modello riceve tutto il testo."""
 
-    BINDINGS = [Binding("tab", "complete", "Completa", show=False)]
+    BINDINGS = [Binding("tab", "complete", i18n.tr("Completa"), show=False)]
 
     def action_complete(self) -> None:
         """Tab: completa il primo comando dell'anteprima; senza anteprima, passa al campo successivo come sempre."""
@@ -361,6 +368,9 @@ class PromptInput(Input):
 
 
 class VabsApp(App[None]):
+    def notify(self, message: Any, *a: Any, **k: Any) -> None:   # type: ignore[override]
+        super().notify(i18n.tr(message), *a, **k)
+
     TITLE = "V.A.B.S."
     CSS = """
     Screen { background: #0b1020; }
@@ -382,12 +392,12 @@ class VabsApp(App[None]):
     #buttons Button { margin: 0 2; }
     """
     BINDINGS = [
-        Binding("escape,ctrl+c", "interrupt", "Interrompi", priority=True),
-        Binding("f2", "toggle_sidebar", "Pannello"),
-        Binding("f3", "copy_last", "Copia"),
-        Binding("f4", "voice", "Voce"),
-        Binding("ctrl+l", "clear_log", "Pulisci"),
-        Binding("ctrl+d", "quit", "Esci"),
+        Binding("escape,ctrl+c", "interrupt", i18n.tr("Interrompi"), priority=True),
+        Binding("f2", "toggle_sidebar", i18n.tr("Pannello")),
+        Binding("f3", "copy_last", i18n.tr("Copia")),
+        Binding("f4", "voice", i18n.tr("Voce")),
+        Binding("ctrl+l", "clear_log", i18n.tr("Pulisci")),
+        Binding("ctrl+d", "quit", i18n.tr("Esci")),
     ]
 
     def __init__(self, workdir: Path, router: Any, mode: str = "normal", allow_outside: bool = False,
@@ -422,7 +432,7 @@ class VabsApp(App[None]):
                 yield Static("", id="live")
                 yield ProgressBar(id="activity", show_eta=False, show_percentage=False)
                 yield Static("", id="suggest")
-                yield PromptInput(placeholder="❯ scrivi un compito o /help", id="prompt")
+                yield PromptInput(placeholder=i18n.tr("❯ scrivi un compito o /help"), id="prompt")
             with Vertical(id="side"):
                 yield Static("", id="status")
                 yield RichLog(id="events", wrap=True, markup=False, highlight=False, max_lines=300, min_width=30)
@@ -507,7 +517,7 @@ class VabsApp(App[None]):
         if self.is_busy:
             self.notify("Turno in corso: attendi o premi Esc per interrompere.")
             return
-        self.w_chat.write(Text(f"❯ {text}", style="bold cyan"))
+        self.w_chat.write(i18n.raw(Text(f"❯ {text}", style="bold cyan")))
         self.turn_worker = self.run_worker(self._run_turn(text), exclusive=True, name="turn")
 
     async def _run_turn(self, text: str) -> None:
@@ -535,13 +545,14 @@ class VabsApp(App[None]):
             self.w_input.focus()
 
     def handle_command(self, line: str) -> None:
+        line = i18n.norm_command(line)   # /undo → /annulla … (comandi in inglese)
         cmd, _, rest = line.partition(" ")
         rest = rest.strip()
         w = self.w_chat
         if cmd in ("/quit", "/exit", "/q"):
             self.exit()
         elif cmd == "/help":
-            w.write(Text(HELP, style="cyan"))
+            w.write(Text(help_text(), style="cyan"))
         elif cmd == "/status":
             w.write(Text("\n".join(self.router.status_text()) or "(nessuno slot)"))
         elif cmd == "/mode" and rest in ("strict", "normal", "auto"):
@@ -588,10 +599,10 @@ class VabsApp(App[None]):
                 if self.is_busy:
                     self.notify("Turno in corso: riprova quando ha finito.")
                 else:
-                    w.write(Text(f"❯ {res.submit[:300]}", style="bold cyan"))
+                    w.write(i18n.raw(Text(f"❯ {res.submit[:300]}", style="bold cyan")))
                     self.turn_worker = self.run_worker(self._run_turn(res.submit), exclusive=True, name="turn")
             if res.fill and cmd == "/voice" and not self.is_busy:   # finito di parlare parte da solo, senza Invio
-                w.write(Text(f"❯ {res.fill[:300]}", style="bold cyan"))
+                w.write(i18n.raw(Text(f"❯ {res.fill[:300]}", style="bold cyan")))
                 self.turn_worker = self.run_worker(self._run_turn(res.fill), exclusive=True, name="turn")
             elif res.fill:
                 self.w_input.value = res.fill
@@ -601,7 +612,7 @@ class VabsApp(App[None]):
             self.update_status()
 
     def _on_level(self, level: float, verdict: str) -> None:
-        self.w_live.update(Text("🎤 " + bar(int(min(level, 4000)), 4000, 24) + ("  ● registra" if verdict == "speech" else "  in ascolto"), style="cyan"))
+        self.w_live.update(Text("🎤 " + bar(int(min(level, 4000)), 4000, 24) + i18n.tr("  ● registra" if verdict == "speech" else "  in ascolto"), style="cyan"))
 
     # ------------------------------------------------------------------ azioni (tasti)
     def action_interrupt(self) -> None:

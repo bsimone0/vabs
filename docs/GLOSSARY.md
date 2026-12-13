@@ -1,13 +1,18 @@
 # Glossary / Glossario — IT ⇄ EN
 
-The program's interface is in Italian; the documentation is in English and Italian. This glossary keeps the terms
-consistent across both languages and helps English readers understand the Italian messages.
-L'interfaccia del programma è in italiano; la documentazione è in inglese e in italiano. Questo glossario tiene coerenti
-i termini nelle due lingue e aiuta chi legge in inglese a capire i messaggi italiani.
+The program's interface and the documentation are in English and Italian. This glossary keeps the terms consistent
+across both languages and maps the Italian names of commands and options to the English ones.
+L'interfaccia del programma e la documentazione sono in inglese e in italiano. Questo glossario tiene coerenti i termini
+nelle due lingue e collega i nomi italiani di comandi e opzioni a quelli inglesi.
 
-Commands, options, file names, paths, variables and identifiers are **never translated** (for example `--diagnostica`,
-`/chiave`, `annulla`, `MANIFESTO.sha256`, `chiavi.vault`). / Comandi, opzioni, nomi di file, percorsi, variabili e
-identificatori **non si traducono mai**.
+File names, paths, variables and identifiers are **never translated** (for example `MANIFESTO.sha256`, `chiavi.vault`).
+Commands and options have an English name next to the Italian one, and both work: `/undo` = `/annulla`, `/key` =
+`/chiave`, `/notes` = `/note`, `/diagnostics` = `/diagnostica`, `/repair` = `/ripara`, `/brain` = `/cervello`,
+`/selftest` = `/autocollaudo`, `/language` = `/lingua`; `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`,
+`--selftest` = `--autocollaudo`, `--migrate` = `--migra`, `--devices` = `--dispositivi`, `--web-public` =
+`--web-pubblico`, `--web-new-token` = `--web-token-nuovo`, `--ollama-permission` = `--ollama-permesso`.
+/ Nomi di file, percorsi, variabili e identificatori **non si traducono mai**; comandi e opzioni hanno anche il nome
+inglese (tutti e due funzionano).
 
 | Italiano | English | Note |
 |---|---|---|

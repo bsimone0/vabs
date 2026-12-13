@@ -6,13 +6,14 @@ V.A.B.S is a coding and PC-management assistant that runs **on your computer** a
 (Gemini, Groq, OpenRouter, …), with **optional Claude Code** as a low-usage "brain". It reads and edits files,
 runs commands with your permission, searches the web, and can also be controlled from your phone or another PC.
 
-![V.A.B.S finds and fixes a bug with a free model (Gemini); the interface is in Italian](docs/demo.gif)
+![V.A.B.S finds and fixes a bug with a free model (Gemini); recorded with the Italian interface](docs/demo.gif)
 
 > Status: works on **Linux** (Debian/Ubuntu and derivatives). Windows and macOS only in USB-stick mode, **experimental
 > and never tested on real machines**. Details in [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
-> **Interface language:** the program itself (messages, menus, command help, built-in phrases) is currently in
-> **Italian only**. This documentation is available in English and Italian. See [Known limitations](#known-limitations).
+> **Interface language:** English or Italian. V.A.B.S follows the system language; choose with `/language en` (or
+> `it`; Italian name `/lingua it`) in the chat, or with `VABS_LANG=en`. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…);
+> the Italian ones keep working. Voice on the PC is Italian (see [Known limitations](#known-limitations)).
 
 ## What it does
 
@@ -61,7 +62,7 @@ nano .env                  # incolla le TUE chiavi (il file è creato da setup.s
 Line by line: `<utente>` is the GitHub account that hosts the copy you are cloning; `setup.sh` installs the system
 packages, creates `.venv` and installs the dependencies with verified hashes (`requirements.lock`); paste **your** keys
 into `.env` (created by `setup.sh` with permissions 600); `--diagnostica` checks keys, providers, isolation and hardware;
-the last line starts V.A.B.S. Commands and options keep their Italian names (for example `--diagnostica` = diagnostics).
+the last line starts V.A.B.S. Every command and option also works with its Italian name (`--diagnostics` = `--diagnostica`).
 
 Full guide, voice, USB stick and updates: [docs/en/INSTALL.md](docs/en/INSTALL.md).
 
@@ -155,10 +156,10 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 
 - Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS and Linux aarch64: package
   resolution only, no test on real hardware ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
-- **Italian-only interface**: messages, menus, command help and the phrases recognized without models («annulla l'ultima
-  modifica» = "undo the last change", «ricorda che…» = "remember that…", «quanto fa…» = "how much is…") are in Italian.
-  Claude is instructed to reply in Italian; the free models reply in the language you write in. The documentation is in
-  English and Italian.
+- **Voice on the PC is Italian**: the wake phrase («agente svegliati», Vosk Italian model) and the spoken voices (Piper)
+  are Italian. The text interface, the web app and the phrases recognized without models ("undo the last change",
+  "remember that…", "how much is…", "what time is it?") work in English and Italian; with English, Claude replies in
+  English and the free models reply in the language you write in.
 - The command sandbox exists only on Linux; voice on the PC requires Python 3.11+.
 - Security and privacy limits: [SECURITY.md](SECURITY.md#known-limitations).
 

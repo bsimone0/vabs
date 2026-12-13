@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem / Problema di sicurezza
+    url: https://github.com/bsimone0/vabs/security/advisories/new
+    about: Private report, never a public issue. / Segnalazione privata, mai una issue pubblica.
+  - name: Questions and ideas / Domande e idee
+    url: https://github.com/bsimone0/vabs/discussions
+    about: Ask, share what you built, propose ideas. / Chiedi, mostra cosa hai fatto, proponi idee.

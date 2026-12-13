@@ -56,7 +56,8 @@ def _turn_of(root: Path) -> tuple[str, str]:
     return _TURN.get(str(root.resolve()), ("", ""))
 
 
-_UNDO_RX = re.compile(r"\b(annulla|annullare|disfa|ripristina|torna\s+indietro)\b.{0,40}\b(modific\w*|cambiament\w*)", re.I)
+_UNDO_RX = re.compile(r"\b(annulla|annullare|disfa|ripristina|torna\s+indietro)\b.{0,40}\b(modific\w*|cambiament\w*)"
+                      r"|\b(undo|revert|roll\s+back)\b.{0,40}\b(change|changes|edit|edits)\b", re.I)   # anche in inglese
 
 
 def enabled() -> bool:

@@ -11,6 +11,10 @@ esegue comandi con il tuo permesso, cerca sul web e si controlla anche dal telef
 > Stato: funziona su **Linux** (Debian/Ubuntu e derivate). Windows e macOS solo in modalità chiavetta, **sperimentale e
 > mai provata su macchine vere**. Dettagli in [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
+> **Lingua dell'interfaccia:** italiano o inglese. V.A.B.S segue la lingua del sistema; si sceglie con `/lingua it` (o
+> `en`) nella chat, oppure con `VABS_LANG=it`. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
+> La voce sul PC è in italiano.
+
 ## Cosa fa
 
 - **Chat da terminale** (interfaccia classica o a finestre `--tui`) che lavora nella cartella dove la apri.
@@ -137,9 +141,10 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 
 - Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS e Linux aarch64: solo
   risoluzione dei pacchetti, nessuna prova su hardware reale ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
-- **Interfaccia solo in italiano**: messaggi, menu, aiuto dei comandi e frasi riconosciute senza modelli («annulla l'ultima
-  modifica», «ricorda che…», «quanto fa…») sono in italiano. Claude riceve l'istruzione di rispondere in italiano; i
-  modelli gratuiti rispondono nella lingua in cui scrivi. La documentazione è in italiano e in inglese.
+- **Voce sul PC solo in italiano**: la frase di avvio («agente svegliati», modello italiano di Vosk) e le voci parlate
+  (Piper) sono italiane. L'interfaccia di testo, l'app web e le frasi riconosciute senza modelli («annulla l'ultima
+  modifica», «ricorda che…», «quanto fa…», «che ore sono?») funzionano in italiano e in inglese; in inglese Claude
+  risponde in inglese, i modelli gratuiti nella lingua in cui scrivi.
 - La gabbia dei comandi esiste solo su Linux; la voce sul PC richiede Python 3.11+.
 - Limiti di sicurezza e privacy: [SECURITY.it.md](SECURITY.it.md#limiti-noti).
 

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import scheduler, selfimprove, voice, watcher
+from . import i18n, scheduler, selfimprove, voice, watcher
 from .freeguard import FreeGuard, FreeGuardLocked
 from .orchestrator import Learner
 from .sessions import SessionStore
@@ -69,6 +69,7 @@ HELP_ROWS = [
     ("/cervello [on|off]", "Claude Code (abbonamento): stato, consumi, acceso/spento. Sceglie da solo modello e ragionamento"),
     ("/autocollaudo [completo|rapido|parallelo|ripristina]", "V.A.B.S rifà da solo tutte le prove (backup prima, si corregge in modalità auto, torna al backup se peggiora); in sottofondo, avviso alla fine"),
     ("/annulla [lista]", "annulla l'ultima modifica ai file (istantanea automatica, chiede Sì/No) · lista = istantanee recenti"),
+    ("/lingua [it|en]", "lingua dell'interfaccia (it = italiano, en = inglese), ricordata per i prossimi avvii"),
     ("/copy [tutto|schermo]", "copia l'ultima risposta · tutto = l'intera chat dall'inizio · schermo = ciò che vedi"),
 ]
 
@@ -86,6 +87,7 @@ def suggest(text: str, rows: list[tuple[str, str]], limit: int = 8) -> list[tupl
     if not text.startswith("/") or " " in text:
         return []
     t = text.lower()
+    rows = [(i18n.cmd_label(c), i18n.tr(d)) for c, d in rows]   # in inglese: /undo, /key … e descrizioni tradotte
     return [r for r in rows if r[0].split()[0].startswith(t)][:limit]
 
 
@@ -469,6 +471,16 @@ class Commands:
         return CmdResult([scheduler.describe(j) + (f"   prossima: {nxt[j.name]}" if j.name in nxt else "") for j in jobs])
 
     # ------------------------------------------------------------------ memoria di progetto
+    async def _c_lingua(self, rest: str = "", *_: Any) -> CmdResult:
+        """Lingua dell'interfaccia: it | en (ricordata per i prossimi avvii). Senza argomento dice quella attiva."""
+        word = rest.strip().lower()
+        code = {"italiano": "it", "italian": "it", "inglese": "en", "english": "en"}.get(word, word)
+        if not code:
+            return CmdResult([i18n.tr("Lingua dell'interfaccia: {0} (cambia con /lingua it oppure /lingua en)").format(i18n.lang())])
+        if not i18n.set_lang(code):
+            return CmdResult([i18n.tr("✗ Lingua sconosciuta: {0} (scegli it oppure en)").format(rest.strip())])
+        return CmdResult([i18n.tr("✓ Lingua dell'interfaccia: {0}").format(code)])
+
     async def _c_memory(self, *_: Any) -> CmdResult:
         p = self.workdir / "VABS.md"
         return CmdResult([p.read_text(encoding="utf-8")] if p.is_file() else ["Nessun VABS.md: chiedi a V.A.B.S di ricordare un fatto (strumento remember)."])

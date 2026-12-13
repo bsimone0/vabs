@@ -1,0 +1,29 @@
+name: Idea or request / Idea o richiesta
+description: A new feature or an improvement. / Una funzione nuova o un miglioramento.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        V.A.B.S uses only free APIs, libraries and services: a proposal that needs a paid service cannot be accepted.
+        V.A.B.S usa solo API, librerie e servizi gratuiti: una proposta che richiede un servizio a pagamento non può essere accettata.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve? / Quale problema risolve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution / Soluzione proposta
+      description: If it uses a new provider or library, link its free tier and its license.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Controlli
+      options:
+        - label: It needs nothing paid. / Non richiede nulla a pagamento.
+          required: true

@@ -1,0 +1,47 @@
+name: Bug report / Segnalazione di un errore
+description: Something does not work as described. / Qualcosa non funziona come descritto.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste API keys, tokens, passwords or the content of `.env`** (also not inside logs or screenshots).
+        A security problem must NOT be reported here: use the private report described in SECURITY.md.
+        **Non incollare mai chiavi API, token, password o il contenuto di `.env`** (nemmeno dentro log o schermate).
+        Un problema di sicurezza NON va segnalato qui: usa la segnalazione privata descritta in SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / Cosa è successo
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Passi per riprodurlo
+      placeholder: |
+        1. ./vabs.sh ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Output of ./vabs.sh --diagnostics / Uscita di ./vabs.sh --diagnostica
+      description: It prints no key values. Check it anyway before pasting and remove anything personal (paths, names).
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: System / Sistema
+      placeholder: "Debian 13, Python 3.13, V.A.B.S 0.3.0"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Controlli
+      options:
+        - label: I removed keys, tokens and personal data from everything I pasted. / Ho tolto chiavi, token e dati personali da tutto ciò che ho incollato.
+          required: true

@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import background, devices, funnel, power, push, roles, usage, websession
+from vabs import background, devices, funnel, i18n, power, push, roles, usage, websession
 from vabs.agent import UI
 from vabs.results import ToolResult
 
@@ -43,6 +43,8 @@ CONFIRM_TIMEOUT = 300
 PUSH_AFTER = 8          # secondi: risposte più lente arrivano anche come notifica (il telefono può essere in tasca)
 PENDING_OK = {"/api/role", "/api/events", "/api/logout", "/api/admin/login", "/api/admin/logout"}   # in attesa
 FAIL_DELAY = 1.0          # attesa dopo un token sbagliato (rallenta i tentativi a caso)
+LANG_MARK, CAT_MARK = b"__VABS_LANG__", b"__VABS_I18N__"   # in index.html: lingua e catalogo inglese della pagina
+TR_EVENTS = {"choose", "command", "confirm", "device_new", "device_ask", "error", "notice", "status", "tool_end"}
 VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
 # intestazioni di sicurezza per ogni risposta (niente iframe altrui, niente fotocamera/posizione)
 SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
@@ -192,6 +194,8 @@ class Hub:
         return self._wake
 
     def push(self, kind: str, **kw: Any) -> None:
+        if kind in TR_EVENTS:     # lingua dell'interfaccia: mai i testi del modello o dell'utente (text/thinking/user)
+            kw = i18n.tr_payload(kw)
         self.seq += 1
         self.events.append({"seq": self.seq, "type": kind, **kw})
         if len(self.events) > self.cap:
@@ -386,6 +390,7 @@ class GuestChats:
         return False
 
     def send(self, did: str, text: str) -> tuple[dict[str, Any], str]:
+        text = i18n.norm_command(text)
         if not text:
             return {"error": "testo vuoto"}, "400 Bad Request"
         if self.busy(did):
@@ -561,7 +566,7 @@ class WebServer:
     @staticmethod
     def _json(obj: Any, status: str = "200 OK") -> tuple[str, dict[str, str], bytes]:
         return status, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, \
-            json.dumps(obj, ensure_ascii=False).encode()
+            json.dumps(i18n.tr_payload(obj), ensure_ascii=False).encode()
 
     def authed(self, req: Request) -> bool:
         if self.data is None:
@@ -796,6 +801,8 @@ class WebServer:
         if req.method == "GET" and (p == "/" or p.lstrip("/") in STATIC_FILES):
             name = "index.html" if p == "/" else p.lstrip("/")
             body = (STATIC / name).read_bytes().replace(VER_MARK, self.version.encode())
+            if name == "index.html":   # lingua: catalogo come DATI (non eseguibile: la CSP resta quella degli script)
+                body = body.replace(LANG_MARK, i18n.lang().encode()).replace(CAT_MARK, i18n.web_catalog_json().encode())
             hdr = {"Content-Type": STATIC_FILES[name], "Cache-Control": "no-cache"}
             if name == "index.html":
                 hdr["Content-Security-Policy"] = csp_for(body)
@@ -911,7 +918,7 @@ class WebServer:
         if p == "/api/commands":
             if not admin:
                 return self._json({"commands": [], "wake": self.wake_phrase})
-            return self._json({"commands": [{"c": c, "d": d} for c, d in web_rows()], "wake": self.wake_phrase})
+            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self.wake_phrase})
         guest = self.is_guest(req)
         if p == "/api/state":
             return self._json(self.state() if self.trusted(req) else self.guest_state(req.device))
@@ -1081,6 +1088,7 @@ class WebServer:
         return False
 
     def send(self, text: str, admin: bool = True) -> tuple[dict[str, Any], str]:
+        text = i18n.norm_command(text)   # /undo → /annulla … (comandi in inglese)
         if not text:
             return {"error": "testo vuoto"}, "400 Bad Request"
         if admin and self.bg is not None:

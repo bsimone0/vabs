@@ -21,7 +21,7 @@ sia stato provato su quella piattaforma (vedi la riga «Provata su macchina vera
 successivi non sono ancora nel lock: `setup.sh` e la chiavetta si fermano con una spiegazione (nessun ripiego senza
 hash).
 
-**Lingua:** l'interfaccia del programma è in italiano su ogni piattaforma; la documentazione è in italiano e in inglese.
+**Lingua:** l'interfaccia del programma è in italiano o in inglese su ogni piattaforma (lingua del sistema, `/lingua` o `/language`, `VABS_LANG`); la voce sul PC è in italiano. La documentazione è in italiano e in inglese.
 
 ## Come è stato verificato (2026-12-10)
 

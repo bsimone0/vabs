@@ -41,7 +41,6 @@ try:
 except ImportError:
     pass
 
-from rich.console import Console
 from rich.panel import Panel
 from rich.syntax import Syntax
 from rich.table import Table
@@ -52,6 +51,7 @@ sys.path.insert(0, str(HERE))
 
 from vabs.agent import Agent, UI  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
+from vabs import i18n  # noqa: E402
 from vabs.cli_admin import run_admin  # noqa: E402
 from vabs.commands import HELP_ROWS, Commands  # noqa: E402
 from vabs.config import data_dir  # noqa: E402
@@ -68,7 +68,7 @@ try:
 except ImportError:  # opzionale
     psutil = None
 
-console = Console()
+console = i18n.console()   # traduce ciò che mostra quando la lingua è l'inglese (vabs/i18n.py)
 YES = {"y", "yes", "s", "si", "sì"}
 
 BANNER = r"""
@@ -130,7 +130,7 @@ class RichUI(UI):
         self.thinking_shown = False
 
     def text(self, delta: str) -> None:
-        console.print(delta, end="", markup=False, highlight=False, soft_wrap=True)
+        console.print(i18n.raw(delta), end="", markup=False, highlight=False, soft_wrap=True)   # testo del modello: mai tradotto
         self.open_text = True
 
     def thinking(self, delta: str) -> None:
@@ -158,7 +158,7 @@ class RichUI(UI):
 
     def tool_start(self, name: str, args: dict[str, Any]) -> None:
         self.close()
-        console.print(Text.assemble(("▸ ", "bold cyan"), (name, "bold cyan"), ("  " + short_args(name, args)[:160], "white")))
+        console.print(i18n.raw(Text.assemble(("▸ ", "bold cyan"), (name, "bold cyan"), ("  " + short_args(name, args)[:160], "white"))))
 
     def tool_end(self, name: str, result: ToolResult) -> None:
         mark, style = ("✓", "green") if result.ok else (("⊘", "yellow") if result.refused else ("✗", "red"))
@@ -168,7 +168,7 @@ class RichUI(UI):
             lines = result.text.strip().splitlines()
             shown = lines[-10:] if name == "run_bash" else lines[:6]
             for ln in shown:
-                console.print(Text("  │ " + ln[:180], style="dim" if result.ok else "red dim"))
+                console.print(i18n.raw(Text("  │ " + ln[:180], style="dim" if result.ok else "red dim")))   # output: com'è
         console.print(Text(f"  {mark} {result.summary or ('ok' if result.ok else 'errore')}", style=style))
 
     def turn_end(self) -> None:
@@ -181,7 +181,7 @@ class RichUI(UI):
         self.close()
         looks_diff = detail.startswith(("---", "+", "@@")) or "\n@@" in detail
         body: Any = Syntax(detail[:3000], "diff", theme="ansi_dark", word_wrap=True) if looks_diff else Text(detail[:3000])
-        console.print(Panel(body, title=f"⚠ {title}", border_style="yellow"))
+        console.print(Panel(i18n.raw(body), title=f"⚠ {title}", border_style="yellow"))   # ciò che si approva resta esatto
         self.disarm_sigint()  # durante il prompt Ctrl+C deve annullare la domanda (= N), non il turno
         try:
             ans = console.input("[bold yellow]Procedere? [y/N] [/]")
@@ -235,7 +235,7 @@ def print_help() -> None:
 ("/ctx", "mostra il riassunto della sessione"),
                  ("/clear", "azzera la conversazione"), ("/allow-outside", "consenti LETTURE fuori dalla cartella di lavoro"),
                  ("/quit", "esci (anche Ctrl+D)"), ("Ctrl+C", "interrompe il turno in corso"), ("riga finita con \\", "continua su più righe"), *HELP_ROWS]:
-        t.add_row(Text(c, style="bold cyan"), d)
+        t.add_row(Text(i18n.cmd_label(c), style="bold cyan"), d)
     console.print(t)
 
 
@@ -460,11 +460,11 @@ async def amain(args: argparse.Namespace) -> int:
         except KeyboardInterrupt:
             console.print("\n[dim](usa /quit o Ctrl+D per uscire)[/]")
             continue
-        line = line.strip()
+        line = i18n.norm_command(line.strip())   # /undo → /annulla … (comandi in inglese)
         if not line:
             continue
         if line.split()[0] == "/voice":
-            text = await do_voice(line.partition(" ")[2].strip() or "it")
+            text = await do_voice(line.partition(" ")[2].strip() or i18n.lang())
             if not text:
                 continue
             line = text
@@ -537,6 +537,7 @@ def autotest_agent(root: Path, router: Any, free: Any, data: Path) -> Any:
 
 
 def main() -> None:
+    i18n.install_streams()   # in inglese i print() dei comandi da riga di comando vengono tradotti
     ap = argparse.ArgumentParser(prog="vabs", description="Agente AI da terminale su API gratuite")
     ap.add_argument("prompt", nargs="*", help="(opzionale) prompt singolo, equivale a -p")
     ap.add_argument("-p", "--print", dest="oneshot", metavar="TESTO", help="esegue un solo prompt ed esce")
@@ -550,29 +551,29 @@ def main() -> None:
     ap.add_argument("--free-confirm", nargs="+", metavar="PROVIDER", help="confermi che l'account non ha fatturazione (o 'all', o 'stt')")
     ap.add_argument("--usb-watch", nargs="+", metavar="on|off|status", help="inserendo la chiavetta V.A.B.S propone «Apri / Ignora» (on [CARTELLA] | off | status)")
     ap.add_argument("--autostart", nargs="+", metavar="on|off|status", help="apre V.A.B.S in un terminale ad ogni accesso al desktop (on [CARTELLA] | off | status)")
-    ap.add_argument("--autocollaudo", nargs="?", const="completo", default=None, metavar="completo|rapido|parallelo|ripristina",
+    ap.add_argument("--autocollaudo", "--selftest", nargs="?", const="completo", default=None, metavar="completo|rapido|parallelo|ripristina",
                     help="V.A.B.S rifà da solo tutte le prove del collaudo (backup prima; in modalità auto si corregge; "
                          "se peggiora torna al backup). rapido = senza controllo teorico e correzioni")
     ap.add_argument("--backup", action="store_true", help="copia di sicurezza dei dati di V.A.B.S adesso (le ultime 7 restano)")
-    ap.add_argument("--diagnostica", action="store_true", help="controllo di salute senza LLM (0 = tutto OK, 1 = attenzione, 2 = errori)")
-    ap.add_argument("--controlli", action="store_true", help="controlli d'integrità fatti a ogni avvio (0 = si parte, 2 = bloccato)")
+    ap.add_argument("--diagnostica", "--diagnostics", action="store_true", help="controllo di salute senza LLM (0 = tutto OK, 1 = attenzione, 2 = errori)")
+    ap.add_argument("--controlli", "--checks", action="store_true", help="controlli d'integrità fatti a ogni avvio (0 = si parte, 2 = bloccato)")
     ap.add_argument("--live", action="store_true", help="con --diagnostica: fa anche un ping reale ai provider")
     ap.add_argument("--web", action="store_true", help="server web per usare V.A.B.S da telefono/browser (via Tailscale)")
     ap.add_argument("--web-idle", type=float, default=0, metavar="MIN", help="con --web: si spegne dopo MIN minuti senza richieste")
-    ap.add_argument("--migra", action="store_true", help="sposta un'installazione col nome vecchio JARVIS (servizi, dati) su V.A.B.S")
+    ap.add_argument("--migra", "--migrate", action="store_true", help="sposta un'installazione col nome vecchio JARVIS (servizi, dati) su V.A.B.S")
     ap.add_argument("--desktop", action="store_true", help="crea il collegamento a V.A.B.S sul desktop")
     ap.add_argument("--wake", nargs="+", metavar="AZIONE", help="avvio vocale: on | off | status | prova | frase PAROLE… | soglia N")
     ap.add_argument("--web-port", type=int, default=8765, metavar="PORTA", help="porta locale del server web (default 8765)")
     ap.add_argument("--web-setup", nargs="?", const="", default=None, metavar="CHIAVETTA",
                     help="configura il controllo remoto (servizio all'avvio, tailscale serve; con CHIAVETTA scrive remoto.json)")
-    ap.add_argument("--web-token-nuovo", action="store_true",
+    ap.add_argument("--web-token-nuovo", "--web-new-token", action="store_true",
                     help="cambia il token dell'app web: ogni sessione aperta (anche copiata) smette di valere")
-    ap.add_argument("--web-pubblico", nargs="?", const="", default=None, metavar="ORE|off|stato",
+    ap.add_argument("--web-pubblico", "--web-public", nargs="?", const="", default=None, metavar="ORE|off|stato",
                     help="link dell'app usabile da qualsiasi telefono senza Tailscale (Funnel) per ORE ore (default 3)")
     ap.add_argument("--vault-create", metavar="FILE", help="cifra con una password il .env del progetto in FILE (per la chiavetta)")
-    ap.add_argument("--dispositivi", nargs="*", metavar="ARG", default=None,
+    ap.add_argument("--dispositivi", "--devices", nargs="*", metavar="ARG", default=None,
                     help="dispositivi dell'app web: elenco, oppure fidati|revoca|nome|principale|togli ID [NOME]")
-    ap.add_argument("--ollama-permesso", action="store_true",
+    ap.add_argument("--ollama-permesso", "--ollama-permission", action="store_true",
                     help="prepara la regola polkit per accendere Ollama a ogni avvio di V.A.B.S senza password")
     ap.add_argument("--admin-password", action="store_true", help="imposta la password ADMIN dell'app web (l'altro ingresso è solo voce)")
     ap.add_argument("--vault-check", metavar="FILE", help="apre il vault e prova il token Claude (nessun valore stampato)")
@@ -592,7 +593,14 @@ def main() -> None:
     ap.add_argument("--history-rows", action="store_true", help="scrive in logs/ le righe proposte per la tabella strategie del README")
     ap.add_argument("--watch", nargs="+", metavar="AZIONE", help="add|remove|list|check|summary [CARTELLA]")
     ap.add_argument("--notify", action="store_true", help="con --watch check: notifica desktop se c'è qualcosa")
-    args = ap.parse_args()
+    for a in ap._actions:   # aiuto nella lingua dell'interfaccia
+        a.help = i18n.tr(a.help) if isinstance(a.help, str) else a.help
+        if i18n.is_en():   # nome inglese per primo nell'aiuto (dest e nome italiano restano validi), segnaposto tradotti
+            a.option_strings = sorted(a.option_strings, key=lambda o: o in i18n.IT_OPTIONS)
+            if isinstance(a.metavar, str):
+                a.metavar = i18n.METAVARS.get(a.metavar, a.metavar)
+    ap.description = i18n.tr(ap.description)
+    args = ap.parse_args(i18n.argv(sys.argv[1:]))
     if args.oneshot:
         args.prompt = [args.oneshot]
     if args.vault_check:

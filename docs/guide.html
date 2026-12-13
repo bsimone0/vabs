@@ -82,7 +82,7 @@ footer{color:var(--soft);font-size:14px}
   <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a></div>
   <h1>V.A.B.S: everything it can do</h1>
   <p class="lead">A coding assistant you use from the keyboard, from your phone, by voice or from a USB stick. The free models do most of the work; Claude decides, reviews and does the hard parts, so the subscription lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
-  <p class="note">The program's interface is in Italian: messages, chat commands and built-in phrases appear here in their original Italian form, with the English meaning next to them. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
+  <p class="note">The program's interface is in English or Italian (it follows the system language; choose with /language en or VABS_LANG=en). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Voice on the PC is Italian. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
   <div class="route" aria-label="Path of a request">
    <div class="stop"><b>You</b><small>keyboard (terminal or TUI), app on the phone, voice, USB stick on another PC</small></div>
    <div class="stop"><b>Routing</b><small>chooses who answers based on the request, Claude's quota and the connection</small></div>
@@ -273,7 +273,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 100 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 101 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, USB stick, autostart, other PCs: they need your hands</li>
   </ul>

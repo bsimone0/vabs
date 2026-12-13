@@ -15,9 +15,13 @@ agree that it is published under that license.
 3. **Complete code.** No TODOs or half-finished functions.
 4. **Every change has a test** in `tests/` (`tests/test_<nome>.py`, runnable with `python -m tests.test_<nome>`; `<nome>` = name).
    Tests do not use the network: `tests/stubs.py` simulates openai/httpx. A test must fail without your change.
-5. **Languages**: the program's interface is in Italian, with short and clear messages. The public documentation exists
-   in English and Italian: a change to a document must also be made in the other language (glossary in
+5. **Languages**: the program's interface is in Italian and English, with short and clear messages. A new message is
+   written in Italian in the code and its English goes in `vabs/i18n_en.py` (same placeholders `{0}`; `vabs/i18n.py`
+   translates it where it is shown; `tests/test_fix124.py` checks the catalog). The public documentation exists in
+   English and Italian: a change to a document must also be made in the other language (glossary in
    [docs/GLOSSARY.md](docs/GLOSSARY.md)). Issues and pull requests can be written in English or Italian.
+6. **Where to talk**: questions and ideas in [Discussions](https://github.com/bsimone0/vabs/discussions); bugs and
+   requests with the issue forms; issues marked `good first issue` are a good place to start.
 
 ## Development environment
 

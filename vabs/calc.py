@@ -18,14 +18,16 @@ from typing import Any, Callable
 
 __all__ = ["answer", "clock"]
 
-_PREFIX = re.compile(r"^\s*(?:(?:dimmi\s+)?quanto\s+(?:fa|fanno|è|e'|vale|viene)|calcola(?:mi)?|risultato\s+di)\s*:?\s*", re.I)
-_SUFFIX = re.compile(r"[\s?!.,;]*(?:\(?\s*(?:rispondi\s+)?(?:solo|soltanto)\s+(?:col|con\s+il|il)\s+(?:numero|risultato)\s*\)?)?[\s?!.]*$", re.I)
+_PREFIX = re.compile(r"^\s*(?:(?:dimmi\s+)?quanto\s+(?:fa|fanno|è|e'|vale|viene)|calcola(?:mi)?|risultato\s+di|"
+                     r"(?:what(?:'s|\s+is)|how\s+much\s+is|calculate|compute))\s*:?\s*", re.I)   # anche in inglese
+_SUFFIX = re.compile(r"[\s?!.,;]*(?:\(?\s*(?:rispondi\s+)?(?:solo|soltanto)\s+(?:col|con\s+il|il)\s+(?:numero|risultato)\s*\)?|"
+                     r"\(?\s*(?:just|only)\s+the\s+(?:number|result)\s*\)?)?[\s?!.]*$", re.I)
 _WORDS = [
-    (r"\bmoltiplicato\s+per\b|\bper\b|(?<=\d)\s*[x×]\s*(?=[\d(])|\*", "*"),
-    (r"\bdiviso\s+per\b|\bdiviso\b|÷|/|(?<=\d)\s*:\s*(?=[\d(])", "/"),
-    (r"\bpiù\b|\bpiu\b|\+", "+"),
-    (r"\bmeno\b|−|–", "-"),
-    (r"\belevato\s+(?:alla|al)\b|\^", "**"),
+    (r"\bmoltiplicato\s+per\b|\bper\b|\bmultiplied\s+by\b|\btimes\b|(?<=\d)\s*[x×]\s*(?=[\d(])|\*", "*"),
+    (r"\bdiviso\s+per\b|\bdiviso\b|\bdivided\s+by\b|÷|/|(?<=\d)\s*:\s*(?=[\d(])", "/"),
+    (r"\bpiù\b|\bpiu\b|\bplus\b|\+", "+"),
+    (r"\bmeno\b|\bminus\b|−|–", "-"),
+    (r"\belevato\s+(?:alla|al)\b|\bto\s+the\s+power\s+of\b|\^", "**"),
 ]
 _ONLY = re.compile(r"^[\d\s.+\-*/()]+$")
 _OPS: dict[type, Callable[..., Any]] = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
@@ -52,7 +54,8 @@ def _eval(node: ast.AST) -> Any:
 def _fmt(v: float) -> str:
     if isinstance(v, int) or float(v).is_integer():
         return str(int(v))
-    return f"{v:.10g}".replace(".", ",")   # decimali all'italiana
+    from . import i18n
+    return f"{v:.10g}" if i18n.is_en() else f"{v:.10g}".replace(".", ",")   # decimali all'italiana (in inglese col punto)
 
 
 _GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
@@ -64,6 +67,14 @@ _TIME_Q = re.compile(_PLEASE + r"(?:che\s+ore\s+sono|che\s+ora\s+(?:è|e'|e)|l'o
 _DATE_Q = re.compile(_PLEASE + r"(?:che\s+giorno\s+(?:è|e'|e|siamo)|che\s+data\s+(?:è|e'|e|abbiamo)|quanti\s+ne\s+abbiamo|"
                      r"la\s+data(?:\s+di\s+oggi)?|che\s+giorno\s+della\s+settimana\s+(?:è|e'|e|siamo))"
                      r"(?:\s+(?:oggi|adesso|ora))?(?:\s+oggi)?[\s?!.]*$", re.I)
+
+_DAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_MONTHS_EN = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+              "December")
+_PLEASE_EN = r"(?:(?:hey|hi)[\s,]+)?(?:(?:v\.?a\.?b\.?s|vabs|agent)[\s,]+)?(?:(?:can|could)\s+you\s+tell\s+me\s+|tell\s+me\s+)?"
+_TIME_EN = re.compile(_PLEASE_EN + r"(?:what\s+time\s+is\s+it|what(?:'s|\s+is)\s+the\s+time|the\s+time)(?:\s+now)?[\s?!.]*$", re.I)
+_DATE_EN = re.compile(_PLEASE_EN + r"(?:what\s+day\s+is\s+(?:it|today)|what(?:'s|\s+is)\s+(?:the\s+date|today'?s\s+date)|"
+                      r"the\s+date|what\s+is\s+today)(?:\s+today)?[\s?!.]*$", re.I)
 
 
 def clock(text: str, now: Any = None) -> str | None:
@@ -78,6 +89,10 @@ def clock(text: str, now: Any = None) -> str | None:
         return f"Sono le {now:%H:%M}."
     if _DATE_Q.match(t):
         return f"Oggi è {data}."
+    if _TIME_EN.match(t):
+        return f"It's {now:%H:%M}."
+    if _DATE_EN.match(t):
+        return f"Today is {_DAYS_EN[now.weekday()]}, {_MONTHS_EN[now.month - 1]} {now.day}, {now.year}."
     return None
 
 
@@ -90,7 +105,7 @@ def answer(text: str) -> str | None:
         return c
     asked = bool(_PREFIX.match(t))
     t = _SUFFIX.sub("", _PREFIX.sub("", re.sub(r"\s*=\s*\??\s*$", "", t)))
-    if not asked and not re.search(r"[+*×÷^]|\d\s*x\s*\d|\b(?:per|più|piu|diviso|meno|elevato)\b", t, re.I):
+    if not asked and not re.search(r"[+*×÷^]|\d\s*x\s*\d|\b(?:per|più|piu|diviso|meno|elevato|times|plus|minus|divided)\b", t, re.I):
         return None   # «1-2», «3-4», «10:30», «12/05» da soli sono scelte, intervalli, orari e date: non conti
     t = re.sub(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+)(?![\d.])", lambda m: m.group(1).replace(".", ""), t)   # 1.000 = mille
     t = re.sub(r"(?<=\d),(?=\d)", ".", t)          # 2,5 → 2.5

@@ -27,8 +27,9 @@ class Check:
     fix: str = ""
 
     def line(self) -> str:
-        tail = f"  → {self.fix}" if self.fix and self.level != OK else ""
-        return f"{_ICON[self.level]} {self.level:<10} {self.area:<13} {self.msg}{tail}"
+        from .i18n import tr   # lingua dell'interfaccia: si traduce PRIMA di allineare le colonne
+        tail = f"  → {tr(self.fix)}" if self.fix and self.level != OK else ""
+        return f"{_ICON[self.level]} {tr(self.level):<10} {tr(self.area):<13} {tr(self.msg)}{tail}"
 
 
 def _redact(router: Any, s: str) -> str:

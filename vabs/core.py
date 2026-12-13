@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .escalate import DENY_TOOLS, _kill, _short, child_env, find_claude
-from . import undo
+from . import i18n, undo
 
 HOME = Path(__file__).resolve().parent.parent
 MCP_NAME = "vabs"
@@ -450,7 +450,7 @@ class ClaudeCore:
     def argv(self) -> list[str]:
         a = [str(self.binary), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
              "--model", self.model, "--mcp-config", json.dumps(self.mcp_config()), "--strict-mcp-config",
-             "--agents", json.dumps(SUBAGENTS), "--append-system-prompt", CORE_PROMPT, "--tools", BUILTIN_TOOLS,
+             "--agents", json.dumps(SUBAGENTS), "--append-system-prompt", CORE_PROMPT + i18n.prompt_suffix(), "--tools", BUILTIN_TOOLS,
              "--setting-sources", "", "--disable-slash-commands", "--exclude-dynamic-system-prompt-sections",
              "--permission-mode", "default", "--permission-prompt-tool", PERM_TOOL, "--disallowedTools", *DENY_TOOLS,
              "--settings", json.dumps(FORCE_ASK)]

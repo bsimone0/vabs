@@ -15,9 +15,13 @@ venga pubblicata con quella licenza.
 3. **Codice completo.** Niente TODO o funzioni a metà.
 4. **Ogni modifica ha un test** in `tests/` (`tests/test_<nome>.py`, eseguibile con `python -m tests.test_<nome>`).
    I test non usano la rete: `tests/stubs.py` simula openai/httpx. Un test deve fallire senza la tua modifica.
-5. **Lingue**: l'interfaccia del programma è in italiano, con messaggi brevi e chiari. La documentazione pubblica esiste in
-   italiano e in inglese: una modifica a un documento va riportata anche nell'altra lingua (glossario in
-   [docs/GLOSSARY.md](docs/GLOSSARY.md)). Issue e richieste di modifica possono essere in italiano o in inglese.
+5. **Lingue**: l'interfaccia del programma è in italiano e in inglese, con messaggi brevi e chiari. Un messaggio nuovo si
+   scrive in italiano nel codice e la sua traduzione inglese va in `vabs/i18n_en.py` (stessi segnaposto `{0}`;
+   `vabs/i18n.py` la usa dove il testo si mostra; `tests/test_fix124.py` controlla il catalogo). La documentazione
+   pubblica esiste in italiano e in inglese: una modifica a un documento va riportata anche nell'altra lingua (glossario
+   in [docs/GLOSSARY.md](docs/GLOSSARY.md)). Issue e richieste di modifica possono essere in italiano o in inglese.
+6. **Dove parlarne**: domande e idee nelle [Discussions](https://github.com/bsimone0/vabs/discussions); errori e
+   richieste con i moduli delle issue; le issue segnate `good first issue` sono un buon punto di partenza.
 
 ## Ambiente di sviluppo
 

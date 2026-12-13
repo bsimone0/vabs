@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="__VABS_LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -210,9 +210,47 @@ textarea:focus{border-color:var(--cy)}
   <button id="retry">Riprova ora</button>
 </div>
 
+<script type="application/json" id="i18n">__VABS_I18N__</script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s), log = $("#log");
+// Lingua: il server mette in <html lang> «it» o «en» e, in inglese, il catalogo come DATI in #i18n (vabs/i18n.py).
+// Si traducono i testi dell'interfaccia mentre compaiono; mai i messaggi della chat (.msg), il pensiero e i campi.
+const LANG = document.documentElement.lang === "en" ? "en" : "it", LOC = LANG === "en" ? "en-US" : "it-IT";
+const I18N = (() => { try { return LANG === "en" ? JSON.parse($("#i18n").textContent) : {}; } catch (e) { return {}; } })();
+const I18P = Object.keys(I18N).filter(k => /\{\d+\}/.test(k)).map(k => {
+  const names = [], rx = k.split(/(\{\d+\})/).map(p => /^\{\d+\}$/.test(p) ? (names.push(p.slice(1, -1)), "(.+?)")
+    : p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
+  return [new RegExp("^" + rx + "$", "s"), names, I18N[k]];
+});
+function T(s) {
+  if (LANG !== "en" || typeof s !== "string" || !s.trim()) return s;
+  const core = s.trim(), lead = s.slice(0, s.indexOf(core)), tail = s.slice(s.indexOf(core) + core.length);
+  let out = Object.prototype.hasOwnProperty.call(I18N, core) ? I18N[core] : undefined;
+  if (out === undefined) for (const [rx, names, en] of I18P) {
+    const m = core.match(rx);
+    if (m) { out = en.replace(/\{(\d+)\}/g, (all, n) => { const i = names.indexOf(n); return i >= 0 ? m[i + 1] : all; }); break; }
+  }
+  return out === undefined ? s : lead + out + tail;
+}
+const TR_SKIP = ".msg, .think, textarea, input, script, style";
+function trTree(root) {
+  if (LANG !== "en" || !root) return;
+  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(TR_SKIP)) { const v = T(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
+  if (root.nodeType !== 1 || root.closest(TR_SKIP)) return;
+  const els = [root, ...root.querySelectorAll("[placeholder],[title],[aria-label]")];
+  for (const el of els) for (const a of ["placeholder", "title", "aria-label"]) {
+    if (el.hasAttribute && el.hasAttribute(a) && !el.closest(".msg")) { const v = T(el.getAttribute(a)); if (v !== el.getAttribute(a)) el.setAttribute(a, v); }
+  }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {acceptNode: n =>
+    n.nodeType === 1 ? (n.matches(TR_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT});
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const v = T(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+}
+if (LANG === "en") {
+  trTree(document.body); document.title = T(document.title);
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === "characterData") trTree(m.target); else m.addedNodes.forEach(trTree); } })
+    .observe(document.body, {childList: true, subtree: true, characterData: true});
+}
 let seq = 0, busy = false, aiEl = null, aiBuf = "", thinkEl = null, ttsOn = localStorage.ttsOn === "1", lastAi = "";
 const tools = [];
 const VER = "__VABS_VER__";   // il server mette qui la versione dei file: se cambia, l'app installata si ricarica da sola
@@ -252,15 +290,15 @@ function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto 
 let followUp = false;
 const VOICES = {f: "it_IT-paola-medium", m: "it_IT-riccardo-x_low"};
 function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si fa sul telefono, senza modelli
-  if (!/\b(cambia(re)?|altra|nuova|metti)\b.{0,12}\bvoce\b|\bvoce\s+(maschile|femminile|da\s+uomo|da\s+donna)\b/i.test(t)) return false;
+  if (!/\b(cambia(re)?|altra|nuova|metti)\b.{0,12}\bvoce\b|\bvoce\s+(maschile|femminile|da\s+uomo|da\s+donna)\b|\b(change|switch)\s+(the\s+)?voice\b|\b(male|female)\s+voice\b/i.test(t)) return false;
   const cur = localStorage.ttsVoice || VOICES.f;
-  const want = /maschil|uomo/i.test(t) ? VOICES.m : /femminil|donna/i.test(t) ? VOICES.f : (cur === VOICES.f ? VOICES.m : VOICES.f);
+  const want = /maschil|uomo|\bmale\b/i.test(t) ? VOICES.m : /femminil|donna|female/i.test(t) ? VOICES.f : (cur === VOICES.f ? VOICES.m : VOICES.f);
   localStorage.ttsVoice = want;
   if (hudOn) { $("#hme").textContent = t; $("#hans").textContent = ""; }
   add("msg me", t, true);
   const msg = want === VOICES.m ? "Ecco la voce maschile. Per tornare a quella femminile dimmi: voce femminile." : "Ecco la voce femminile. Per quella maschile dimmi: voce maschile.";
-  add("sys", "🔊 " + msg, true); if (hudOn) $("#hans").textContent = msg;
-  say(msg); return true;
+  const shown = T(msg); add("sys", "🔊 " + shown, true); if (hudOn) $("#hans").textContent = shown;
+  say(shown); return true;
 }
 function chunks(t) {   // a frasi (max ~220 caratteri): la prima parte subito, le altre si preparano mentre parla
   const out = []; let cur = "";
@@ -302,7 +340,7 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
   }
   if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " codice omesso ").replace(/[*`#|]/g, " ").slice(0, 1200));
-  u.lang = "it-IT"; speechSynthesis.cancel();
+  u.lang = LOC; speechSynthesis.cancel();
   if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = () => { hudState(); wakeStart(); }; }   // non ascoltare sé stesso
   speechSynthesis.speak(u);
 }
@@ -322,7 +360,7 @@ function enterHud() {
   hudState(); wakeStart();
 }
 function exitHud() { hudOn = false; wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
-setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString("it-IT"); }, 1000);
+setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString(LOC); }, 1000);
 $("#core").onclick = () => { if (busy) return; stopTalk(); $("#mic").click(); };
 $("#hstop").onclick = () => { if (busy) api("/api/stop", {}); stopTalk(); hudState(); };
 $("#hexit").onclick = () => { exitHud(); localStorage.vabsMode = ""; gate(); };
@@ -459,7 +497,7 @@ $("#cPush").onclick = async () => {
 // pannello consumi (G5): quota Claude, smistamento Haiku, modelli gratuiti, ultimi 7 giorni
 const UCOL = {claude: "#00e5ff", haiku: "#a78bfa", free: "#3ddc84", local: "#ffb020"};
 function kfmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n)); }
-function hhmm(t) { const d = new Date(t * 1000); return d.toLocaleString("it-IT", {weekday: "short", hour: "2-digit", minute: "2-digit"}); }
+function hhmm(t) { const d = new Date(t * 1000); return d.toLocaleString(LOC, {weekday: "short", hour: "2-digit", minute: "2-digit"}); }
 function kv(a, b) { return `<div class="kv"><span>${esc(String(a))}</span><span>${esc(String(b))}</span></div>`; }
 function renderUsage(u) {
   const q = u.quota || {}, c = u.claude || {}, f = u.free || {}, t = c.triage || {};
@@ -738,7 +776,7 @@ $("#mic").onclick = () => {
     inp.focus(); return;
   }
   if (rec) { rec.stop(); return; }
-  rec = new SR(); rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = false;
+  rec = new SR(); rec.lang = LOC; rec.interimResults = true; rec.continuous = false;
   const base = inp.value ? inp.value + " " : "";
   rec.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; };
   rec.onerror = ev => { if (ev.error !== "no-speech" && ev.error !== "aborted") add("sys err", "🎤 " + ev.error, true); if (hudOn && ev.error !== "no-speech" && ev.error !== "aborted") hudMsg("🎤 " + ev.error); };
@@ -755,7 +793,7 @@ const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/
 function wakeStart() {
   if (!(wakeOn || hudOn) || !online || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
   if (hudOn && speaking()) return;
-  wrec = new SR(); wrec.lang = "it-IT"; wrec.continuous = true; wrec.interimResults = true;
+  wrec = new SR(); wrec.lang = "it-IT"; wrec.continuous = true; wrec.interimResults = true;   // frase di avvio predefinita italiana
   let fired = false;
   wrec.onresult = ev => {
     let t = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) t += " " + ev.results[i][0].transcript;

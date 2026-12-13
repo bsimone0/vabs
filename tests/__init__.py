@@ -10,6 +10,7 @@ _os.environ.setdefault("VABS_SKILL_HOME", "off")      # test: niente skill di ~/
 _os.environ.setdefault("VABS_DISCOVER", "off")         # fix56e: niente scoperta di modelli in sottofondo nei test
 _os.environ.setdefault("VABS_VERIFY", "off")          # fix72: niente verifica automatica dopo i turni (solo test_fix72)
 _os.environ.setdefault("VABS_BACKUP", "off")          # fix74: niente copie dei dati vere nei test
+_os.environ.setdefault("VABS_LANG", "it")             # fix124: i test controllano i testi italiani (inglese solo in test_fix124)
 
 # fix84: ogni giro di test usa una cartella temporanea PROPRIA, tolta alla fine (prima restavano ~125 cartelle in /tmp a giro)
 if not _os.environ.get("VABS_TEST_TMP"):

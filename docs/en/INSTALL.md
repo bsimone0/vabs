@@ -2,9 +2,9 @@
 
 **Language:** English · [Italiano](../it/INSTALLAZIONE.md)
 
-Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in Italian; commands and options keep
-their Italian names (for example `--diagnostica` = diagnostics, `--controlli` = checks). Translation of terms:
-[GLOSSARY.md](../GLOSSARY.md).
+Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in English or Italian (system language,
+`/language en|it` in the chat, Italian name `/lingua it|en`, or `VABS_LANG=en|it`); commands and options have English and Italian names (for example
+`--diagnostics` = `--diagnostica`, `--checks` = `--controlli`). Translation of terms: [GLOSSARY.md](../GLOSSARY.md).
 
 ## Linux (Debian, Ubuntu and derivatives) — recommended
 
