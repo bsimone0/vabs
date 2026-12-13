@@ -204,7 +204,9 @@ def listen(data: Path, launch: Callable[[], None], frames: Iterable[bytes] | Non
 
 def unit_text(python: str, main_py: str, workdir: Path | str = "") -> str:
     """Niente [Install]: lo avvia il file di autostart del desktop (serve il display per aprire il terminale)."""
-    return ("[Unit]\nDescription=V.A.B.S avvio vocale (ascolta una frase, offline)\n\n"
+    from vabs import i18n
+    desc = i18n.tr("V.A.B.S avvio vocale (ascolta una frase, offline)")
+    return (f"[Unit]\nDescription={desc}\n\n"
             f"[Service]\nWorkingDirectory={Path(main_py).parent}\n"
             f"ExecStart={python} -m vabs.wakeword run {workdir}\nRestart=on-failure\nRestartSec=10\n"
             "Nice=15\nCPUQuota=15%\nMemoryMax=350M\nEnvironment=PYTHONUNBUFFERED=1\n")
@@ -219,7 +221,9 @@ def autostart_path() -> Path:
 
 def autostart_text() -> str:
     cmd = " ".join(IMPORT_ENV) + f"; systemctl --user start {UNIT}"
-    return ("[Desktop Entry]\nType=Application\nName=V.A.B.S avvio vocale\nComment=Ascolta la frase per aprire V.A.B.S\n"
+    from vabs import i18n
+    return (f"[Desktop Entry]\nType=Application\nName={i18n.tr('V.A.B.S avvio vocale')}\n"
+            f"Comment={i18n.tr('Ascolta la frase per aprire V.A.B.S')}\n"
             f"Exec=sh -c \"{cmd}\"\nTerminal=false\nX-GNOME-Autostart-enabled=true\n")
 
 
@@ -275,7 +279,7 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         if r.returncode != 0:
             out(f"✗ systemctl: {(r.stderr or r.stdout).strip()[:300]}")
             return 1
-        out(f"✓ avvio vocale acceso: di' «{conf['phrase']}» e si apre V.A.B.S (limiti: CPU 15%, RAM 350 MB)")
+        out(f"✓ avvio vocale acceso: di' «{phrase_for(conf)}» e si apre V.A.B.S (limiti: CPU 15%, RAM 350 MB)")
         out("  cambia frase: ./vabs.sh --wake frase ehi agente · spegni: ./vabs.sh --wake off")
         return 0
     if act in ("off", "disattiva"):
@@ -315,5 +319,7 @@ if __name__ == "__main__":   # usato dal servizio: carica SOLO voce + vosk, non 
     import sys
     from vabs.config import data_dir
     _home = Path(__file__).resolve().parent.parent
+    from vabs import i18n
+    i18n.install_streams()   # anche i messaggi del servizio (registro di systemd) nella lingua dell'interfaccia
     _wd = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home()
     sys.exit(cli(sys.argv[1:2] or ["status"], _home, data_dir(), _wd))

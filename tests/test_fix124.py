@@ -283,6 +283,26 @@ def test_voices_follow_language() -> None:
     assert "voice.listen(rest or i18n.lang()" in (ROOT / "vabs" / "commands.py").read_text(encoding="utf-8")
 
 
+def test_everything_has_english() -> None:
+    """Messaggi prima rimasti in italiano (servizio di avvio vocale, dispositivi, chiavi, aiuto) ora hanno l'inglese."""
+    with Lang("en"):
+        for it, en in [("  sentito: «agent»", '  heard: "agent"'), ("✓ soglia: 450", "✓ threshold: 450"),
+                       ("avvio vocale: ACCESO · frase «agent wake up» · modello presente",
+                        'voice startup: ON · phrase "agent wake up" · model present'),
+                       ("   (qui si aprirebbe V.A.B.S)", "   (V.A.B.S would open here)")]:
+            assert i18n.tr(it) == en, (it, i18n.tr(it))
+        assert i18n.cmd_label("/voice [lingua]") == "/voice [language]"
+        assert i18n.cmd_label("/spegni [MINUTI|annulla|stato]") == "/shutdown [MINUTES|cancel|status]"
+        assert i18n.norm_command("/pair") == "/collega"
+        assert "No valid API key" in i18n.tr("Nessuna API key valida.\nCompila [bold]/x/.env[/] (vedi README, sezione API key) e riprova.")
+    src = (ROOT / "vabs" / "wakeword.py").read_text(encoding="utf-8")
+    assert "i18n.install_streams()" in src.split('if __name__ == "__main__":')[1], "anche il servizio traduce"
+    assert "di' «{phrase_for(conf)}» e si apre" in src, "frase mostrata = quella della lingua attiva"
+    html = (ROOT / "vabs" / "web_static" / "index.html").read_text(encoding="utf-8")
+    assert 'replace(/^\\/shutdown\\b/i, "/spegni")' in html and "confirm(T(`Spegnere il PC" in html
+    assert "cosa" not in EN and "nel" not in EN, "niente parole singole o pezzi interni nel catalogo"
+
+
 def main() -> int:
     tests = [v for k, v in globals().items() if k.startswith("test_")]
     ok = 0

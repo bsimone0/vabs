@@ -282,7 +282,7 @@ def t(text: str, **kw: Any) -> str:
 # ------------------------------------------------------------------ comandi in inglese → nomi originali
 COMMANDS = {
     "/key": "/chiave", "/notes": "/note", "/diagnostics": "/diagnostica", "/repair": "/ripara", "/brain": "/cervello",
-    "/selftest": "/autocollaudo", "/undo": "/annulla", "/language": "/lingua", "/lang": "/lingua",
+    "/selftest": "/autocollaudo", "/undo": "/annulla", "/language": "/lingua", "/lang": "/lingua", "/shutdown": "/spegni", "/pair": "/collega",
 }
 ARGS = {   # sottocomandi in inglese (solo come parola intera)
     "active": "attive", "closed": "chiuse", "scheduled": "programmate", "last": "ultima", "remove": "togli",
@@ -310,6 +310,9 @@ def norm_command(line: str) -> str:
     return cmd + (" " + rest if rest else "")
 
 
+_LABEL_WORDS = {"lingua": "language", "MINUTI": "MINUTES", "ORE": "HOURS", "annulla": "cancel", "stato": "status"}   # parole segnaposto dell'aiuto (non argomenti veri: non vanno in ARGS)
+
+
 def cmd_label(label: str) -> str:
     """Nome di un comando come lo vede chi usa l'inglese («/annulla [lista]» → «/undo [list]»)."""
     if not is_en():
@@ -318,6 +321,7 @@ def cmd_label(label: str) -> str:
     inv_args = {v: k for k, v in ARGS.items()}
     head, _, rest = label.partition(" ")
     head = inv.get(head, head)
+    inv_args.update(_LABEL_WORDS)
     rest = re.sub(r"[A-Za-zàèéìòù]+", lambda m: inv_args.get(m.group(0), m.group(0)), rest)
     return head + (" " + rest if rest else "")
 

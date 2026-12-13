@@ -463,7 +463,7 @@ $("#cPair").onclick = () => pair("");
 async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ → spegnimento pulito del PC (con conferma)
   if (!role.admin) { add("sys err", "/spegni: solo l'admin dal telefono fidato", true); return; }
   const plain = !/^(annulla|stop|stato)$/i.test(what || "");
-  if (plain && !confirm(`Spegnere il PC ${what ? "tra " + what + " minuti" : "tra 1 minuto"}?\nPoi si riaccende solo a mano (o con la presa smart).`)) return;
+  if (plain && !confirm(T(`Spegnere il PC ${what ? "tra " + what + " minuti" : "tra 1 minuto"}?\nPoi si riaccende solo a mano (o con la presa smart).`))) return;
   const d = await api("/api/poweroff", {what: what || ""}, 30000);
   if (d.scheduled || /ANNULLATO/.test(d.msg || "")) return;   // lo mostra già l'avviso a tutti i dispositivi
   add(d.ok ? "sys" : "sys err", "⏻ " + (d.msg || d.error || "errore"), true);
@@ -728,6 +728,8 @@ async function send(text, viaVoice = false) {
   text = (text ?? $("#in").value).trim(); if (!text) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
   if (voiceCommand(text)) { $("#in").value = ""; grow(); return; }
+  text = text.replace(/^\/shutdown\b/i, "/spegni").replace(/^\/pair\b/i, "/collega")   // nomi inglesi dei comandi dell'app
+    .replace(/^(\/(?:spegni|collega)\s+)(cancel|status|close)\s*$/i, (m, a, b) => a + {cancel: "annulla", status: "stato", close: "chiudi"}[b.toLowerCase()]);
   const om = text.match(/^\/spegni(?:\s+(\d+(?:[.,]\d+)?|annulla|stop|stato))?\s*$/i);
   if (om) { $("#in").value = ""; grow(); paintSug(); return powerOff(om[1] ? om[1].replace(",", ".") : ""); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
