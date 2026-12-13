@@ -457,6 +457,7 @@ class ClaudeCore:
         if self.effort:
             a += ["--effort", self.effort]
         self._argv_effort = self.effort
+        self._argv_lang = i18n.lang()   # la lingua delle risposte è nel prompt di sistema: cambiata con /lingua → si riparte
         if self.session_id:
             a += ["--resume", self.session_id]
         return a
@@ -573,6 +574,11 @@ class ClaudeCore:
                     self.proc = None
                     if p.returncode is None:
                         _kill(p)
+            p = self.proc
+            if p is not None and getattr(self, "_argv_lang", None) not in (None, i18n.lang()):   # /lingua: nuovo prompt,
+                self.proc = None                                                                   # stessa conversazione
+                if p.returncode is None:
+                    _kill(p)
             out = await self._ask(text, ui, redact or (lambda s: s))
             level, _, reset = self.pressure()
             if level == "stop":

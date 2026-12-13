@@ -1,7 +1,8 @@
 """i18n.py — lingua dell'interfaccia: italiano (testo originale nel codice) o inglese.
 
-Scelta: VABS_LANG=it|en, poi la scelta salvata con /lingua (file «lang» nella cartella dati), poi la lingua del
-sistema (LC_ALL, LC_MESSAGES, LANG: «it…» = italiano, altro = inglese).
+Scelta: VABS_LANG=it|en, poi la scelta salvata con /lingua (file «lang» nella cartella dati), altrimenti INGLESE
+(predefinita decisa dall'utente il 2026-12-13; la lingua del sistema non conta più). /lingua it cambia tutto: testi,
+voce che risponde, avvio vocale, dettatura, risposte di Claude (vedi commands._c_lingua).
 Il codice resta scritto in italiano: tr() traduce nel punto in cui il testo viene MOSTRATO (console, TUI, app web,
 aiuto della riga di comando) con il catalogo vabs/i18n_en.py. Una voce con segnaposto ({0}, {nome}) vale anche per i
 testi composti a runtime: il segnaposto prende il valore vero. Un testo che non è nel catalogo resta in italiano
@@ -27,12 +28,12 @@ def _saved_file() -> Path:
     return data_dir() / "lang"
 
 
+DEFAULT_LANG = "en"
+
+
 def _from_locale() -> str:
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        v = os.environ.get(var, "")
-        if v:
-            return "it" if v.lower().startswith("it") else "en"
-    return "en"
+    """Nome storico: oggi restituisce sempre la lingua predefinita (inglese), qualunque sia la lingua del sistema."""
+    return DEFAULT_LANG
 
 
 def lang() -> str:

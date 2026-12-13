@@ -49,10 +49,10 @@ def test_choice_of_language() -> None:
         os.environ.pop("VABS_LANG", None)
         i18n._override = None
         with mock.patch.dict(os.environ, {"LC_ALL": "", "LC_MESSAGES": "", "LANG": "it_IT.UTF-8"}):
-            assert i18n.lang() == "it"
+            assert i18n.lang() == "en", "predefinita INGLESE anche su un sistema italiano (decisione utente)"
         with mock.patch.dict(os.environ, {"LC_ALL": "", "LC_MESSAGES": "", "LANG": "en_US.UTF-8"}):
             assert i18n.lang() == "en"
-            assert i18n.set_lang("it") == "it" and i18n.lang() == "it"   # scelta salvata > lingua del sistema
+            assert i18n.set_lang("it") == "it" and i18n.lang() == "it"   # scelta salvata > predefinita
             i18n._override = None
             assert i18n.lang() == "it", "la scelta deve restare per i prossimi avvii"
             saved = Path(d) / "vabs" / "lang"
@@ -143,6 +143,8 @@ def test_lingua_command() -> None:
     c = Commands.__new__(Commands)
     with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_DATA_HOME": d}):
         os.environ.pop("VABS_LANG", None)
+        sw = mock.patch("vabs.commands.switch_voice_language", return_value=[])
+        sw.start()
         try:
             r = asyncio.run(c.run("/lingua", "english"))
             assert i18n.lang() == "en" and r.lines == ["✓ Interface language: en"], r.lines
@@ -151,6 +153,7 @@ def test_lingua_command() -> None:
             r = asyncio.run(c.run("/lingua", "it"))
             assert i18n.lang() == "it" and r.lines == ["✓ Lingua dell'interfaccia: it"]
         finally:
+            sw.stop()
             i18n._override = None
             os.environ["VABS_LANG"] = "it"
 
@@ -210,6 +213,74 @@ def test_claude_reply_language() -> None:
         assert i18n.prompt_suffix() == ""
     src = (ROOT / "vabs" / "core.py").read_text(encoding="utf-8")
     assert "CORE_PROMPT + i18n.prompt_suffix()" in src
+
+
+def test_voices_follow_language() -> None:
+    """Voce che risponde, avvio vocale, dettatura e app web nella lingua dell'interfaccia; /lingua cambia anche la voce."""
+    import hashlib
+    from vabs import commands, tts, wakeword
+    with Lang("en"):
+        assert tts.voice_name() == "en_US-ljspeech-medium" and wakeword.model_name() == "vosk-model-small-en-us-0.15"
+        assert wakeword.phrase_for({}) == "agent wake up" == wakeword.phrase_for({"phrase": "agente svegliati"})
+        assert wakeword.phrase_for({"phrase": "ehi vabs"}) == "ehi vabs", "una frase scelta dall'utente resta"
+        assert "code omitted" in tts.clean("a ```x``` b")
+    with Lang("it"):
+        assert tts.voice_name() == "it_IT-paola-medium" and wakeword.model_name() == "vosk-model-small-it-0.22"
+        assert wakeword.phrase_for({"phrase": "agent wake up"}) == "agente svegliati"
+    # solo voci con licenza libera verificata, ognuna con impronte SHA-256 e revisione fissa del repository
+    assert set(tts.VOICES) == set(tts.FILES) == {v for vs in tts.LANG_VOICES.values() for v in vs}
+    assert re.fullmatch(r"[0-9a-f]{40}", tts.REV) and tts.REV in tts.BASE
+    for folder, a, b in tts.FILES.values():
+        assert re.fullmatch(r"[0-9a-f]{64}", a) and re.fullmatch(r"[0-9a-f]{64}", b) and folder.endswith("/")
+    for _, sha, _mb in wakeword.MODELS.values():
+        assert re.fullmatch(r"[0-9a-f]{64}", sha)
+    # un file scaricato con un'impronta diversa viene RIFIUTATO e non resta su disco
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(tts, "voices_dir", return_value=Path(d)):
+        class Resp(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        with mock.patch("urllib.request.urlopen", return_value=Resp(b"non sono una voce")):
+            try:
+                tts.download("en_US-norman-medium")
+                raise AssertionError("file non verificato accettato")
+            except ValueError as e:
+                assert "impronta" in str(e)
+        assert list(Path(d).iterdir()) == []
+        good = b"voce finta"
+        files = {"x": ("en/x/", hashlib.sha256(good).hexdigest(), hashlib.sha256(good).hexdigest())}
+        with mock.patch.dict(tts.FILES, files), mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: Resp(good)):
+            tts.download("x")
+        assert (Path(d) / "x.onnx").read_bytes() == good and (Path(d) / "x.onnx.json").is_file()
+    with tempfile.TemporaryDirectory() as d, Lang("en"):
+        data = Path(d)
+        with mock.patch("urllib.request.urlretrieve", side_effect=lambda u, f: Path(f).write_bytes(b"zip finto")):
+            try:
+                wakeword.ensure_model(data, out=lambda s: None)
+                raise AssertionError("archivio non verificato accettato")
+            except ValueError as e:
+                assert "impronta" in str(e)
+        assert not any((data / "vosk").iterdir())
+    # /lingua: voci mancanti scaricate in sottofondo, avvio vocale riavviato con la frase della nuova lingua
+    calls: list[list[str]] = []
+
+    def run(cmd, **k):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "active\n", "")
+    with tempfile.TemporaryDirectory() as d, Lang("it"), mock.patch.object(tts, "ensure_background", return_value=True):
+        lines = commands.switch_voice_language("it", d, run)
+        assert ["systemctl", "--user", "restart", wakeword.UNIT] in calls
+        assert any("it_IT-paola-medium" in x for x in lines) and any("«agente svegliati»" in x for x in lines), lines
+    calls.clear()
+    with Lang("en"), mock.patch.object(tts, "ensure_background", return_value=False), \
+            mock.patch.object(tts, "available", return_value=False):
+        lines = commands.switch_voice_language("en", None, lambda cmd, **k: subprocess.CompletedProcess(cmd, 3, "inactive\n", ""))
+        assert lines == [], "avvio vocale spento: niente riavvio"
+    # app web e Claude: voci e riconoscimento vocale nella lingua dell'interfaccia; Claude riparte se la lingua cambia
+    html = (ROOT / "vabs" / "web_static" / "index.html").read_text(encoding="utf-8")
+    assert '"en_US-ljspeech-medium"' in html and "wrec.lang = LOC" in html and 'wrec.lang = "it-IT"' not in html
+    core = (ROOT / "vabs" / "core.py").read_text(encoding="utf-8")
+    assert "self._argv_lang = i18n.lang()" in core and '"_argv_lang", None) not in (None, i18n.lang())' in core
+    assert "voice.listen(rest or i18n.lang()" in (ROOT / "vabs" / "commands.py").read_text(encoding="utf-8")
 
 
 def main() -> int:

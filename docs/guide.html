@@ -82,7 +82,7 @@ footer{color:var(--soft);font-size:14px}
   <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a></div>
   <h1>V.A.B.S: everything it can do</h1>
   <p class="lead">A coding assistant you use from the keyboard, from your phone, by voice or from a USB stick. The free models do most of the work; Claude decides, reviews and does the hard parts, so the subscription lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
-  <p class="note">The program's interface is in English or Italian (it follows the system language; choose with /language en or VABS_LANG=en). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Voice on the PC is Italian. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
+  <p class="note">The program's interface is in English or Italian (English by default; switch with /language it or VABS_LANG=it, which also switches the voices). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Voice on the PC is Italian. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
   <div class="route" aria-label="Path of a request">
    <div class="stop"><b>You</b><small>keyboard (terminal or TUI), app on the phone, voice, USB stick on another PC</small></div>
    <div class="stop"><b>Routing</b><small>chooses who answers based on the request, Claude's quota and the connection</small></div>
@@ -180,7 +180,7 @@ footer{color:var(--soft);font-size:14px}
   <p>The web app goes through Tailscale, over HTTPS. <code>./vabs.sh --web-setup</code> prints the link with the QR code; <code>--admin-password</code> sets the password.</p>
   <ul>
    <li><b>ADMIN</b>: the full chat, with the buttons for status, read-only, auto, usage, devices, notifications, voice.</li>
-   <li><b>VOCE</b> (voice): large screen, you speak and it answers by voice (Piper, Italian voices Paola or Riccardo: «cambia voce» = "change voice"). After the answer it keeps listening for 7 seconds.</li>
+   <li><b>VOCE</b> (voice): large screen, you speak and it answers by voice (Piper: in English the voices LJSpeech or Norman, in Italian Paola or Riccardo; say "change voice"). After the answer it keeps listening for 7 seconds.</li>
    <li>In the ADMIN app it answers by voice only if you spoke; if you type, it answers in writing.</li>
    <li>«… e avvisami» ("… and let me know") or <code>/bg</code>: the job runs in the background (at most 2) and you get a notification that opens the result.</li>
   </ul>
@@ -189,7 +189,7 @@ footer{color:var(--soft);font-size:14px}
   <h3>Voice on the PC</h3>
   <ul>
    <li><code>/voice</code> or the F4 key in the TUI: you speak, and when you stop the request starts by itself.</li>
-   <li>Wake phrase «agente svegliati» ("agent, wake up"): <code>./vabs.sh --wake on</code>, try it with <code>--wake prova</code> (test).</li>
+   <li>Wake phrase "agent wake up" («agente svegliati» in Italian): <code>./vabs.sh --wake on</code>, try it with <code>--wake prova</code> (test).</li>
   </ul>
   <p class="note">Voice on the PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) requires <b>Python 3.11 or newer</b>. With Python 3.10 the rest of V.A.B.S works normally, but <code>setup_voice.sh</code>, <code>/voice</code> and <code>--wake on</code> stop and explain the reason: the voice packages for 3.10 would have known vulnerabilities. The voice of the phone app does not depend on this.</p>
   <h3>Scheduled jobs</h3>

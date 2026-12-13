@@ -21,7 +21,7 @@ agree that it is published under that license.
    English and Italian: a change to a document must also be made in the other language (glossary in
    [docs/GLOSSARY.md](docs/GLOSSARY.md)). Issues and pull requests can be written in English or Italian.
 6. **Where to talk**: questions and ideas in [Discussions](https://github.com/bsimone0/vabs/discussions); bugs and
-   requests with the issue forms; issues marked `good first issue` are a good place to start.
+   requests with the issue forms.
 
 ## Development environment
 

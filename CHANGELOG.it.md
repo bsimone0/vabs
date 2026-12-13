@@ -9,17 +9,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ### Aggiunto
 - **Interfaccia in inglese.** Messaggi, menu, aiuto dei comandi, conferme, TUI e app web sono in italiano o in inglese.
-  V.A.B.S segue la lingua del sistema; si sceglie con `/lingua it|en` (ricordata per i prossimi avvii) o con
-  `VABS_LANG=it|en`. Comandi e opzioni hanno il nome inglese accanto a quello italiano, che continua a funzionare
+  L'inglese è la lingua di base; si cambia con `/lingua it|en` (ricordata per i prossimi avvii) o con
+  `VABS_LANG=it|en`. Il cambio vale per tutto, voce compresa. Comandi e opzioni hanno il nome inglese accanto a quello italiano, che continua a funzionare
   (`/undo`, `/key`, `/notes`, `/diagnostics`, `/repair`, `/brain`, `/selftest`; `--diagnostics`, `--checks`,
   `--selftest`…). Frasi riconosciute senza modelli anche in inglese: «undo the last change», «remember that…», «what is
   7 times 8?», «what time is it?», «what day is it today?». In inglese Claude risponde in inglese.
 - **Contribuire su GitHub**: moduli per segnalare errori e richieste (con l'avviso di non incollare mai chiavi), elenco
   di controlli per le richieste di modifica, Discussions per domande e idee.
+- **Voci inglesi**: Piper `en_US-ljspeech-medium` (femminile) e `en_US-norman-medium` (maschile), entrambe di pubblico
+  dominio, il modello inglese di Vosk e la frase di avvio «agent wake up». Voci e modelli si scaricano da una revisione
+  fissa con impronte SHA-256 controllate; un file diverso viene rifiutato.
 
 ### Note
-- La voce sul PC (frase di avvio, voci Piper) resta in italiano. Il catalogo della pagina web viaggia come dato, non
-  come script: la Content-Security-Policy della pagina non cambia.
+- Il catalogo della pagina web viaggia come dato, non come script: la Content-Security-Policy della pagina non cambia.
 
 ## [0.3.0] — 2026-12-12
 

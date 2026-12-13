@@ -20,7 +20,7 @@ inglese (tutti e due funzionano).
 | annulla, istantanea | undo, snapshot | `annulla` / `/annulla` is the command; «annulla l'ultima modifica» = "undo the last change" |
 | app web | web app | |
 | autocollaudo | full self-test | development environment only |
-| avvio vocale («agente svegliati») | voice wake-up ("agent, wake up") | Vosk; the phrase is Italian |
+| avvio vocale («agente svegliati») | voice wake-up ("agent wake up") | Vosk; the phrase follows the interface language |
 | cervello | brain | Claude Code, optional |
 | chiave (API) | (API) key | `/chiave` |
 | chiavetta (portatile) | (portable) USB stick | `vabs-usb/`, `avvia.*` = start, `remoto.*` = remote control |

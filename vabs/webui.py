@@ -563,6 +563,13 @@ class WebServer:
         body = await reader.readexactly(n) if n else b""
         return Request(parts[0].upper(), parts[1], headers, body)
 
+    def _wake(self) -> str:
+        """Frase di avvio per l'app: letta a ogni richiesta, così segue /lingua senza riavviare il server."""
+        if self.wake_phrase and self.data is not None:
+            from vabs import wakeword
+            return wakeword.phrase_for(wakeword.load_conf(self.data))
+        return self.wake_phrase
+
     @staticmethod
     def _json(obj: Any, status: str = "200 OK") -> tuple[str, dict[str, str], bytes]:
         return status, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, \
@@ -917,8 +924,8 @@ class WebServer:
             return self._json({"name": name, "text": last[-12000:]})
         if p == "/api/commands":
             if not admin:
-                return self._json({"commands": [], "wake": self.wake_phrase})
-            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self.wake_phrase})
+                return self._json({"commands": [], "wake": self._wake()})
+            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self._wake()})
         guest = self.is_guest(req)
         if p == "/api/state":
             return self._json(self.state() if self.trusted(req) else self.guest_state(req.device))
@@ -1237,7 +1244,9 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
 
     srv.guests.make_agent = make_guest_agent
     from vabs import wakeword
-    srv.wake_phrase = wakeword.load_conf(data).get("phrase") or wakeword.DEFAULT_PHRASE
+    srv.wake_phrase = wakeword.phrase_for(wakeword.load_conf(data))   # predefinita della lingua attiva
+    from vabs import tts
+    tts.ensure_background(i18n.lang())   # voci della lingua attiva mancanti: si scaricano in sottofondo (impronte verificate)
     try:
         real = await srv.start(host, port, systemd_socket())
     except OSError as e:

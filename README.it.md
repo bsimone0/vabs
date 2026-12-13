@@ -11,9 +11,9 @@ esegue comandi con il tuo permesso, cerca sul web e si controlla anche dal telef
 > Stato: funziona su **Linux** (Debian/Ubuntu e derivate). Windows e macOS solo in modalità chiavetta, **sperimentale e
 > mai provata su macchine vere**. Dettagli in [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
-> **Lingua dell'interfaccia:** italiano o inglese. V.A.B.S segue la lingua del sistema; si sceglie con `/lingua it` (o
-> `en`) nella chat, oppure con `VABS_LANG=it`. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
-> La voce sul PC è in italiano.
+> **Lingua dell'interfaccia:** inglese di base, oppure italiano. Si cambia con `/lingua it` (si torna con `/language en`;
+> nome inglese `/language it`) nella chat, oppure con `VABS_LANG=it`. Il cambio vale per tutto: testi, voce che parla,
+> frase di avvio, dettatura e risposte di Claude. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
 
 ## Cosa fa
 
@@ -141,10 +141,10 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 
 - Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS e Linux aarch64: solo
   risoluzione dei pacchetti, nessuna prova su hardware reale ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
-- **Voce sul PC solo in italiano**: la frase di avvio («agente svegliati», modello italiano di Vosk) e le voci parlate
-  (Piper) sono italiane. L'interfaccia di testo, l'app web e le frasi riconosciute senza modelli («annulla l'ultima
-  modifica», «ricorda che…», «quanto fa…», «che ore sono?») funzionano in italiano e in inglese; in inglese Claude
-  risponde in inglese, i modelli gratuiti nella lingua in cui scrivi.
+- **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
+  `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
+  quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
+  controllate. I modelli gratuiti rispondono nella lingua in cui scrivi.
 - La gabbia dei comandi esiste solo su Linux; la voce sul PC richiede Python 3.11+.
 - Limiti di sicurezza e privacy: [SECURITY.it.md](SECURITY.it.md#limiti-noti).
 

@@ -2,7 +2,7 @@
 
 **Language:** English · [Italiano](../it/INSTALLAZIONE.md)
 
-Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in English or Italian (system language,
+Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in English (default) or Italian (
 `/language en|it` in the chat, Italian name `/lingua it|en`, or `VABS_LANG=en|it`); commands and options have English and Italian names (for example
 `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`). Translation of terms: [GLOSSARY.md](../GLOSSARY.md).
 
@@ -57,7 +57,8 @@ only for 3.11+ because on 3.10 it would need `filelock` 4.1.0, with known vulner
 voice, recreate `.venv` with Python 3.11+ (`rm -rf .venv && ./setup.sh`). Here too, no fallback without hashes.
 The voice of the phone app (speech recognition in the browser, Piper synthesis) is part of the base program.
 
-The voice wake-up («agente svegliati», "agent, wake up") uses Vosk and a small Italian model downloaded on first use.
+The voice wake-up ("agent wake up"; «agente svegliati» in Italian) uses Vosk and a small model of the interface language,
+downloaded on first use with its SHA-256 fingerprint checked. The spoken voices (Piper) follow the interface language too.
 
 ### Desktop icon and services
 

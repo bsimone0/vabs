@@ -3,7 +3,9 @@ wakeword.py — avvio vocale di V.A.B.S: ascolta in sottofondo UNA frase (defaul
 
   ./vabs.sh --wake on | off | status | prova | frase "ehi agente"
 
-Gratuito e offline: Vosk (Apache 2.0) con il modello italiano piccolo (~48 MB, scaricato una volta), nessun servizio esterno.
+Gratuito e offline: Vosk (Apache 2.0) con il modello piccolo della lingua dell'interfaccia (italiano ~48 MB, inglese ~40 MB,
+scaricati una volta con impronta SHA-256 verificata), nessun servizio esterno. Frase predefinita: «agente svegliati» in
+italiano, «agent wake up» in inglese; una frase scelta dall'utente resta quella (con il modello della lingua attiva).
 Leggero per costruzione:
 - filtro di energia: finché c'è silenzio l'audio NON viene analizzato (solo una media sui campioni);
 - il riconoscitore conosce solo le parole della frase (grammatica ristretta), non fa dettatura;
@@ -25,9 +27,13 @@ from typing import Any, Callable, Iterable
 
 from vabs.voice import RATE, recorder_cmd, rms
 
-MODEL_NAME = "vosk-model-small-it-0.22"
-MODEL_URL = f"https://alphacephei.com/vosk/models/{MODEL_NAME}.zip"
+MODELS = {   # lingua -> (nome, SHA-256 dello zip, MB) — impronte registrate il 2026-12-13 da alphacephei.com
+    "it": ("vosk-model-small-it-0.22", "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267", 48),
+    "en": ("vosk-model-small-en-us-0.15", "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498", 40),
+}
+MODEL_NAME = MODELS["it"][0]   # compatibilità; il modello vero dipende dalla lingua (model_name)
 DEFAULT_PHRASE = "agente svegliati"
+DEFAULT_PHRASES = {"it": DEFAULT_PHRASE, "en": "agent wake up"}
 CHUNK = RATE // 4 * 2          # 0,25 s di audio a 16 bit
 THRESHOLD = 450.0              # RMS sotto cui è "silenzio" (prova: --wake prova)
 HANG = 6                       # blocchi (1,5 s) di ascolto dopo l'ultimo suono
@@ -70,18 +76,43 @@ def grammar(phrase: str) -> str:
     return json.dumps([" ".join(words)] + words + ["[unk]"], ensure_ascii=False)
 
 
+def _lang() -> str:
+    from vabs import i18n
+    return i18n.lang()
+
+
+def model_name() -> str:
+    return MODELS[_lang()][0]
+
+
+def phrase_for(conf: dict[str, Any]) -> str:
+    """La frase da ascoltare: quella scelta dall'utente, oppure la predefinita della lingua attiva (anche se nel file è
+    rimasta salvata la predefinita dell'altra lingua)."""
+    p = (conf.get("phrase") or "").strip()
+    return DEFAULT_PHRASES[_lang()] if not p or p in DEFAULT_PHRASES.values() else p
+
+
 def model_dir(data: Path) -> Path:
-    return data / "vosk" / MODEL_NAME
+    return data / "vosk" / model_name()
 
 
 def ensure_model(data: Path, out: Callable[[str], None] = print) -> Path:
+    import hashlib
     d = model_dir(data)
     if (d / "conf").is_dir() or (d / "am").is_dir():
         return d
+    name, sha, mb = MODELS[_lang()]
     d.parent.mkdir(parents=True, exist_ok=True)
-    tmp = d.parent / (MODEL_NAME + ".zip.part")
-    out(f"scarico il modello vocale gratuito ({MODEL_NAME}, ~48 MB, una volta sola)…")
-    urllib.request.urlretrieve(MODEL_URL, tmp)
+    tmp = d.parent / (name + ".zip.part")
+    out(f"scarico il modello vocale gratuito ({name}, ~{mb} MB, una volta sola)…")
+    urllib.request.urlretrieve(f"https://alphacephei.com/vosk/models/{name}.zip", tmp)   # noqa: S310 (https, URL fisso)
+    h = hashlib.sha256()
+    with open(tmp, "rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    if h.hexdigest() != sha:
+        tmp.unlink(missing_ok=True)
+        raise ValueError(f"impronta diversa da quella attesa per {name}: archivio rifiutato")
     with zipfile.ZipFile(tmp) as z:
         root = d.parent.resolve()
         for name in z.namelist():                      # niente percorsi fuori dalla cartella
@@ -153,7 +184,7 @@ def mic_frames(cmd: list[str] | None = None) -> Iterable[bytes]:
 def listen(data: Path, launch: Callable[[], None], frames: Iterable[bytes] | None = None,
            model: Any = None, out: Callable[[str], None] = print, verbose: bool = False) -> None:
     conf = load_conf(data)
-    phrase = conf.get("phrase") or DEFAULT_PHRASE
+    phrase = phrase_for(conf)
     thr = float(conf.get("threshold") or THRESHOLD)
     if model is None:
         import vosk
@@ -229,7 +260,7 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
             out(f"✗ manca vosk (gratuito, offline): esegui {home / 'setup_voice.sh'} (versioni con hash verificati)")
             return 2
         ensure_model(data, out)
-        conf.setdefault("phrase", DEFAULT_PHRASE)
+        conf.setdefault("phrase", DEFAULT_PHRASES[_lang()])
         save_conf(data, conf)
         up = unit_path()
         up.parent.mkdir(parents=True, exist_ok=True)
@@ -273,7 +304,7 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         return 0
     if act == "status":
         active = run(["systemctl", "--user", "is-active", UNIT], capture_output=True, text=True).stdout.strip()
-        out(f"avvio vocale: {'ACCESO' if active == 'active' else 'spento'} · frase «{conf.get('phrase') or DEFAULT_PHRASE}»"
+        out(f"avvio vocale: {'ACCESO' if active == 'active' else 'spento'} · frase «{phrase_for(conf)}»"
             f" · modello {'presente' if model_dir(data).is_dir() else 'non scaricato'}")
         return 0
     out("uso: ./vabs.sh --wake on | off | status | prova | frase PAROLE… | soglia N")

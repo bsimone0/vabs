@@ -91,6 +91,33 @@ def suggest(text: str, rows: list[tuple[str, str]], limit: int = 8) -> list[tupl
     return [r for r in rows if r[0].split()[0].startswith(t)][:limit]
 
 
+def switch_voice_language(code: str, data: Any = None, run: Any = None) -> list[str]:
+    """Dopo /lingua: anche la voce cambia lingua. Voci di Piper mancanti → scaricate in sottofondo (impronte SHA-256);
+    avvio vocale acceso → riavviato col modello e la frase della nuova lingua (un modello mancante lo scarica lui).
+    Restituisce righe da mostrare (in italiano: tr() le traduce)."""
+    import subprocess
+    from . import tts, wakeword
+    out: list[str] = []
+    voices = tts.LANG_VOICES[code]
+    if tts.ensure_background(code):
+        out.append(i18n.tr("voce che risponde: scarico in sottofondo {0} (gratuite, ~130 MB, una volta sola)").format(", ".join(voices)))
+    elif tts.available(voices[0]):
+        out.append(i18n.tr("voce che risponde: {0}").format(voices[0]))
+    run = run or subprocess.run
+    try:
+        active = run(["systemctl", "--user", "is-active", wakeword.UNIT], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        active = ""
+    if active == "active":
+        try:
+            run(["systemctl", "--user", "restart", wakeword.UNIT], capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        conf = wakeword.load_conf(Path(data)) if data is not None else {}
+        out.append(i18n.tr("avvio vocale: ora ascolta «{0}»").format(wakeword.phrase_for(conf)))
+    return out
+
+
 @dataclass
 class CmdResult:
     lines: list[str] = field(default_factory=list)
@@ -479,7 +506,9 @@ class Commands:
             return CmdResult([i18n.tr("Lingua dell'interfaccia: {0} (cambia con /lingua it oppure /lingua en)").format(i18n.lang())])
         if not i18n.set_lang(code):
             return CmdResult([i18n.tr("✗ Lingua sconosciuta: {0} (scegli it oppure en)").format(rest.strip())])
-        return CmdResult([i18n.tr("✓ Lingua dell'interfaccia: {0}").format(code)])
+        lines = [i18n.tr("✓ Lingua dell'interfaccia: {0}").format(code)]
+        lines += await asyncio.to_thread(switch_voice_language, code, getattr(self, "data", None))
+        return CmdResult(lines)
 
     async def _c_memory(self, *_: Any) -> CmdResult:
         p = self.workdir / "VABS.md"
@@ -542,5 +571,5 @@ class Commands:
     async def _c_voice(self, rest: str, stop: asyncio.Event | None = None, on_level: Callable[[float, str], None] | None = None) -> CmdResult:
         self.free.refresh()
         self.free.assert_ok()                               # niente microfono se qualcosa non è gratuito
-        text = await voice.listen(rest or "it", stop, on_level)
+        text = await voice.listen(rest or i18n.lang(), stop, on_level)
         return CmdResult([f"🎤 {text}"], fill=text)

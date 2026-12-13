@@ -288,10 +288,10 @@ function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto 
   setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) { followUp = true; $("#mic").click(); } else wakeStart(); }, 250);
 }
 let followUp = false;
-const VOICES = {f: "it_IT-paola-medium", m: "it_IT-riccardo-x_low"};
+const VOICES = LANG === "en" ? {f: "en_US-ljspeech-medium", m: "en_US-norman-medium"} : {f: "it_IT-paola-medium", m: "it_IT-riccardo-x_low"};
 function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si fa sul telefono, senza modelli
   if (!/\b(cambia(re)?|altra|nuova|metti)\b.{0,12}\bvoce\b|\bvoce\s+(maschile|femminile|da\s+uomo|da\s+donna)\b|\b(change|switch)\s+(the\s+)?voice\b|\b(male|female)\s+voice\b/i.test(t)) return false;
-  const cur = localStorage.ttsVoice || VOICES.f;
+  const cur = Object.values(VOICES).includes(localStorage.ttsVoice) ? localStorage.ttsVoice : VOICES.f;   // voce dell'altra lingua → predefinita
   const want = /maschil|uomo|\bmale\b/i.test(t) ? VOICES.m : /femminil|donna|female/i.test(t) ? VOICES.f : (cur === VOICES.f ? VOICES.m : VOICES.f);
   localStorage.ttsVoice = want;
   if (hudOn) { $("#hme").textContent = t; $("#hans").textContent = ""; }
@@ -793,7 +793,7 @@ const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/
 function wakeStart() {
   if (!(wakeOn || hudOn) || !online || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
   if (hudOn && speaking()) return;
-  wrec = new SR(); wrec.lang = "it-IT"; wrec.continuous = true; wrec.interimResults = true;   // frase di avvio predefinita italiana
+  wrec = new SR(); wrec.lang = LOC; wrec.continuous = true; wrec.interimResults = true;   // frase di avvio nella lingua dell'interfaccia
   let fired = false;
   wrec.onresult = ev => {
     let t = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) t += " " + ev.results[i][0].transcript;

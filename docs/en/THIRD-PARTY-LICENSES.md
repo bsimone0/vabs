@@ -94,7 +94,9 @@ Packages in addition to the base program (the common ones are in the table above
 - **Downloaded on first use**, not included in the repository or on the USB stick, with their own licenses (not
   re-verified in this review):
   - faster-whisper speech-recognition model `small` (Systran/faster-whisper-small on Hugging Face): MIT;
-  - Vosk model `vosk-model-small-it-0.22` (voice wake-up): Apache 2.0 according to the Vosk models page;
+  - Vosk models `vosk-model-small-it-0.22` and `vosk-model-small-en-us-0.15` (voice wake-up, one per interface
+    language): Apache 2.0 according to the Vosk models page (English model checked on 2026-12-13); downloaded with a
+    pinned SHA-256 fingerprint;
   - Piper voices and Ollama models: see the following sections.
 - **Font** Hanken Grotesk (SIL Open Font License, Google Fonts): loaded by the HTML guides from Google Fonts, not
   included in the repository.
@@ -284,6 +286,17 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
   - there is no specific license for the voice model: the general uncertainties above apply;
   - Piper's "Commercial use" list does not include this voice, without giving a reason: this is a discrepancy;
   - the local copy matches the file on Hugging Face (`1368de15…`, published on 2023-06-26).
+- **`en_US-ljspeech-medium`** (default voice in English), verified on 2026-12-13:
+  - trained from scratch, with no base voice, on the **LJ Speech** dataset (public-domain LibriVox recordings); the
+    `MODEL_CARD` declares the dataset "public domain" and the author of the voice (Bryce Beattie, brycebeattie.com)
+    publishes the model itself as "License: public domain", adding no restriction;
+  - no attribution obligation; file fingerprint `6f52a751…`, downloaded from a pinned revision of the repository.
+- **`en_US-norman-medium`** (male voice in English), verified on 2026-12-13:
+  - trained from scratch, with no base voice, on about 15.5 hours of LibriVox recordings (public domain) collected by
+    the same author, who publishes the model as "License: public domain";
+  - no attribution obligation; file fingerprint `b9739443…`, downloaded from a pinned revision of the repository.
+- Other English voices of the repository were excluded because of their data licenses (non-commercial CC BY-NC-SA,
+  "all rights reserved" or attribution and share-alike obligations).
 
 ### Project icon
 
@@ -326,6 +339,8 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
 | piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, data MIT and CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | only on the USB stick | §6(a) or §6(b) for sticks given to others: suspended today | verified | wheel/source correspondence not definitively proven; rebuild not tried |
 | paola voice | CC0 dataset + Hi-Fi TTS base voice CC BY 4.0 | MODEL_CARD, voice-datasets, OpenSLR 109, CC | no: downloaded on first use | Hi-Fi TTS attribution when sharing the dataset; precautionary for the voice | partially verified | derived model, voice and audio: not determined |
 | riccardo voice | M-AILABS, BSD-style | archived copy of 2024-04-21 | no: downloaded on first use | copyright notice if the data are redistributed | partially verified | `info.txt` not retrievable; missing from Piper's commercial list |
+| ljspeech voice (English) | public domain (data and model) | MODEL_CARD, author's page | no: downloaded on first use | none | verified | none known |
+| norman voice (English) | public domain (data and model) | MODEL_CARD, author's page | no: downloaded on first use | none | verified | none known |
 | icon assets/vabs.svg | GPL-3.0-or-later (the project's) | file and git history | yes (repository and USB stick) | as the rest of the project | verified (drawn in the repository) | the previous version remains in the git history and in copies already made |
 
 ## Personal distribution and distribution to others

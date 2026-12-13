@@ -9,17 +9,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 - **English interface.** Messages, menus, command help, confirmations, the TUI and the web app are in English or
-  Italian. V.A.B.S follows the system language; choose with `/language en|it` (Italian name `/lingua it|en`; remembered for the next starts) or
-  `VABS_LANG=en|it`. Commands and options have English names next to the Italian ones, which keep working (`/undo`,
+  Italian. English is the default; switch with `/language en|it` (Italian name `/lingua it|en`; remembered for the next starts) or
+  `VABS_LANG=en|it`. The switch changes everything, voice included. Commands and options have English names next to the Italian ones, which keep working (`/undo`,
   `/key`, `/notes`, `/diagnostics`, `/repair`, `/brain`, `/selftest`; `--diagnostics`, `--checks`, `--selftest`…).
   Phrases recognized without models also in English: "undo the last change", "remember that…", "what is 7 times 8?",
   "what time is it?", "what day is it today?". With English, Claude replies in English.
 - **Contributing on GitHub**: issue forms for bugs and requests (with a reminder never to paste keys), a pull request
   checklist, Discussions for questions and ideas.
+- **English voices**: Piper `en_US-ljspeech-medium` (female) and `en_US-norman-medium` (male), both public domain,
+  the Vosk English model and the wake phrase "agent wake up". Voices and models are downloaded from a pinned revision
+  with SHA-256 fingerprints checked; a different file is rejected.
 
 ### Notes
-- Voice on the PC (wake phrase, Piper voices) remains Italian. The web catalog is sent as data, not as a script: the
-  page's Content-Security-Policy is unchanged.
+- The web catalog is sent as data, not as a script: the page's Content-Security-Policy is unchanged.
 
 ## [0.3.0] — 2026-12-12
 

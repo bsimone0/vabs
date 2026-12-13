@@ -2,7 +2,7 @@
 
 **Lingua / Language:** Italiano · [English](../en/INSTALL.md)
 
-Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: italiano o inglese (lingua del sistema,
+Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: inglese (di base) o italiano (
 `/lingua it|en` nella chat, oppure `VABS_LANG=it|en`); comandi e opzioni hanno anche il nome inglese (`--diagnostics`…).
 
 ## Linux (Debian, Ubuntu e derivate) — consigliato
@@ -49,7 +49,8 @@ esiste solo per 3.11+ perché su 3.10 servirebbe `filelock` 4.1.0, con vulnerabi
 usare la voce ricrea `.venv` con Python 3.11+ (`rm -rf .venv && ./setup.sh`). Anche qui nessun ripiego senza hash.
 La voce dell'app sul telefono (riconoscimento nel browser, sintesi Piper) fa parte del programma base.
 
-L'avvio vocale («agente svegliati») usa Vosk e un modello italiano piccolo scaricato al primo uso.
+L'avvio vocale («agente svegliati» in italiano, «agent wake up» in inglese) usa Vosk e un modello piccolo della lingua
+dell'interfaccia, scaricato al primo uso con impronta SHA-256 controllata. Anche le voci parlate (Piper) seguono la lingua.
 
 ### Icona sul desktop e servizi
 

@@ -11,9 +11,10 @@ runs commands with your permission, searches the web, and can also be controlled
 > Status: works on **Linux** (Debian/Ubuntu and derivatives). Windows and macOS only in USB-stick mode, **experimental
 > and never tested on real machines**. Details in [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
-> **Interface language:** English or Italian. V.A.B.S follows the system language; choose with `/language en` (or
-> `it`; Italian name `/lingua it`) in the chat, or with `VABS_LANG=en`. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…);
-> the Italian ones keep working. Voice on the PC is Italian (see [Known limitations](#known-limitations)).
+> **Interface language:** English by default, or Italian. Switch with `/language it` (back with `/language en`; Italian
+> name `/lingua it`) in the chat, or with `VABS_LANG=it`. The switch changes everything: texts, spoken voice, wake phrase,
+> dictation and Claude's replies. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…);
+> the Italian ones keep working.
 
 ## What it does
 
@@ -156,10 +157,10 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 
 - Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS and Linux aarch64: package
   resolution only, no test on real hardware ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
-- **Voice on the PC is Italian**: the wake phrase («agente svegliati», Vosk Italian model) and the spoken voices (Piper)
-  are Italian. The text interface, the web app and the phrases recognized without models ("undo the last change",
-  "remember that…", "how much is…", "what time is it?") work in English and Italian; with English, Claude replies in
-  English and the free models reply in the language you write in.
+- **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
+  `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
+  the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
+  fingerprints checked. The free models reply in the language you write in.
 - The command sandbox exists only on Linux; voice on the PC requires Python 3.11+.
 - Security and privacy limits: [SECURITY.md](SECURITY.md#known-limitations).
 

@@ -21,7 +21,7 @@ venga pubblicata con quella licenza.
    pubblica esiste in italiano e in inglese: una modifica a un documento va riportata anche nell'altra lingua (glossario
    in [docs/GLOSSARY.md](docs/GLOSSARY.md)). Issue e richieste di modifica possono essere in italiano o in inglese.
 6. **Dove parlarne**: domande e idee nelle [Discussions](https://github.com/bsimone0/vabs/discussions); errori e
-   richieste con i moduli delle issue; le issue segnate `good first issue` sono un buon punto di partenza.
+   richieste con i moduli delle issue.
 
 ## Ambiente di sviluppo
 

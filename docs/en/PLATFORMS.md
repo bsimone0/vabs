@@ -21,7 +21,7 @@ was tested on that platform (see the "Tested on a real machine" row).
 below). Python 3.14 and later are not in the lock yet: `setup.sh` and the USB stick stop with an explanation (no
 fallback without hashes).
 
-**Language:** the program's interface is in English or Italian on every platform (system language, `/language` or `/lingua`, `VABS_LANG`); voice on the PC is Italian. The documentation is in English and Italian.
+**Language:** the program's interface is in English or Italian on every platform (English by default, `/language` or `/lingua`, `VABS_LANG`); voice on the PC follows the same language. The documentation is in English and Italian.
 
 ## How it was verified (2026-12-10)
 

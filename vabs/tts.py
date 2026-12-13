@@ -1,13 +1,18 @@
 """
 vabs/tts.py — Voce che risponde: sintesi vocale LOCALE e gratuita con Piper (piper-tts, GPL-3.0, gira sulla CPU).
 
-Voci italiane (Hugging Face rhasspy/piper-voices, gratuite): it_IT-paola-medium (femminile, predefinita, 63 MB) e
-it_IT-riccardo-x_low (maschile, 28 MB). Misurato su questo PC: 0,3 s per 5 s di audio, ~220 MB di RAM.
+Voci (Hugging Face rhasspy/piper-voices, gratuite), due per lingua, scelte con la lingua dell'interfaccia (i18n):
+  italiano: it_IT-paola-medium (femminile, predefinita, 63 MB) e it_IT-riccardo-x_low (maschile, 28 MB);
+  inglese: en_US-ljspeech-medium (femminile, predefinita) e en_US-norman-medium (maschile), 63 MB l'una,
+  PUBBLICO DOMINIO sia i dati (LJ Speech, LibriVox) sia il modello (dichiarazione dell'autore, brycebeattie.com).
+Scaricamento verificato: revisione fissa del repository + impronta SHA-256 di ogni file (un file diverso è rifiutato).
+Misurato su questo PC: 0,3 s per 5 s di audio, ~220 MB di RAM.
 La voce si sceglie con VABS_VOICE (nome della voce), la velocità con VABS_VOICE_SPEED (predefinita 1.35) o VABS_TTS=off per spegnere: l'app ripiega sulla voce del browser.
 
   tts.available            -> bool   (pacchetto + voce presenti, non spento)
   tts.synth("testo")         -> bytes  (WAV; None se non disponibile)
-  tts.download(nome)         -> Path   (scarica la voce in data_dir/voices)
+  tts.download(nome)         -> Path   (scarica la voce in data_dir/voices, impronte verificate)
+  tts.ensure(lingua)         -> list   (scarica le voci della lingua che mancano)
 """
 from __future__ import annotations
 
@@ -21,8 +26,22 @@ from typing import Any
 
 from .config import data_dir
 
-VOICES = {"it_IT-paola-medium": "femminile, naturale (predefinita)", "it_IT-riccardo-x_low": "maschile, leggera"}
-DEFAULT = "it_IT-paola-medium"
+VOICES = {"it_IT-paola-medium": "femminile, naturale (predefinita)", "it_IT-riccardo-x_low": "maschile, leggera",
+          "en_US-ljspeech-medium": "femminile, naturale (predefinita in inglese)", "en_US-norman-medium": "maschile"}
+LANG_VOICES = {"it": ("it_IT-paola-medium", "it_IT-riccardo-x_low"), "en": ("en_US-ljspeech-medium", "en_US-norman-medium")}
+DEFAULT = "it_IT-paola-medium"   # compatibilità: la predefinita vera dipende dalla lingua (default_voice)
+REV = "787e2bde51f316fdd6727dbe37b765f37c766413"   # revisione di rhasspy/piper-voices con cui sono state verificate
+BASE = f"https://huggingface.co/rhasspy/piper-voices/resolve/{REV}/"
+FILES = {   # voce -> (percorso nel repository, SHA-256 del .onnx, SHA-256 del .onnx.json)
+    "it_IT-paola-medium": ("it/it_IT/paola/medium/", "f9b8658aa8c01f8280aa88488f6e7643a639b6225a81514c40440a01f6364a20",
+                           "10e46e8534dd2d4051f1534ba6542f189f854454acea44a6d45ff464a83260fa"),
+    "it_IT-riccardo-x_low": ("it/it_IT/riccardo/x_low/", "1368de15f123275a7ef951c9e5e30be0f58a032daa14a0da44037443c1d1d21b",
+                             "146ab9c634afe524e9fb7530f2510df7a42fb1db56b52658ca1fb3d98001a62a"),
+    "en_US-ljspeech-medium": ("en/en_US/ljspeech/medium/", "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+                              "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860"),
+    "en_US-norman-medium": ("en/en_US/norman/medium/", "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71",
+                            "6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d"),
+}
 MAX_CHARS = 1200
 SPEED = 1.35   # l'utente la trovava lenta a 1.0; VABS_VOICE_SPEED cambia (0.7-2.0)
 _LOCK = threading.Lock()
@@ -37,8 +56,13 @@ def speed() -> float:
     return min(max(v, 0.7), 2.0)
 
 
+def default_voice() -> str:
+    from . import i18n
+    return LANG_VOICES[i18n.lang()][0]
+
+
 def voice_name() -> str:
-    return os.getenv("VABS_VOICE", DEFAULT).strip() or DEFAULT
+    return os.getenv("VABS_VOICE", "").strip() or default_voice()
 
 
 def voices_dir() -> Path:
@@ -75,7 +99,8 @@ def available(voice: str | None = None) -> bool:
 
 def clean(text: str) -> str:
     """Testo da leggere: niente blocchi di codice, link, simboli markdown."""
-    t = re.sub(r"```[\s\S]*?```", " codice omesso. ", text or "")
+    from . import i18n
+    t = re.sub(r"```[\s\S]*?```", " code omitted. " if i18n.is_en() else " codice omesso. ", text or "")
     t = re.sub(r"\[([^\]]+)\]\((?:https?://)?[^)\s]+\)", r"\1", t)   # [testo](url) → testo (le fonti delle ricerche)
     t = re.sub(r"https?://(?:www\.)?([^/\s)]+)\S*", r" \1 ", t)        # url nudo → nome del sito
     t = re.sub(r"[*`#|>_~\[\]]", " ", t)
@@ -94,9 +119,11 @@ def _voice(name: str | None = None) -> Any:
 
 
 def synth(text: str, voice: str | None = None) -> bytes | None:
-    """voice = una di VOICES già scaricata (scelta dall'app: «cambia voce»); altrimenti quella predefinita."""
+    """voice = una delle voci della lingua attiva già scaricata (scelta dall'app: «cambia voce»); altrimenti la predefinita.
+    Una voce dell'altra lingua (rimasta salvata nel telefono) non si usa: parlerebbe con l'accento sbagliato."""
+    from . import i18n
     t = clean(text)
-    voice = voice if voice in VOICES and available(voice) else None
+    voice = voice if voice in LANG_VOICES[i18n.lang()] and available(voice) else None
     if not t or not available(voice):
         return None
     with _LOCK:
@@ -107,11 +134,61 @@ def synth(text: str, voice: str | None = None) -> bytes | None:
         return buf.getvalue()
 
 
+def _fetch(url: str, dest: Path, sha256: str) -> None:
+    """Scarica in un file .part, controlla l'impronta e solo allora lo mette al suo posto (mai un file non verificato)."""
+    import hashlib
+    import urllib.request
+    part = dest.with_name(dest.name + ".part")
+    h = hashlib.sha256()
+    with urllib.request.urlopen(url, timeout=60) as r, open(part, "wb") as f:   # noqa: S310 (https, URL fisso)
+        while chunk := r.read(1 << 20):
+            h.update(chunk)
+            f.write(chunk)
+    if h.hexdigest() != sha256:
+        part.unlink(missing_ok=True)
+        raise ValueError(f"impronta diversa da quella attesa per {dest.name}: file rifiutato")
+    part.replace(dest)
+
+
 def download(name: str = DEFAULT) -> Path:
-    if name not in VOICES:
-        raise ValueError(f"voce sconosciuta: {name} (disponibili: {', '.join(VOICES)})")
-    import importlib
-    download_voice = importlib.import_module(_piper().__name__ + ".download_voices").download_voice
+    """Scarica una voce (revisione fissa + impronte SHA-256). Una voce già presente e integra non si riscarica."""
+    import hashlib
+    if name not in FILES:
+        raise ValueError(f"voce sconosciuta: {name} (disponibili: {', '.join(FILES)})")
+    folder, sha_onnx, sha_json = FILES[name]
     voices_dir().mkdir(parents=True, exist_ok=True)
-    download_voice(name, voices_dir())
+    for suffix, sha in ((".onnx", sha_onnx), (".onnx.json", sha_json)):
+        dest = voices_dir() / f"{name}{suffix}"
+        if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == sha:
+            continue
+        _fetch(BASE + folder + name + suffix, dest, sha)
     return _model(name)
+
+
+def missing(lang: str) -> list[str]:
+    return [v for v in LANG_VOICES[lang] if not (_model(v).exists() and _model(v).with_suffix(".onnx.json").exists())]
+
+
+def ensure_background(lang: str, log: Any = None) -> bool:
+    """Se Piper c'è e mancano voci della lingua, le scarica in un thread (non blocca l'avvio). True = scaricamento partito."""
+    if os.getenv("VABS_TTS", "").lower() in ("off", "0", "no") or not _installed() or not missing(lang):
+        return False
+
+    def run() -> None:
+        try:
+            got = ensure(lang)
+            if log:
+                log(f"✓ voci scaricate: {', '.join(got)}")
+        except Exception as e:  # noqa: BLE001
+            if log:
+                log(f"✗ voci non scaricate ({e}): resta la voce del browser")
+    threading.Thread(target=run, daemon=True, name="vabs-voices").start()
+    return True
+
+
+def ensure(lang: str) -> list[str]:
+    """Scarica le voci della lingua che mancano; restituisce quelle scaricate ora."""
+    todo = missing(lang)
+    for v in todo:
+        download(v)
+    return todo
