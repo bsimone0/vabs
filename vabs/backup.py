@@ -3,7 +3,7 @@ vabs/backup.py — Copia di sicurezza dei dati di V.A.B.S.
 
 Cosa: la cartella dati (~/.local/share/vabs: chat, dispositivi, password admin, notifiche, memoria, smistamento imparato,
 lavori programmati, impostazioni) TRANNE ciò che si riscarica o si rifà: istantanee di /annulla (undo/), voci, modello
-vocale, file temporanei. Mai .env (le chiavi stanno nel vault cifrato della chiavetta).
+vocale, file temporanei. Mai .env (le chiavi stanno lì o nel vault locale cifrato).
 Dove: <dati>/backups/vabs-AAAAMMGG-HHMM.tar.gz, permessi 0600, si tengono le ultime KEEP.
 Quando: da sola all'avvio se l'ultima ha più di un giorno (in sottofondo), oppure `./vabs.sh --backup`.
 Ripristino: `tar -xzf FILE -C ~/.local/share/vabs` a V.A.B.S chiuso.

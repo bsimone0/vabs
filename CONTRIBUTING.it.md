@@ -42,7 +42,7 @@ Su un PC con poca memoria limita ogni test: `(ulimit -v 2000000; timeout -s KILL
   ([docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md)).
 - Rigenera i lock con `./aggiorna_lock.sh` (serve [uv](https://github.com/astral-sh/uv), solo per questo passo): le
   versioni già presenti non cambiano se non serve. Per aggiornarne una: `./aggiorna_lock.sh --upgrade-package NOME`.
-- Verifica: `python portable/build_usb.py --verifica-lock` (tutte le piattaforme della chiavetta) e
+- Verifica: `python lockcheck.py` (Linux x86_64/aarch64 e Windows x64, Python 3.10–3.13) e
   `pip-audit -r requirements-voice.lock --no-deps --disable-pip`.
 
 ## Richieste di modifica

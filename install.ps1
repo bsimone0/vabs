@@ -1,0 +1,102 @@
+# install.ps1 - installa (o aggiorna) V.A.B.S su Windows 10/11 x64, senza WSL e senza privilegi di amministratore.
+#
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1            installa
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update    aggiorna (git pull --ff-only, poi dipendenze)
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Autostart apre V.A.B.S all'accesso (solo se lo chiedi)
+#
+# -ExecutionPolicy Bypass vale solo per questo processo: la politica del sistema non cambia.
+# Installa solo pacchetti con hash SHA-256 verificati (requirements-pip.lock, requirements.lock): mai senza hash.
+[CmdletBinding()]
+param([switch]$Update, [switch]$Autostart)
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $Root
+
+function Info($m) { Write-Host "[V.A.B.S] $m" -ForegroundColor Cyan }
+function Warn($m) { Write-Host "[V.A.B.S] ! $m" -ForegroundColor Yellow }
+function Die($m)  { Write-Host "[V.A.B.S] X $m" -ForegroundColor Red; exit 1 }
+
+if ($env:OS -ne "Windows_NT") { Die "questo script e' per Windows; su Linux usa ./setup.sh" }
+$arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }   # PowerShell a 32 bit
+if (-not [Environment]::Is64BitOperatingSystem -or $arch -ne "AMD64") {
+    Die "serve Windows x64 (AMD64): ARM64 non e' supportato (mancano pacchetti con hash per quella piattaforma)."
+}
+
+# Python 3.10-3.13 x64 (le versioni e la piattaforma coperte da requirements.lock)
+$PyCheck = "import struct, sys; print(sys.executable if (3,10) <= sys.version_info[:2] <= (3,13) and struct.calcsize('P') == 8 else '')"
+function Find-Python {
+    # In Windows PowerShell 5.1, con "Stop", lo stderr di un programma esterno rediretto (py senza quella versione)
+    # diventerebbe un errore che chiude lo script: qui si continua e si guarda solo il risultato.
+    $ErrorActionPreference = "Continue"
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        foreach ($v in "3.13", "3.12", "3.11", "3.10") {
+            $exe = (& py "-$v-64" -c $PyCheck 2>$null | Select-Object -Last 1)
+            if ($LASTEXITCODE -eq 0 -and $exe) { return "$exe".Trim() }
+        }
+    }
+    $p = Get-Command python -ErrorAction SilentlyContinue
+    if ($p -and $p.Source -notlike "*WindowsApps*") {
+        $exe = (& $p.Source -c $PyCheck 2>$null | Select-Object -Last 1)
+        if ($LASTEXITCODE -eq 0 -and $exe) { return "$exe".Trim() }
+    }
+    return $null
+}
+
+if ($Update) {
+    if (-not (Test-Path (Join-Path $Root ".git"))) { Die "-Update vuole una copia presa con git clone (qui manca .git)." }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Die "manca git (installa Git for Windows)." }
+    $dirty = & git status --porcelain --untracked-files=no
+    if ($dirty) { Die "ci sono modifiche locali non salvate: salvale o annullale prima di aggiornare." }
+    Info "aggiorno il codice (git pull --ff-only)..."
+    & git pull --ff-only
+    if ($LASTEXITCODE -ne 0) { Die "git pull non riuscito: niente e' stato cambiato." }
+}
+
+$py = Find-Python
+if (-not $py) { Die "serve Python 3.10-3.13 x64 da https://www.python.org/downloads/windows/ (non quello del Microsoft Store)." }
+Info "Python: $py"
+
+$venvPy = Join-Path $Root ".venv\Scripts\python.exe"
+if (-not (Test-Path $venvPy)) {
+    Info "creo l'ambiente virtuale .venv ..."
+    & $py -m venv (Join-Path $Root ".venv")
+    if ($LASTEXITCODE -ne 0) { Die "creazione di .venv non riuscita." }
+}
+foreach ($f in "requirements-pip.lock", "requirements.lock") {
+    if (-not (Test-Path (Join-Path $Root $f))) { Die "manca ${f}: senza hash verificati non installo niente." }
+}
+Info "pip alla versione fissata (hash verificato)..."
+& $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements-pip.lock
+if ($LASTEXITCODE -ne 0) { Die "aggiornamento di pip non riuscito." }
+Info "dipendenze (hash SHA-256 verificati)..."
+& $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements.lock
+if ($LASTEXITCODE -ne 0) { Die "requirements.lock non si installa: usa Python 3.10-3.13 x64." }
+
+$envFile = Join-Path $Root ".env"
+if (-not (Test-Path $envFile)) {
+    Copy-Item (Join-Path $Root ".env.example") $envFile
+    Info "creato .env da .env.example (mettici le tue chiavi gratuite)"
+}
+# .env leggibile solo dal tuo utente (come chmod 600 su Linux)
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name   # DOMINIO\utente: niente ambiguita'
+& icacls $envFile /inheritance:r /grant:r "${me}:(R,W)" | Out-Null
+if ($LASTEXITCODE -ne 0) { Warn "non riesco a restringere i permessi di .env (icacls)." }
+New-Item -ItemType Directory -Force -Path (Join-Path $Root "logs") | Out-Null
+
+# solo il bash di Git for Windows: quello in System32 o WindowsApps e' WSL, che V.A.B.S non usa mai
+$gitBash = @(Get-Command bash -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\(System32|WindowsApps)\\' })
+if (-not $gitBash -and -not (Test-Path "$env:ProgramFiles\Git\bin\bash.exe")) {
+    Warn "Git Bash non trovato: V.A.B.S funziona, ma lo strumento shell resta spento (installa Git for Windows)."
+}
+Warn "su Windows non c'e' la gabbia (sandbox): ogni comando della shell chiede Si/No e il Bash di Claude e' spento."
+
+$startup = Join-Path ([Environment]::GetFolderPath("Startup")) "V.A.B.S.cmd"
+if ($Autostart) {
+    Set-Content -Path $startup -Encoding ASCII -Value "@echo off`r`nstart `"V.A.B.S`" /D `"$Root`" `"$Root\vabs.cmd`""
+    Info "avvio all'accesso attivato: $startup (togli con uninstall.ps1 o cancellando il file)"
+}
+
+Info "controllo finale..."
+& $venvPy (Join-Path $Root "main.py") --diagnostica
+Info "fatto. Avvia con:  .\vabs.cmd   (interfaccia a schede: .\vabs.cmd --tui)"

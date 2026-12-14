@@ -328,7 +328,7 @@ def cmd_label(label: str) -> str:
 
 IT_OPTIONS = {"--diagnostica", "--controlli", "--autocollaudo", "--migra", "--web-token-nuovo", "--web-pubblico",
               "--dispositivi", "--ollama-permesso"}   # hanno un alias inglese in main.py
-METAVARS = {"TESTO": "TEXT", "STATO": "STATE", "PORTA": "PORT", "AZIONE": "ACTION", "NOME": "NAME", "CHIAVETTA": "USB_STICK",
+METAVARS = {"TESTO": "TEXT", "STATO": "STATE", "PORTA": "PORT", "AZIONE": "ACTION", "NOME": "NAME",
             "ORE|off|stato": "HOURS|off|status", "completo|rapido|parallelo|ripristina": "full|quick|parallel|restore",
             "CARTELLA": "FOLDER", "MINUTI": "MINUTES"}
 VALUE_OPTIONS = ("--autocollaudo", "--selftest", "--history")   # le opzioni inglesi sono alias in main.py

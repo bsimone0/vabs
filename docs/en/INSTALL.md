@@ -64,60 +64,40 @@ downloaded on first use with its SHA-256 fingerprint checked. The spoken voices 
 - `./vabs.sh --web-setup` installs the systemd user service of the web app (it works in `~/progetti`) and configures
   Tailscale. No service starts at boot unless you ask for it.
 
-## Portable USB stick (experimental)
+## Windows 10/11 x64 (experimental, not tested on a real Windows PC)
 
-Prepare, on a Linux PC, a USB stick that installs V.A.B.S into a temporary folder of the computer you plug it into:
+Step by step, with security limits and troubleshooting: [WINDOWS.md](WINDOWS.md). In short:
 
-```bash
-.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # chiavetta personale (--no-mac per risparmiare spazio)
-./vabs.sh --vault-create /percorso/della/chiavetta/vabs-usb/chiavi.vault   # chiavi cifrate con una password
+Requirements: Python 3.10–3.13 x64 from python.org (not the Microsoft Store one) and, for the shell tool, Git for
+Windows (it brings Git Bash). No WSL, no administrator rights.
+
+```powershell
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+powershell -ExecutionPolicy Bypass -File .\install.ps1      # -Autostart = open V.A.B.S at login (only if you want it)
+notepad .env                                                # your free keys
+.\vabs.cmd                                                  # or .\vabs.cmd --tui
 ```
 
-`/percorso/della/chiavetta` is the path of the stick (`--no-mac` saves space); the last command stores
-the keys encrypted with a password.
+`-ExecutionPolicy Bypass` applies only to that PowerShell process; the system policy does not change. The installer
+uses only packages with verified SHA-256 hashes, restricts `.env` to your user (`icacls`) and runs `--diagnostics`.
 
-The stick receives: the app (only the files tracked by git, never `.env` or personal data), the Python packages for
-Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 and Python 3.10–3.13 (downloaded from the lock with verified
-hashes). Claude Code never goes on the stick (it is not redistributable): on the host computer it is used only if it
-is already installed. Without options the stick is **personal** (`SOLO-USO-PERSONALE.txt`: it may hold the vault,
-encrypted keys and your PC's fingerprint, and it carries piper-tts without its source): do not give it to other
-people. The stick for other people (`--per-terzi`) is **suspended** pending legal review (definitive correspondence
-between the piper-tts wheels and the sources, the stick as a physical product, overall assessment): `--per-terzi` and
-`--sorgenti` exit with code 5 without writing anything. The code that prepares `sorgenti-gpl/` stays for a future
-reactivation. Start: `avvia.sh`
-(Linux), `avvia.bat` (Windows), `avvia.command` (macOS). Before building you can check that the lock works for all
-platforms: `.venv/bin/python portable/build_usb.py --verifica-lock`. The stick does not carry voice on the PC.
-Instructions on the stick: `LEGGIMI.txt` (Italian) and `README-EN.txt` (English).
-
-#### Integrity checks of the USB stick
-
-- **The stick's pip** (needed on PCs without `python3-venv`): version and SHA-256 pinned in `portable/start.py`.
-  The build downloads it with `--require-hashes`; at start the file is copied to the temporary folder and the copy is
-  checked again before running it. Different hash or pip of another version: the installation stops with an error and
-  the file is not run. Remedy: rebuild the stick.
-- **Only packages with hashes**: only `requirements.lock` is installed with `--require-hashes` (first from the stick's
-  packages, with `--online` also from the internet). If the lock is missing or cannot be installed on that computer,
-  the start stops and explains what to do (Python 3.10–3.13, `--online`, or rebuild the stick with an updated lock).
-  There is no fallback without hashes, neither automatic nor manual. The build also stops if `requirements.lock` is
-  missing.
-- **Manifest** `vabs-usb/MANIFESTO.sha256` (`sha256sum` format), written at the end of the build: it lists all the
-  distributed files. Before installing, `start.py` reports **missing**, **modified** or **unexpected** files and does
-  not start anything. Outside the manifest, because they change during use or are already verified in another way:
-  `vault/` (long-term memory), `chiavi.vault`, `wheels/` (protected by the lock's hashes), `__pycache__`, the
-  `._*`/`.DS_Store` files added by macOS. On old personal sticks that still have `claude/`, the program is checked
-  against the manifest again when it is started.
-- **Limits of the manifest**: it detects incomplete copies, damaged files and changes to the application's files. It
-  does not protect against someone who can modify both the program (`start.py`) and the manifest, because the check
-  runs on the same stick: it is not a signature. A stick created with an earlier version (without a manifest) must be
-  rebuilt for use on other PCs; on the main PC it still starts the installed V.A.B.S.
+On Windows there is **no sandbox**: every shell command asks Yes/No (also in auto mode) and Claude's Bash tool is off.
+To keep the keys out of a plain file use a vault protected by your Windows account (DPAPI, no password):
+`.\vabs.cmd --vault-create "$env:LOCALAPPDATA\vabs\keys.vault" --dpapi`, then start with
+`.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` and remove the keys from `.env`. Limits and the full list of what does not exist on Windows: [PLATFORMS.md](PLATFORMS.md).
 
 ## Updating
 
 ```bash
-git pull
-.venv/bin/pip install --require-hashes --no-deps -r requirements.lock
-./vabs.sh --controlli
+./update.sh                                                   # Linux: git pull --ff-only + packages with hashes
 ```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update   # Windows
+```
+
+Both stop without changing anything if you have local changes or the update is not a plain fast-forward.
 
 ## Useful settings (in `.env`)
 
@@ -129,9 +109,20 @@ git pull
 | `VABS_SANDBOX_ENV_ALLOW="NOME:ALTRO"` | lets other environment variables in (never those with secret-like names) |
 | `VABS_TRUST_DAYS` | days of validity of a device's admin trust (default 7) |
 | `VABS_LOCAL_MAX_GB` | maximum memory for a local model (default: computed from the hardware) |
+| `VABS_BUDGET_CLAUDE_USD_DAY` | daily cap (last 24 hours) on what Claude Code reports as cost; reached = Claude stops, the free models answer |
+| `VABS_BUDGET_FREE_TOKENS_DAY` / `VABS_BUDGET_TOKENS_DAY_GROQ` | daily cap on the tokens of the free models, all together or for one provider; reached = no new requests |
 
 ## Uninstalling
 
-Delete the project folder, `~/.local/share/vabs/`, any user services
-(`systemctl --user disable --now vabs-web` and the `vabs-*` files in `~/.config/systemd/user/`) and, if you no longer
-need it, `~/vabs-vault`.
+```bash
+./uninstall.sh                # Linux: user services, autostart entries, desktop launcher, .venv, logs
+./uninstall.sh --purge-data   # also ~/.local/share/vabs (chats, memory, vault), after a confirmation
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1              # Windows: .venv, logs, start at login
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -PurgeData   # also %LOCALAPPDATA%\vabs, after a confirmation
+```
+
+The uninstallers never delete `.env` (your keys), the code folder or `~/vabs-vault` (notes): delete them yourself if
+you no longer need them.

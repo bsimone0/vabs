@@ -231,7 +231,8 @@ _STARTED: dict[str, Any] = {}     # processo avviato da QUESTO V.A.B.S: {"proc":
 def user_models_dir() -> Path:
     """Archivio dei modelli dell'utente: OLLAMA_MODELS se impostata, altrimenti ~/.ollama/models."""
     env = os.getenv("OLLAMA_MODELS", "").strip()   # percorso (Ollama); un elenco di modelli (override del router) no
-    return Path(env).expanduser() if env and ("/" in env or env.startswith("~")) else Path.home() / ".ollama" / "models"
+    is_path = "/" in env or "\\" in env or env.startswith("~")   # anche D:\modelli su Windows
+    return Path(env).expanduser() if env and is_path else Path.home() / ".ollama" / "models"
 
 
 def has_model(store: Path, model: str) -> bool:
@@ -298,7 +299,8 @@ def start_user_server(base: str = OLLAMA, data: Path | None = None, *, popen: Ca
                       store: Path | None = None) -> str:
     """Avvia `ollama serve` come l'utente sull'indirizzo del provider. '' = avviato (o già avviato da V.A.B.S)."""
     import atexit
-    import fcntl
+
+    from . import oscompat
     exe = which("ollama")
     if not exe:
         return "Ollama non installato (https://ollama.com/download)"
@@ -311,7 +313,7 @@ def start_user_server(base: str = OLLAMA, data: Path | None = None, *, popen: Ca
         data = data_dir()
     pid_file = data / USER_PID
     with open(data / USER_LOCK, "a+") as lock:       # due V.A.B.S che partono insieme: uno solo avvia il server
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        oscompat.lock_file(lock)
         try:
             old = int(pid_file.read_text().strip() or 0) if pid_file.exists() else 0
         except (OSError, ValueError):
@@ -327,7 +329,7 @@ def start_user_server(base: str = OLLAMA, data: Path | None = None, *, popen: Ca
         try:
             log = open(data / USER_LOG, "ab")
             proc = popen([exe, "serve"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                         start_new_session=True, preexec_fn=_pdeathsig, close_fds=True)
+                         close_fds=True, **oscompat.session_kwargs(), **oscompat.child_limits(_pdeathsig))
             log.close()
         except OSError as e:
             return f"avvio di `ollama serve` non riuscito ({type(e).__name__}: {e})"[:200]

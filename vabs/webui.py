@@ -2,7 +2,7 @@
 webui.py — V.A.B.S da remoto: server web (solo libreria standard, asyncio) + app installabile (PWA) per telefono/tablet/PC.
 
   ./vabs.sh --web [--web-port 8765] [--dir CARTELLA]     server (di solito lo avvia il servizio systemd)
-  ./vabs.sh --web-setup [CARTELLA_CHIAVETTA]              token, tailscale serve, servizio all'avvio, remoto.json
+  ./vabs.sh --web-setup                                   token, tailscale serve, servizio all'avvio
 
 Sicurezza:
 - ascolta SOLO su 127.0.0.1: si raggiunge da fuori con `tailscale serve` (HTTPS valido *.ts.net, solo dentro la tua tailnet);
@@ -50,6 +50,21 @@ VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione
 SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
                "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"}
 _INLINE_SCRIPT = re.compile(rb"<script>(.*?)</script>", re.S)
+PAIR_CODE_RE = re.compile(r"[A-Za-z0-9_-]{8,100}")
+BOUNCE = "b"   # segno del secondo passaggio del link di collegamento (vedi bounce_page)
+
+
+def bounce_page(code: str) -> bytes:
+    """il link /?t=CODICE aperto da un'altra app (QR, fotocamera, messaggi) è una navigazione «cross-site»: il
+    browser NON manda i cookie SameSite=Strict, quindi neanche vabs_d (il dispositivo). Prima il server creava un
+    dispositivo nuovo e col Set-Cookie SOVRASCRIVEVA sul telefono il cookie del principale: il telefono diventava un
+    ospite non fidato, per sempre. Ora questa pagina riapre lo stesso link dall'interno del sito (same-site): il
+    browser manda i suoi cookie e il dispositivo già noto viene riconosciuto. Nessuno script (meta refresh + link),
+    il codice non viene consumato qui."""
+    url = f"/?t={code}&amp;{BOUNCE}=1"   # code già validato da PAIR_CODE_RE: niente caratteri da escapare
+    return ("<!doctype html><html><head><meta charset=utf-8><meta name=referrer content=no-referrer>"
+            f"<meta http-equiv=refresh content=\"0;url={url}\"><title>V.A.B.S</title></head>"
+            f"<body><p>V.A.B.S… <a href=\"{url}\">continua</a></p></body></html>").encode()
 
 
 def csp_for(body: bytes) -> str:
@@ -798,8 +813,14 @@ class WebServer:
         if self.data is not None and funnel.from_internet(req.headers) and not funnel.is_on(self.data):
             return "403 Forbidden", {"Content-Type": "text/plain; charset=utf-8"}, \
                 "link pubblico spento o scaduto: usa l'app con Tailscale".encode()
-        if req.method == "GET" and p == "/" and "t" in req.query:   # link con token (QR / chiavetta): cookie e via il token dall'URL
-            if self._token_ok(req.query["t"][0]):
+        if req.method == "GET" and p == "/" and "t" in req.query:   # link con codice (QR): cookie e via il token dall'URL
+            code = req.query["t"][0]
+            if (self.data is not None and not req.cookie(devices.COOKIE) and BOUNCE not in req.query
+                    and PAIR_CODE_RE.fullmatch(code)):   # senza cookie del dispositivo → secondo passaggio same-site
+                return "200 OK", {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+                                  "Referrer-Policy": "no-referrer",
+                                  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"}, bounce_page(code)
+            if self._token_ok(code):
                 sid = self._open_session(req)
                 if sid is None:
                     return "403 Forbidden", {"Content-Type": "text/plain; charset=utf-8"}, "accesso bloccato".encode()
@@ -1173,6 +1194,8 @@ class WebServer:
             out = "\n".join(f"**{r['slot']}**\n  {r['state']} · fallimenti {r['fails']}" for r in self.router.status())
         elif cmd in ("/voice", "/quit", "/exit", "/q"):
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
+        elif cmd == "/collega":   # nell'app lo gestisce la pagina (/api/pair); quello del PC non è per il web
+            out = "/collega nell'app: scrivilo nella chat dell'app o usa 🔗 dal telefono principale (solo admin)"
         elif self.commands is not None:
             res = await self.commands.run(cmd, rest)
             if res is None:
@@ -1277,7 +1300,7 @@ def systemd_socket() -> socket.socket | None:
     return s
 
 
-# ───────────────────────────── configurazione (tailscale, systemd, chiavetta) ─────────────────────────────
+# ───────────────────────────── configurazione (tailscale, systemd) ─────────────────────────────
 def _ts(*args: str, timeout: float = 20) -> tuple[int, str]:
     exe = shutil.which("tailscale")
     if not exe:
@@ -1303,6 +1326,35 @@ def ts_info() -> dict[str, Any]:
     s = d.get("Self") or {}
     return {"ok": True, "state": d.get("BackendState"), "dns": (s.get("DNSName") or "").rstrip("."),
             "ips": s.get("TailscaleIPs") or [], "https": bool(d.get("CertDomains"))}
+
+
+PAIR_TTL = 24 * 3600   # validità del link/QR di collegamento di --web-setup e /collega
+
+
+def phone_link(data: Path, url: str, ttl: float = PAIR_TTL, run: Any = subprocess.run) -> tuple[str, list[str]]:
+    """Link usa-e-getta + QR (righe di testo) per collegare un telefono: la UNICA procedura, usata da --web-setup e
+    da /collega nella chat del PC. Il link porta un codice di collegamento, mai il token principale."""
+    link = f"{url}/?t={websession.new_pair_code(data, ttl)}"
+    qr: list[str] = []
+    if shutil.which("qrencode"):
+        try:
+            r = run(["qrencode", "-t", "UTF8", "-m", "2", "-o", "-", link], capture_output=True, text=True, timeout=10)
+            qr = r.stdout.rstrip("\n").splitlines() if r.returncode == 0 else []
+        except (OSError, subprocess.SubprocessError):
+            qr = []
+    return link, qr
+
+
+def pair_state(data: Path) -> list[str]:
+    """Stato del collegamento per /collega stato: dispositivi fidati, sessioni dell'app, link ancora validi. Niente segreti."""
+    from . import devices
+    devs = devices.all_devices(data)
+    trusted = [d for d in devs.values() if d.get("trusted")]
+    main = next((d.get("name", "?") for d in devs.values() if d.get("primary")), "")
+    return [f"dispositivi fidati: {len(trusted)}" + (f" (★ principale: {main})" if main else ""),
+            f"sessioni dell'app attive: {websession.count(data)}",
+            f"link di collegamento ancora validi: {websession.pending_pair_codes(data)}",
+            "codice d'accesso: " + ("presente" if token_path(data).is_file() else "MANCANTE → ./vabs.sh --web-setup")]
 
 
 def public_url() -> str:
@@ -1332,22 +1384,6 @@ def socket_text(port: int) -> str:
     return ("[Unit]\nDescription=V.A.B.S web: porta in attesa (avvia V.A.B.S solo quando ti colleghi)\n\n"
             f"[Socket]\nListenStream=127.0.0.1:{port}\n\n[Install]\nWantedBy=sockets.target\n")
 
-
-def write_remote_config(usb: Path, url: str, token: str, presa: str = "") -> Path:
-    """remoto.json sulla chiavetta: il telecomando (portable/remoto.py) sa dove e come collegarsi."""
-    root = next((usb / n for n in ("vabs-usb", "jarvis-usb") if (usb / n).is_dir()), usb)
-    p = root / "remoto.json"
-    old: dict[str, Any] = {}
-    if p.is_file():
-        try:
-            old = json.loads(p.read_text(encoding="utf-8"))
-        except ValueError:
-            old = {}
-    old.update({"url": url, "token": token})
-    if presa or "presa" not in old:
-        old["presa"] = presa or "Accendi la presa smart del PC dalla sua app (il PC deve avere nel BIOS: accensione al ritorno della corrente)."
-    p.write_text(json.dumps(old, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return p
 
 
 def unit_dir() -> Path:
@@ -1409,7 +1445,7 @@ def install_units(home: Path, workdir: Path, port: int = DEFAULT_PORT, run: Any 
     return run(["systemctl", "--user", "enable", "--now", "vabs-web.socket"], capture_output=True, text=True)
 
 
-def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT, usb: Path | None = None,
+def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT,
           out: Any = print, run: Any = subprocess.run) -> int:
     """Configura tutto quello che si può senza sudo e spiega con precisione il resto. 0 = pronto, 1 = manca qualcosa."""
     todo: list[str] = []
@@ -1452,18 +1488,12 @@ def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT, usb: 
         if not url and info.get("ips"):
             url = f"http://{info['dns'] or info['ips'][0]}"
             out(f"  (ripiego senza HTTPS: {url} non è raggiungibile finché serve non è attivo)")
-    # 3. chiavetta e telefono
-    if usb is not None:
-        if usb.is_dir():
-            p = write_remote_config(usb, url or "", token)
-            out(f"✓ telecomando sulla chiavetta configurato: {p}  (contiene il token: tienila al sicuro)")
-        else:
-            todo.append(f"chiavetta non trovata in {usb}: montala e rilancia --web-setup {usb}")
+    # 3. telefono
     if url.startswith("https://"):
-        link = f"{url}/?t={websession.new_pair_code(data, 24 * 3600)}"   # codice usa-e-getta, non il token
+        link, qr = phone_link(data, url, PAIR_TTL, run)   # codice usa-e-getta, non il token
         out(f"\nTelefono (con l'app Tailscale accesa): apri questo link una volta, poi «Aggiungi a schermata Home»:\n  {link}")
-        if shutil.which("qrencode"):
-            run(["qrencode", "-t", "ANSIUTF8", link])
+        for line in qr:
+            out(line)
     if todo:
         out("\nDa fare (una volta sola):")
         for i, t in enumerate(todo, 1):

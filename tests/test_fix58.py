@@ -1,12 +1,14 @@
-"""fix58 (M3 KO: «401 OAuth access token is invalid» sulla chiavetta): il token di `claude setup-token` si controlla
-(forma + prova vera con Haiku in una config VUOTA) prima di finire nel vault; `--vault-check FILE` lo riprova dopo."""
+"""fix58, rivisto dall'audit del 2026-12-14: il token di `claude setup-token` NON entra più nel vault e non viene più
+provato. I vecchi vault che lo contengono si aprono ancora (le altre chiavi funzionano), il token non viene caricato né
+mostrato, `--vault-check` lo segnala e `--vault-forget-token` lo elimina con una conferma esplicita."""
 from __future__ import annotations
 
+import io
 import os
-import stat
 import sys
 import tempfile
 import traceback
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -18,88 +20,77 @@ from vabs import vault  # noqa: E402
 GOOD = "sk-ant-oat01-" + "A" * 95
 
 
-def _fake_claude(d: Path, body: str) -> str:
-    exe = d / "claude"
-    exe.write_text("#!/bin/sh\n" + body + "\n")
-    exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
-    return str(exe)
-
-
-def test_token_problem():
-    assert vault.token_problem(GOOD) == ""
-    assert "corto" in vault.token_problem("sk-ant-oat01-abc")
-    assert "forma" in vault.token_problem("sk-ant-api03-" + "A" * 95)   # chiave API, non token di setup-token
-    assert "forma" in vault.token_problem(GOOD + "!")
-
-
-def test_test_token_ok_isolated():
-    d = Path(tempfile.mkdtemp())
-    # stampa ok solo se il token arriva nell'ambiente e la config è vuota e diversa da quella del PC
-    exe = _fake_claude(d, '[ "$CLAUDE_CODE_OAUTH_TOKEN" = "' + GOOD + '" ] && [ -z "$(ls -A "$CLAUDE_CONFIG_DIR")" ] '
-                          '&& [ -z "$ANTHROPIC_API_KEY" ] && echo ok && exit 0; echo no; exit 1')
-    with mock.patch.dict(os.environ, {"VABS_CLAUDE_BIN": exe, "ANTHROPIC_API_KEY": "x", "CLAUDE_CONFIG_DIR": "/tmp"}):
-        assert vault.test_token(GOOD) == (True, "ok")
-
-
-def test_test_token_401_hides_token():
-    d = Path(tempfile.mkdtemp())
-    exe = _fake_claude(d, 'echo "Failed to authenticate. API Error: 401 OAuth token $CLAUDE_CODE_OAUTH_TOKEN is invalid." >&2; exit 1')
-    with mock.patch.dict(os.environ, {"VABS_CLAUDE_BIN": exe}):
-        ok, why = vault.test_token(GOOD)
-    assert not ok and "401" in why and GOOD not in why and "***" in why
-
-
-def test_cli_create_rejects_bad_token_and_joins_lines():
-    d = Path(tempfile.mkdtemp())
-    env = d / ".env"
-    env.write_text("GEMINI_API_KEY=k\n")
+def _old_vault(d: Path) -> Path:
+    """Vault come lo scrivevano le versioni vecchie: chiavi + token (scritto direttamente, senza create())."""
     out = d / "chiavi.vault"
-    seen = []
-    with mock.patch("getpass.getpass", side_effect=["password1", "password1"]), \
-         mock.patch.object(vault, "_read_hidden", side_effect=[GOOD[:50] + "\n", " " + GOOD[50:] + "\n"]), \
-         mock.patch.object(vault, "test_token", lambda t: (seen.append(t), (True, "ok"))[1]), \
-         mock.patch.object(vault, "portable_extras", lambda: {}):
-        assert vault.cli_create(env, out) == 0
-    assert seen == [GOOD]
-    assert vault.parse_env(vault.decrypt(out.read_bytes(), "password1").decode())[vault.TOKEN_ENV] == GOOD
-    out.unlink()
-    with mock.patch("getpass.getpass", side_effect=["password1", "password1"]), \
-         mock.patch.object(vault, "_read_hidden", return_value=GOOD + "\n"), \
-         mock.patch.object(vault, "test_token", lambda t: (False, "401")), \
-         mock.patch.object(vault, "portable_extras", lambda: {}):
-        assert vault.cli_create(env, out) == 2
-    assert not out.exists()
+    text = f"GROQ_API_KEY='gsk_finta'\n{vault.TOKEN_ENV}='{GOOD}'\n"
+    out.write_bytes(vault.encrypt(text.encode(), "password1"))
+    return out
 
 
-def test_clean_token():
-    box = "\x1b[200~  │ Your token: " + GOOD[:60] + " │\n  │ " + GOOD[60:] + " │\x1b[201~"
-    assert vault.clean_token(box) == GOOD
-    assert vault.clean_token(GOOD[:40] + "\r\n" + GOOD[40:]) == GOOD
-    why = vault.token_problem(vault.clean_token("sk‑ant‑oat01‑" + "A" * 95))   # trattini «tipografici»
-    assert "estranei" in why and GOOD[13:] not in why
+def test_niente_funzioni_per_acquisire_token():
+    for name in ("read_token", "test_token", "clean_token", "token_problem"):
+        assert not hasattr(vault, name), name
 
 
-def test_read_token_asks_rest():
-    with mock.patch.object(vault, "_read_hidden", side_effect=[GOOD[:79] + "\n", GOOD[79:] + "\n"]) as rh:
-        assert vault.read_token() == GOOD and rh.call_count == 2
-    with mock.patch.object(vault, "_read_hidden", side_effect=[GOOD + "\n"]) as rh:
-        assert vault.read_token() == GOOD and rh.call_count == 1
-    with mock.patch.object(vault, "_read_hidden", side_effect=["\n"]):
-        assert vault.read_token() == ""
+def test_cli_create_non_chiede_token():
+    with tempfile.TemporaryDirectory() as d:
+        env, out = Path(d) / ".env", Path(d) / "out" / "chiavi.vault"
+        (Path(d) / "out").mkdir()
+        env.write_text(f"GROQ_API_KEY=gsk\n{vault.TOKEN_ENV}={GOOD}\n")
+        asked = []
+        with mock.patch("getpass.getpass", side_effect=lambda p="": (asked.append(p), "password1")[1]):
+            assert vault.cli_create(env, out) == 0
+        assert all("oken" not in p for p in asked), asked          # solo le due password
+        values = vault.parse_env(vault.decrypt(out.read_bytes(), "password1").decode())
+        assert values == {"GROQ_API_KEY": "gsk"}, values            # il token del .env non va nel vault
 
 
-def test_cli_check():
-    d = Path(tempfile.mkdtemp())
-    env = d / ".env"
-    env.write_text("GEMINI_API_KEY=k\n")
-    out = d / "chiavi.vault"
-    vault.create(env, out, "password1", {vault.TOKEN_ENV: GOOD})
-    with mock.patch("getpass.getpass", return_value="password1"), mock.patch.object(vault, "test_token", lambda t: (False, "401")):
-        assert vault.cli_check(out) == 1
-    with mock.patch("getpass.getpass", return_value="password1"), mock.patch.object(vault, "test_token", lambda t: (True, "ok")):
-        assert vault.cli_check(out) == 0
-    with mock.patch("getpass.getpass", return_value="sbagliata"):
-        assert vault.cli_check(out) == 2
+def test_vecchio_vault_si_apre_ma_il_token_non_si_usa():
+    old = os.environ.pop(vault.TOKEN_ENV, None)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            v = _old_vault(Path(d))
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                names = vault.load_into_environ(v, "password1")
+            assert names == ["GROQ_API_KEY"], names
+            assert vault.TOKEN_ENV not in os.environ
+            assert "--vault-forget-token" in buf.getvalue() and GOOD not in buf.getvalue()
+            assert vault.has_old_token(v, "password1")              # non cancellato in silenzio
+    finally:
+        os.environ.pop("GROQ_API_KEY", None)
+        if old is not None:
+            os.environ[vault.TOKEN_ENV] = old
+
+
+def test_cli_check_segnala_senza_mostrare():
+    with tempfile.TemporaryDirectory() as d:
+        v = _old_vault(Path(d))
+        buf = io.StringIO()
+        with mock.patch("getpass.getpass", return_value="password1"), redirect_stdout(buf):
+            assert vault.cli_check(v) == 1
+        assert GOOD not in buf.getvalue() and "--vault-forget-token" in buf.getvalue()
+        with mock.patch("getpass.getpass", return_value="sbagliata"), redirect_stdout(io.StringIO()):
+            assert vault.cli_check(v) == 2
+
+
+def test_forget_token_con_conferma():
+    with tempfile.TemporaryDirectory() as d:
+        v = _old_vault(Path(d))
+        with mock.patch("getpass.getpass", return_value="password1"), mock.patch("builtins.input", return_value="n"), \
+             redirect_stdout(io.StringIO()):
+            assert vault.cli_forget_token(v) == 1                     # «no» = il token resta
+        assert vault.has_old_token(v, "password1")
+        buf = io.StringIO()
+        with mock.patch("getpass.getpass", return_value="password1"), mock.patch("builtins.input", return_value="s"), \
+             redirect_stdout(buf):
+            assert vault.cli_forget_token(v) == 0
+        assert GOOD not in buf.getvalue()
+        assert not vault.has_old_token(v, "password1")
+        assert vault.parse_env(vault.decrypt(v.read_bytes(), "password1").decode()) == {"GROQ_API_KEY": "gsk_finta"}
+        with mock.patch("getpass.getpass", return_value="password1"), redirect_stdout(io.StringIO()):
+            assert vault.cli_forget_token(v) == 0                     # già tolto: niente da fare
 
 
 def main() -> int:

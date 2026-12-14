@@ -1,0 +1,172 @@
+"""
+oscompat.py — le poche differenze tra Linux e Windows, in un posto solo.
+
+V.A.B.S gira su Linux x86_64 (piattaforma principale, con la gabbia bubblewrap) e su Windows 10/11 x64 nativo (senza
+WSL). Su Windows NON esiste la gabbia: invece di fingere un isolamento, V.A.B.S chiude (fail-closed):
+- ogni comando della shell chiede Sì/No, anche in modalità auto, con l'avviso che gira senza isolamento;
+- il Bash di Claude è rifiutato (Claude lavora con Read/Edit e con la squadra gratuita);
+- la shell è Git Bash (Git for Windows); il bash.exe di WSL in System32 non si usa mai.
+
+Il ponte dei permessi tra Claude (server MCP) e V.A.B.S: socket Unix in una cartella 0700 su Linux; su Windows TCP solo
+su 127.0.0.1 con un segreto casuale per sessione (confronto a tempo costante), perché Python su Windows non ha AF_UNIX.
+"""
+from __future__ import annotations
+
+import asyncio
+import hmac
+import os
+import secrets
+import shutil
+import signal
+import subprocess
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+IS_WIN = os.name == "nt"
+TOKEN_ENV = "VABS_CORE_TOKEN"
+NO_SANDBOX = ("Windows: nessun isolamento (la gabbia esiste solo su Linux): il comando può leggere e scrivere tutto "
+              "ciò che puoi tu")
+CLAUDE_BASH_REFUSED = ("su Windows il Bash di Claude è spento (nessun isolamento disponibile): usa Read/Edit/Write "
+                       "o la squadra gratuita (strumento delega)")
+
+__all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
+           "kill_tree", "session_kwargs", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY",
+           "linux_only"]
+
+
+def data_base() -> Path:
+    """Cartella che contiene i dati di V.A.B.S: XDG su Linux, %LOCALAPPDATA% su Windows."""
+    if IS_WIN:
+        return Path(os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    return Path(os.getenv("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+
+
+def venv_bin(venv: str | Path) -> str:
+    return os.path.join(str(venv), "Scripts" if IS_WIN else "bin")
+
+
+def find_bash(which: Callable[[str], str | None] = shutil.which, env: dict[str, str] | None = None,
+              is_win: bool | None = None) -> str | None:
+    """La shell per run_bash. Su Windows: Git Bash; mai il bash.exe di System32 (lancia WSL, non richiesto)."""
+    env = os.environ if env is None else env
+    if not (IS_WIN if is_win is None else is_win):
+        return which("bash")
+    found = which("bash")
+    if found and "system32" not in found.lower().replace("/", "\\"):
+        return found
+    git = which("git")
+    candidates = []
+    if git:   # ...\Git\cmd\git.exe → ...\Git\bin\bash.exe
+        candidates.append(Path(git).resolve().parent.parent / "bin" / "bash.exe")
+    for base in (env.get("ProgramFiles"), env.get("ProgramW6432"), env.get("LOCALAPPDATA") and
+                 os.path.join(env["LOCALAPPDATA"], "Programs")):
+        if base:
+            candidates.append(Path(base) / "Git" / "bin" / "bash.exe")
+    for c in candidates:
+        if c.is_file():
+            return str(c)
+    return None
+
+
+def session_kwargs() -> dict[str, Any]:
+    """Processo figlio in un gruppo suo, così si può fermare con tutti i suoi figli."""
+    if IS_WIN:
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)}
+    return {"start_new_session": True}
+
+
+def kill_tree(pid: int, hard: bool = False, run: Callable[..., Any] = subprocess.run) -> None:
+    """Ferma il processo e i suoi figli. Mai eccezioni."""
+    try:
+        if IS_WIN:
+            run(["taskkill", "/PID", str(pid), "/T"] + (["/F"] if hard else []),
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
+        else:
+            os.killpg(pid, signal.SIGKILL if hard else signal.SIGTERM)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+# opzioni che dipendono da systemd, D-Bus, udisks o dalla gabbia: su Windows si rifiutano con un messaggio chiaro
+LINUX_ONLY = {"autostart": "--autostart", "web_setup": "--web-setup", "web_pubblico": "--web-public", "wake": "--wake",
+              "jobs": "--jobs", "job_add": "--job-add", "job_remove": "--job-remove", "run_job": "--run-job",
+              "desktop": "--desktop", "migra": "--migrate", "ollama_permesso": "--ollama-permission",
+              "autocollaudo": "--selftest"}
+
+
+def linux_only(args: Any) -> str:
+    """Il nome della prima opzione chiesta che esiste solo su Linux, o ''."""
+    for attr, flag in LINUX_ONLY.items():
+        v = getattr(args, attr, None)
+        if v is not None and v is not False and v != []:   # "" = opzione data senza valore
+            return flag
+    return ""
+
+
+def lock_file(f: Any, blocking: bool = True) -> None:
+    """Lock esclusivo su un file aperto (fcntl su Linux, msvcrt su Windows). OSError se è già preso e blocking=False."""
+    if IS_WIN:
+        import msvcrt
+        f.seek(0)
+        mode = msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK   # LK_LOCK riprova per ~10 s, poi OSError
+        msvcrt.locking(f.fileno(), mode, 1)
+    else:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+
+
+def child_limits(fn: Callable[[], None] | None) -> dict[str, Any]:
+    """preexec_fn (limiti nel figlio) solo dove esiste: su Windows non c'è."""
+    return {} if IS_WIN or fn is None else {"preexec_fn": fn}
+
+
+Handler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+async def perm_server(handle: Handler, sock_dir: str, use_tcp: bool | None = None
+                      ) -> tuple[asyncio.AbstractServer, str, str]:
+    """(server, indirizzo, segreto). Una richiesta = una riga JSON, una risposta = una riga JSON."""
+    tcp = IS_WIN if use_tcp is None else use_tcp
+    token = secrets.token_urlsafe(32) if tcp else ""
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        import json
+        try:
+            req = json.loads(await reader.readline())
+            if tcp and not hmac.compare_digest(str(req.get("token") or ""), token):
+                ans = {"ok": False, "message": "richiesta non autorizzata"}
+            else:
+                ans = await handle(req)
+            writer.write((json.dumps(ans) + "\n").encode("utf-8"))
+            await writer.drain()
+        except Exception:  # noqa: BLE001 — una domanda rotta = permesso negato (il client chiude)
+            pass
+        finally:
+            writer.close()
+
+    if tcp:
+        server = await asyncio.start_server(serve, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        return server, f"tcp:127.0.0.1:{port}", token
+    path = os.path.join(sock_dir, "permessi.sock")
+    server = await asyncio.start_unix_server(serve, path=path)
+    return server, path, ""
+
+
+async def perm_request(address: str, req: dict[str, Any], timeout: float, token: str = "") -> dict[str, Any]:
+    """Il lato del server MCP: manda la richiesta e aspetta la risposta (TimeoutError se l'utente non risponde)."""
+    import json
+    if address.startswith("tcp:"):
+        host, _, port = address[4:].rpartition(":")
+        if host not in ("127.0.0.1", "localhost"):
+            raise OSError("indirizzo del ponte non locale")
+        r, w = await asyncio.open_connection(host, int(port))
+        req = {**req, "token": token}
+    else:
+        r, w = await asyncio.open_unix_connection(address)
+    try:
+        w.write((json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"))
+        await w.drain()
+        return json.loads(await asyncio.wait_for(r.readline(), timeout) or b"{}")
+    finally:
+        w.close()

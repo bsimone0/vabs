@@ -135,8 +135,10 @@ def test_ollama_dropin_limits_and_context():
 
 
 def test_claude_found_outside_path_like_in_systemd_service():
+    from unittest import mock
+    from vabs import claude_access
     from vabs.escalate import find_claude
-    with env() as e:
+    with env() as e, mock.patch.object(claude_access, "SUBSCRIPTION_LOGIN_ALLOWED", True):   # qui conta solo la ricerca
         fake = e.root / ".local" / "bin" / "claude"
         fake.parent.mkdir(parents=True)
         fake.write_text("#!/bin/sh\n", encoding="utf-8")

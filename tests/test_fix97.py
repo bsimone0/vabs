@@ -56,7 +56,10 @@ def _dev_cookie(req: webui.Request) -> str:
 
 async def _qr(srv, cookie: str) -> tuple[str, dict, webui.Request]:
     req = webui.Request("GET", f"/?t={srv.token}", {"cookie": cookie, "user-agent": UA}, b"")
-    st, h, _ = await srv.handle(req)
+    st, h, b = await srv.handle(req)
+    if st.startswith("200") and b"&amp;b=1" in b:   # fix131: senza cookie del dispositivo il browser segue il ponte
+        req = webui.Request("GET", f"/?t={srv.token}&b=1", {"cookie": cookie, "user-agent": UA}, b"")
+        st, h, _ = await srv.handle(req)
     return st, h, req
 
 

@@ -41,21 +41,6 @@ def test_rinomina_vecchi_e_indice():
         assert notes.fix_double_dates(v) == 0
 
 
-def test_sync_rinomina_anche_chiavetta():
-    with tempfile.TemporaryDirectory() as t:
-        pc, usb = Path(t) / "pc", Path(t) / "usb"
-        (usb / "p").mkdir(parents=True)
-        (usb / "p" / "2026-12-07 2026-12-07 y.md").write_text("c")
-        notes.sync_dirs(pc, usb)
-        allf = [f.name for f in list(pc.rglob("*.md")) + list(usb.rglob("*.md"))]
-        assert allf and not any("2026-12-07 2026-12-07" in n for n in allf), allf
-
-
-def test_fix59_non_scrive_nel_log_vero():
-    src = (ROOT / "tests" / "test_fix59.py").read_text()
-    assert "usbwatch.Watcher(ROOT," not in src and "usbwatch.Watcher(d, d, d," in src
-
-
 def test_socket_morti_tolti_vivi_no():
     import socket
     from vabs import core

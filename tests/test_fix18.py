@@ -109,6 +109,14 @@ def test_state_on_off_persists_and_env_override():
 
 
 def test_diagnostica_reports_claude_without_calling_it():
+    """Stato e comandi del cervello con l'accesso consentito (la politica di accesso è in test_fix127)."""
+    from unittest import mock as _mock
+    from vabs import claude_access as _ca
+    with _mock.patch.object(_ca, "SUBSCRIPTION_LOGIN_ALLOWED", True):
+        _test_diagnostica_reports_claude_without_calling_it_impl()
+
+
+def _test_diagnostica_reports_claude_without_calling_it_impl():
     from vabs import diagnostics
     tmp = Path(tempfile.mkdtemp())
     with mock.patch.dict(os.environ, {"VABS_CLAUDE_BIN": str(tmp / "manca")}):

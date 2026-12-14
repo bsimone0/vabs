@@ -113,7 +113,7 @@ def test_setup_reports_override_and_home():
                 mock.patch.object(webui.shutil, "which", return_value=None):
             p = e.override(e.home / "progetti") if with_override else None
             out: list[str] = []
-            rc = webui.setup(ROOT, e.home / "data", e.home, 8765, None, out=out.append, run=ok_run)
+            rc = webui.setup(ROOT, e.home / "data", e.home, 8765, out=out.append, run=ok_run)
             text = "\n".join(out)
             assert rc == 0, out
             if with_override:

@@ -417,7 +417,15 @@ class Agent:
     async def run_turn(self, user_text: str) -> None:
         """Una richiesta dell'utente; se ha modificato file, verifica automatica (test, attacchi, revisione)."""
         self._turn_began, self._turn_who = False, "free"
-        await self._run_turn(user_text)
+        from .llm_router import EXCLUDE
+        # ospiti dell'app web = altri utenti: Gemini solo coi servizi a pagamento nel SEE → mai per loro (provider_terms)
+        from .provider_terms import GUEST_EXCLUDED   # Gemini e NVIDIA: mai per gli ospiti (condizioni dei provider)
+        tok = EXCLUDE.set(EXCLUDE.get() | GUEST_EXCLUDED) if self.guest else None
+        try:
+            await self._run_turn(user_text)
+        finally:
+            if tok is not None:
+                EXCLUDE.reset(tok)
         if self._turn_began and self.verify_on and not self.guest and not self.delegated and not self.unattended:
             try:
                 await self._verify_turn(user_text)
@@ -515,6 +523,15 @@ class Agent:
         self._core_failed = False
         self._review_q = ""
         self._offline = False
+        if self.core is not None and not getattr(self, "_access_told", False):
+            from . import claude_access
+            if claude_access.blocked():   # mai un cambio di cervello silenzioso: lo si dice una volta per sessione
+                self._access_told = True
+                self.ui.notice("⚠ " + claude_access.reason())
+        if self.core is not None and self.core.enabled and not getattr(self, "_budget_told", False):
+            if stop := getattr(self.core, "budget_stop", ""):   # tetto di spesa raggiunto, detto una volta per sessione
+                self._budget_told = True
+                self.ui.notice("⚠ " + stop)
         if self._claude_on() and not await asyncio.to_thread(netcheck.online):
             self._offline = True
             self.ui.notice("📴 nessuna connessione a internet: Claude non è raggiungibile, rispondono i modelli locali")

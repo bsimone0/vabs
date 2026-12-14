@@ -7,7 +7,44 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Rimosso
+- **Chiavetta USB portatile.** Tutta la modalità chiavetta non c'è più: `portable/` (costruttore, lanciatore con
+  installazione temporanea, lanciatori del telecomando), l'ascoltatore che la riconosceva (`--usb-watch`),
+  `--web-setup CHIAVETTA` (`remoto.json`), la sincronizzazione delle note tra PC e chiavetta, le conferme `/free`
+  portate nel vault e gli avvisi della chiavetta. Il vault cifrato resta, come vault **locale** (`--vault-create`,
+  `--vault`). I controlli dei lock sono in `lockcheck.py`; pip è fissato con il suo SHA-256 in `requirements-pip.lock`.
+
 ### Aggiunto
+- **Windows 10/11 x64, nativo (sperimentale).** `install.ps1` (installa, `-Update`, `-Autostart` solo se lo chiedi),
+  `vabs.cmd`, `uninstall.ps1`; niente WSL, niente privilegi di amministratore. Su Windows non c'è la gabbia, quindi
+  V.A.B.S chiude (fail-closed): ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di
+  Claude è rifiutato, il ponte dei permessi Claude ⇄ V.A.B.S usa 127.0.0.1 con un segreto per sessione, le opzioni solo
+  systemd si fermano spiegando il motivo. Le chiavi possono stare in un vault protetto da DPAPI
+  (`--vault-create FILE --dpapi`). Provato solo per simulazione su Linux, mai su un PC Windows vero.
+- **Telefono principale mostrato come ospite dopo aver aperto un link di collegamento**: un link aperto da un'altra app
+  (lettore QR, fotocamera, messaggi) è una navigazione cross-site, quindi il browser non mandava il cookie del
+  dispositivo `SameSite=Strict`; il server creava un dispositivo nuovo e non fidato e sovrascriveva l'identità del
+  telefono. Ora un link senza cookie del dispositivo riceve una piccola pagina che lo riapre dall'interno del sito, dove
+  il browser manda i suoi cookie; il primo passaggio non consuma il codice di collegamento.
+- **`/collega` (`/pair`) nella chat del PC**: esisteva solo nell'app web, mentre il messaggio dopo un nuovo codice
+  d'accesso diceva di usarlo sul PC. Ora dà lo stesso link usa-e-getta e QR di `--web-setup` (mai il codice d'accesso),
+  `/collega stato` mostra dispositivi e sessioni, `/collega annulla` invalida i link non ancora usati.
+- **NVIDIA solo dopo `--nvidia-terms`**, mai per gli ospiti dell'app web: le NVIDIA API Trial Terms (v. 2025-09-19,
+  ora lette) permettono solo l'uso di prova e vietano di rendere il servizio disponibile ad altri. `--diagnostics --live`
+  e l'elenco dei modelli non mandano più nulla a un provider con condizioni non confermate (prima Gemini riceveva il
+  ping). Lette condizioni e policy d'uso di DuckDuckGo: nessuna regola esplicita sulle query automatiche.
+- **Guida Windows passo per passo** (`docs/it/WINDOWS.md`): requisiti, installazione, chiavi e vault DPAPI, Git Bash,
+  limiti di sicurezza rispetto a Linux, aggiornamento, disinstallazione, problemi; ancora mai eseguita su un PC Windows
+  vero. `install.ps1` ora regge gli errori di `py` in Windows PowerShell 5.1, accetta solo Python a 64 bit, non scambia
+  il `bash.exe` di WSL per Git Bash e limita `.env` a `DOMAIN\user`; `uninstall.ps1` spiega quando V.A.B.S è ancora
+  aperto; `OLLAMA_MODELS` accetta i percorsi di Windows.
+- **Consumi e tetti di spesa.** Il router registra separati i token in entrata e in uscita e se vengono dall'API o sono
+  stime di V.A.B.S (`/quota` mostra entrambi); il costo di Claude è indicato come la cifra riportata da Claude Code
+  (spesa vera con una chiave API, equivalente a prezzi API con l'abbonamento). Tetti giornalieri facoltativi con stop
+  controllato: `VABS_BUDGET_CLAUDE_USD_DAY`, `VABS_BUDGET_FREE_TOKENS_DAY`, `VABS_BUDGET_TOKENS_DAY_<PROVIDER>`;
+  `--diagnostics` avvisa se una chiave API di Anthropic non ha un tetto.
+- **`update.sh` e `uninstall.sh` per Linux** (`--purge-data` chiede prima di cancellare i dati; `.env` non viene mai
+  cancellato).
 - **Interfaccia in inglese.** Messaggi, menu, aiuto dei comandi, conferme, TUI e app web sono in italiano o in inglese.
   L'inglese è la lingua di base; si cambia con `/lingua it|en` (ricordata per i prossimi avvii) o con
   `VABS_LANG=it|en`. Il cambio vale per tutto, voce compresa. Comandi e opzioni hanno il nome inglese accanto a quello italiano, che continua a funzionare
@@ -30,6 +67,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   la CPU è descritta come peso relativo, non come tetto.
 
 ### Corretto
+- **La verifica automatica non conta più come superati i test che non ha eseguito.** In un progetto con il pacchetto
+  `tests/`, un modulo in stile pytest veniva lanciato con `python -m tests.x`: veniva solo importato, nessun test girava e
+  il riepilogo diceva «test 1/1 ok». Ora i file in stile pytest girano con il pytest del `.venv` del progetto; se non c'è
+  modo di eseguirli risultano NON eseguiti.
 - **Lingua delle risposte dei modelli gratuiti.** Con l'interfaccia inglese solo a Claude si chiedeva di rispondere in
   inglese; le istruzioni dei modelli gratuiti preferivano l'italiano e potevano rispondere in italiano. Ora ogni modello
   che ti risponde riceve la lingua dell'interfaccia (`VABS_LANG`, `/lingua`, di base inglese) in fondo alle istruzioni.
@@ -37,6 +78,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   gratuiti nuovi) ora sono tradotte.
 
 ### Documentazione
+- Accesso a Claude (2026-12-14): Claude resta il cervello che coordina i modelli gratuiti, tramite il programma `claude`
+  ufficiale e non modificato. Disponibile con la tua `ANTHROPIC_API_KEY` (a pagamento); il login dell'abbonamento è
+  spento nella versione pubblica finché le condizioni di Anthropic per i prodotti di terzi non sono risolte. I token di
+  `claude setup-token` non vengono più salvati né caricati; `--vault-forget-token FILE` elimina quelli vecchi. Se
+  Claude non è disponibile la chat lo dice.
+- Gemini si usa solo dopo `--gemini-terms` (condizioni di Google: uso professionale o aziendale, 18 anni, uso dei dati);
+  mai per gli ospiti dell'app web. Revocabile.
+- Verifica di privacy e condizioni (2026-12-14): il README non dice più «Tutto resta sul tuo PC» ma cosa viene inviato
+  ai provider; SECURITY elenca ogni connessione di rete aperta da V.A.B.S e dice che non dichiara conformità al GDPR;
+  nuova sezione «Condizioni dei provider AI» nelle licenze di terze parti (Gemini, Groq, OpenRouter, Anthropic; NVIDIA
+  e DuckDuckGo non verificati), con la questione aperta sugli abbonamenti Claude.
 - Apertura del README più chiara, sezioni «Perché V.A.B.S» e «Per chi è», avvio rapido copiabile con l'URL vero
   (`https://github.com/bsimone0/vabs.git`), descrizione precisa dei controlli di gratuità e una demo inglese registrata
   da un'esecuzione vera (`docs/demo-en.gif`).

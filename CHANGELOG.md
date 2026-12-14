@@ -7,7 +7,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Removed
+- **Portable USB stick.** The whole USB-stick mode is gone: `portable/` (builder, temporary-install launcher, remote
+  control launchers), the USB auto-start listener (`--usb-watch`), `--web-setup CHIAVETTA` (`remoto.json`), the note sync
+  between PC and stick, the `/free` confirmations carried in the vault and the stick's notices. The encrypted vault
+  stays, as a **local** vault (`--vault-create`, `--vault`). The lock checks moved to `lockcheck.py`; pip is pinned
+  with its SHA-256 in `requirements-pip.lock`.
+
 ### Added
+- **Windows 10/11 x64, native (experimental).** `install.ps1` (install, `-Update`, `-Autostart` only if asked),
+  `vabs.cmd`, `uninstall.ps1`; no WSL, no administrator rights. No sandbox on Windows, so V.A.B.S fails closed: every
+  shell command asks Yes/No (also in auto mode), Claude's Bash tool is refused, the Claude ⇄ V.A.B.S permission bridge
+  uses 127.0.0.1 with a per-session secret, systemd-only options stop with an explanation. Keys can be kept in a vault
+  protected by DPAPI (`--vault-create FILE --dpapi`). Tested only by simulation on Linux, never on a real Windows PC.
+- **Main phone shown as a guest after opening a pairing link**: a link opened from another app (QR scanner, camera,
+  messages) is a cross-site navigation, so the browser did not send the `SameSite=Strict` device cookie; the server
+  created a new, untrusted device and overwrote the phone's identity. A link without the device cookie now gets a small
+  page that reopens it from inside the site, where the browser sends its cookies; the pairing code is not consumed by
+  that first step.
+- **`/collega` (`/pair`) in the PC chat**: it was only in the web app, while the message after a new access code told
+  you to use it on the PC. It now gives the same one-time link and QR as `--web-setup` (never the access code itself),
+  `/collega stato` shows devices and sessions, `/collega annulla` invalidates links not used yet.
+- **NVIDIA only after `--nvidia-terms`**, never for web app guests: the NVIDIA API Trial Terms (v. 2025-09-19, now
+  read) allow trial use only and forbid making the service available to others. `--diagnostics --live` and the model
+  list no longer send anything to a provider whose terms are not confirmed (before, Gemini received the ping).
+  DuckDuckGo terms and acceptable-use policy read: no explicit rule on automated queries.
+- **Windows step-by-step guide** (`docs/en/WINDOWS.md`): requirements, install, keys and DPAPI vault, Git Bash,
+  security limits compared with Linux, update, uninstall, troubleshooting; still never run on a real Windows PC.
+  `install.ps1` now survives `py` errors on Windows PowerShell 5.1, accepts only 64-bit Python, never mistakes the WSL
+  `bash.exe` for Git Bash and restricts `.env` to `DOMAIN\user`; `uninstall.ps1` explains when V.A.B.S is still open;
+  `OLLAMA_MODELS` accepts Windows paths.
+- **Usage and spending caps.** The router logs input and output tokens separately and whether they come from the API
+  or are V.A.B.S estimates (`/quota` shows both); the Claude cost is labelled as the figure reported by Claude Code (real
+  spending with an API key, an API-price equivalent with a subscription). Optional daily caps with a controlled stop:
+  `VABS_BUDGET_CLAUDE_USD_DAY`, `VABS_BUDGET_FREE_TOKENS_DAY`, `VABS_BUDGET_TOKENS_DAY_<PROVIDER>`; `--diagnostics`
+  warns when an Anthropic API key has no cap.
+- **Linux `update.sh` and `uninstall.sh`** (`--purge-data` asks before deleting the data; `.env` is never deleted).
 - **English interface.** Messages, menus, command help, confirmations, the TUI and the web app are in English or
   Italian. English is the default; switch with `/language en|it` (Italian name `/lingua it|en`; remembered for the next starts) or
   `VABS_LANG=en|it`. The switch changes everything, voice included. Commands and options have English names next to the Italian ones, which keep working (`/undo`,
@@ -30,12 +65,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   active; CPU is described as a relative weight, not a cap.
 
 ### Fixed
+- **Automatic verification no longer reports tests it did not run as passed.** In a project with a `tests/` package,
+  a pytest-style module was started with `python -m tests.x`: it was only imported, no test ran, and the summary said
+  "tests 1/1 ok". Now pytest-style files run with the pytest of the project's `.venv`; when there is no way to run them
+  they are reported as NOT run.
 - **Reply language of the free models.** With the English interface only Claude was told to reply in English; the free
   models' instructions preferred Italian, so they could answer in Italian. Now every model that replies to you gets the
   interface language (`VABS_LANG`, `/language` or `/lingua`, default English) at the end of its instructions. Two status lines that
   stayed in Italian in the English interface (a tool summary and the new-free-models notice) are now translated.
 
 ### Documentation
+- Claude access (2026-12-14): Claude stays the brain that coordinates the free models, through the official, unmodified
+  `claude` program. Available with your own `ANTHROPIC_API_KEY` (paid); the subscription login is off in the public
+  version until Anthropic's conditions for third-party products are resolved. Tokens from `claude setup-token` are no
+  longer stored or loaded; `--vault-forget-token FILE` deletes old ones. When Claude is not available the chat says so.
+- Gemini is used only after `--gemini-terms` (Google's terms: professional or business use, age 18, data use); never
+  for web app guests. Revocable.
+- Privacy and terms review (2026-12-14): the README no longer says "Everything stays on your PC" but states what is
+  sent to the providers; SECURITY lists every network connection V.A.B.S opens and says it claims no GDPR compliance;
+  new "AI provider terms" section in the third-party licenses (Gemini, Groq, OpenRouter, Anthropic; NVIDIA and
+  DuckDuckGo not verified), with the open question on Claude subscriptions.
 - Clearer README opening, "Why V.A.B.S" and "Who it is for" sections, copy-paste quick start with the real clone URL
   (`https://github.com/bsimone0/vabs.git`), precise description of the free-tier checks, and an English demo recorded
   from a real run (`docs/demo-en.gif`).

@@ -9,6 +9,7 @@ Ogni riga: OK / ATTENZIONE / ERRORE, con il rimedio accanto.
 from __future__ import annotations
 
 import asyncio
+import os
 import tempfile
 import time
 from dataclasses import dataclass
@@ -174,13 +175,6 @@ def check_autostart(data: Path) -> list[Check]:
     return [Check("autostart", OK, "acceso, apre la TUI")]
 
 
-def check_usbwatch(data: Path) -> list[Check]:
-    from . import usbwatch
-    on, run = usbwatch.desktop_file().is_file(), usbwatch.another_running(data)
-    if on and not run:
-        return [Check("chiavetta", WARN, "autoavvio acceso ma l'ascoltatore è fermo", "./vabs.sh --usb-watch on")]
-    return [Check("chiavetta", OK, "autoavvio " + ("acceso" if on else "spento"))]
-
 
 def check_orchestrator(data: Path) -> list[Check]:
     from .orchestrator import Learner, classify
@@ -192,9 +186,25 @@ def check_orchestrator(data: Path) -> list[Check]:
         return [Check("orchestratore", WARN, f"{type(e).__name__}: {str(e)[:80]}", f"/orch, o elimina {data / 'orchestrator.json'}")]
 
 
+def check_terms(data: Path) -> list[Check]:
+    """Condizioni dei provider da confermare (provider_terms.py): Gemini non riceve nulla senza conferma."""
+    from . import provider_terms
+    out: list[Check] = []
+    if os.getenv("GEMINI_API_KEY"):
+        out.append(Check("gemini-termini", OK, provider_terms.status_line(data)) if provider_terms.gemini_ok(data)
+                   else Check("gemini-termini", WARN, provider_terms.status_line(data), "./vabs.sh --gemini-terms"))
+    if os.getenv("NVIDIA_API_KEY"):   # condizioni di prova NVIDIA
+        out.append(Check("nvidia-termini", OK, provider_terms.nv_status_line(data)) if provider_terms.nvidia_ok(data)
+                   else Check("nvidia-termini", WARN, provider_terms.nv_status_line(data), "./vabs.sh --nvidia-terms"))
+    return out
+
+
 def check_claude(data: Path) -> list[Check]:
     from .escalate import ClaudeBridge
+    from . import claude_access
     br = ClaudeBridge(data)
+    if claude_access.blocked():
+        return [Check("claude", WARN, claude_access.reason(), "ANTHROPIC_API_KEY nel .env, oppure solo modelli gratuiti")]
     if not br.available:
         return [Check("claude", WARN if br.enabled else OK, "comando 'claude' non trovato: niente aiuto sulle richieste difficili",
                       "installa Claude Code e fai il login, oppure /cervello off")]
@@ -202,6 +212,10 @@ def check_claude(data: Path) -> list[Check]:
         return [Check("claude", OK, "spento (solo modelli gratuiti) — /cervello on per riattivarlo")]
     n, secs = br.usage()
     out = [Check("claude", OK, f"acceso per le richieste difficili (oggi {n} chiamate, {secs / 60:.0f} min)")]
+    from . import budget
+    if claude_access.mode() == "api_key" and not budget.claude_usd_limit():   # spesa vera senza tetto
+        out.append(Check("claude-tetto", WARN, "chiave API di Anthropic senza tetto di spesa giornaliero",
+                         "VABS_BUDGET_CLAUDE_USD_DAY=2 (o la cifra che vuoi) nel .env: superata, Claude si ferma"))
     from . import clicheck   # dopo un aggiornamento del CLI, le opzioni che V.A.B.S usa ci sono ancora?
     from .escalate import find_claude
     r = clicheck.check(data, find_claude())
@@ -322,7 +336,7 @@ async def run_all(router: Any, free: Any, data: Path, live: bool = False) -> lis
         except Exception as e:  # noqa: BLE001 — una diagnostica non deve mai crollare per un singolo controllo
             checks.append(Check("interno", ERR, f"{type(e).__name__}: {_redact(router, str(e))[:100]}", "segnalalo"))
     checks += await check_tools()
-    for fn2 in (check_sessions, check_jobs, check_autostart, check_usbwatch, check_orchestrator, check_claude, check_legacy):
+    for fn2 in (check_sessions, check_jobs, check_autostart, check_orchestrator, check_claude, check_terms, check_legacy):
         try:
             checks += fn2(Path(data))
         except Exception as e:  # noqa: BLE001

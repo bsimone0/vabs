@@ -278,11 +278,9 @@ class Team:
         ok, why = False, "nessuno può confermare (V.A.B.S non collegato)"
         if sock:
             try:
-                r, w = await asyncio.open_unix_connection(sock)
-                w.write((json.dumps({"tool_name": tool_name, "input": inp}, ensure_ascii=False) + "\n").encode("utf-8"))
-                await w.drain()
-                ans = json.loads(await asyncio.wait_for(r.readline(), PERM_TIMEOUT) or b"{}")
-                w.close()
+                from . import oscompat
+                ans = await oscompat.perm_request(sock, {"tool_name": tool_name, "input": inp}, PERM_TIMEOUT,
+                                                  os.getenv(oscompat.TOKEN_ENV, ""))
                 ok, why = bool(ans.get("ok")), str(ans.get("message") or "")
                 if ok and isinstance(ans.get("input"), dict):   # comando riscritto (sandbox) da V.A.B.S
                     inp = ans["input"]

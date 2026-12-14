@@ -16,8 +16,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "portable"))
-import build_usb as bu  # noqa: E402
+import lockcheck as bu  # noqa: E402
 from vabs import diagnostics, voice, wakeword  # noqa: E402
 
 BASE = (ROOT / "requirements.lock").read_text()
@@ -115,7 +114,9 @@ def test_setup_voice_senza_ripiego_senza_hash():
 def test_setup_sh_senza_ripiego_senza_hash():
     sh = (ROOT / "setup.sh").read_text()
     assert "pip install -r requirements.txt" not in sh and "--upgrade pip" not in sh
-    assert "--require-hashes --no-deps -r requirements.lock" in sh and 'PIP_SHA256 = "' in sh
+    assert "--require-hashes --no-deps -r requirements.lock" in sh and "-r requirements-pip.lock" in sh
+    pin = (ROOT / "requirements-pip.lock").read_text()
+    assert "pip==" in pin and "--hash=sha256:" in pin
 
 
 def test_voce_non_disponibile_su_310_con_spiegazione():

@@ -23,7 +23,6 @@ inglese (tutti e due funzionano).
 | avvio vocale («agente svegliati») | voice wake-up ("agent wake up") | Vosk; the phrase follows the interface language |
 | cervello | brain | Claude Code, optional |
 | chiave (API) | (API) key | `/chiave` |
-| chiavetta (portatile) | (portable) USB stick | `vabs-usb/`, `avvia.*` = start, `remoto.*` = remote control |
 | conferma Sì/No | Yes/No confirmation | the dialog shows «Sì/No» |
 | controlli d'integrità | integrity checks | `--controlli` |
 | controllo di salute, diagnostica | health check, diagnostics | `--diagnostica` |

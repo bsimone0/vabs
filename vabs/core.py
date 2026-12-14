@@ -26,7 +26,6 @@ import json
 import os
 import re
 import shutil
-import signal
 import sys
 import tempfile
 import time
@@ -253,6 +252,9 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
     from .safety import classify_command
     cmd = str(inp.get("command") or "")
     risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
+    from . import oscompat
+    if oscompat.IS_WIN:   # niente gabbia né lanciatore che toglie le credenziali → fail-closed
+        return False, oscompat.CLAUDE_BASH_REFUSED, None
     if not sandbox.available():
         # senza gabbia (macOS, Linux senza bwrap) il comando ereditava le credenziali di Claude/Anthropic
         # (CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY…). Su POSIX passa dal lanciatore --host che le toglie.
@@ -366,6 +368,8 @@ class ClaudeCore:
         self._lock = asyncio.Lock()
         self.perms: Perms | None = None
         self.sock_path: str | None = None
+        self._sock_token = ""
+        self._sock_dir: str | None = None
         self._sock_server: asyncio.AbstractServer | None = None
         self.state_path = Path(data) / "core.json" if data else None
         self.enabled = True
@@ -407,8 +411,14 @@ class ClaudeCore:
         return time.time() < self.paused_until
 
     @property
+    def budget_stop(self) -> str:
+        """tetto di spesa giornaliero scelto dall'utente (VABS_BUDGET_CLAUDE_USD_DAY), '' se non raggiunto."""
+        from . import budget
+        return budget.claude_over(self.log_path)
+
+    @property
     def active(self) -> bool:
-        return self.enabled and self.available and not self.paused
+        return self.enabled and self.available and not self.paused and not self.budget_stop
 
     def set_enabled(self, on: bool) -> None:
         self.enabled = on
@@ -427,10 +437,15 @@ class ClaudeCore:
         self.perms = Perms.of(toolbox)
 
     def status_lines(self) -> list[str]:
-        if not self.available:
+        from . import claude_access
+        if claude_access.blocked():
+            state = "non disponibile: " + claude_access.reason()
+        elif not self.available:
             state = "non disponibile (comando 'claude' non trovato)"
         elif not self.enabled:
             state = "SPENTO (rispondono solo i modelli gratuiti)"
+        elif self.budget_stop:
+            state = "FERMO: " + self.budget_stop
         elif self.paused:
             state = f"IN PAUSA per limite dell'abbonamento ancora {max(1, (self.paused_until - time.time()) / 60):.0f} min (modelli gratuiti)"
         else:
@@ -448,6 +463,8 @@ class ClaudeCore:
         env = {"PYTHONPATH": str(self.home), "PYTHONUNBUFFERED": "1"}
         if self.sock_path:
             env["VABS_CORE_SOCK"] = self.sock_path
+        if self._sock_token:   # solo Windows (ponte TCP locale)
+            env["VABS_CORE_TOKEN"] = self._sock_token
         return {"mcpServers": {MCP_NAME: {"type": "stdio", "command": self.python,
                                           "args": ["-m", "vabs.mcp_server", "--dir", str(self.workdir)], "env": env}}}
 
@@ -491,36 +508,33 @@ class ClaudeCore:
     async def _serve_perms(self) -> None:
         if self._sock_server is not None:
             return
-        sweep_sockets()
+        from . import oscompat
+        if not oscompat.IS_WIN:
+            sweep_sockets()
         d = tempfile.mkdtemp(prefix="vabs-core-")   # 0700: solo l'utente può parlare con il socket
-        self.sock_path = os.path.join(d, "permessi.sock")
 
-        async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-            try:
-                req = json.loads(await reader.readline())
-                ok, why, new = await decide_full(self.perms, str(req.get("tool_name") or ""), req.get("input") or {})
-                ans = {"ok": ok, "message": why}
-                if new is not None:
-                    ans["input"] = new   # es. Bash riscritto dentro la sandbox
-                writer.write((json.dumps(ans) + "\n").encode("utf-8"))
-                await writer.drain()
-            except Exception:  # noqa: BLE001 — una domanda rotta = permesso negato (il client chiude)
-                pass
-            finally:
-                writer.close()
+        async def handle(req: dict[str, Any]) -> dict[str, Any]:
+            ok, why, new = await decide_full(self.perms, str(req.get("tool_name") or ""), req.get("input") or {})
+            ans: dict[str, Any] = {"ok": ok, "message": why}
+            if new is not None:
+                ans["input"] = new   # es. Bash riscritto dentro la sandbox
+            return ans
 
-        self._sock_server = await asyncio.start_unix_server(handle, path=self.sock_path)
+        # socket Unix su Linux, TCP 127.0.0.1 + segreto su Windows (oscompat.perm_server)
+        self._sock_server, self.sock_path, self._sock_token = await oscompat.perm_server(handle, d)
+        self._sock_dir = d
 
     async def start(self) -> None:
         if self.proc is not None and self.proc.returncode is None:
             return
         await self._serve_perms()
+        from . import oscompat
         env = child_env()
         env["PYTHONPATH"] = str(self.home)
         env.update(ISOLATION_ENV)
         self.proc = await asyncio.create_subprocess_exec(
             *self.argv(), cwd=str(self.workdir), env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, start_new_session=True, limit=32 * 2**20)
+            stderr=asyncio.subprocess.PIPE, limit=32 * 2**20, **oscompat.session_kwargs())
         atexit.register(_killpg, self.proc.pid)   # la sessione non deve sopravvivere a V.A.B.S
 
     def reset(self) -> None:
@@ -533,12 +547,9 @@ class ClaudeCore:
         if self._sock_server is not None:
             self._sock_server.close()
             self._sock_server = None
-            if self.sock_path:
-                for f in (self.sock_path, os.path.dirname(self.sock_path)):
-                    try:
-                        os.unlink(f) if f == self.sock_path else os.rmdir(f)
-                    except OSError:
-                        pass
+            if self._sock_dir:
+                shutil.rmtree(self._sock_dir, ignore_errors=True)
+                self._sock_dir = None
         p, self.proc = self.proc, None
         if p is None or p.returncode is not None:
             return
@@ -733,10 +744,8 @@ def quota_lines(quota: dict[str, Any]) -> list[str]:
 
 
 def _killpg(pid: int) -> None:
-    try:
-        os.killpg(pid, signal.SIGTERM)
-    except OSError:
-        pass
+    from . import oscompat
+    oscompat.kill_tree(pid)
 
 
 def consumption(log_path: Path | str, days: float = 1.0) -> list[str]:
@@ -755,6 +764,12 @@ def consumption(log_path: Path | str, days: float = 1.0) -> list[str]:
     if tri["count"]:
         out.append(f"  smistamento Haiku: {tri['count']} domande ({', '.join(f'{k} ×{v}' for k, v in sorted(tri['kinds'].items()))}) · "
                    f"{tri['tokens']} token · {tri['cost_usd']:.4f} $ di quota")
+    if st["cost_usd"] or tri["cost_usd"]:   # cifra di Claude Code, non una fattura
+        from . import claude_access
+        what = "spesa vera (chiave API)" if claude_access.mode() == "api_key" else "equivalente a prezzi API, non addebitato"
+        out.append(f"  costo stimato riportato da Claude Code: {st['cost_usd'] + tri['cost_usd']:.4f} $ ({what})")
+    from . import budget
+    out += budget.status_lines(None, log_path)
     if n and claude_tools > 3 * max(deleg, 1):
         out.append("  ⚠ poche deleghe: Claude lavora troppo da solo (regola di risparmio non rispettata)")
     return out

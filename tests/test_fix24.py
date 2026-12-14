@@ -164,6 +164,14 @@ def test_agent_falls_back_on_error_and_core_never_unattended():
 
 
 def test_cervello_command_and_state():
+    """Stato e comandi del cervello con l'accesso consentito (la politica di accesso è in test_fix127)."""
+    from unittest import mock as _mock
+    from vabs import claude_access as _ca
+    with _mock.patch.object(_ca, "SUBSCRIPTION_LOGIN_ALLOWED", True):
+        _test_cervello_command_and_state_impl()
+
+
+def _test_cervello_command_and_state_impl():
     async def go():
         with env() as e:
             c = core.ClaudeCore(e.work, data=e.data, binary="/bin/true", log_path=e.root / "c.jsonl")

@@ -68,10 +68,12 @@ def test_pair_code_flow():
             assert "tok123" not in code and len(code) >= 24
             assert d.joinpath(websession.PAIR).stat().st_mode & 0o777 == 0o600
             assert code not in d.joinpath(websession.PAIR).read_text()            # si salva solo l'hash
-            for _ in range(websession.PAIR_USES):
-                st, h, _ = await srv.handle(req("GET", f"/?t={code}"))
+            st, h, b = await srv.handle(req("GET", f"/?t={code}"))   # fix131: senza cookie del dispositivo → secondo
+            assert st.startswith("200") and "Set-Cookie" not in h and f"/?t={code}&amp;b=1".encode() in b   # passaggio
+            for _ in range(websession.PAIR_USES):                               # (il primo non consuma il codice)
+                st, h, _ = await srv.handle(req("GET", f"/?t={code}&b=1"))
                 assert st.startswith("302") and h["Set-Cookie"].startswith(webui.COOKIE + "=")
-            st, h, _ = await srv.handle(req("GET", f"/?t={code}"))
+            st, h, _ = await srv.handle(req("GET", f"/?t={code}&b=1"))
             assert not st.startswith("302") and "Set-Cookie" not in h            # esaurito
             code2 = websession.new_pair_code(d, 600)
             st, h, b = await ahandle(srv, "POST", "/api/login", {"token": code2})  # anche dal campo «token»
@@ -79,11 +81,11 @@ def test_pair_code_flow():
             st, h, _ = await srv.handle(req("GET", "/?t=tok123"))                # token principale: invariato
             assert st.startswith("302")
             old = websession.new_pair_code(d, 600, now=time.time() - 601)        # scaduto
-            st, h, _ = await srv.handle(req("GET", f"/?t={old}"))
+            st, h, _ = await srv.handle(req("GET", f"/?t={old}&b=1"))
             assert not st.startswith("302")
             code3 = websession.new_pair_code(d, 600)
             webui.rotate_token(d)                                                # rotazione: muoiono anche i codici
-            st, h, _ = await srv.handle(req("GET", f"/?t={code3}"))
+            st, h, _ = await srv.handle(req("GET", f"/?t={code3}&b=1"))
             assert not st.startswith("302")
     with mock.patch.object(webui, "FAIL_DELAY", 0):
         asyncio.run(go())

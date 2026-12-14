@@ -2,49 +2,62 @@
 
 **Lingua / Language:** Italiano · [English](../en/PLATFORMS.md)
 
-| | Linux x86_64 | Linux aarch64 | Windows x64 | macOS Apple Silicon | macOS Intel |
-|---|---|---|---|---|---|
-| Installazione | `setup.sh` (Debian/Ubuntu) | `setup.sh` | solo chiavetta | solo chiavetta | solo chiavetta |
-| Provata su macchina vera | **sì** (Debian 13, Python 3.13) | no | no | no | no |
-| Gabbia dei comandi | sì (bubblewrap + passt) | sì, ma seccomp scritto per x86_64 | no: Sì/No per ogni codice | no: Sì/No | no: Sì/No |
-| Pacchetti Python dal lock | sì | sì | sì | sì | sì (versioni più vecchie, vedi sotto) |
-| Claude Code sulla chiavetta | sì | no | sì | sì | sì |
-| Voce (faster-whisper), Python 3.11+ | sì | sì | sì | sì | sì |
-| Avvio vocale (Vosk), Python 3.11+ | sì | sì | sì | **no** (nessun pacchetto) | **no** |
-| Servizi systemd, app web | sì | sì | no | no | no |
+| | Linux x86_64 | Linux aarch64 | Windows 10/11 x64 |
+|---|---|---|---|
+| Installa / aggiorna / disinstalla | `setup.sh` · `update.sh` · `uninstall.sh` | uguale | `install.ps1` · `install.ps1 -Update` · `uninstall.ps1` |
+| Avvio | `./vabs.sh` | `./vabs.sh` | `.\vabs.cmd` |
+| Provato su un computer vero | **sì** (Debian 13, Python 3.13) | no | **no** (adattatori provati su Linux per simulazione, sintassi PowerShell controllata con `pwsh`) |
+| Gabbia per i comandi | sì (bubblewrap + passt + seccomp) | sì, ma seccomp è scritto per x86_64 | **no**: ogni comando della shell chiede Sì/No, anche in modalità auto; il Bash di Claude è spento |
+| Shell per i comandi | bash | bash | Git Bash (Git for Windows); mai il `bash.exe` di WSL |
+| Chiavi a riposo | `.env` con permessi 600, o vault con password | uguale | `.env` ristretto al tuo utente (`icacls`), vault con password, o vault con **DPAPI** (`--vault-create FILE --dpapi`) |
+| Cartella dei dati | `~/.local/share/vabs` (XDG) | uguale | `%LOCALAPPDATA%\vabs` |
+| Pacchetti Python dal lock | sì | sì | sì |
+| Voce (faster-whisper), Python 3.11+ | sì | sì | non provata |
+| Servizi systemd (servizio dell'app web, lavori programmati, avvio vocale, avvio automatico) | sì | sì | **no**: queste opzioni si fermano spiegando il motivo |
+| Avvio all'accesso | solo se lo chiedi (`--autostart on`) | uguale | solo se lo chiedi (`install.ps1 -Autostart`) |
 
-In questa tabella «sì» fuori dalla prima colonna vuol dire che i pacchetti si risolvono e il codice lo prevede, non che
-sia stato provato su quella piattaforma (vedi la riga «Provata su macchina vera»).
+Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 
-**Python:** 3.10, 3.11, 3.12, 3.13 per il programma base. Consigliato **3.11 o successivo**. La **voce sul PC**
-(faster-whisper, Vosk) richiede **Python 3.11+**: con 3.10 non è disponibile e lo spiega (vedi sotto). Python 3.14 e
-successivi non sono ancora nel lock: `setup.sh` e la chiavetta si fermano con una spiegazione (nessun ripiego senza
-hash).
+macOS e Android **non sono supportati** (nessun installatore e nessuna prova).
 
-**Lingua:** l'interfaccia del programma è in italiano o in inglese su ogni piattaforma (inglese di base, `/lingua` o `/language`, `VABS_LANG`); la voce sul PC segue la stessa lingua. La documentazione è in italiano e in inglese.
+**Python:** 3.10, 3.11, 3.12, 3.13 per il programma base; consigliato **3.11 o più recente**. La **voce sul PC**
+(faster-whisper, Vosk) richiede **Python 3.11+**. Python 3.14 e successivi non sono ancora nel lock: gli installatori si
+fermano spiegando il motivo (nessun ripiego senza hash). Su Windows usa il Python di python.org, non quello del
+Microsoft Store.
 
-## Come è stato verificato (2026-12-10)
+**Lingua:** l'interfaccia è in inglese o in italiano su ogni piattaforma (inglese di base, `/language` o `/lingua`,
+`VABS_LANG`). La documentazione è in inglese e in italiano.
 
-- `portable/build_usb.py --verifica-lock`: risoluzione con pip, hash compresi, di `requirements.lock` per le 5
-  piattaforme × 4 versioni di Python (20/20); `requirements-voice.lock` solo per Python 3.11–3.13 (dal 2026-12-11).
-- Installazione pulita vera da lock con hash su Linux x86_64 con Python 3.10, 3.12 e 3.13 (`pip check` pulito,
-  import dei moduli principali); lock voce installato e importato su Python 3.13.
-- `pip-audit` su ogni combinazione piattaforma/Python.
-- Windows, macOS e Linux aarch64: solo risoluzione dei pacchetti, **nessuna prova su un computer vero**.
+## Perché Windows non ha la gabbia, e cosa fa V.A.B.S
+
+L'isolamento dei comandi della shell si basa sui namespace di Linux (bubblewrap), che Windows non ha. V.A.B.S non
+finge: su Windows **chiude** (fail-closed).
+
+- Ogni comando dello strumento shell chiede Sì/No, anche in modalità `auto`, con l'avviso che gira senza isolamento.
+- Lo strumento Bash di Claude è rifiutato; Claude continua a lavorare con Read/Edit/Write e con la squadra gratuita
+  (MCP `delega`).
+- Il ponte dei permessi tra Claude (server MCP) e V.A.B.S usa TCP solo su 127.0.0.1, con un segreto casuale per ogni
+  sessione (su Linux: un socket Unix in una cartella 0700).
+- Le opzioni che richiedono systemd o D-Bus (`--web-setup`, `--wake`, `--jobs`, `--autostart`, `--desktop`, …) si
+  fermano con un messaggio chiaro invece di funzionare a metà.
+
+## Come è stato verificato
+
+- Linux x86_64: suite di test automatica completa (2026-12-14); installazione vera dal lock con hash su Python 3.10,
+  3.12 e 3.13 (2026-12-10).
+- Windows: **nessun computer Windows vero è stato usato**. Gli adattatori Windows (`vabs/oscompat.py`,
+  `vabs/dpapi.py`) sono provati su Linux forzando il ramo Windows e con un DPAPI finto; `install.ps1`/`uninstall.ps1`
+  sono controllati con il parser di PowerShell (`pwsh`), non eseguiti su Windows. Considera il supporto Windows
+  **sperimentale** finché qualcuno non segnala un'installazione vera.
+- `lockcheck.py`: risoluzione con pip, hash compresi, di `requirements.lock` per Linux x86_64, Linux aarch64 e
+  Windows x64 × Python 3.10–3.13.
 
 ## Differenze per piattaforma
 
-- **Python 3.10**: versioni più vecchie di numpy (2.2.6), onnxruntime (1.23.2), jiter e platformdirs nel programma
-  base. **Niente voce sul PC**: il lock voce per 3.10 richiederebbe `filelock` 4.1.0, con avvisi di sicurezza noti
-  corretti solo in versioni che richiedono Python 3.11; per questo `requirements-voice.lock` vale solo da 3.11 e
-  `setup_voice.sh`, `/voice` e `--wake on` su 3.10 si fermano spiegando il motivo, senza installare niente.
-- **Windows**: `colorama` in più; nessuna gabbia; percorsi e permessi dei file gestiti da Windows (i permessi 600/700
-  non hanno lo stesso effetto).
-- **macOS Intel**: dalle versioni `cryptography` 49 e `onnxruntime` 1.24 i progetti pubblicano solo pacchetti Apple
-  Silicon, quindi il lock usa `cryptography` 48.0.1 e `onnxruntime` 1.23.2 (vincoli in `requirements-constraints.txt`).
-  `cryptography` 48.0.1 ha avvisi noti su verifica di certificati X.509 e PKCS#7: V.A.B.S usa solo AES-GCM ed EC.
-- **macOS in generale**: `avvia.command` cerca un Python 3.10+ (python.org o Homebrew) e salta quello di sistema;
-  la chiavetta toglie la «quarantena» di Gatekeeper al programma `claude`.
-- **Filesystem che non distinguono le maiuscole** (macOS, Windows, chiavette FAT/exFAT): le righe di `.agentignore`
-  valgono senza distinzione di maiuscole.
-- **Android (Termux)**: non supportato.
+- **Python 3.10**: versioni più vecchie di numpy (2.2.6), onnxruntime (1.23.2), jiter e platformdirs. **Niente voce sul
+  PC**: il lock della voce per 3.10 richiederebbe `filelock` 4.1.0, con avvisi di sicurezza corretti solo per Python
+  3.11+.
+- **Windows**: in più `colorama`; i permessi dei file sono ACL di Windows (600/700 lì non hanno effetto: l'installatore
+  restringe `.env` con `icacls`); gli alberi di processi si fermano con `taskkill /T`.
+- **Filesystem che non distinguono maiuscole e minuscole** (Windows, dischi FAT/exFAT/NTFS): le righe di
+  `.agentignore` valgono senza distinguere maiuscole e minuscole.

@@ -1,7 +1,7 @@
 """
 test_fix83 — memoria lunga su OGNI telefono (pannello «📝 note» dell'app web, /api/notes solo admin: cerca, leggi,
-correggi, aggiungi) e sulla CHIAVETTA (notes.sync_dirs a due vie: all'inserimento con usbwatch, all'avvio da start.py,
-in build_usb; sui PC estranei VABS_NOTES = vault della chiavetta). Percorsi solo dentro il vault. Niente rete.
+correggi, aggiungi). La sincronizzazione con la chiavetta non esiste più (fix128). Percorsi solo dentro il vault.
+Niente rete.
 """
 from __future__ import annotations
 
@@ -18,30 +18,6 @@ from tests.test_fix81 import _Vault  # noqa: E402
 from vabs import notes, roles, webui  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def test_sync_due_vie_indice_unito_niente_nascosti():
-    with tempfile.TemporaryDirectory() as t:
-        pc, usb = Path(t) / "pc", Path(t) / "usb"
-        (pc / "p").mkdir(parents=True), (usb / "p").mkdir(parents=True)
-        (pc / "p" / "a.md").write_text("dal pc")
-        (usb / "p" / "b.md").write_text("dalla chiavetta")
-        (pc / "p.md").write_text("# p\n- [[a]]\n")
-        (usb / "p.md").write_text("# p\n- [[b]]\n")
-        (pc / "p" / "c.md").write_text("vecchia")
-        (usb / "p" / "c.md").write_text("corretta sul portatile")
-        old = time.time() - 600
-        os.utime(pc / "p" / "c.md", (old, old))
-        (pc / ".obsidian").mkdir()
-        (pc / ".obsidian" / "x.md").write_text("config")
-        notes.sync_dirs(pc, usb)
-        assert (usb / "p" / "a.md").read_text() == "dal pc" and (pc / "p" / "b.md").read_text() == "dalla chiavetta"
-        assert (pc / "p" / "c.md").read_text() == "corretta sul portatile"           # vince la più recente
-        for side in (pc, usb):
-            idx = (side / "p.md").read_text()
-            assert "[[a]]" in idx and "[[b]]" in idx                                 # indice unito, nessun link perso
-        assert not (usb / ".obsidian").exists()
-        assert notes.sync_dirs(pc, usb) == (0, 0)                                    # seconda volta: niente da fare
 
 
 def test_percorsi_solo_nel_vault_e_correzione():
@@ -86,15 +62,11 @@ def test_api_note_solo_admin():
     asyncio.run(go())
 
 
-def test_app_chiavetta_e_estranei():
+def test_app_pannello_note():
     html = (webui.STATIC / "index.html").read_text()
     assert 'id="cNotes"' in html and 'id="notes"' in html and "/api/notes" in html
-    start = (ROOT / "portable" / "start.py").read_text()
-    assert '"VABS_NOTES": str(ROOT / "vault")' in start and "sync_notes(home)" in start
-    assert "sync_vault(root)" in (ROOT / "portable" / "build_usb.py").read_text()
-    from vabs import usbwatch
-    assert hasattr(usbwatch.Watcher if hasattr(usbwatch, "Watcher") else
-                   next(v for v in vars(usbwatch).values() if isinstance(v, type) and hasattr(v, "handle")), "sync_vault")
+    assert not hasattr(notes, "sync_dirs")                    # niente più sincronizzazione con la chiavetta
+
 
 
 if __name__ == "__main__":

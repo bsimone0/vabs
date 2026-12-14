@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import undo
+from . import oscompat, undo
 
 __all__ = ["Report", "turn_changes", "related_tests", "run_tests", "attack_check", "sensitive", "verify", "ATTACKS"]
 
@@ -61,6 +61,9 @@ REDTEAM_PROMPT = (
     "aggiramenti concreti che il codice del diff lascia passare davvero; niente consigli generici.")
 
 
+SKIPPED = "non eseguito: "
+
+
 @dataclass
 class Report:
     files: list[str] = field(default_factory=list)
@@ -77,7 +80,12 @@ class Report:
         bits = []
         if self.tests:
             bad = [n for n, ok, _ in self.tests if not ok]
-            bits.append(f"test {len(self.tests) - len(bad)}/{len(self.tests)} ok" + (f" (falliti: {', '.join(bad)})" if bad else ""))
+            skip = [n for n, ok, tail in self.tests if ok and tail.startswith(SKIPPED)]   # mai contati come «ok»
+            ran = len(self.tests) - len(skip)
+            if ran:
+                bits.append(f"test {ran - len(bad)}/{ran} ok" + (f" (falliti: {', '.join(bad)})" if bad else ""))
+            if skip:
+                bits.append(f"{len(skip)} test NON eseguiti ({', '.join(skip)}): nessuna prova che passino")
         if self.before:
             bits.append(f"già rotti prima della richiesta (non per questa modifica): {', '.join(self.before)}")
         if self.attacks:
@@ -175,20 +183,47 @@ def related_tests(root: Path | str, files: list[str], limit: int = MAX_TESTS) ->
     return (changed_tests + hits)[:limit]
 
 
-def _command(root: Path, t: Path) -> list[str]:
-    py = root / ".venv" / "bin" / "python"
+_PYTEST_IN: dict[str, bool] = {}
+
+
+def _has_pytest(py: str) -> bool:
+    """pytest va cercato nell'interprete DEL PROGETTO (.venv), non in quello di V.A.B.S."""
+    if py not in _PYTEST_IN:
+        if py == sys.executable:
+            import importlib.util
+            _PYTEST_IN[py] = importlib.util.find_spec("pytest") is not None
+        else:
+            import subprocess
+            try:
+                _PYTEST_IN[py] = subprocess.run([py, "-c", "import pytest"], capture_output=True, timeout=30).returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                _PYTEST_IN[py] = False
+    return _PYTEST_IN[py]
+
+
+def _runs_itself(t: Path) -> bool:
+    """Il file esegue i suoi test da solo: ha un main, oppure è uno script (nessuna funzione test_ da raccogliere)."""
+    try:
+        src = t.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"(?m)^if __name__ == ['\"]__main__['\"]", src)) or not re.search(r"(?m)^(async )?def test_", src)
+
+
+def _command(root: Path, t: Path) -> list[str] | None:
+    """Comando che ESEGUE davvero i test del file, o None se non c'è un modo (prima un modulo pytest lanciato con
+    `python -m tests.x` veniva solo importato, 0 test eseguiti, uscita 0 → «test ok» falso)."""
+    py = Path(oscompat.venv_bin(root / ".venv")) / ("python.exe" if oscompat.IS_WIN else "python")
     py_s = str(py) if py.exists() else sys.executable
     if t.suffix == ".py":
         rel = t.relative_to(root)
-        if len(rel.parts) == 2 and (root / rel.parts[0] / "__init__.py").exists():
-            return [py_s, "-m", f"{rel.parts[0]}.{t.stem}"]
-        try:
-            import importlib.util
-            if importlib.util.find_spec("pytest") is not None:
-                return [py_s, "-m", "pytest", "-q", "-x", str(rel)]
-        except (ImportError, ValueError):
-            pass
-        return [py_s, str(rel)]
+        if _runs_itself(t):   # file eseguibile (stile di V.A.B.S, o script con assert): si lancia da sé
+            if len(rel.parts) == 2 and (root / rel.parts[0] / "__init__.py").exists():
+                return [py_s, "-m", f"{rel.parts[0]}.{t.stem}"]
+            return [py_s, str(rel)]
+        if _has_pytest(py_s):
+            return [py_s, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", str(rel)]
+        return None
     return ["node", "--test", str(t.relative_to(root))]
 
 
@@ -205,12 +240,15 @@ async def _run_one(root: Path, t: Path, timeout: float, cache: str = "") -> tupl
     env = {**os.environ, "VABS_VERIFY": "off"}
     if cache:   # bytecode in una cartella nuova: un .pyc vecchio (stesso secondo, stessa lunghezza) non nasconde la modifica
         env["PYTHONPYCACHEPREFIX"] = cache
+    cmd = _command(root, t)
+    if cmd is None:
+        return name, True, SKIPPED + "nessun modo di eseguirlo (manca pytest nel .venv del progetto e il file non ha main)"
     try:
-        p = await asyncio.create_subprocess_exec(*_command(root, t), cwd=str(root), stdin=asyncio.subprocess.DEVNULL,
+        p = await asyncio.create_subprocess_exec(*cmd, cwd=str(root), stdin=asyncio.subprocess.DEVNULL,
                                                  stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-                                                 preexec_fn=_limits, env=env)
+                                                 env=env, **oscompat.child_limits(_limits))
     except OSError as e:
-        return name, True, f"non eseguito: {e}"   # manca node/python: non è un fallimento della modifica
+        return name, True, f"{SKIPPED}{e}"   # manca node/python: non è un fallimento della modifica
     try:
         out, _ = await asyncio.wait_for(p.communicate(), timeout)
     except asyncio.TimeoutError:
@@ -283,11 +321,11 @@ print(json.dumps(bad))
 async def attack_check(root: Path | str) -> list[str]:
     """Il codice di sicurezza DELLA CARTELLA (quello appena modificato) contro il corpus. [] = tutto bloccato/confermato."""
     root = Path(root)
-    py = root / ".venv" / "bin" / "python"
+    py = Path(oscompat.venv_bin(root / ".venv")) / ("python.exe" if oscompat.IS_WIN else "python")
     try:
         p = await asyncio.create_subprocess_exec(str(py) if py.exists() else sys.executable, "-I", "-c", _ATTACK_SCRIPT, str(root),
                                                  cwd=str(root), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                                                 stderr=asyncio.subprocess.PIPE, preexec_fn=_limits)
+                                                 stderr=asyncio.subprocess.PIPE, **oscompat.child_limits(_limits))
         out, err = await asyncio.wait_for(p.communicate(json.dumps(ATTACKS).encode()), 60)
     except (OSError, asyncio.TimeoutError):
         return ["(corpus di attacchi non eseguito)"]

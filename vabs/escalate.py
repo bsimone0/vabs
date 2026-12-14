@@ -71,7 +71,11 @@ HARD_WORDS_LIMIT = 150
 
 def find_claude() -> str | None:
     """Programma `claude`: VABS_CLAUDE_BIN, PATH, poi le cartelle dell'installatore ufficiale (~/.local/bin, ~/.claude/local).
-    I servizi systemd utente (vabs-web) non hanno ~/.local/bin nel PATH: senza questo ripiego il cervello non partiva dal telefono."""
+    I servizi systemd utente (vabs-web) non hanno ~/.local/bin nel PATH: senza questo ripiego il cervello non partiva dal telefono.
+    None anche quando la modalità di accesso a Claude non è consentita (claude_access): un solo punto di controllo."""
+    from . import claude_access
+    if claude_access.blocked():
+        return None
     if env := os.getenv("VABS_CLAUDE_BIN"):
         return env
     if found := shutil.which("claude"):
@@ -106,7 +110,8 @@ def child_env() -> dict[str, str]:
             continue
         env[k] = v
     env.pop("VABS_AUTOSTART", None)
-    return env
+    from . import claude_access
+    return claude_access.scrub_env(env)
 
 
 @dataclass
@@ -221,8 +226,10 @@ def _kill(proc: asyncio.subprocess.Process) -> None:
     if proc.returncode is not None:
         return
     try:
-        if not hasattr(os, "killpg"):   # Windows
-            raise OSError
+        if not hasattr(os, "killpg"):   # Windows: taskkill /T ferma anche il server MCP figlio di claude
+            from . import oscompat
+            oscompat.kill_tree(proc.pid, hard=True)
+            return
         os.killpg(proc.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError, OSError):
         try:

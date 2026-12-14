@@ -81,9 +81,9 @@ footer{color:var(--soft);font-size:14px}
  <div class="wrap">
   <div class="langs" role="navigation" aria-label="Lingua / Language"><span aria-current="page">Italiano</span><a id="lang" href="guide.html" hreflang="en" lang="en">English</a></div>
   <h1>V.A.B.S: tutto quello che sa fare</h1>
-  <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono, a voce o da una chiavetta. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così l'abbonamento dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
+  <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono o a voce, su Linux o Windows. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così il tuo uso di Claude dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
   <div class="route" aria-label="Percorso di una richiesta">
-   <div class="stop"><b>Tu</b><small>tastiera (terminale o TUI), app sul telefono, voce, chiavetta su un altro PC</small></div>
+   <div class="stop"><b>Tu</b><small>tastiera (terminale o TUI), app sul telefono, voce</small></div>
    <div class="stop"><b>Smistamento</b><small>sceglie chi risponde in base alla richiesta, alla quota di Claude e alla connessione</small></div>
    <div class="stop lanes">
     <div class="lane" style="--c:#ffffff"><i>Nessun modello</i><span>conti, ora e data, «annulla l'ultima modifica»: zero token, sempre giusti</span></div>
@@ -98,7 +98,7 @@ footer{color:var(--soft);font-size:14px}
 </header>
 
 <nav><div class="scroll">
- <a href="#avvio">Avvio</a><a href="#chi-risponde">Chi risponde</a><a href="#sicurezza">Sicurezza</a><a href="#telefono">Telefono e voce</a><a href="#chiavetta">Chiavetta</a><a href="#memoria">Memoria</a><a href="#comandi">Comandi</a><a href="#opzioni">Opzioni di avvio</a><a href="#cura">Manutenzione</a><a href="#autocontrollo">Farsi controllare da V.A.B.S</a>
+ <a href="#avvio">Avvio</a><a href="#chi-risponde">Chi risponde</a><a href="#sicurezza">Sicurezza</a><a href="#telefono">Telefono e voce</a><a href="#windows">Linux e Windows</a><a href="#memoria">Memoria</a><a href="#comandi">Comandi</a><a href="#opzioni">Opzioni di avvio</a><a href="#cura">Manutenzione</a><a href="#autocontrollo">Farsi controllare da V.A.B.S</a>
 </div></nav>
 
 <section class="band" id="avvio"><div class="wrap cols">
@@ -163,8 +163,8 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h3>Segreti e solo gratuito</h3>
    <ul>
-    <li>Le chiavi stanno solo in <code>.env</code> (sulla chiavetta: vault cifrato); il sanitizer le toglie da tutto ciò che va ai modelli.</li>
-    <li>Il FreeGuard blocca V.A.B.S se un provider risulta a pagamento (controlli sulla configurazione, la tua conferma che l'account non ha fatturazione, una risposta «pagamento richiesto»); non può controllare come un provider addebita il tuo account. Unica eccezione voluta: il tuo abbonamento Claude.</li>
+    <li>Le chiavi stanno solo in <code>.env</code> o in un vault cifrato; il sanitizer le toglie da tutto ciò che va ai modelli.</li>
+    <li>Il FreeGuard blocca V.A.B.S se un provider risulta a pagamento (controlli sulla configurazione, la tua conferma che l'account non ha fatturazione, una risposta «pagamento richiesto»); non può controllare come un provider addebita il tuo account. Unica eccezione voluta: Claude, con la tua chiave API Anthropic (a tuo carico; il login dell'abbonamento è spento nella versione pubblica). Gemini si usa solo dopo <code>./vabs.sh --gemini-terms</code>.</li>
     <li>Letture fuori dalla cartella solo con <code>/allow-outside</code>.</li>
    </ul>
    <h3>Dispositivi</h3>
@@ -196,21 +196,16 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<section class="band" id="chiavetta"><div class="wrap cols">
+<section class="band" id="windows"><div class="wrap cols">
  <div>
-  <h2>Chiavetta: V.A.B.S su qualsiasi PC</h2>
-  <p>Si prepara con <code>.venv/bin/python portable/build_usb.py /media/…/CHIAVETTA</code>. Contiene il programma, i pacchetti per Linux, Windows e macOS e le chiavi nel vault cifrato: è una chiavetta <b>personale</b> (<code>SOLO-USO-PERSONALE.txt</code>). Claude Code non va mai sulla chiavetta (non è ridistribuibile): si usa solo se è già installato sul computer. Non darla ad altri: la chiavetta per altri (<code>--per-terzi</code>) è <b>sospesa</b> in attesa di verifica legale (esce con codice 5 senza scrivere nulla).</p>
-  <ul>
-   <li><b>Sul tuo PC</b>: inserendola compare «Apri / Ignora» (<code>--usb-watch on</code>) e si apre il V.A.B.S installato, senza password.</li>
-   <li><b>Su un altro PC</b>: <code>sh …/vabs-usb/avvia.sh</code> (Windows: <code>avvia.bat</code>, Mac: <code>avvia.command</code>), password del vault, installazione temporanea che sparisce quando chiudi.</li>
-  </ul>
-  <p class="note">Prima di installare, la chiavetta controlla il suo manifesto SHA-256 (<code>MANIFESTO.sha256</code>): con un file mancante, modificato o non previsto si ferma. Installa solo i pacchetti di <code>requirements.lock</code> con hash verificati, senza ripieghi: se il lock non va bene per quel PC si ferma e spiega cosa fare. Il pip portato per i PC senza <code>python3-venv</code> ha versione e SHA-256 fissati. Il manifesto rileva copie incomplete e file alterati, ma non chi modifica insieme programma e manifesto.</p>
+  <h2>Linux e Windows</h2>
+  <p><b>Linux</b> (provato): <code>./setup.sh</code> installa, <code>./update.sh</code> aggiorna, <code>./uninstall.sh</code> toglie servizi, avvii automatici, <code>.venv</code> e log (<code>--purge-data</code> anche i dati, dopo una conferma). <code>.env</code> non viene mai cancellato.</p>
+  <p><b>Windows 10/11 x64</b> (sperimentale, provato solo per simulazione): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
+  <p class="note">Windows <b>non ha la gabbia</b>, quindi V.A.B.S chiude: ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di Claude è spento, e le opzioni che vogliono systemd (servizio dell'app web, lavori programmati, avvio vocale, avvio automatico) si fermano spiegando il motivo. Dettagli: PIATTAFORME.md.</p>
  </div>
  <div>
-  <h3>Telecomando</h3>
-  <p><code>remoto.sh</code> / <code>remoto.bat</code> sulla chiavetta: da un altro PC apre l'app del tuo V.A.B.S via Tailscale, senza installare niente.</p>
   <h3>Vault</h3>
-  <p><code>--vault-create FILE</code> cifra le chiavi e il token di Claude; <code>--vault-check FILE</code> prova che il token funzioni, senza mostrarlo.</p>
+  <p><code>--vault-create FILE</code> cifra le chiavi di <code>.env</code> con una password (mai un token di Claude); su Windows <code>--dpapi</code> le lega invece al tuo account Windows, senza password. <code>--vault FILE</code> le usa, <code>--vault-check FILE</code> le elenca senza mostrarle, <code>--vault-forget-token FILE</code> elimina un vecchio token di Claude.</p>
  </div>
 </div></section>
 
@@ -272,9 +267,9 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 103 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 99 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
-   <li><span class="tag n">no</span> telefono, notifiche, voce, chiavetta, autoavvio, altri PC: servono le tue mani</li>
+   <li><span class="tag n">no</span> telefono, notifiche, voce, autoavvio, altri PC: servono le tue mani</li>
   </ul>
   <p class="note">I test usano modelli finti e nessuna rete: «tutti verdi» vuol dire che il codice fa ciò che i test si aspettano, non che ogni funzione sia stata provata dal vero.</p>
   <h3>Autocollaudo completo: tutte le prove, e si corregge da solo</h3>
@@ -314,9 +309,8 @@ const opts = [
  ["--tui", "interfaccia a pannelli"], ["-p \"…\"", "una sola richiesta, poi esce"], ["--dir CARTELLA", "cartella di lavoro"], ["--mode strict|normal|auto", "modalità di conferma all'avvio"],
  ["--resume [ID]", "riprende una chat (senza ID l'ultima)"], ["--history", "elenco delle chat"], ["--diagnostica [--live]", "controllo di salute (0 ok, 1 attenzione, 2 errori)"],
  ["--controlli", "i controlli d'integrità dell'avvio"], ["--backup", "copia dei dati adesso"], ["--autocollaudo [rapido|ripristina]", "(solo ambiente di sviluppo) autocollaudo completo (vedi sotto)"], ["--web", "server per l'app sul telefono"], ["--web-setup", "link e QR dell'app"],
- ["--admin-password", "password dell'ingresso ADMIN"], ["--wake on|off|status|prova", "frase di avvio a voce"], ["--usb-watch on|off|status", "«Apri / Ignora» all'inserimento della chiavetta"],
- ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere senza password il servizio di sistema di Ollama (serve solo se ~/.ollama/models è vuoto)"],
- ["--vault-create FILE", "cifra le chiavi per la chiavetta"], ["--vault-check FILE", "prova il token Claude del vault"], ["--vault FILE", "usa le chiavi di un vault"],
+ ["--admin-password", "password dell'ingresso ADMIN"], ["--wake on|off|status|prova", "frase di avvio a voce"],  ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere senza password il servizio di sistema di Ollama (serve solo se ~/.ollama/models è vuoto)"],
+ ["--vault-create FILE", "cifra le chiavi di .env in un vault locale (--dpapi su Windows)"], ["--vault-check FILE", "elenca le chiavi del vault"], ["--vault-forget-token FILE", "elimina un vecchio token di Claude"], ["--gemini-terms", "condizioni di Google per Gemini: conferma o revoca"], ["--vault FILE", "usa le chiavi di un vault"],
  ["--jobs · --job-add · --job-remove", "lavori programmati (con --schedule e --job-prompt)"], ["--maintain · --tune [--apply]", "manutenzione dei modelli gratuiti"],
  ["--watch …", "sorveglianza di una cartella"], ["--free", "stato «solo gratuito»"]
 ];

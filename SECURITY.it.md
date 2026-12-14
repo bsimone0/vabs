@@ -33,11 +33,17 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 - **Conferme**: comandi distruttivi, pacchetti, `sudo`, `git push`, percorsi fuori dalla cartella e cancellazioni non
   recuperabili chiedono Sì/No; `rm -rf /`, formattazioni, push forzati sono bloccati. I comandi che devono agire sul
   sistema vero girano fuori dalla gabbia **solo dopo il tuo Sì**, e il dialogo lo dice.
-- **Senza gabbia** (Windows, macOS, `bubblewrap` assente): ogni comando che esegue codice chiede Sì/No con l'avviso
-  «gira SENZA isolamento». Su Linux/macOS i comandi di Claude Code partono comunque senza le credenziali di
-  Claude/Anthropic e le altre variabili dal nome «segreto».
+- **Senza gabbia** (Linux senza `bubblewrap`): ogni comando che esegue codice chiede Sì/No con l'avviso «gira SENZA
+  isolamento»; i comandi di Claude Code partono comunque senza le credenziali di Claude/Anthropic e le altre variabili
+  dal nome «segreto».
+- **Windows** non ha gabbia e chiude (fail-closed): ogni comando della shell chiede Sì/No (anche in modalità auto), lo
+  strumento Bash di Claude è rifiutato, il ponte dei permessi tra Claude e V.A.B.S ascolta solo su 127.0.0.1 con un
+  segreto casuale per sessione, e le chiavi possono stare in un vault protetto da DPAPI (il tuo account Windows).
+  Provato solo per simulazione.
 - **Claude Code** è avviato solo con i permessi attivi (ogni strumento passa dalle regole di V.A.B.S), senza leggere le
-  impostazioni `.claude/` del progetto e mai con `--dangerously-skip-permissions`.
+  impostazioni `.claude/` del progetto e mai con `--dangerously-skip-permissions`. V.A.B.S non legge, non conserva e non
+  passa mai token di accesso di Claude: Claude usa la tua `ANTHROPIC_API_KEY` o, dove attivo, il login tenuto da
+  `claude` stesso.
 - **App web**: ascolta solo su 127.0.0.1 (da fuori via Tailscale), sessioni lato server legate al dispositivo e
   revocabili, cookie HttpOnly/SameSite=Strict, protezione CSRF, Content-Security-Policy, password admin con tentativi
   limitati per dispositivo, fiducia a tempo, ospiti in una chat separata senza accesso al PC.
@@ -47,7 +53,7 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
   architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file), e non è stato provato
-  su ARM vero. Windows e macOS non hanno gabbia.
+  su ARM vero. Windows non ha gabbia (vedi sopra); macOS non è supportato.
 - Senza `systemd-run --user --scope` funzionante non ci sono limiti di memoria/processi, solo il tempo massimo.
 - Provato su un solo PC Linux x86_64 (Debian, kernel 6.12) con bubblewrap, passt e systemd veri; altre distribuzioni,
   politiche AppArmor/SELinux e kernel possono comportarsi diversamente. Non è un audit indipendente.
@@ -70,19 +76,21 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 - L'oscuramento dei dati sensibili verso i modelli è a espressioni regolari: non riconosce segreti scritti in prosa.
 - In modalità `auto` i comandi con effetti solo nella cartella, recuperabili con «annulla», non chiedono conferma.
 - Le chat sono salvate in chiaro in `~/.local/share/vabs/` (permessi 700/600).
-- Dipendenze su piattaforme secondarie (vedi [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)): su macOS Intel
-  `cryptography` 48.0.1 (avvisi noti su verifica X.509 e PKCS#7, funzioni che V.A.B.S non usa: usa solo AES-GCM ed
-  EC). La voce sul PC richiede Python 3.11+: su 3.10 non si installa, così `filelock` 4.1.0 (vulnerabile) non entra mai.
+- La voce sul PC richiede Python 3.11+: su 3.10 non si installa, così `filelock` 4.1.0 (vulnerabile) non entra mai.
 - Installazione: solo pacchetti con hash verificati (`--require-hashes`), senza ripieghi; se il lock non va bene
-  l'installazione si ferma. La chiavetta controlla il pip che porta (versione e SHA-256 fissati) e un manifesto SHA-256
-  dei suoi file; il manifesto rileva file mancanti, modificati o aggiunti ma **non** chi modifica insieme programma e
-  manifesto (non è una firma). Dettagli in [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md).
+  l'installazione si ferma. Anche pip è fissato con il suo SHA-256 (`requirements-pip.lock`, usato da `setup.sh` e
+  `install.ps1`). Dettagli in [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md).
 
 Nessun software è sicuro al 100%: leggi cosa confermi.
 
 ## Privacy
 
-- **Nessuna telemetria.** V.A.B.S non invia dati agli autori.
+- **Nessuna telemetria di V.A.B.S.** Non invia dati agli autori. Le connessioni di rete che apre da sé sono: i provider
+  AI che configuri; DuckDuckGo e le pagine richieste, quando l'agente cerca o legge sul web; un controllo di
+  connessione che apre e chiude una connessione TCP verso 1.1.1.1, 8.8.8.8 o 9.9.9.9 senza inviare dati; i download
+  all'installazione o al primo uso (PyPI, Hugging Face per le voci e il modello di dettatura, alphacephei.com per i
+  modelli Vosk, l'archivio di Ollama dopo la tua conferma). Claude Code, Ollama e Tailscale sono programmi separati con
+  le loro pratiche sui dati (compresa un'eventuale telemetria propria), che V.A.B.S non controlla.
 - **Ai provider AI** (Gemini, Groq, OpenRouter, …) arrivano i messaggi della chat e i pezzi di file o di output che
   l'agente usa, dopo l'oscuramento di chiavi e dati sensibili riconosciuti. Con i livelli gratuiti alcuni provider
   possono usare questi testi per migliorare i loro servizi: leggi i loro termini e non inviare dati di altre persone.
@@ -95,3 +103,7 @@ Nessun software è sicuro al 100%: leggi cosa confermi.
   `~/vabs-vault`, istantanee private per «annulla». `.env` e `logs/` sono esclusi da git. `VABS.md` (memoria del
   progetto, con i riassunti delle chat) nasce nella cartella di lavoro: aggiungilo al `.gitignore` del tuo progetto se
   non vuoi condividerlo. Per cancellare tutto basta eliminare queste cartelle e file.
+- **GDPR e leggi simili**: V.A.B.S non dichiara la conformità ad alcuna legge o norma. Questa sezione descrive cosa fa
+  tecnicamente il software; se e come si applicano gli obblighi sulla protezione dei dati (per esempio se tratti dati
+  personali di altre persone o fai usare l'app web a ospiti) dipende dal tuo caso e può richiedere un parere
+  professionale.

@@ -11,9 +11,9 @@ Uso:
   ./vabs.sh --resume [ID]         riprende una chat salvata (--history per l'elenco)
   ./vabs.sh --free                stato "solo gratuito" (--free-confirm P.. per confermare un account)
   ./vabs.sh --autostart on|off    apre V.A.B.S in un terminale ad ogni accesso al desktop
-  ./vabs.sh --usb-watch on|off    inserendo la chiavetta V.A.B.S compare «Apri / Ignora»
-  ./vabs.sh --vault-create FILE   cifra le chiavi del .env per la chiavetta portatile
-  ./vabs.sh --vault-check FILE    apre il vault (password) e prova il token Claude, senza stampare valori
+  ./vabs.sh --vault-create FILE   cifra le chiavi del .env in un vault locale protetto da password
+  ./vabs.sh --vault-check FILE    apre il vault (password) e dice quali chiavi contiene, senza stampare valori
+  ./vabs.sh --vault-forget-token FILE   elimina dal vault un vecchio token di Claude (le altre chiavi restano)
   ./vabs.sh --web-pubblico [ORE|off|stato]   link dell'app aperto a internet per qualche ora (Funnel)
   ./vabs.sh --dispositivi [AZIONE ID [NOME]]  dispositivi dell'app: elenco, fidati, revoca, nome, principale, togli
   ./vabs.sh --ollama-permesso     regola polkit: V.A.B.S accende Ollama da solo a ogni avvio (una volta, con sudo)
@@ -247,7 +247,7 @@ async def amain(args: argparse.Namespace) -> int:
         return 2
     os.chdir(workdir)
 
-    if args.vault:   # chiavetta portatile: chiavi cifrate, decifrate solo in RAM PRIMA di sanitizer e router
+    if args.vault:   # vault locale: chiavi cifrate, decifrate solo in RAM PRIMA di sanitizer e router
         from vabs import vault
         names = vault.unlock_interactive(Path(args.vault).expanduser())
         if names is None:
@@ -288,12 +288,11 @@ async def amain(args: argparse.Namespace) -> int:
         from vabs import webui
         webui.rotate_token(data)
         print("✓ token nuovo salvato in", webui.token_path(data), "— tutte le sessioni sono state chiuse.\n"
-              "  Telefono: /collega dal PC o il QR di --web-setup; chiavetta: ./vabs.sh --web-setup CHIAVETTA")
+              "  Telefono: /collega nella chat di V.A.B.S sul PC (link + QR usa-e-getta) o ./vabs.sh --web-setup")
         return 0
-    if args.web_setup is not None:   # controllo remoto: token, servizio systemd, tailscale serve, remoto.json sulla chiavetta
+    if args.web_setup:   # controllo remoto: token, servizio systemd, tailscale serve
         from vabs import webui
-        return webui.setup(HERE, data, workdir if args.dir != "." else webui.default_workdir(), args.web_port,
-                           Path(args.web_setup).expanduser() if args.web_setup else None)
+        return webui.setup(HERE, data, workdir if args.dir != "." else webui.default_workdir(), args.web_port)
     if args.controlli:   # controlli d'integrità, resoconto completo
         from vabs import integrity
         checks = await integrity.run(router, free, data, HERE, workdir)
@@ -550,7 +549,6 @@ def main() -> None:
     ap.add_argument("--history", nargs="?", const="", default=None, metavar="STATO", help="elenco chat (attive|chiuse|programmate)")
     ap.add_argument("--free", action="store_true", help="mostra lo stato 'solo gratuito'")
     ap.add_argument("--free-confirm", nargs="+", metavar="PROVIDER", help="confermi che l'account non ha fatturazione (o 'all', o 'stt')")
-    ap.add_argument("--usb-watch", nargs="+", metavar="on|off|status", help="inserendo la chiavetta V.A.B.S propone «Apri / Ignora» (on [CARTELLA] | off | status)")
     ap.add_argument("--autostart", nargs="+", metavar="on|off|status", help="apre V.A.B.S in un terminale ad ogni accesso al desktop (on [CARTELLA] | off | status)")
     ap.add_argument("--autocollaudo", "--selftest", nargs="?", const="completo", default=None, metavar="completo|rapido|parallelo|ripristina",
                     help="V.A.B.S rifà da solo tutte le prove del collaudo (backup prima; in modalità auto si corregge; "
@@ -565,19 +563,25 @@ def main() -> None:
     ap.add_argument("--desktop", action="store_true", help="crea il collegamento a V.A.B.S sul desktop")
     ap.add_argument("--wake", nargs="+", metavar="AZIONE", help="avvio vocale: on | off | status | prova | frase PAROLE… | soglia N")
     ap.add_argument("--web-port", type=int, default=8765, metavar="PORTA", help="porta locale del server web (default 8765)")
-    ap.add_argument("--web-setup", nargs="?", const="", default=None, metavar="CHIAVETTA",
-                    help="configura il controllo remoto (servizio all'avvio, tailscale serve; con CHIAVETTA scrive remoto.json)")
+    ap.add_argument("--web-setup", action="store_true",
+                    help="configura il controllo remoto (servizio all'avvio, tailscale serve)")
     ap.add_argument("--web-token-nuovo", "--web-new-token", action="store_true",
                     help="cambia il token dell'app web: ogni sessione aperta (anche copiata) smette di valere")
     ap.add_argument("--web-pubblico", "--web-public", nargs="?", const="", default=None, metavar="ORE|off|stato",
                     help="link dell'app usabile da qualsiasi telefono senza Tailscale (Funnel) per ORE ore (default 3)")
-    ap.add_argument("--vault-create", metavar="FILE", help="cifra con una password il .env del progetto in FILE (per la chiavetta)")
+    ap.add_argument("--gemini-terms", nargs="?", const="", metavar="revoke", help="mostra le condizioni di Gemini e registra (o revoca) la tua conferma")
+    ap.add_argument("--nvidia-terms", nargs="?", const="", metavar="revoke",
+                    help="mostra le condizioni di prova di NVIDIA e registra (o revoca) la conferma")
+    ap.add_argument("--vault-create", metavar="FILE", help="cifra con una password il .env del progetto in FILE (vault locale)")
     ap.add_argument("--dispositivi", "--devices", nargs="*", metavar="ARG", default=None,
                     help="dispositivi dell'app web: elenco, oppure fidati|revoca|nome|principale|togli ID [NOME]")
     ap.add_argument("--ollama-permesso", "--ollama-permission", action="store_true",
                     help="prepara la regola polkit per accendere Ollama a ogni avvio di V.A.B.S senza password")
     ap.add_argument("--admin-password", action="store_true", help="imposta la password ADMIN dell'app web (l'altro ingresso è solo voce)")
-    ap.add_argument("--vault-check", metavar="FILE", help="apre il vault e prova il token Claude (nessun valore stampato)")
+    ap.add_argument("--dpapi", action="store_true",
+                    help="con --vault-create su Windows: chiavi protette da DPAPI (il tuo utente Windows), senza password")
+    ap.add_argument("--vault-check", metavar="FILE", help="apre il vault e dice quali chiavi contiene (nessun valore stampato)")
+    ap.add_argument("--vault-forget-token", metavar="FILE", help="elimina dal vault un vecchio token di Claude (le altre chiavi restano)")
     ap.add_argument("--vault", metavar="FILE", help="sblocca le chiavi da un file cifrato (chiede la password)")
     ap.add_argument("--jobs", action="store_true", help="elenca i lavori programmati")
     ap.add_argument("--job-add", metavar="NOME", help="programma un lavoro (con --schedule e --job-prompt)")
@@ -602,14 +606,28 @@ def main() -> None:
                 a.metavar = i18n.METAVARS.get(a.metavar, a.metavar)
     ap.description = i18n.tr(ap.description)
     args = ap.parse_args(i18n.argv(sys.argv[1:]))
+    from vabs import oscompat
+    if oscompat.IS_WIN and (bad := oscompat.linux_only(args)):   # servizi systemd/D-Bus, niente finte su Windows
+        print(f"{bad}: non disponibile su Windows (usa systemd/D-Bus, che Windows non ha). Vedi docs/en/PLATFORMS.md.",
+              file=sys.stderr)
+        sys.exit(2)
     if args.oneshot:
         args.prompt = [args.oneshot]
+    if args.nvidia_terms is not None:
+        from vabs import provider_terms
+        sys.exit(provider_terms.cli_nvidia(args.nvidia_terms))
+    if args.gemini_terms is not None:
+        from vabs import provider_terms
+        sys.exit(provider_terms.cli(args.gemini_terms))
+    if args.vault_forget_token:
+        from vabs import vault
+        sys.exit(vault.cli_forget_token(Path(args.vault_forget_token).expanduser()))
     if args.vault_check:
         from vabs import vault
         sys.exit(vault.cli_check(Path(args.vault_check).expanduser()))
     if args.vault_create:
         from vabs import vault
-        sys.exit(vault.cli_create(HERE / ".env", Path(args.vault_create).expanduser()))
+        sys.exit(vault.cli_create(HERE / ".env", Path(args.vault_create).expanduser(), use_dpapi=args.dpapi))
     if args.dispositivi is not None:
         from vabs import devices
         from vabs.config import data_dir
@@ -622,10 +640,6 @@ def main() -> None:
         from vabs import roles
         from vabs.config import data_dir
         sys.exit(roles.cli_set(data_dir()))
-    if args.usb_watch:   # autoavvio della chiavetta: non servono chiavi né LLM
-        from vabs import usbwatch
-        from vabs.config import data_dir
-        sys.exit(usbwatch.cli(args.usb_watch, HERE, data_dir(), Path(args.dir).expanduser().resolve() if args.dir != "." else Path.home()))
     if args.autostart:
         from vabs import autostart
         from vabs.config import data_dir

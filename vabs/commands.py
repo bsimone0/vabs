@@ -33,6 +33,7 @@ KEY_HOWTO = {
     "gemini": ["apri https://aistudio.google.com/apikey e accedi con un account Google",
                "accetta i termini: Google crea da solo un progetto e una chiave (altrimenti «Create API key»)",
                "copia la chiave (piano gratuito: nessuna carta; NON attivare la fatturazione)",
+               "nel terminale: ./vabs.sh --gemini-terms: senza la tua conferma delle condizioni Gemini resta spento",
                "qui scrivi /chiave gemini e incollala nel campo nascosto"],
     "groq": ["apri https://console.groq.com e accedi (email, Google o GitHub)",
              "menu «API Keys» (https://console.groq.com/keys) → «Create API Key», dai un nome",
@@ -45,6 +46,7 @@ KEY_HOWTO = {
     "nvidia": ["apri https://build.nvidia.com e crea l'account NVIDIA (Login → registrati), poi verifica l'account se te lo chiede",
                "in alto a destra: profilo → «API Keys» (https://build.nvidia.com/settings/api-keys) → «Generate API Key»",
                "copiala: inizia con «nvapi-» (gratis per sviluppo e prove, ~40 richieste al minuto; NON comprare piani Enterprise)",
+               "nel terminale: ./vabs.sh --nvidia-terms (solo prova, niente produzione): senza conferma NVIDIA resta spento",
                "qui scrivi /chiave nvidia e incollala nel campo nascosto"],
 }
 
@@ -69,6 +71,7 @@ HELP_ROWS = [
     ("/cervello [on|off]", "Claude Code (abbonamento): stato, consumi, acceso/spento. Sceglie da solo modello e ragionamento"),
     ("/autocollaudo [completo|rapido|parallelo|ripristina]", "V.A.B.S rifà da solo tutte le prove (backup prima, si corregge in modalità auto, torna al backup se peggiora); in sottofondo, avviso alla fine"),
     ("/annulla [lista]", "annulla l'ultima modifica ai file (istantanea automatica, chiede Sì/No) · lista = istantanee recenti"),
+    ("/collega [ORE|stato|annulla]", "collega un telefono all'app web: link + QR usa-e-getta (24 h, come --web-setup) · stato = dispositivi e sessioni · annulla = invalida i link non ancora usati"),
     ("/lingua [it|en]", "lingua dell'interfaccia (it = italiano, en = inglese), ricordata per i prossimi avvii"),
     ("/copy [tutto|schermo]", "copia l'ultima risposta · tutto = l'intera chat dall'inizio · schermo = ciò che vedi"),
 ]
@@ -210,6 +213,48 @@ class Commands:
                           + ". Dura da 30 minuti a qualche ora; alla fine arriva un avviso. Avanzamento: " + log,
                           "Modalità parallelo: puoi continuare le tue prove (usa ~/prova-vabs-auto, niente app web, non corregge né ripristina)."
                           if mode == "parallelo" else "Intanto non lavorare su ~/vabs né su ~/prova-vabs: le prove li usano."])
+
+    async def _c_collega(self, rest: str, *_: Any) -> CmdResult:
+        """/collega dalla chat del PC. Stessa procedura del telefono di --web-setup (webui.phone_link: codice
+        usa-e-getta, mai il token); non crea né cambia il codice d'accesso. Nell'app web /collega resta quello dell'app
+        (link pubblico a tempo, solo admin): il web non arriva mai qui (webui._command)."""
+        from . import oscompat, webui, websession
+        arg = rest.strip().lower()
+        if arg in ("stato", "status"):
+            return CmdResult(["Collegamento del telefono:", *("  " + x for x in webui.pair_state(self.data))])
+        if arg in ("annulla", "off", "cancel", "chiudi"):
+            n = websession.pending_pair_codes(self.data)
+            websession.clear_pair_codes(self.data)
+            return CmdResult([f"✓ link di collegamento non ancora usati invalidati: {n}. I telefoni già collegati restano "
+                              "collegati (per chiudere tutto: ./vabs.sh --web-token-nuovo)."])
+        hours = 24.0
+        if arg:
+            try:
+                hours = float(arg.replace(",", "."))
+            except ValueError:
+                hours = -1.0
+            if not 0.25 <= hours <= 72:
+                return CmdResult(["uso: /collega [ORE da 0,25 a 72] · /collega stato · /collega annulla"])
+        if not webui.token_path(self.data).is_file():
+            return CmdResult(["✗ l'app web non è ancora configurata su questo PC (manca il codice d'accesso).",
+                              "  Esegui nel terminale:  ./vabs.sh --web-setup  (Linux; su Windows l'app web remota non c'è)"])
+        url = await asyncio.to_thread(webui.public_url)
+        if not url.startswith("https://"):
+            why = ("su Windows il collegamento remoto non è disponibile (serve systemd)." if oscompat.IS_WIN else
+                   "tailscale serve non è attivo (Tailscale spento, non installato, o --web-setup mai completato).")
+            return CmdResult([f"✗ nessun indirizzo HTTPS per il telefono: {why}",
+                              "  Esegui nel terminale:  ./vabs.sh --web-setup  e segui i punti «Da fare»; poi riprova /collega."])
+        link, qr = await asyncio.to_thread(webui.phone_link, self.data, url, hours * 3600)
+        out = [f"Telefono (con l'app Tailscale accesa e lo stesso account): apri questo link UNA volta, oppure inquadra "
+               f"il QR, poi «Aggiungi a schermata Home». Vale {hours:g} h e al massimo {websession.PAIR_USES} aperture.",
+               "  " + link]
+        out += qr or ["  (QR non disponibile: installa qrencode, oppure copia il link sul telefono)"]
+        if websession.count(self.data):
+            out.append("ℹ c'è già almeno una sessione attiva dell'app: il link serve solo per un dispositivo nuovo o "
+                       "dopo il cambio del codice d'accesso. Dispositivi: /collega stato · ./vabs.sh --dispositivi")
+        out.append("Se il telefono dice «accesso bloccato» o «link scaduto»: /collega di nuovo. Link mandato per errore a "
+                   "qualcun altro: /collega annulla. Non condividere il link: chi lo apre entra nell'app.")
+        return CmdResult(out)
 
     async def _c_annulla(self, rest: str, *_: Any) -> CmdResult:
         from . import undo

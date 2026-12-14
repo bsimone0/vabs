@@ -12,8 +12,9 @@ permission (isolated in a sandbox on Linux), and can be reached from your phone.
 *A real run (`vabs -p`, free models only, Claude Code off); pauses longer than 1.5 s are shortened. The interface is
 also available in Italian (`/language it`).*
 
-> **Platform:** tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS and ARM have
-> **not been tested on real machines** (Windows/macOS only through the experimental USB-stick mode). Details:
+> **Platform:** tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
+> supported natively (no WSL) but **experimental**: tested only by simulation, never on a real Windows PC, and without
+> a sandbox (every command asks Yes/No). macOS is not supported. Details:
 > [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
 ## Why V.A.B.S
@@ -45,8 +46,8 @@ the confirmations it asks for.
 
 ## Claude Code with far fewer tokens
 
-If you already have **Claude Code** with your own subscription, V.A.B.S uses it as the "brain" but makes it consume
-**much less** of your plan's quota:
+If you use **Claude Code**, V.A.B.S makes it the "brain" that plans the work, hands pieces to the free models and
+checks their answers, while making it consume **much less** of your quota:
 
 - **Automatic routing**: questions, searches, reading and summarizing files go to the free models; Claude only gets what
   really needs it, with the smallest suitable model (Haiku → Sonnet → Opus).
@@ -58,16 +59,25 @@ In one internal test on 5 programming tasks, with results we judged of comparabl
 reproduced: real savings depend on your tasks and can be much lower. Without Claude Code, V.A.B.S still works, only
 with the free models.
 
-V.A.B.S starts the **official, unmodified** `claude` program with **your** access (Anthropic login or your own token
-created with `claude setup-token`, which stays encrypted on your devices) and does not collect your credentials or send
-them to anyone. It is meant for **personal use**: guests of the web app only use the free models. To offer V.A.B.S to
-other people or as a service, use an Anthropic API key, not the subscription.
+V.A.B.S always starts the **official, unmodified** `claude` program and never reads, stores or copies Claude
+credentials. How Claude gets access:
+
+- **Your Anthropic API key** (`ANTHROPIC_API_KEY` in `.env`): available in this version. Usage is **paid** by the key's
+  owner under Anthropic's commercial terms; V.A.B.S's FreeGuard does not cover it.
+- **Your Claude subscription** (the login you do inside `claude`): **off in this public version**. Anthropic's
+  [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) page (read on 2026-12-14) sets
+  conditions for running Claude Code inside third-party products that have not been resolved yet; re-enabling it is a
+  decision of the project owner (`vabs/claude_access.py`), not a setting. Tokens from `claude setup-token` are no longer
+  used: if an old vault holds one, `./vabs.sh --vault-forget-token FILE` deletes it.
+
+Without Claude, V.A.B.S says so in the chat and the free models answer. Guests of the web app only use the free models.
+Details: [AI provider terms](docs/en/THIRD-PARTY-LICENSES.md#ai-provider-terms).
 
 ## Quick start
 
 Before installing, check that you have: **Linux with `apt`** (Debian, Ubuntu and derivatives) and `sudo` for the system
 packages, **Python 3.10–3.13** (3.11+ recommended; voice on the PC requires 3.11+), `git`, and **at least one free API
-key** (Gemini recommended, see the table below). 4 GB of RAM is enough without local models.
+key** (Groq or OpenRouter; Gemini after confirming Google's terms, see below). 4 GB of RAM is enough without local models.
 
 ```bash
 git clone https://github.com/bsimone0/vabs.git
@@ -81,22 +91,28 @@ nano .env
 Line by line: `setup.sh` installs the system packages with `apt` (including `bubblewrap` and `passt` for the sandbox),
 creates `.venv` and installs the dependencies from `requirements.lock` with verified SHA-256 hashes (it stops instead of
 installing anything unverified); in `.env` (created by `setup.sh`, permissions 600) paste **your** free API keys, which
-never leave your PC except towards their own provider; `--diagnostics` checks keys, providers, sandbox and hardware and
+are sent only to their own provider; `--diagnostics` checks keys, providers, sandbox and hardware and
 tells you what is missing; the last line starts the chat in the current folder. Every command and option also works
 with its Italian name (`--diagnostica`).
 
-Full guide, voice, USB stick, updates and settings: **[docs/en/INSTALL.md](docs/en/INSTALL.md)**.
+Full guide, Windows, voice, updates, uninstalling and settings: **[docs/en/INSTALL.md](docs/en/INSTALL.md)**.
 
 ## Free API keys
 
 | Provider | Where to get it | Variable in `.env` |
 |---|---|---|
-| Google Gemini (recommended) | https://aistudio.google.com/apikey | `GEMINI_API_KEY` |
+| Google Gemini (after `./vabs.sh --gemini-terms`) | https://aistudio.google.com/apikey | `GEMINI_API_KEY` |
 | Groq | https://console.groq.com/keys | `GROQ_API_KEY` |
 | OpenRouter (`:free` models) | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY` |
-| NVIDIA (optional) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
+| NVIDIA (optional, after `./vabs.sh --nvidia-terms`) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
 
-You can also add keys from the chat with `/chiave`.
+You can also add keys from the chat with `/chiave`. Free tiers have per-minute and daily limits and each provider has
+its own terms (age, data use). **Gemini** is used only after you run `./vabs.sh --gemini-terms`: Google's terms say the
+API is for developers with professional or business purposes, not consumer use, and in the EEA, Switzerland and the UK
+apps offered to other users must use paid services, so web app guests never use Gemini. Your confirmation is stored on
+the PC and can be revoked (`--gemini-terms revoke`); it is your statement, not proof of compliance. **NVIDIA** works the
+same way with `./vabs.sh --nvidia-terms`: its terms allow trial use only, not production, and forbid making the API
+available to others, so web app guests never use NVIDIA either.
 
 ## Usage
 
@@ -162,9 +178,12 @@ The prompt can be written in English too ("check the disk space and warn me if i
 
 ## Where the data lives
 
-Everything stays on your PC: keys in `.env`, chats and settings in `~/.local/share/vabs/`, logs in `logs/`, notes in
-`~/vabs-vault`, project memory in `VABS.md` in the working folder (exclude it from your git if you do not want to share
-it). What is sent to the providers: [SECURITY.md](SECURITY.md#privacy).
+Your configuration, keys, chats, logs and notes are stored on your PC: keys in `.env`, chats and settings in
+`~/.local/share/vabs/`, logs in `logs/`, notes in `~/vabs-vault`, project memory in `VABS.md` in the working folder
+(exclude it from your git if you do not want to share it). What a request needs (your messages and the pieces of files
+or command output the agent uses, after masking of the secrets V.A.B.S recognizes) **is sent to the AI provider you
+use**, and to Claude Code if you enable it; web searches go to DuckDuckGo. Only local models (Ollama) keep everything on
+the PC. Details: [SECURITY.md](SECURITY.md#privacy).
 
 ## Configuration
 
@@ -174,8 +193,9 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 
 ## Known limitations
 
-- Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS and Linux aarch64: package
-  resolution only, no test on real hardware ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
+- Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11: simulated tests only, no
+  sandbox, no systemd features (web app service, scheduled jobs, voice wake-up). Linux aarch64: package resolution
+  only. macOS: not supported ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
@@ -190,8 +210,9 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 |---|---|---|
 | Overview | this file | [README.it.md](README.it.md) |
 | Complete guide (HTML page) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
-| Installation, USB stick, settings | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
+| Installation (Linux, Windows), settings | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
 | Platforms and limits | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
+| Windows step by step (experimental) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
 | Security and privacy | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
@@ -224,7 +245,9 @@ OpenRouter, Anthropic, Ollama or Tailscale; their services are subject to their 
 
 By using V.A.B.S you accept the terms of use of every provider you configure (including minimum age and permitted uses).
 On the free tiers, some providers may use the texts you send to improve their services: **do not send other people's
-personal data** or confidential information.
+personal data** or confidential information. Free tiers have rate and daily limits: they are not unlimited. Age limits,
+data use and regional rules of each provider, as read on 2026-12-14:
+[AI provider terms](docs/en/THIRD-PARTY-LICENSES.md#ai-provider-terms).
 
 ## License
 

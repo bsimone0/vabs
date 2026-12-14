@@ -45,7 +45,7 @@ def _lock_fd(fd: int, on: bool) -> None:
         return
     except ImportError:
         pass
-    try:   # Windows (chiavetta)
+    try:   # Windows
         import msvcrt
         os.lseek(fd, 0, os.SEEK_SET)
         if not on:

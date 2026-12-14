@@ -58,55 +58,42 @@ dell'interfaccia, scaricato al primo uso con impronta SHA-256 controllata. Anche
 - `./vabs.sh --web-setup` installa il servizio utente systemd dell'app web (lavora su `~/progetti`) e configura
   Tailscale. Nessun servizio parte all'accensione se non lo chiedi.
 
-## Chiavetta portatile (sperimentale)
+## Windows 10/11 x64 (sperimentale, mai provato su un PC Windows vero)
 
-Prepara su un PC Linux una chiavetta che installa V.A.B.S in una cartella temporanea del computer dove la inserisci:
+Passo per passo, con limiti di sicurezza e problemi: [WINDOWS.md](WINDOWS.md). In breve:
 
-```bash
-.venv/bin/python portable/build_usb.py /percorso/della/chiavetta          # chiavetta personale (--no-mac per risparmiare spazio)
-./vabs.sh --vault-create /percorso/della/chiavetta/vabs-usb/chiavi.vault   # chiavi cifrate con una password
+Requisiti: Python 3.10–3.13 x64 da python.org (non quello del Microsoft Store) e, per lo strumento shell, Git for
+Windows (porta Git Bash). Niente WSL, niente privilegi di amministratore.
+
+```powershell
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+powershell -ExecutionPolicy Bypass -File .\install.ps1      # -Autostart = open V.A.B.S at login (only if you want it)
+notepad .env                                                # your free keys
+.\vabs.cmd                                                  # or .\vabs.cmd --tui
 ```
 
-Sulla chiavetta finiscono: l'app (solo i file tracciati da git, mai `.env` o dati personali), i pacchetti Python per
-Linux x86_64/aarch64, Windows x64, macOS arm64/x86_64 e Python 3.10–3.13 (scaricati dal lock con hash verificati).
-Claude Code non va mai sulla chiavetta (non è ridistribuibile): sul computer ospite si usa solo se è già installato.
-Senza opzioni la chiavetta è **personale** (`SOLO-USO-PERSONALE.txt`: può avere vault, chiavi cifrate e l'impronta del
-tuo PC, e porta piper-tts senza il suo sorgente): non darla ad altri. La chiavetta per altri (`--per-terzi`) è
-**sospesa** in attesa di verifica legale (corrispondenza definitiva tra i wheel di piper-tts e i sorgenti, chiavetta
-come prodotto fisico, valutazione complessiva): `--per-terzi` e `--sorgenti` escono con codice 5 senza scrivere nulla.
-Il codice che prepara `sorgenti-gpl/` resta per una futura riattivazione. Avvio: `avvia.sh` (Linux),
-`avvia.bat` (Windows), `avvia.command` (macOS). Prima di costruire puoi controllare che il lock vada bene per tutte le
-piattaforme: `.venv/bin/python portable/build_usb.py --verifica-lock`. La chiavetta non porta la voce sul PC.
-Istruzioni sulla chiavetta: `LEGGIMI.txt` (italiano) e `README-EN.txt` (inglese).
+`-ExecutionPolicy Bypass` vale solo per quel processo di PowerShell; la politica del sistema non cambia.
+L'installatore usa solo pacchetti con hash SHA-256 verificati, restringe `.env` al tuo utente (`icacls`) ed esegue
+`--diagnostica`.
 
-#### Verifiche di integrità della chiavetta
-
-- **pip della chiavetta** (serve sui PC senza `python3-venv`): versione e SHA-256 fissati in `portable/start.py`.
-  La build lo scarica con `--require-hashes`; all'avvio il file viene copiato nella cartella temporanea e la copia viene
-  ricontrollata prima di eseguirla. Hash diverso o pip di un'altra versione: l'installazione si ferma con un errore e
-  il file non viene eseguito. Rimedio: ricostruire la chiavetta.
-- **Solo pacchetti con hash**: si installa solo `requirements.lock` con `--require-hashes` (prima dai pacchetti della
-  chiavetta, con `--online` anche da internet). Se il lock manca o non è installabile su quel computer, l'avvio si ferma
-  e spiega cosa fare (Python 3.10–3.13, `--online`, oppure ricostruire la chiavetta con un lock aggiornato). Non c'è
-  nessun ripiego senza hash, né automatico né manuale. Anche la build si ferma se manca `requirements.lock`.
-- **Manifesto** `vabs-usb/MANIFESTO.sha256` (formato di `sha256sum`), scritto alla fine della build: elenca tutti i file
-  distribuiti. Prima di installare, `start.py` segnala file **mancanti**, **modificati** o **non previsti** e non avvia
-  niente. Fuori dal manifesto, perché cambiano durante l'uso o sono già verificati in altro modo: `vault/` (memoria
-  lunga), `chiavi.vault`, `wheels/` (protetti dagli hash del lock), `__pycache__`, i file `._*`/`.DS_Store` aggiunti
-  da macOS. Sulle vecchie chiavette personali che hanno ancora `claude/`, il programma viene ricontrollato con il
-  manifesto al momento di avviarlo.
-- **Limiti del manifesto**: rileva copie incomplete, file rovinati e modifiche ai file dell'applicazione. Non protegge
-  da chi può modificare insieme il programma (`start.py`) e il manifesto, perché il controllo gira sulla stessa
-  chiavetta: non è una firma. Una chiavetta creata con una versione precedente (senza manifesto) va ricostruita per
-  l'uso sugli altri PC; sul PC principale continua ad avviare il V.A.B.S installato.
+Su Windows **non c'è la gabbia**: ogni comando della shell chiede Sì/No (anche in modalità auto) e lo strumento Bash
+di Claude è spento. Per non tenere le chiavi in un file in chiaro usa un vault protetto dal tuo account Windows (DPAPI,
+senza password): `.\vabs.cmd --vault-create "$env:LOCALAPPDATA\vabs\keys.vault" --dpapi`, poi avvia con
+`.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` e togli le chiavi da `.env`. Limiti e l'elenco completo di
+ciò che su Windows non esiste: [PIATTAFORME.md](PIATTAFORME.md).
 
 ## Aggiornare
 
 ```bash
-git pull
-.venv/bin/pip install --require-hashes --no-deps -r requirements.lock
-./vabs.sh --controlli
+./update.sh                                                   # Linux: git pull --ff-only + packages with hashes
 ```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update   # Windows
+```
+
+Entrambi si fermano senza cambiare niente se hai modifiche locali o se l'aggiornamento non è un semplice avanzamento.
 
 ## Impostazioni utili (in `.env`)
 
@@ -118,9 +105,20 @@ git pull
 | `VABS_SANDBOX_ENV_ALLOW="NOME:ALTRO"` | lascia entrare altre variabili d'ambiente (mai quelle con nomi da segreto) |
 | `VABS_TRUST_DAYS` | giorni di validità della fiducia admin di un dispositivo (di serie 7) |
 | `VABS_LOCAL_MAX_GB` | memoria massima per un modello locale (di serie: calcolata dall'hardware) |
+| `VABS_BUDGET_CLAUDE_USD_DAY` | tetto giornaliero (ultime 24 ore) sul costo che Claude Code riporta; raggiunto = Claude si ferma, rispondono i modelli gratuiti |
+| `VABS_BUDGET_FREE_TOKENS_DAY` / `VABS_BUDGET_TOKENS_DAY_GROQ` | tetto giornaliero sui token dei modelli gratuiti, tutti insieme o di un solo provider; raggiunto = nessuna nuova richiesta |
 
 ## Disinstallare
 
-Cancella la cartella del progetto, `~/.local/share/vabs/`, gli eventuali servizi utente
-(`systemctl --user disable --now vabs-web` e i file `vabs-*` in `~/.config/systemd/user/`) e, se non ti serve più,
-`~/vabs-vault`.
+```bash
+./uninstall.sh                # Linux: user services, autostart entries, desktop launcher, .venv, logs
+./uninstall.sh --purge-data   # also ~/.local/share/vabs (chats, memory, vault), after a confirmation
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1              # Windows: .venv, logs, start at login
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -PurgeData   # also %LOCALAPPDATA%\vabs, after a confirmation
+```
+
+I disinstallatori non cancellano mai `.env` (le tue chiavi), la cartella del codice né `~/vabs-vault` (note):
+cancellali tu se non ti servono più.

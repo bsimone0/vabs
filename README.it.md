@@ -12,8 +12,9 @@ tuo permesso (isolati in una gabbia su Linux) e si raggiunge anche dal telefono.
 *Esecuzione vera (`vabs -p`, solo modelli gratuiti, Claude Code spento) con l'interfaccia italiana (`/lingua it`); di
 base l'interfaccia è in inglese.*
 
-> **Piattaforma:** provato su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS e ARM
-> **non sono stati provati su macchine vere** (Windows/macOS solo con la modalità chiavetta, sperimentale). Dettagli:
+> **Piattaforma:** provato su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
+> supportato in modo nativo (senza WSL) ma è **sperimentale**: provato solo per simulazione, mai su un PC Windows vero,
+> e senza gabbia (ogni comando chiede Sì/No). macOS non è supportato. Dettagli:
 > [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
 ## Perché V.A.B.S
@@ -46,8 +47,8 @@ chiede vanno lette.
 
 ## Claude Code con molti meno token
 
-Se hai già **Claude Code** con un tuo abbonamento, V.A.B.S lo usa come «cervello» ma gli fa consumare **molto meno**
-della quota del piano:
+Se usi **Claude Code**, V.A.B.S ne fa il «cervello» che pianifica il lavoro, passa i pezzi ai modelli gratuiti e ne
+controlla le risposte, facendogli consumare **molto meno** della tua quota:
 
 - **Smistamento automatico**: domande, ricerche, lettura e riassunto di file vanno ai modelli gratuiti; a Claude arriva
   solo ciò che serve davvero, col modello più piccolo adatto (Haiku → Sonnet → Opus).
@@ -59,16 +60,27 @@ paragonabile, V.A.B.S ha consumato circa **8 volte meno** del piano Claude rispe
 una prova piccola e indicativa, non ripetuta da altri: il risparmio reale dipende dai tuoi compiti e può essere molto
 più basso. Senza Claude Code V.A.B.S funziona lo stesso, solo con i modelli gratuiti.
 
-V.A.B.S avvia il programma **ufficiale e non modificato** `claude` con il **tuo** accesso (login di Anthropic o un token
-tuo creato con `claude setup-token`, che resta cifrato sui tuoi dispositivi) e non raccoglie né invia a nessuno le tue
-credenziali. È pensato per **uso personale**: gli ospiti dell'app web usano solo i modelli gratuiti. Per offrire V.A.B.S
-ad altre persone o come servizio usa una chiave API di Anthropic, non l'abbonamento.
+V.A.B.S avvia sempre il programma `claude` **ufficiale e non modificato** e non legge, non conserva e non copia mai
+le credenziali di Claude. Come Claude ottiene l'accesso:
+
+- **La tua chiave API Anthropic** (`ANTHROPIC_API_KEY` nel `.env`): disponibile in questa versione. L'uso è **a
+  pagamento** per chi possiede la chiave, secondo le condizioni commerciali di Anthropic; il FreeGuard di V.A.B.S non lo
+  copre.
+- **Il tuo abbonamento Claude** (il login che fai dentro `claude`): **spento in questa versione pubblica**. La pagina
+  [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) di Anthropic (letta il 2026-12-14) pone
+  condizioni per eseguire Claude Code dentro prodotti di terzi che non sono ancora state risolte; riattivarlo è una
+  decisione del proprietario del progetto (`vabs/claude_access.py`), non un'impostazione. I token di
+  `claude setup-token` non si usano più: se un vecchio vault ne contiene uno,
+  `./vabs.sh --vault-forget-token FILE` lo elimina.
+
+Senza Claude, V.A.B.S lo dice nella chat e rispondono i modelli gratuiti. Gli ospiti dell'app web usano solo i modelli
+gratuiti. Dettagli: [Condizioni dei provider AI](docs/it/LICENZE-TERZE-PARTI.md#condizioni-dei-provider-ai).
 
 ## Avvio rapido
 
 Prima di installare controlla di avere: **Linux con `apt`** (Debian, Ubuntu e derivate) e `sudo` per i pacchetti di
 sistema, **Python 3.10–3.13** (consigliato 3.11+; la voce sul PC richiede 3.11+), `git` e **almeno una chiave API
-gratuita** (consigliata Gemini, vedi la tabella sotto). Bastano 4 GB di RAM senza modelli locali.
+gratuita** (Groq o OpenRouter; Gemini dopo aver confermato le condizioni di Google, vedi sotto). Bastano 4 GB di RAM senza modelli locali.
 
 ```bash
 git clone https://github.com/bsimone0/vabs.git
@@ -82,21 +94,28 @@ nano .env
 Riga per riga: `setup.sh` installa con `apt` i pacchetti di sistema (anche `bubblewrap` e `passt` per la gabbia), crea
 `.venv` e installa le dipendenze da `requirements.lock` con hash SHA-256 verificati (si ferma invece di installare
 qualcosa di non verificato); in `.env` (creato da `setup.sh`, permessi 600) incolla le **tue** chiavi API gratuite, che
-non escono dal PC se non verso il loro provider; `--diagnostics` (in italiano `--diagnostica`) controlla chiavi,
+vengono inviate solo al loro provider; `--diagnostics` (in italiano `--diagnostica`) controlla chiavi,
 provider, gabbia e hardware e dice cosa manca; l'ultima riga avvia la chat nella cartella corrente.
 
-Guida completa, voce, chiavetta, aggiornamenti e impostazioni: **[docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md)**.
+Guida completa, Windows, voce, aggiornamenti, disinstallazione e impostazioni: **[docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md)**.
 
 ## Chiavi gratuite
 
 | Provider | Dove si prende | Variabile in `.env` |
 |---|---|---|
-| Google Gemini (consigliato) | https://aistudio.google.com/apikey | `GEMINI_API_KEY` |
+| Google Gemini (dopo `./vabs.sh --gemini-terms`) | https://aistudio.google.com/apikey | `GEMINI_API_KEY` |
 | Groq | https://console.groq.com/keys | `GROQ_API_KEY` |
 | OpenRouter (modelli `:free`) | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY` |
-| NVIDIA (facoltativo) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
+| NVIDIA (facoltativo, dopo `./vabs.sh --nvidia-terms`) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
 
-Puoi aggiungere le chiavi anche dalla chat con `/chiave`.
+Puoi aggiungere le chiavi anche dalla chat con `/chiave`. I livelli gratuiti hanno limiti al minuto e al giorno e ogni
+provider ha le sue condizioni (età, uso dei dati). **Gemini** si usa solo dopo `./vabs.sh --gemini-terms`: le condizioni
+di Google dicono che l'API è per sviluppatori con finalità professionali o aziendali, non per uso consumer, e che nel
+SEE, in Svizzera e nel Regno Unito le app offerte ad altri utenti devono usare i servizi a pagamento, quindi gli ospiti
+dell'app web non usano mai Gemini. La conferma resta sul PC e si revoca (`--gemini-terms revoke`); è una tua
+dichiarazione, non una prova di conformità. **NVIDIA** funziona allo
+stesso modo con `./vabs.sh --nvidia-terms`: le sue condizioni permettono solo l'uso di prova, non la produzione, e
+vietano di rendere l'API disponibile ad altri, quindi neanche NVIDIA serve gli ospiti dell'app web.
 
 ## Uso
 
@@ -157,8 +176,12 @@ non lo approvi dal dispositivo principale o dal PC.
 
 ## Dove stanno i dati
 
-Tutto resta sul tuo PC: chiavi in `.env`, chat e impostazioni in `~/.local/share/vabs/`, log in `logs/`, note in
-`~/vabs-vault`, memoria del progetto in `VABS.md` nella cartella di lavoro (escludilo dal tuo git se non vuoi condividerlo). Cosa viene inviato ai provider: [SECURITY.it.md](SECURITY.it.md#privacy).
+Configurazione, chiavi, chat, log e note sono salvati sul tuo PC: chiavi in `.env`, chat e impostazioni in
+`~/.local/share/vabs/`, log in `logs/`, note in `~/vabs-vault`, memoria del progetto in `VABS.md` nella cartella di
+lavoro (escludilo dal tuo git se non vuoi condividerlo). Ciò che serve a una richiesta (i tuoi messaggi e i pezzi di
+file o di output dei comandi che l'agente usa, dopo l'oscuramento dei segreti che V.A.B.S riconosce) **viene inviato al
+provider AI che usi**, e a Claude Code se lo attivi; le ricerche web passano da DuckDuckGo. Solo i modelli locali
+(Ollama) tengono tutto sul PC. Dettagli: [SECURITY.it.md](SECURITY.it.md#privacy).
 
 ## Configurazione
 
@@ -168,8 +191,9 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 
 ## Limitazioni note
 
-- Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows, macOS e Linux aarch64: solo
-  risoluzione dei pacchetti, nessuna prova su hardware reale ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
+- Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11: solo prove simulate,
+  niente gabbia, niente funzioni systemd (servizio dell'app web, lavori programmati, avvio vocale). Linux aarch64: solo
+  risoluzione dei pacchetti. macOS: non supportato ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
@@ -184,8 +208,9 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 |---|---|---|
 | Panoramica | questo file | [README.md](README.md) |
 | Guida completa (pagina HTML) | [docs/guida.html](docs/guida.html) | [docs/guide.html](docs/guide.html) |
-| Installazione, chiavetta, impostazioni | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) | [docs/en/INSTALL.md](docs/en/INSTALL.md) |
+| Installazione (Linux, Windows), impostazioni | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) | [docs/en/INSTALL.md](docs/en/INSTALL.md) |
 | Piattaforme e limiti | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) |
+| Windows passo per passo (sperimentale) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) |
 | Sicurezza e privacy | [SECURITY.it.md](SECURITY.it.md) | [SECURITY.md](SECURITY.md) |
 | Contribuire | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Novità | [CHANGELOG.it.md](CHANGELOG.it.md) | [CHANGELOG.md](CHANGELOG.md) |
@@ -218,7 +243,9 @@ Ollama o Tailscale; i loro servizi sono soggetti ai rispettivi termini e limiti 
 
 Usando V.A.B.S accetti i termini d'uso di ogni provider che configuri (anche su età minima e usi consentiti). Con i livelli
 gratuiti alcuni provider possono usare i testi inviati per migliorare i loro servizi: **non inviare dati personali di
-altre persone** né informazioni riservate.
+altre persone** né informazioni riservate. I livelli gratuiti hanno limiti al minuto e al giorno: non sono illimitati.
+Età minima, uso dei dati e regole per regione di ogni provider, come letti il 2026-12-14:
+[Condizioni dei provider AI](docs/it/LICENZE-TERZE-PARTI.md#condizioni-dei-provider-ai).
 
 ## Licenza
 

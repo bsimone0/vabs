@@ -94,6 +94,14 @@ def test_fix34_free_failures_go_to_brain_with_squad_rule():
 
 
 def test_fix34_commands_cleaned_and_one_switch():
+    """Stato e comandi del cervello con l'accesso consentito (la politica di accesso è in test_fix127)."""
+    from unittest import mock as _mock
+    from vabs import claude_access as _ca
+    with _mock.patch.object(_ca, "SUBSCRIPTION_LOGIN_ALLOWED", True):
+        _test_fix34_commands_cleaned_and_one_switch_impl()
+
+
+def _test_fix34_commands_cleaned_and_one_switch_impl():
     async def go():
         with env() as e:
             c = core.ClaudeCore(e.work, data=e.data, binary="/bin/true", log_path=e.root / "c.jsonl")

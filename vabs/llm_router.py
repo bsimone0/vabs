@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextvars
 import json
 import os
 import re
@@ -54,7 +55,7 @@ from openai import (
 from .config import vabs_home
 from .freeguard import FreeGuard
 from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
-from . import netcheck
+from . import budget as tetti, netcheck, provider_terms
 from .sanitizer import Sanitizer
 
 ABANDON_AFTER = 4          # fallimenti consecutivi -> pivot
@@ -70,6 +71,10 @@ OFFLINE_OFF = "🌐 connessione tornata: di nuovo tutti i modelli"
 OFFLINE_HINT = "Senza internet servono i modelli locali: Ollama è acceso? (si accende da solo all'avvio di V.A.B.S; permesso: ./vabs.sh --ollama-permesso)"
 OFFLINE_NONE = ("Nessuna connessione a internet e nessun modello locale configurato. Quando torna la rete chiedi "
                 "«aggiungi un modello locale» (Ollama) per poter lavorare anche offline.")
+
+
+# provider esclusi per il compito in corso (contesto asyncio): la chat ospite dell'app web esclude Gemini
+EXCLUDE: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar("vabs_router_exclude", default=frozenset())
 
 
 class AllProvidersFailed(RuntimeError):
@@ -286,6 +291,18 @@ class LLMRouter:
         return bool(self.slots)
 
     # ------------------------------------------------------------------ selezione
+    def _terms_ok(self, provider: str) -> bool:
+        """Condizioni del provider: Gemini solo con la conferma dell'utente (provider_terms.py) e mai per gli ospiti."""
+        if provider in EXCLUDE.get():
+            return False
+        if tetti.provider_limit(provider) and tetti.provider_over(self.log_path, provider):   # tetto utente
+            return False
+        if provider == provider_terms.NVIDIA:   # condizioni di prova NVIDIA, conferma dell'utente
+            return provider_terms.nvidia_ok()
+        if provider != provider_terms.GEMINI:
+            return True
+        return provider_terms.gemini_ok()
+
     def _pick(self, task: str, est_tokens: int, tried: set[int], need_tools: bool, local_only: bool = False) -> Slot | None:
         now = time.monotonic()
         ordered = [s for p in self._order(task) for s in self._by_provider[p]]
@@ -296,6 +313,7 @@ class LLMRouter:
             if id(s) not in tried and s.available(now)
             and not (s.too_big_at and est_tokens >= s.too_big_at)
             and not (need_tools and (s.no_tools or not s.provider.supports_tools))
+            and self._terms_ok(s.provider.name)
         ]
         fit = [s for s in pool if est_tokens <= s.provider.max_input_tokens]
         if not local_only:
@@ -428,7 +446,8 @@ class LLMRouter:
     def _log(self, kind: str, slot: Slot, **extra: Any) -> None:
         try:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
-            rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": kind, "slot": slot.label, "key": slot.key_tag, **extra}
+            rec = {"t": round(time.time(), 3), "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": kind, "slot": slot.label,
+                   "key": slot.key_tag, **({"local": True} if getattr(slot, "local", False) else {}), **extra}
             line = self.san.redact(json.dumps(rec, ensure_ascii=False))  # i messaggi d'errore possono contenere chiavi
             if self.log_path.exists() and self.log_path.stat().st_size > 5_000_000:  # rotazione semplice
                 self.log_path.replace(self.log_path.with_suffix(".jsonl.1"))
@@ -450,6 +469,10 @@ class LLMRouter:
             self.guard.assert_ok()  # SOLO GRATUITO: se qualcosa non lo è, nessuna richiesta parte
         if not self.slots:
             raise AllProvidersFailed("Nessuna API key configurata: compila il file .env (vedi .env.example).")
+        over = tetti.free_over(self.log_path)   # tetto dei gratuiti scelto dall'utente
+        if over and not any(s.local for s in self.slots):
+            raise AllProvidersFailed("STOP: " + over)
+        local_budget_only = bool(over)             # restano solo i modelli sul PC (senza quote)
         safe = self.san.redact_messages(messages)
         est = estimate_tokens(safe, tools)
         tried: set[int] = set()
@@ -463,7 +486,7 @@ class LLMRouter:
             raise AllProvidersFailed(OFFLINE_NONE)
 
         while True:
-            slot = self._pick(task, est, tried, bool(tools), local_only=offline)
+            slot = self._pick(task, est, tried, bool(tools), local_only=offline or local_budget_only)
             if slot is None:
                 wait = self._min_wait(est)
                 budget = MAX_TOTAL_WAIT if getattr(self, "wait_budget", None) is None else self.wait_budget  # type: ignore[attr-defined]
@@ -502,9 +525,10 @@ class LLMRouter:
                     yield ev
                 self._on_success(slot)
                 api = bool(usage and usage.get("prompt"))
-                toks = (usage["prompt"] + (usage.get("completion") or 0)) if api else est + out_chars // 3
+                tin = int(usage["prompt"]) if api else est
+                tout = int(usage.get("completion") or 0) if api else out_chars // 3
                 ms = int((time.monotonic() - t0) * 1000)
-                self._log("ok", slot, ms=ms, tokens=int(toks), src="api" if api else "stima")
+                self._log("ok", slot, ms=ms, tokens=tin + tout, tin=tin, tout=tout, src="api" if api else "stima")
                 self._note_perf(slot.provider.name, True, ms)
                 return
             except Exception as exc:  # GeneratorExit/CancelledError non vengono catturati (BaseException)
@@ -734,11 +758,15 @@ class LLMRouter:
             ts = str(r.get("ts", ""))
             if not ts.startswith(today):
                 continue
-            a = agg.setdefault((r.get("slot", ""), r.get("key", "")), {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0})
+            a = agg.setdefault((r.get("slot", ""), r.get("key", "")), {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0,
+                                                                       "tin": 0, "tout": 0, "api": 0})
             recent = wall - self._epoch(ts) <= 60
             if r.get("event") == "ok":
                 a["req"] += 1
                 a["tok"] += int(r.get("tokens") or 0)
+                a["tin"] += int(r.get("tin") or 0)      # entrata/uscita separate (righe vecchie: 0)
+                a["tout"] += int(r.get("tout") or 0)
+                a["api"] += r.get("src") == "api"
                 if recent:
                     a["mreq"] += 1
                     a["mtok"] += int(r.get("tokens") or 0)
@@ -746,7 +774,7 @@ class LLMRouter:
                 a["fail"] += 1
         out = [f"{'SLOT':<44} {'STATO / RICARICA':<38} {'OGGI':<28} ULTIMO MINUTO"]
         for s in self.slots:
-            a = {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0}
+            a = {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0, "tin": 0, "tout": 0, "api": 0}
             for k in {(s.label, s.key_tag)} | ({(s.label, "")} if s.key_tag.endswith("#1") else set()):
                 for f, v in agg.get(k, {}).items():
                     a[f] += v
@@ -760,10 +788,15 @@ class LLMRouter:
             else:
                 state = "● pronto"
             today_txt = f"{a['req']} ric · ~{self._k(a['tok'])} tk" + (f" · {a['fail']} err" if a["fail"] else "")
+            if a["tin"] or a["tout"]:
+                today_txt += f" (in {self._k(a['tin'])}/out {self._k(a['tout'])}, api {a['api']}/{a['req']})"
             name = s.label + (f" [{s.key_tag}]" if len(self._by_provider.get(s.provider.name, [])) > len({x.model for x in self._by_provider.get(s.provider.name, [])}) else "")
             out.append(f"{name:<44} {state:<38} {today_txt:<28} {a['mreq']} ric · ~{self._k(a['mtok'])} tk")
         out += ["",
-                "Token = stime di V.A.B.S dal log (i provider gratuiti non comunicano la quota residua); 'ric' = richieste, 'err' = rifiutate.",
+                "Token = quelli comunicati dall'API quando ci sono ('api N/M' = N risposte su M con i numeri del provider), altrimenti "
+                "stime di V.A.B.S (caratteri / 3). La quota residua i provider gratuiti non la comunicano. 'ric' = richieste, 'err' = rifiutate.",
+                "Costo dei modelli gratuiti: 0 (livelli gratuiti; il FreeGuard blocca ciò che non lo è).",
+                *tetti.status_lines(self.log_path, None),
                 "L'orario di ricarica è quello comunicato dal provider con l'errore 429. Per riprovare subito gli slot in attesa:  /quota riprova"]
         return out
 
@@ -778,6 +811,9 @@ class LLMRouter:
             if not every_model and id(slot.client) in seen:
                 continue
             seen.add(id(slot.client))
+            if not self._terms_ok(slot.provider.name):   # nessuna richiesta senza le condizioni confermate
+                results.append((slot.label, False, "saltato: condizioni del provider non confermate o escluso"))
+                continue
             t0 = time.monotonic()
             try:
                 await slot.client.chat.completions.create(
@@ -796,6 +832,9 @@ class LLMRouter:
             if id(slot.client) in seen:
                 continue
             seen.add(id(slot.client))
+            if not self._terms_ok(slot.provider.name):   # neanche l'elenco dei modelli senza conferma
+                out[slot.key_tag] = ["saltato: condizioni del provider non confermate"]
+                continue
             try:
                 page = await slot.client.models.list()
                 ids = sorted(getattr(m, "id", str(m)) for m in page.data)

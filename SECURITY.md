@@ -34,11 +34,15 @@ Supported versions: only the latest version of the main branch.
 - **Confirmations**: destructive commands, packages, `sudo`, `git push`, paths outside the folder and deletions that
   cannot be recovered ask Yes/No; `rm -rf /`, formatting and forced pushes are blocked. Commands that must act on the
   real system run outside the sandbox **only after your Yes**, and the dialog says so.
-- **Without the sandbox** (Windows, macOS, `bubblewrap` missing): every command that runs code asks Yes/No with the
-  warning «gira SENZA isolamento» ("runs WITHOUT isolation"). On Linux/macOS, Claude Code's commands are still started
-  without the Claude/Anthropic credentials and other variables whose names look like secrets.
+- **Without the sandbox** (Linux without `bubblewrap`): every command that runs code asks Yes/No with the warning
+  «gira SENZA isolamento» ("runs WITHOUT isolation"); Claude Code's commands are still started without the
+  Claude/Anthropic credentials and other variables whose names look like secrets.
+- **Windows** has no sandbox and fails closed: every shell command asks Yes/No (also in auto mode), Claude's Bash tool
+  is refused, the permission bridge between Claude and V.A.B.S listens only on 127.0.0.1 with a random per-session
+  secret, and keys can be kept in a vault protected by DPAPI (your Windows account). Tested only by simulation.
 - **Claude Code** is started only with permissions enabled (every tool goes through V.A.B.S's rules), without reading
-  the project's `.claude/` settings and never with `--dangerously-skip-permissions`.
+  the project's `.claude/` settings and never with `--dangerously-skip-permissions`. V.A.B.S never reads, stores or
+  passes Claude login tokens: Claude uses your `ANTHROPIC_API_KEY` or, where enabled, the login kept by `claude` itself.
 - **Web app**: listens only on 127.0.0.1 (from outside via Tailscale), server-side sessions bound to the device and
   revocable, HttpOnly/SameSite=Strict cookies, CSRF protection, Content-Security-Policy, admin password with limited
   attempts per device, time-limited trust, guests in a separate chat without access to the PC.
@@ -48,7 +52,7 @@ Supported versions: only the latest version of the main branch.
 
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
   architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and this has not
-  been tested on real ARM hardware. Windows and macOS have no sandbox at all.
+  been tested on real ARM hardware. Windows has no sandbox at all (see above); macOS is not supported.
 - Without a working `systemd-run --user --scope` there are no memory/process limits, only the timeout.
 - Tested on one Linux x86_64 PC (Debian, kernel 6.12) with real bubblewrap, passt and systemd; other distributions,
   AppArmor/SELinux policies and kernels may behave differently. This is not an independent audit.
@@ -73,20 +77,21 @@ Supported versions: only the latest version of the main branch.
 - In `auto` mode, commands whose effects stay in the folder and can be recovered with «annulla» ("undo") do not ask for
   confirmation.
 - Chats are saved in clear text in `~/.local/share/vabs/` (permissions 700/600).
-- Dependencies on secondary platforms (see [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)): on Intel macOS
-  `cryptography` 48.0.1 (known advisories on X.509 and PKCS#7 verification, functions V.A.B.S does not use: it only uses
-  AES-GCM and EC). Voice on the PC requires Python 3.11+: on 3.10 it is not installed, so `filelock` 4.1.0 (vulnerable)
-  never gets in.
+- Voice on the PC requires Python 3.11+: on 3.10 it is not installed, so `filelock` 4.1.0 (vulnerable) never gets in.
 - Installation: only packages with verified hashes (`--require-hashes`), without fallbacks; if the lock does not work
-  the installation stops. The USB stick checks the pip it carries (pinned version and SHA-256) and a SHA-256 manifest of
-  its files; the manifest detects missing, modified or added files but **not** someone who modifies both the program
-  and the manifest (it is not a signature). Details in [docs/en/INSTALL.md](docs/en/INSTALL.md).
+  the installation stops. pip itself is pinned with its SHA-256 (`requirements-pip.lock`, used by `setup.sh` and
+  `install.ps1`). Details in [docs/en/INSTALL.md](docs/en/INSTALL.md).
 
 No software is 100% secure: read what you confirm.
 
 ## Privacy
 
-- **No telemetry.** V.A.B.S does not send data to the authors.
+- **No telemetry from V.A.B.S.** It sends no data to the authors. The network connections it opens itself are: the AI
+  providers you configure; DuckDuckGo and the pages requested, when the agent searches or reads the web; a connectivity
+  check that opens and closes a TCP connection to 1.1.1.1, 8.8.8.8 or 9.9.9.9 without sending data; downloads at
+  installation or first use (PyPI, Hugging Face for voices and the dictation model, alphacephei.com for the Vosk
+  models, the Ollama registry after your confirmation). Claude Code, Ollama and Tailscale are separate programs with
+  their own data practices (including any telemetry of their own), which V.A.B.S does not control.
 - **To the AI providers** (Gemini, Groq, OpenRouter, …) go the chat messages and the pieces of files or output that the
   agent uses, after masking of the keys and sensitive data it recognizes. On the free tiers, some providers may use these
   texts to improve their services: read their terms and do not send other people's data.
@@ -99,3 +104,6 @@ No software is 100% secure: read what you confirm.
   `~/vabs-vault`, private snapshots for «annulla» ("undo"). `.env` and `logs/` are excluded from git. `VABS.md` (project
   memory, with the chat summaries) is created in the working folder: add it to your project's `.gitignore` if you do
   not want to share it. To delete everything, just remove these folders and files.
+- **GDPR and similar laws**: V.A.B.S does not claim compliance with any law or standard. This section describes what
+  the software does technically; whether and how data-protection obligations apply (for example if you process other
+  people's personal data, or let guests use the web app) depends on your situation and may need professional advice.

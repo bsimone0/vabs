@@ -74,7 +74,7 @@ def claude_stats(log_path: Path | str | None, days: float = 1.0, now: float | No
 
 
 def free_stats(router: Any, days: float = 1.0, now: float | None = None) -> dict[str, Any]:
-    """Per provider: richieste, token (stima), errori; più lo stato attuale degli slot."""
+    """Per provider: richieste, token (dall'API se comunicati, se no stima), entrata/uscita, errori; stato degli slot."""
     since = (now or time.time()) - days * 86400
     prov: dict[str, dict[str, Any]] = {}
     local_names = {s.provider.name for s in getattr(router, "slots", []) if getattr(s, "local", False)}
@@ -82,10 +82,14 @@ def free_stats(router: Any, days: float = 1.0, now: float | None = None) -> dict
         if _epoch(r) < since:
             continue
         name = str(r.get("slot", "?")).split("/", 1)[0]
-        p = prov.setdefault(name, {"req": 0, "tok": 0, "fail": 0, "local": name in local_names, "_ms": []})
+        p = prov.setdefault(name, {"req": 0, "tok": 0, "tin": 0, "tout": 0, "api": 0, "fail": 0,
+                                   "local": name in local_names, "_ms": []})
         if r.get("event") == "ok":
             p["req"] += 1
             p["tok"] += int(r.get("tokens") or 0)
+            p["tin"] += int(r.get("tin") or 0)        # entrata/uscita; "api" = risposte con i numeri del provider
+            p["tout"] += int(r.get("tout") or 0)
+            p["api"] += r.get("src") == "api"
             if isinstance(r.get("ms"), int) and r["ms"] > 0:
                 p["_ms"].append(r["ms"])
         elif r.get("event") in ("failure", "PIVOT"):

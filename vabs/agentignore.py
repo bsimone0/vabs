@@ -44,7 +44,7 @@ _REDIR_PREFIX = re.compile(r"^(?:\d*[<>]+&?|&>>?)")
 
 
 def case_insensitive_fs(path: Path) -> bool:
-    """il filesystem di `path` confonde maiuscole e minuscole? macOS e Windows di solito sì; su Linux (es. chiavetta
+    """il filesystem di `path` confonde maiuscole e minuscole? macOS e Windows di solito sì; su Linux (es. disco
     FAT/exFAT) si prova senza scrivere: lo stesso nome con le maiuscole invertite porta allo stesso file."""
     import sys
     if sys.platform in ("darwin", "win32", "cygwin"):
@@ -85,7 +85,7 @@ class AgentIgnore:
         self.write_roots = [self.root] + [Path(p).expanduser().resolve() for p in allow_write_roots]
         self._mtime: float | None = -1.0
         self._spec: GitIgnoreSpec = GitIgnoreSpec.from_lines(DEFAULT_DENY)
-        self._ci = case_insensitive_fs(self.root)   # .ENV = .env su chiavetta FAT, macOS, Windows
+        self._ci = case_insensitive_fs(self.root)   # .ENV = .env su dischi FAT/NTFS, macOS, Windows
         self._spec_ci: GitIgnoreSpec = GitIgnoreSpec.from_lines([x.lower() for x in DEFAULT_DENY])
         self._base: GitIgnoreSpec = GitIgnoreSpec.from_lines(DEFAULT_DENY)   # mai annullabile da «!…» in .agentignore
         self._reload()

@@ -4,9 +4,9 @@
 
 V.A.B.S è distribuito con licenza **GPL-3.0-or-later** (testo in [LICENSE](../../LICENSE)). Il repository non contiene
 le dipendenze Python: `pip` le scarica da PyPI con hash verificati (`requirements.lock`, `requirements-voice.lock`).
-La chiavetta portatile invece **ridistribuisce** i pacchetti (wheel) del solo `requirements.lock`; Claude Code e i
-pacchetti della voce non vanno sulla chiavetta. La chiavetta per altri (`--per-terzi`) è **sospesa** in attesa di
-verifica legale: oggi si prepara solo la chiavetta personale.
+Dal 2026-12-14 la chiavetta USB portatile non esiste più: V.A.B.S non ridistribuisce alcun pacchetto, modello o
+programma, pubblica solo il proprio codice sorgente. (Prima di quella data una chiavetta personale portava i wheel di
+`requirements.lock`; la chiavetta per altri, `--per-terzi`, era sospesa ed è stata tolta con il resto.)
 
 Questa pagina è una ricognizione tecnica, non una consulenza legale.
 
@@ -22,7 +22,7 @@ Questa pagina è una ricognizione tecnica, non una consulenza legale.
 
 Tutte le licenze dei pacchetti sono compatibili con la GPL-3.0.
 
-## Programma base (`requirements.lock`): installato con `setup.sh` e portato sulla chiavetta
+## Programma base (`requirements.lock`): installato con `setup.sh` (Linux) o `install.ps1` (Windows)
 
 | Licenza (metadati) | Pacchetti e versioni |
 |---|---|
@@ -71,22 +71,20 @@ Pacchetti in più rispetto al programma base (quelli comuni sono nella tabella s
 
 ## Obblighi di attribuzione e ridistribuzione
 
-- Con `setup.sh` e `setup_voice.sh` i pacchetti arrivano da PyPI: V.A.B.S non li ridistribuisce.
-- La chiavetta copia i wheel **non modificati**: ogni wheel contiene la propria licenza e gli eventuali avvisi, che
-  vanno conservati. I sorgenti sono su PyPI e nei repository dei progetti (MPL-2.0: certifi, pathspec, tqdm).
-- **piper-tts** è GPL-3.0-or-later: chi dà una chiavetta ad altre persone ridistribuisce il suo wheel e deve garantire
-  il sorgente corrispondente completo, espeak-ng compreso (non è nell'sdist), sul supporto o con un'offerta scritta
-  (GPL §6(a) o §6(b)); un semplice link al progetto non basta. Per questo `portable/build_usb.py --per-terzi` è
-  sospesa (codice 5, nessun file scritto): la chiavetta è solo personale (`SOLO-USO-PERSONALE.txt`).
+- Con `setup.sh`, `setup_voice.sh` e `install.ps1` i pacchetti arrivano da PyPI al computer dell'utente: V.A.B.S non
+  li ridistribuisce.
+- **piper-tts** è GPL-3.0-or-later: chi ridistribuisce il suo wheel (per esempio una cartella o un disco con tutti i
+  pacchetti installati dato a qualcuno) deve fornire il sorgente corrispondente completo, espeak-ng compreso (non è
+  nell'sdist), sul supporto o con un'offerta scritta (GPL §6(a) o §6(b)). V.A.B.S non lo fa più.
   Dettagli in «Piper TTS (motore di sintesi vocale)».
 
 ## Altro materiale
 
 - `vabs/claude_plugin/`: skill del progetto superpowers, MIT, © 2025 Jesse Vincent (`vabs/claude_plugin/LICENSE-superpowers`).
-- **Claude Code** (`claude`) è software di Anthropic con i suoi termini: V.A.B.S non lo include nel repository né
-  sulla chiavetta (dal 2026-12-11 `portable/build_usb.py` non lo copia più). Le chiavette personali fatte prima, con la
-  cartella `claude/`, non vanno date ad altri.
-- **Scaricati al primo uso**, non inclusi nel repository né nella chiavetta, con licenze proprie (non riverificati in
+- **Claude Code** (`claude`) è software di Anthropic con i suoi termini: V.A.B.S non lo include né lo copia; lo
+  installa l'utente. Le chiavette personali fatte prima del 2026-12-11 avevano la cartella `claude/`: non vanno date ad
+  altri.
+- **Scaricati al primo uso**, non inclusi nel repository, con licenze proprie (non riverificati in
   questa revisione):
   - modello di riconoscimento vocale faster-whisper `small` (Systran/faster-whisper-small su Hugging Face): MIT;
   - modelli Vosk `vosk-model-small-it-0.22` e `vosk-model-small-en-us-0.15` (avvio vocale, uno per lingua
@@ -107,7 +105,7 @@ PyPI), senza installarlo.
 
 ### Modelli locali (Ollama)
 
-- **Chi distribuisce**: V.A.B.S non contiene né copia alcun modello (né nel repository né sulla chiavetta). I modelli
+- **Chi distribuisce**: V.A.B.S non contiene né copia alcun modello. I modelli
   li scarica il programma Ollama dal proprio registro, solo dopo la conferma dell'utente. Ollama è un programma
   separato con licenza MIT.
 - **Pesi, codice e runtime sono cose diverse**: le licenze della tabella valgono per i pesi. Il codice di V.A.B.S che
@@ -183,7 +181,7 @@ file NOTICE, se presente).
 
 **Situazioni da distinguere** (l'accesso via web non equivale alla distribuzione dei pesi):
 
-- **distribuzione dei pesi** (copiarli a qualcuno, metterli su una chiavetta): obblighi di §3 Qwen, §1.b Llama, §3.1
+- **distribuzione dei pesi** (copiarli a qualcuno, per esempio su un disco): obblighi di §3 Qwen, §1.b Llama, §3.1
   Gemma, licenza e avvisi per MIT e Apache-2.0. V.A.B.S non lo fa;
 - **download da parte dell'utente** tramite Ollama: l'utente riceve i pesi insieme al file di licenza e, usandoli,
   accetta le condizioni del modello («by using…» in Qwen, Llama e Gemma); i Termini di Ollama non le modificano;
@@ -213,29 +211,16 @@ file NOTICE, se presente).
   `espeak-ng-data` (circa 20 MB).
 - **Installazione personale** (PyPI con `setup.sh` o `setup_voice.sh`): V.A.B.S non trasmette piper-tts; la GPL-3.0
   permette di eseguire e usare le opere che non si trasmettono «senza condizioni» (§2). Nessun obbligo.
-- **Chiavetta data ad altri**: è trasmissione di codice oggetto su un supporto fisico. La GPL-3.0 §6 prevede, per
-  questo caso, la §6(a) (sorgente corrispondente su un supporto durevole che accompagna l'oggetto, per esempio sulla
-  stessa chiavetta) o la §6(b) (offerta scritta valida almeno 3 anni). La §6(c) non è disponibile, perché il wheel
-  arriva da PyPI senza un'offerta scritta; la §6(d) riguarda la distribuzione da un luogo designato, per esempio un
-  server, e anche lì chi distribuisce resta obbligato a garantire la disponibilità del sorgente. **Conclusione**: un
-  semplice link al repository upstream non soddisfa da solo gli obblighi per una chiavetta consegnata a mano. Il
-  sorgente corrispondente comprende l'sdist **più** il sorgente di espeak-ng al commit `724808c5a83f` (la patch è nel
-  `CMakeLists.txt`) e gli script per ricostruire il wheel.
-- **Cosa fa V.A.B.S**: la chiavetta per altri è **sospesa** in attesa di verifica legale (`--per-terzi` esce con codice
-  5 senza scrivere nulla). Il codice preparato il 2026-12-11 per riattivarla metterebbe sulla stessa chiavetta, in
-  `sorgenti-gpl/`, l'sdist (stesso SHA-256 di PyPI), l'archivio del tag v1.9.0 con gli script di build dei wheel
-  (commit `6383ff2c30fc`: l'attestazione PyPI dei 5 wheel indica questo commit e il workflow `publish.yml`), espeak-ng
-  al commit `724808c5a83f`, le licenze estratte, `MAPPA-SORGENTI.txt` (wheel ↔ sorgenti ↔ dipendenze) e
-  `SHA256SUMS`. SHA-256 fissati nel codice e contenuto controllato (i `CMakeLists.txt` puntano a quel commit); se
-  qualcosa mancasse o non tornasse si fermerebbe. Nessuna offerta scritta al
-  posto del sorgente. È un controllo automatico, non una certificazione legale.
-- **Distribuzione del programma con le dipendenze** (cartella o chiavetta con tutti i wheel): stessi obblighi della
-  chiavetta per piper-tts ed espeak-ng; per gli altri wheel valgono le loro licenze (avvisi già dentro i wheel, che
-  vanno conservati intatti); il sorgente di V.A.B.S è già incluso perché è Python.
-- **Modifiche**: V.A.B.S non modifica piper-tts (wheel copiati intatti, hash verificati). Chi lo modificasse dovrebbe
+- **Dare ad altri i pacchetti installati** (una cartella o un disco con i wheel, come faceva la chiavetta): è
+  trasmissione di codice oggetto. Valgono la GPL-3.0 §6(a) (sorgente corrispondente sullo stesso supporto) o la §6(b)
+  (offerta scritta valida almeno 3 anni); la §6(c) non è disponibile (il wheel arriva da PyPI senza offerta scritta).
+  Il sorgente corrispondente comprende l'sdist **più** il sorgente di espeak-ng al commit `724808c5a83f` e gli script
+  per ricostruire il wheel; un semplice link al repository upstream da solo non basta.
+- **Cosa fa V.A.B.S**: niente di questo dal 2026-12-14. La chiavetta e la sua modalità `--per-terzi` (sospesa dal
+  2026-12-12 in attesa di verifica legale) sono state tolte dal codice; V.A.B.S pubblica solo il proprio sorgente, e
+  ogni utente scarica piper-tts da PyPI.
+- **Modifiche**: V.A.B.S non modifica piper-tts (installato da PyPI, hash verificati). Chi lo modificasse dovrebbe
   indicare le modifiche con la data (§5.a), mantenere la GPL (§5.c) e fornire il sorgente della versione modificata.
-- **Limiti**: non è stata provata una ricostruzione del wheel dai sorgenti; la qualificazione giuridica della
-  chiavetta come «physical product» e la scelta tra §6(a) e §6(b) restano da confermare con un professionista.
 
 ### Voci Piper
 
@@ -243,7 +228,7 @@ Il progetto Piper non concede licenze proprie sulle voci: i diritti vengono dai 
 addestrato la voce; la riga `License` del `MODEL_CARD` vale solo per il dataset della voce, non per quello della voce
 da cui è derivata; se un modello addestrato sia opera derivata dei suoi dati è una questione aperta su cui Piper non
 prende posizione. Le voci arrivano dal repository rhasspy/piper-voices (metadati del repository: MIT) e le scarica
-piper-tts al primo uso: V.A.B.S non le include e non le copia sulla chiavetta.
+piper-tts al primo uso: V.A.B.S non le include.
 
 - **`it_IT-paola-medium`** (voce predefinita), parzialmente verificata:
   - dataset `paola` di Nabu Casa (repository OHF-Voice/voice-datasets): il README lo dichiara **CC0**; il repository
@@ -298,10 +283,10 @@ piper-tts al primo uso: V.A.B.S non le include e non le copia sulla chiavetta.
 - **Icona attuale** (dal 2026-12-11): `assets/vabs.svg` è stata disegnata nel repository come codice SVG, con sole
   forme geometriche (quadrato arrotondato, anello, «V»); niente testo, font, immagini, collegamenti o risorse esterne.
   Provenienza e licenza (quella del progetto, GPL-3.0-or-later) sono scritte in un commento nel file;
-  `tests/test_fix118.py` controlla che resti così. Le icone PNG dell'app web e l'icona della chiavetta sono disegnate
-  dal codice del progetto (`vabs/webui.py`, `portable/build_usb.py`).
+  `tests/test_fix118.py` controlla che resti così. Le icone PNG dell'app web sono disegnate dal codice
+  del progetto (`vabs/webui.py`).
 - **Icona precedente** (2026-11-30 → 2026-12-11), descritta qui sotto: sostituita, resta solo nella cronologia git, che
-  non viene riscritta, e nelle copie fatte prima (commit pubblicati, chiavette già preparate). File creato sul disco il
+  non viene riscritta, e nelle copie fatte prima (commit pubblicati). File creato sul disco il
   2026-11-30 alle 16:59; entra nel primo commit (2216124, 2026-12-03) come `assets/jarvis.svg` ed è rinominato senza
   modifiche in `assets/vabs.svg` (ff5d39d, 2026-12-04). Era un SVG di 683 byte con quadrato sfumato, due cerchi e una
   «J», senza autore né licenza.
@@ -331,12 +316,12 @@ piper-tts al primo uso: V.A.B.S non le include e non le copia sulla chiavetta.
 | gemma2, gemma3 | Gemma Terms of Use + Prohibited Use Policy | gemma.ai | no | restrizioni d'uso vincolanti, Notice, anche per servizi ospitati | verificata | l'app web condivisa è un «Hosted Service» |
 | phi3.5:3.8b | MIT | Hugging Face Microsoft | no | avviso di copyright | verificata | nessuno noto |
 | Ollama (runtime e registro) | MIT; Termini del servizio (agosto 2026) | GitHub ollama/ollama, ollama.com/terms | no | uso lecito, 18 anni | verificata | accesso automatizzato: non chiarito |
-| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, dati MIT e CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | solo sulla chiavetta | §6(a) o §6(b) per le chiavette date ad altri: oggi sospese | verificata | corrispondenza wheel/sorgenti non dimostrata in modo definitivo; ricostruzione non provata |
+| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, dati MIT e CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | no (tolta con la chiavetta, 2026-12-14) | §6(a) o §6(b) solo per chi ridistribuisce il wheel | verificata | corrispondenza wheel/sorgenti non dimostrata in modo definitivo; ricostruzione non provata |
 | voce paola | dataset CC0 + voce base Hi-Fi TTS CC BY 4.0 | MODEL_CARD, voice-datasets, OpenSLR 109, CC | no: scaricata al primo uso | attribuzione Hi-Fi TTS se si condivide il dataset; prudenziale per la voce | parzialmente verificata | modello, voce e audio derivati: non determinati |
 | voce riccardo | M-AILABS, tipo BSD | copia d'archivio del 2024-04-21 | no: scaricata al primo uso | avviso di copyright se si ridistribuiscono i dati | parzialmente verificata | `info.txt` non recuperabili; assente dall'elenco commerciale di Piper |
 | voce ljspeech (inglese) | pubblico dominio (dati e modello) | MODEL_CARD, pagina dell'autore | no: scaricata al primo uso | nessuno | verificata | nessuno noto |
 | voce norman (inglese) | pubblico dominio (dati e modello) | MODEL_CARD, pagina dell'autore | no: scaricata al primo uso | nessuno | verificata | nessuno noto |
-| icona assets/vabs.svg | GPL-3.0-or-later (del progetto) | file e cronologia git | sì (repository e chiavetta) | come il resto del progetto | verificata (disegnata nel repository) | la versione precedente resta nella cronologia git e nelle copie già fatte |
+| icona assets/vabs.svg | GPL-3.0-or-later (del progetto) | file e cronologia git | sì (repository) | come il resto del progetto | verificata (disegnata nel repository) | la versione precedente resta nella cronologia git e nelle copie già fatte |
 
 ## Distribuzione personale e a terzi
 
@@ -344,14 +329,13 @@ piper-tts al primo uso: V.A.B.S non le include e non le copia sulla chiavetta.
   `qwen2.5:3b` (non più predefinito, scelto solo dall'utente) l'uso personale quotidiano resta non determinato.
 - **Repository pubblico**: non contiene modelli, voci né pacchetti di terzi (salvo le skill MIT); l'icona è del
   progetto; la precedente resta nei commit già pubblicati.
-- **Chiavetta data ad altri**: **sospesa** in attesa di verifica legale; `--per-terzi` esce con codice 5 senza scrivere
-  nulla. Una riattivazione richiede il sorgente di piper-tts **ed espeak-ng** sulla stessa chiavetta (codice già
-  pronto) e la chiusura delle questioni aperte. Modelli e voci non ci sono, ma chi li aggiungesse dovrebbe rispettare le loro condizioni di
-  ridistribuzione (Notice, copia della licenza, attribuzioni).
+- **Chiavetta data ad altri**: non esiste più (tolta dal codice il 2026-12-14, dopo essere stata sospesa dal
+  2026-12-12). Chi copia un'installazione con pacchetti, modelli o voci ad altre persone deve rispettare le loro
+  condizioni di ridistribuzione (sorgente GPL di piper-tts ed espeak-ng, Notice, copia della licenza, attribuzioni).
 - **App web condivisa con altre persone**: per Gemma è un «Hosted Service»; per Llama e Qwen non è determinato; le
   politiche d'uso valgono anche per quello che fanno gli ospiti.
 - **Revisione legale professionale** consigliata prima di una distribuzione commerciale o a terzi per: Qwen Research
-  License, piper-tts ed espeak-ng sulle chiavette, Gemma e Llama in un servizio per altri, voce paola (CC BY).
+  License, piper-tts ed espeak-ng ridistribuiti da altri, Gemma e Llama in un servizio per altri, voce paola (CC BY).
 
 ## Fonti
 
@@ -395,21 +379,70 @@ Se una fonte secondaria contraddice queste fonti ufficiali, prevalgono queste. D
 riccardo dall'elenco commerciale di Piper rispetto alla licenza M-AILABS che permette l'uso commerciale; la frase
 generica «tutti Apache 2.0» del README QwenLM/Qwen3 rispetto ai file LICENSE dei modelli 3B.
 
+## Condizioni dei provider AI
+
+Verifica del 2026-12-14 sulle pagine ufficiali (citazioni brevi; le condizioni cambiano: rileggile prima dell'uso).
+Sono **contratti di servizio**, distinti dalla licenza di V.A.B.S (GPL) e da quelle dei modelli. Non è un parere legale.
+
+| Provider | Pagina letta | Cosa dice (in sintesi) | Stato |
+|---|---|---|---|
+| Google Gemini API | https://ai.google.dev/gemini-api/terms (→ aistudio.google.com/docs/terms, in vigore dal 2026-03-23) | 18 anni; con i servizi non a pagamento Google usa input e risposte per migliorare i suoi prodotti e revisori umani possono leggerli; «Do not submit sensitive, confidential, or personal information to the Unpaid Services»; pensato «for professional or business purposes, not for consumer use»; in SEE, Svizzera e Regno Unito valgono per tutti i servizi le regole sui dati dei servizi a pagamento e «You may use only Paid Services when making API Clients available to users» lì | verificato |
+| Groq | https://console.groq.com/docs/legal/services-agreement (2026-06-22), https://console.groq.com/docs/your-data | 18 anni; di norma nessuna conservazione dei dati di inferenza, log fino a 30 giorni solo per affidabilità/abusi; niente addestramento sugli input; vietato l'uso «in a manner intended to avoid incurring Fees»; la persona è responsabile delle sue chiavi | verificato (Acceptable Use Policy non letta) |
+| OpenRouter | https://openrouter.ai/terms (2026-08-31), https://openrouter.ai/privacy (2026-12-02), docs limits e privacy-and-logging | 18 anni; alcuni modelli/provider possono conservare o addestrarsi sugli input secondo i loro termini; OpenRouter non conserva gli input salvo opt-in; modelli `:free` limitati (20 richieste/minuto, 50/giorno sotto 10 crediti acquistati); vietati account multipli per aggirare i limiti | verificato (termini dei singoli provider non letti) |
+| NVIDIA API (build.nvidia.com) | NVIDIA API Trial Terms of Service, v. 19 settembre 2025 (https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf, letti il 2026-12-14) | maggiore età; accesso «for limited trial purposes only and without use of the API Service or Generated Content in production»; vietato «make available to others any portion of the API Service or Generated Content»; contenuti non conservati a fine sessione, ma uso registrato per sicurezza e abusi e condiviso a quello scopo con fornitori terzi | verificato; **se l'uso personale come agente sia una «prova» non è determinato** |
+| DuckDuckGo (ricerca web, `html.duckduckgo.com`) | https://duckduckgo.com/terms (2025-01-07), https://duckduckgo.com/acceptable-use (senza data, letta il 2026-12-14) | nessuna delle due pagine parla di query automatiche o scraping; la policy vieta l'accesso «without authorization» e ciò che possa «interfere with or disrupt the integrity or performance of the services», e si riserva la sospensione per chi viola «the spirit of these conditions» | letto; **nessuna regola esplicita, interpretazione aperta** |
+| Anthropic / Claude Code | https://code.claude.com/docs/en/legal-and-compliance, https://www.anthropic.com/legal/consumer-terms (in vigore dal 2025-10-08) | l'accesso OAuth è pensato per «ordinary use of Claude Code and other native Anthropic applications»; chi sviluppa prodotti deve usare chiavi API; vietato «route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users» e «collect, store, or intermediate Claude.ai credentials or session tokens»; i Consumer Terms vietano l'accesso «through automated or non-human means» salvo chiave API o permesso esplicito | verificato; **compatibilità di V.A.B.S non determinata** |
+| Ollama | vedi «Modelli locali (Ollama)» | — | verificato il 2026-12-11 |
+
+Come V.A.B.S usa ogni provider (comportamento tecnico, `vabs/providers.py` e `vabs/llm_router.py`):
+
+| Provider | Autenticazione | Finestra d'ingresso usata da V.A.B.S | Limiti ed errori | Costo |
+|---|---|---|---|---|
+| Gemini | `GEMINI_API_KEY` (AI Studio), solo dopo `--gemini-terms` | 200.000 token | 429: attesa comunicata dal provider (`Retry-After` o il messaggio), altrimenti 60 s; quota giornaliera: 1 ora | 0 sul livello gratuito |
+| Groq | `GROQ_API_KEY` | 5.000 token (uscita 1.000) | come sopra | 0 sul livello gratuito |
+| OpenRouter | `OPENROUTER_API_KEY` | 50.000 token | come sopra; solo modelli `:free` | 0 per i modelli `:free` |
+| NVIDIA | `NVIDIA_API_KEY`, solo dopo `--nvidia-terms` | 60.000 token | come sopra | 0 nella prova (solo valutazione, niente produzione) |
+| Ollama | nessuna (gira sul PC) | dipende dal modello e dalla memoria | nessuna quota | 0 (la tua corrente) |
+
+Regole comuni: una chiave per provider, mandata solo all'indirizzo di quel provider; l'SDK non ripete da solo
+(`max_retries=0`); in un giro ogni modello si prova al massimo una volta, un nuovo giro parte solo dopo un'attesa e
+l'attesa ha un tetto (20 s per pausa, 90 s per richiesta), poi V.A.B.S si ferma con un errore invece di riprovare all'infinito; `/quota` mostra richieste e token
+per provider (entrata/uscita, e se i numeri vengono dall'API o sono stime); tetti giornalieri facoltativi
+`VABS_BUDGET_FREE_TOKENS_DAY` e `VABS_BUDGET_TOKENS_DAY_<PROVIDER>`. V.A.B.S non usa mai più account o chiavi per
+aggirare i limiti di un provider. Il FreeGuard blocca un provider di cui non si può confermare la gratuità.
+
+Cosa fa V.A.B.S rispetto a queste regole (comportamento tecnico verificato nel codice e nei test, `tests/test_fix127.py`):
+- **Claude**: sempre il programma `claude` ufficiale e non modificato; V.A.B.S non legge, non conserva e non copia
+  credenziali di Claude e non passa mai a `claude` un token OAuth. Con `ANTHROPIC_API_KEY` (condizioni commerciali,
+  uso a pagamento) Claude è disponibile; il login dell'abbonamento fatto dentro `claude` è **spento nella versione
+  pubblica** (`vabs/claude_access.py`, costante decisa dal proprietario, nessuna variabile la cambia). I vecchi token nei vault non vengono caricati né copiati e si
+  eliminano con `--vault-forget-token`. Senza Claude la chat lo dice e rispondono i modelli gratuiti.
+- **Gemini**: nessuna richiesta finché l'utente non conferma le condizioni (`--gemini-terms`, salvata sul PC,
+  revocabile); mai per gli ospiti dell'app web. La conferma è una dichiarazione dell'utente: V.A.B.S non può verificare
+  dalla chiave né la fatturazione né la finalità.
+- Ogni persona usa le **proprie** chiavi; gli ospiti dell'app web non usano Claude.
+
+Questioni aperte:
+- **Claude con abbonamento**: per riattivarlo il proprietario del progetto deve chiarire con Anthropic le condizioni per
+  eseguire Claude Code dentro un prodotto di terzi (Commercial Terms) e se l'uso tramite V.A.B.S è «ordinary use».
+- **Gemini**: se l'uso personale di uno sviluppatore rientri in «professional or business purposes» resta da valutare;
+  la conferma dell'utente non lo risolve.
+- **NVIDIA**: non è chiaro se l'uso personale quotidiano di un agente sia una «prova»; NVIDIA resta spento finché non
+  lanci `--nvidia-terms`, e non serve mai gli ospiti dell'app web.
+- **DuckDuckGo**: nessuna regola esplicita sulle query automatiche; V.A.B.S fa una ricerca per ogni richiesta
+  dell'utente. Per non avere dubbi imposta `SEARXNG_URL` sulla tua istanza SearXNG.
+
 ## Questioni aperte
 
 - **`qwen2.5:3b` e `qwen2.5-coder:3b`**: non più predefiniti (dal 2026-12-11 il predefinito è `qwen2.5:1.5b`,
   Apache-2.0); per chi li sceglie restano le domande della tabella dei casi, da porre ad Alibaba Cloud.
-- **piper-tts sulle chiavette date ad altri**: distribuzione **sospesa**; prima di riattivarla servono la dimostrazione
-  definitiva che i wheel corrispondono ai sorgenti (la ricostruzione del wheel dai sorgenti non è stata provata), la
-  qualificazione della chiavetta come «physical product» e la valutazione legale complessiva.
 - **Voce `paola`**: obbligo di attribuzione per modello, voce e audio generato (interpretazione non risolta).
 - **Voce `riccardo`**: `info.txt` originali non recuperabili (server spento, archivio con errore 502); assente
   dall'elenco commerciale di Piper.
 - **Icona precedente** (ora sostituita): assistente che l'ha prodotta e conversazione originale non disponibili;
   titolarità e licenza non determinate; resta nella cronologia git e nelle copie già distribuite.
 - **Altro**: versione dei Termini Gemma applicabile ai modelli scaricati prima del 01/04/2026; accesso automatizzato
-  nei Termini Ollama; Claude Code non va ridistribuito (non va più sulla chiavetta; le vecchie con `claude/` restano
-  personali); il font da Google Fonts fa contattare Google ai lettori delle guide.
+  nei Termini Ollama; Claude Code non va ridistribuito (le vecchie chiavette personali con `claude/` non vanno date via); il font da Google Fonts fa contattare Google ai lettori delle guide.
 
 ## Rigenerare l'elenco
 

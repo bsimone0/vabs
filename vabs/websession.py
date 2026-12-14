@@ -99,6 +99,12 @@ def clear_pair_codes(data: Path) -> None:
     _write(data / PAIR, "{}")
 
 
+def pending_pair_codes(data: Path, now: float | None = None) -> int:
+    """Quanti link/QR di collegamento sono ancora validi (non scaduti, con ingressi rimasti)."""
+    d = _pair_load(data, time.time() if now is None else now)
+    return sum(1 for v in d.values() if int(v.get("uses", 0)) > 0)
+
+
 def _pair_load(data: Path, now: float) -> dict[str, Any]:
     try:
         d = json.loads((data / PAIR).read_text())

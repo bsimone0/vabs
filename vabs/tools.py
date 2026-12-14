@@ -14,12 +14,12 @@ import difflib
 import fnmatch
 import os
 import re
-import shutil
 import signal
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from . import oscompat
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
@@ -307,7 +307,7 @@ class ToolBox(ExtTools):
         env = {k: v for k, v in os.environ.items() if not _SENSITIVE_ENV.search(k)}
         venv = env.pop("VIRTUAL_ENV", None)
         if venv:
-            env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p != os.path.join(venv, "bin"))
+            env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p != oscompat.venv_bin(venv))
         env.update(PAGER="cat", GIT_PAGER="cat", TERM="dumb", DEBIAN_FRONTEND="noninteractive",
                    GIT_TERMINAL_PROMPT="0", PYTHONUNBUFFERED="1", NO_COLOR="1")
         return env
@@ -316,7 +316,9 @@ class ToolBox(ExtTools):
         risk = classify_command(command, self.mode, self.root, self.guard)
         if risk.level == "blocked":
             return ToolResult("BLOCCATO: " + "; ".join(risk.reasons) + ". Non eseguirò questo comando: scegli un'alternativa sicura.", False, summary="bloccato")
-        if risk.level == "confirm" and self.mode == "auto":   # niente Sì/No; opzioni solo se esce dalla cartella
+        if oscompat.IS_WIN:   # senza gabbia ogni comando chiede Sì/No, anche in auto (fail-closed)
+            risk.escalate("confirm", oscompat.NO_SANDBOX, host=True)
+        if risk.level == "confirm" and self.mode == "auto" and not oscompat.IS_WIN:   # niente Sì/No; opzioni solo se esce dalla cartella
             from . import automode
             why = automode.auto_reason(command, self.root, self.guard, risk)   # host/rete = decisione esplicita
             if why is not None:
@@ -341,9 +343,10 @@ class ToolBox(ExtTools):
         secs = max(1, min(int(timeout or 60), 600))
         if self.snapshots:
             await undo.asnapshot(self.root, "run_bash " + command[:150])
-        bash = shutil.which("bash")
-        if bash is None:   # Windows senza Git Bash/WSL (chiavetta portatile): meglio dirlo che crollare
-            return ToolResult("ERRORE: bash non è disponibile su questo computer (su Windows installa Git Bash o usa WSL). "
+        bash = oscompat.find_bash()
+        if bash is None:   # Windows senza Git Bash: meglio dirlo che crollare
+            return ToolResult("ERRORE: bash non è disponibile su questo computer (su Windows installa Git for Windows, che "
+                              "porta Git Bash). "
                               "Usa gli strumenti read_file/list_dir/grep/edit_file.", False, summary="bash assente")
         argv = [bash, "-c", command]
         boxed = sandbox.available() and not risk.host
@@ -352,7 +355,7 @@ class ToolBox(ExtTools):
             argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command))
         proc = await asyncio.create_subprocess_exec(
             *argv, cwd=self.root, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=self._clean_env(), start_new_session=True)
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=self._clean_env(), **oscompat.session_kwargs())
         buf = bytearray()
         overflow = False
 
@@ -369,8 +372,8 @@ class ToolBox(ExtTools):
             try:
                 if hasattr(os, "killpg"):
                     os.killpg(proc.pid, signal.SIGKILL)
-                else:              # Windows: niente gruppi di processi
-                    proc.kill()
+                else:              # Windows: taskkill /T ferma anche i figli
+                    oscompat.kill_tree(proc.pid, hard=True)
             except (ProcessLookupError, PermissionError, OSError):
                 pass
 

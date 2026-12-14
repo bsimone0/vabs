@@ -100,12 +100,6 @@ class FreeGuard:
             data = data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             data = {}
-        if name == "free_attestations.json" and (env := os.getenv("VABS_FREE_ATTESTATIONS")):
-            try:   # chiavetta: conferme del PC dal vault; quelle date qui (file) prevalgono
-                carried = json.loads(env)
-                data = {**{k: v for k, v in carried.items() if isinstance(v, dict)}, **data} if isinstance(carried, dict) else data
-            except ValueError:
-                pass
         return data
 
     def _write(self, name: str, obj: dict[str, Any]) -> None:

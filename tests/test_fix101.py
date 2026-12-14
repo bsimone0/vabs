@@ -2,7 +2,7 @@
 test_fix101 — audit V2: nella gabbia entra SOLO l'ambiente in allowlist (bwrap --clearenv + jail_env). Credenziali finte
 (ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CODE_MESSAGING_TOKEN, GITHUB_TOKEN…) non arrivano a: run_bash di V.A.B.S,
 Bash di Claude (lanciatore python -m vabs.sandbox), sottoprocessi, processi in background, né ai comandi approvati fuori
-gabbia (lanciatore --host). Il processo `claude` invece le riceve ancora (servono per l'accesso). Solo valori finti.
+gabbia (lanciatore --host). Il processo `claude` riceve solo ANTHROPIC_* (non più il token OAuth). Solo valori finti.
 """
 from __future__ import annotations
 
@@ -122,11 +122,12 @@ def test_decide_full_rewrites_host_and_box():
 
 
 def test_claude_process_keeps_its_login():
-    """Il processo `claude` (fuori dalla gabbia) riceve ancora ANTHROPIC_*/CLAUDE_* per autenticarsi: è il protocollo."""
+    """Il processo `claude` (fuori dalla gabbia) riceve ANTHROPIC_API_KEY (modalità A, chiave API). Il token OAuth
+    passato da V.A.B.S invece NO (audit 2026-12-14: il login dell'abbonamento resta dentro `claude`)."""
     with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k-" + FAKE, "CLAUDE_CODE_OAUTH_TOKEN": "t-" + FAKE,
                                       "GEMINI_API_KEY": "g-" + FAKE}):
         env = core.child_env()
-        assert env["ANTHROPIC_API_KEY"].endswith(FAKE) and env["CLAUDE_CODE_OAUTH_TOKEN"].endswith(FAKE)
+        assert env["ANTHROPIC_API_KEY"].endswith(FAKE) and "CLAUDE_CODE_OAUTH_TOKEN" not in env
         assert "GEMINI_API_KEY" not in env   # chiavi dei provider gratuiti: mai a claude
 
 

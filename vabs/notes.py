@@ -15,7 +15,6 @@ Memoria lunga in un vault compatibile Obsidian. VABS.md resta l'indice CORTO let
 from __future__ import annotations
 
 import math
-import shutil
 import os
 import re
 import time
@@ -23,7 +22,7 @@ import unicodedata
 from pathlib import Path
 
 __all__ = ["vault_dir", "project_dir", "write_note", "search", "import_vabs_md", "fix_double_dates", "format_hits", "recent", "note_id",
-           "resolve", "update_note", "sync_dirs"]
+           "resolve", "update_note"]
 
 DEFAULT = Path.home() / "vabs-vault"
 MAX_NOTE = 4000
@@ -258,57 +257,3 @@ def update_note(nid: str, text: str) -> bool:
     link = re.search(r"\n\s*(Progetto: \[\[[^\]]*\]\])\s*$", old)
     p.write_text(head + text.strip()[:MAX_NOTE] + "\n" + (f"\n{link.group(1)}\n" if link else ""), encoding="utf-8")
     return True
-
-
-# ---------------------------------------------------------------------- chiavetta
-def sync_dirs(a: Path | str, b: Path | str, slack: float = 2.5) -> tuple[int, int]:
-    """Sincronizza a due vie due vault (PC ⇄ chiavetta): file mancanti copiati, se diversi vince il più recente.
-    slack: la FAT della chiavetta ha l'ora a 2 s. Cartelle nascoste (.obsidian, .trash) escluse. Mai cancellazioni."""
-    a, b = Path(a), Path(b)
-    a.mkdir(parents=True, exist_ok=True)
-    b.mkdir(parents=True, exist_ok=True)
-    for root in (a, b):   # nomi vecchi con data doppia rinominati su ENTRAMBI (se no tornerebbero indietro)
-        try:
-            fix_double_dates(root)
-        except OSError:
-            pass
-    moved = [0, 0]
-
-    def files(root: Path) -> dict[str, Path]:
-        out = {}
-        for p in root.rglob("*.md"):
-            rel = p.relative_to(root)
-            if not any(x.startswith(".") for x in rel.parts):
-                out[rel.as_posix()] = p
-        return out
-    fa, fb = files(a), files(b)
-    for rel in sorted(set(fa) | set(fb)):
-        pa, pb = fa.get(rel), fb.get(rel)
-        try:
-            if pa is not None and pb is not None:
-                if pa.read_bytes() == pb.read_bytes():
-                    continue
-                stem = rel[:-3]
-                if "/" not in rel and ((a / stem).is_dir() or (b / stem).is_dir()):   # indice: unione delle righe
-                    la = pa.read_text(encoding="utf-8", errors="replace").splitlines()
-                    extra = [x for x in pb.read_text(encoding="utf-8", errors="replace").splitlines() if x not in la]
-                    merged = "\n".join(la + extra) + "\n"
-                    for q in (pa, pb):
-                        q.write_text(merged, encoding="utf-8")
-                    moved[0 if extra else 1] += 1
-                    continue
-                ta, tb = pa.stat().st_mtime, pb.stat().st_mtime
-                if abs(ta - tb) <= slack:   # stesso istante per la FAT: vince il PC (a), nessuna perdita silenziosa di righe
-                    src, dst, k = pa, pb, 0
-                else:
-                    src, dst, k = (pa, pb, 0) if ta > tb else (pb, pa, 1)
-            elif pa is not None:
-                src, dst, k = pa, b / rel, 0
-            else:
-                src, dst, k = pb, a / rel, 1   # type: ignore[assignment]
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            moved[k] += 1
-        except OSError:
-            continue
-    return moved[0], moved[1]

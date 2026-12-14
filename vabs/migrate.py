@@ -91,6 +91,4 @@ def migrate(home: Path, data: Path, workdir: Path, run: Callable[..., Any] = sub
         out("\n".join(autostart.shortcut(home, st["web_dir"] or workdir, data)))
     if not (st["units"] or st["autostart_files"] or had_desktop):
         out("niente da migrare: l'installazione usa già il nome V.A.B.S")
-    out("Chiavetta: rifai la cartella con  ./vabs.sh --web-setup /media/…/CHIAVETTA  e  python portable/build_usb.py …"
-        " (quella vecchia «jarvis-usb» continua a funzionare)")
     return 1 if problems else 0

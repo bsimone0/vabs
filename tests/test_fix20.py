@@ -1,6 +1,6 @@
 """
 Test fix20: controllo remoto — server web (vabs/webui.py: token, cookie, CSRF, eventi, conferme, comandi),
-PWA statica, setup (systemd/tailscale finti), telecomando della chiavetta (portable/remoto.py).
+PWA statica, setup (systemd/tailscale finti).
 Niente rete esterna: solo un server locale su 127.0.0.1.
 Esecuzione:   python -m tests.test_fix20
 """
@@ -232,7 +232,7 @@ def test_real_socket_roundtrip():
     run(go())
 
 
-def test_setup_writes_unit_and_usb_config():
+def test_setup_writes_unit():
     calls = []
 
     def fake_run(cmd, **k):
@@ -240,8 +240,6 @@ def test_setup_writes_unit_and_usb_config():
         return SimpleNamespace(returncode=0, stdout="", stderr="")
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        usb = d / "usb"
-        (usb / "vabs-usb").mkdir(parents=True)
         out: list[str] = []
         ts = {"ok": True, "state": "Running", "dns": "pc.tailx.ts.net", "ips": ["100.1.2.3"], "https": True}
         with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(d / "cfg"), "USER": "tester"}), \
@@ -249,14 +247,13 @@ def test_setup_writes_unit_and_usb_config():
              mock.patch.object(webui, "_ts", return_value=(0, "")), \
              mock.patch.object(webui, "public_url", return_value="https://pc.tailx.ts.net"), \
              mock.patch.object(webui.shutil, "which", return_value=None):
-            rc = webui.setup(PROJECT, d / "data", Path.home(), 8765, usb, out=out.append, run=fake_run)
+            rc = webui.setup(PROJECT, d / "data", Path.home(), 8765, out=out.append, run=fake_run)
         assert rc == 0, out
         unit = (d / "cfg" / "systemd" / "user" / "vabs-web.service").read_text()
         assert "--web --web-port 8765 --web-idle 30" in unit and "[Install]" not in unit   # mai all'avvio
         sock = (d / "cfg" / "systemd" / "user" / "vabs-web.socket").read_text()
         assert "ListenStream=127.0.0.1:8765" in sock
-        conf = json.loads((usb / "vabs-usb" / "remoto.json").read_text())
-        assert conf["url"] == "https://pc.tailx.ts.net" and conf["token"] == webui.ensure_token(d / "data") and conf["presa"]
+        assert not hasattr(webui, "write_remote_config")       # fix128: niente più remoto.json sulla chiavetta
         assert any("?t=" in o for o in out)
         assert ["systemctl", "--user", "enable", "--now", "vabs-web.socket"] in calls
         assert not any("enable" in c and "vabs-web.service" in c and "--now" in c and "disable" not in c for c in calls)
@@ -271,66 +268,10 @@ def test_setup_explains_operator_and_https():
              mock.patch.object(webui, "ts_info", return_value=ts), \
              mock.patch.object(webui, "_ts", return_value=(1, "Access denied: serve config denied")), \
              mock.patch.object(webui, "public_url", return_value=""):
-            rc = webui.setup(PROJECT, d / "data", Path.home(), 8765, None, out=out.append,
+            rc = webui.setup(PROJECT, d / "data", Path.home(), 8765, out=out.append,
                              run=lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="no"))
         text = "\n".join(out)
         assert rc == 1 and "--operator" in text and "HTTPS Certificates" in text and "socket non attivato" in text
-
-
-def _remoto():
-    spec = importlib.util.spec_from_file_location("remoto_t", PROJECT / "portable" / "remoto.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-def test_remoto_stdlib_only_and_wizard():
-    src = (PROJECT / "portable" / "remoto.py").read_text()
-    for bad in ("import vabs", "from vabs", "import httpx", "import openai", "import rich"):
-        assert bad not in src
-    m = _remoto()
-    with tempfile.TemporaryDirectory() as d:
-        m.CONF = Path(d) / "remoto.json"
-        srv = m.ThreadingHTTPServer(("127.0.0.1", 0), m.Handler)
-        port = srv.server_address[1]
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        base = f"http://127.0.0.1:{port}"
-
-        def get(p):
-            with urllib.request.urlopen(base + p, timeout=5) as r:
-                return r.read()
-
-        def post(p, body, xj=True):
-            rq = urllib.request.Request(base + p, data=json.dumps(body).encode(), method="POST",
-                                        headers={"Content-Type": "application/json", **({"X-Vabs": "1"} if xj else {})})
-            try:
-                with urllib.request.urlopen(rq, timeout=5) as r:
-                    return r.status, json.loads(r.read())
-            except urllib.error.HTTPError as e:
-                return e.code, {}
-        try:
-            assert b"Accendi la presa" in get("/")
-            assert json.loads(get("/api/config"))["has_token"] is False
-            assert post("/api/config", {"url": "https://pc.x.ts.net/", "token": "abc"}, xj=False)[0] == 403
-            assert post("/api/config", {"url": "https://pc.x.ts.net/", "token": "abc"})[1]["ok"]
-            assert json.loads(get("/api/open"))["url"] == "https://pc.x.ts.net/?t=abc"
-            with mock.patch.object(m, "ts_exe", return_value=None):
-                d1 = json.loads(get("/api/tailscale"))
-            assert d1["installed"] is False and d1["download"].startswith("https://tailscale.com")
-        finally:
-            srv.shutdown()
-            srv.server_close()
-
-
-def test_remoto_ping_and_up_parsing():
-    m = _remoto()
-    assert m.ping_pc("")["online"] is False
-    assert m.ping_pc("http://127.0.0.1:9", timeout=1)["online"] is False
-    m.Up.output = "To authenticate, visit:\n\n\thttps://login.tailscale.com/a/abc123\n"
-    assert m.Up.info()["login_url"] == "https://login.tailscale.com/a/abc123"
-    m.Up.output = "Access denied: prefs write access denied"
-    assert "amministratore" in m.Up.info()["hint"]
-    assert "remoto.py" in (PROJECT / "portable" / "build_usb.py").read_text()
 
 
 def main() -> int:

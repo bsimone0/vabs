@@ -7,9 +7,10 @@ Italian version prevails. The license texts themselves are those shipped with ea
 
 V.A.B.S is distributed under the **GPL-3.0-or-later** license (text in [LICENSE](../../LICENSE)). The repository does
 not contain the Python dependencies: `pip` downloads them from PyPI with verified hashes (`requirements.lock`,
-`requirements-voice.lock`). The portable USB stick, instead, **redistributes** the packages (wheels) of
-`requirements.lock` only; Claude Code and the voice packages do not go on the stick. The stick for other people
-(`--per-terzi`) is **suspended** pending legal review: today only the personal stick is prepared.
+`requirements-voice.lock`). Since 2026-12-14 the portable USB stick no longer exists: V.A.B.S does not
+redistribute any package, model or program, it only publishes its own source code. (Before that date a personal
+stick carried the wheels of `requirements.lock`; the stick for other people, `--per-terzi`, was suspended and was
+removed with the rest.)
 
 This page is a technical review, not legal advice.
 
@@ -25,7 +26,7 @@ This page is a technical review, not legal advice.
 
 All the package licenses are compatible with GPL-3.0.
 
-## Base program (`requirements.lock`): installed with `setup.sh` and carried on the USB stick
+## Base program (`requirements.lock`): installed with `setup.sh` (Linux) or `install.ps1` (Windows)
 
 | License (metadata) | Packages and versions |
 |---|---|
@@ -74,24 +75,21 @@ Packages in addition to the base program (the common ones are in the table above
 
 ## Attribution and redistribution obligations
 
-- With `setup.sh` and `setup_voice.sh` the packages come from PyPI: V.A.B.S does not redistribute them.
-- The USB stick copies the wheels **unmodified**: every wheel contains its own license and any notices, which must be
-  kept. The sources are on PyPI and in the projects' repositories (MPL-2.0: certifi, pathspec, tqdm).
-- **piper-tts** is GPL-3.0-or-later: whoever gives a USB stick to other people redistributes its wheel and must ensure
-  the complete Corresponding Source, espeak-ng included (it is not in the sdist), on the medium or with a written
-  offer (GPL §6(a) or §6(b)); a plain link to the project is not enough. For this reason
-  `portable/build_usb.py --per-terzi` is suspended (code 5, no file written): the stick is personal only
-  (`SOLO-USO-PERSONALE.txt`).
+- With `setup.sh`, `setup_voice.sh` and `install.ps1` the packages come from PyPI to the user's computer: V.A.B.S
+  does not redistribute them.
+- **piper-tts** is GPL-3.0-or-later: whoever redistributes its wheel (for example a folder or disk with all the
+  installed packages given to someone) must provide the complete Corresponding Source, espeak-ng included (it is not
+  in the sdist), on the medium or with a written offer (GPL §6(a) or §6(b)). V.A.B.S no longer does this.
   Details in "Piper TTS (speech-synthesis engine)".
 
 ## Other material
 
 - `vabs/claude_plugin/`: skills from the superpowers project, MIT, © 2025 Jesse Vincent
   (`vabs/claude_plugin/LICENSE-superpowers`).
-- **Claude Code** (`claude`) is Anthropic software with its own terms: V.A.B.S does not include it in the repository
-  or on the USB stick (since 2026-12-11 `portable/build_usb.py` no longer copies it). Personal sticks made earlier,
-  with the `claude/` folder, must not be given to other people.
-- **Downloaded on first use**, not included in the repository or on the USB stick, with their own licenses (not
+- **Claude Code** (`claude`) is Anthropic software with its own terms: V.A.B.S does not include or copy it; the user
+  installs it. Personal USB sticks made before 2026-12-11 had a `claude/` folder: they must not be given to other
+  people.
+- **Downloaded on first use**, not included in the repository, with their own licenses (not
   re-verified in this review):
   - faster-whisper speech-recognition model `small` (Systran/faster-whisper-small on Hugging Face): MIT;
   - Vosk models `vosk-model-small-it-0.22` and `vosk-model-small-en-us-0.15` (voice wake-up, one per interface
@@ -111,7 +109,7 @@ folder only to list its contents (SHA-256 compared with PyPI), without installin
 
 ### Local models (Ollama)
 
-- **Who distributes**: V.A.B.S neither contains nor copies any model (not in the repository, not on the USB stick).
+- **Who distributes**: V.A.B.S neither contains nor copies any model.
   The models are downloaded by the Ollama program from its own registry, only after the user confirms. Ollama is a
   separate program licensed under MIT.
 - **Weights, code and runtime are different things**: the licenses in the table apply to the weights. The V.A.B.S
@@ -188,7 +186,7 @@ Apache-2.0 also the NOTICE file, if present).
 
 **Situations to tell apart** (web access is not the same as distributing the weights):
 
-- **distribution of the weights** (copying them to someone, putting them on a USB stick): obligations of §3 Qwen, §1.b
+- **distribution of the weights** (copying them to someone, for example on a disk): obligations of §3 Qwen, §1.b
   Llama, §3.1 Gemma, license and notices for MIT and Apache-2.0. V.A.B.S does not do this;
 - **download by the user** through Ollama: the user receives the weights together with the license file and, by using
   them, accepts the model's terms ("by using…" in Qwen, Llama and Gemma); Ollama's Terms do not change them;
@@ -217,30 +215,17 @@ Apache-2.0 also the NOTICE file, if present).
   and `espeak-ng-data` (about 20 MB).
 - **Personal installation** (PyPI with `setup.sh` or `setup_voice.sh`): V.A.B.S does not convey piper-tts; the
   GPL-3.0 lets you run and use works you do not convey "without conditions" (§2). No obligation.
-- **USB stick given to others**: this is conveying object code on a physical medium. For this case GPL-3.0 §6
-  provides §6(a) (Corresponding Source on a durable medium accompanying the object code, for example on the same
-  stick) or §6(b) (written offer valid for at least 3 years). §6(c) is not available, because the wheel comes from
-  PyPI without a written offer; §6(d) covers distribution from a designated place, for example a server, and even
-  there the distributor remains obligated to ensure the source is available. **Conclusion**: a plain link to the
-  upstream repository does not on its own satisfy the obligations for a stick handed over in person. The Corresponding
-  Source comprises the sdist **plus** the espeak-ng source at commit `724808c5a83f` (the patch is in `CMakeLists.txt`)
-  and the scripts to rebuild the wheel.
-- **What V.A.B.S does**: the stick for other people is **suspended** pending legal review (`--per-terzi` exits with
-  code 5 without writing anything). The code prepared on 2026-12-11 to reactivate it would put on the same stick, in
-  `sorgenti-gpl/`, the sdist (same SHA-256 as PyPI), the archive of tag v1.9.0 with the wheel build scripts (commit
-  `6383ff2c30fc`: the PyPI attestation of the 5 wheels names this commit and the `publish.yml` workflow), espeak-ng at
-  commit `724808c5a83f`, the extracted licenses, `MAPPA-SORGENTI.txt` (wheels ↔ sources ↔ dependencies) and
-  `SHA256SUMS`. SHA-256 pinned in the code and contents checked (the `CMakeLists.txt` files point to that commit); if
-  anything were missing or did not match it would stop. No written
-  offer in place of the source. It is an automatic check, not a legal certification.
-- **Distribution of the program with its dependencies** (folder or stick with all the wheels): the same obligations as
-  the stick for piper-tts and espeak-ng; the other wheels follow their own licenses (notices already inside the
-  wheels, to be kept intact); the V.A.B.S source is already included because it is Python.
-- **Modifications**: V.A.B.S does not modify piper-tts (wheels copied intact, hashes verified). Whoever modified it
+- **Giving the installed packages to others** (a folder or disk with the wheels, as the USB stick used to do): this
+  is conveying object code. GPL-3.0 §6(a) (Corresponding Source on the same medium) or §6(b) (written offer valid for
+  at least 3 years) apply; §6(c) is not available (the wheel comes from PyPI without a written offer). The
+  Corresponding Source comprises the sdist **plus** the espeak-ng source at commit `724808c5a83f` and the scripts to
+  rebuild the wheel; a plain link to the upstream repository is not enough on its own.
+- **What V.A.B.S does**: nothing of this since 2026-12-14. The USB stick and its `--per-terzi` mode (suspended since
+  2026-12-12 pending legal review) were removed from the code; V.A.B.S publishes only its own source, and every user
+  downloads piper-tts from PyPI.
+- **Modifications**: V.A.B.S does not modify piper-tts (installed from PyPI, hashes verified). Whoever modified it
   would have to mark the modifications with a date (§5.a), keep the GPL (§5.c) and provide the source of the modified
   version.
-- **Limits**: rebuilding the wheel from source has not been tried; whether the stick legally counts as a "physical
-  product" and the choice between §6(a) and §6(b) remain to be confirmed with a professional.
 
 ### Piper voices
 
@@ -248,7 +233,7 @@ The Piper project grants no license of its own over voices: the rights come from
 trained the voice; the `License` line of the `MODEL_CARD` only covers the voice's own dataset, not that of the voice it
 was derived from; whether a trained model is a derivative work of its data is an open question on which Piper takes
 no position. The voices come from the rhasspy/piper-voices repository (repository metadata: MIT) and piper-tts
-downloads them on first use: V.A.B.S does not include them and does not copy them to the USB stick.
+downloads them on first use: V.A.B.S does not include them.
 
 - **`it_IT-paola-medium`** (default voice), partially verified:
   - `paola` dataset by Nabu Casa (OHF-Voice/voice-datasets repository): the README declares it **CC0**; the
@@ -303,10 +288,9 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
 - **Current icon** (since 2026-12-11): `assets/vabs.svg` was drawn in the repository as SVG code, with geometric shapes
   only (rounded square, ring, "V"); no text, fonts, images, links or external resources. Provenance and license (the
   project's, GPL-3.0-or-later) are written in a comment in the file; `tests/test_fix118.py` checks that it stays so.
-  The web app's PNG icons and the USB stick's icon are drawn by the project's code (`vabs/webui.py`,
-  `portable/build_usb.py`).
+  The web app's PNG icons are drawn by the project's code (`vabs/webui.py`).
 - **Previous icon** (2026-11-30 → 2026-12-11), described below: replaced, it remains only in the git history, which is
-  not rewritten, and in copies made earlier (published commits, sticks already prepared). File created on disk on
+  not rewritten, and in copies made earlier (published commits). File created on disk on
   2026-11-30 at 16:59; it enters the first commit (2216124, 2026-12-03) as `assets/jarvis.svg` and is renamed without
   changes to `assets/vabs.svg` (ff5d39d, 2026-12-04). It was a 683-byte SVG with a gradient square, two circles and a
   "J", without author or license.
@@ -336,12 +320,12 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
 | gemma2, gemma3 | Gemma Terms of Use + Prohibited Use Policy | gemma.ai | no | binding use restrictions, Notice, also for hosted services | verified | the shared web app is a "Hosted Service" |
 | phi3.5:3.8b | MIT | Hugging Face Microsoft | no | copyright notice | verified | none known |
 | Ollama (runtime and registry) | MIT; Terms of Service (August 2026) | GitHub ollama/ollama, ollama.com/terms | no | lawful use, age 18 | verified | automated access: not clarified |
-| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, data MIT and CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | only on the USB stick | §6(a) or §6(b) for sticks given to others: suspended today | verified | wheel/source correspondence not definitively proven; rebuild not tried |
+| piper-tts 1.9.0 + espeak-ng | GPL-3.0-or-later (g2pW Apache-2.0, data MIT and CC BY 4.0) | PyPI, OHF-Voice/piper1-gpl, espeak-ng | no (removed with the USB stick, 2026-12-14) | §6(a) or §6(b) only for whoever redistributes the wheel | verified | wheel/source correspondence not definitively proven; rebuild not tried |
 | paola voice | CC0 dataset + Hi-Fi TTS base voice CC BY 4.0 | MODEL_CARD, voice-datasets, OpenSLR 109, CC | no: downloaded on first use | Hi-Fi TTS attribution when sharing the dataset; precautionary for the voice | partially verified | derived model, voice and audio: not determined |
 | riccardo voice | M-AILABS, BSD-style | archived copy of 2024-04-21 | no: downloaded on first use | copyright notice if the data are redistributed | partially verified | `info.txt` not retrievable; missing from Piper's commercial list |
 | ljspeech voice (English) | public domain (data and model) | MODEL_CARD, author's page | no: downloaded on first use | none | verified | none known |
 | norman voice (English) | public domain (data and model) | MODEL_CARD, author's page | no: downloaded on first use | none | verified | none known |
-| icon assets/vabs.svg | GPL-3.0-or-later (the project's) | file and git history | yes (repository and USB stick) | as the rest of the project | verified (drawn in the repository) | the previous version remains in the git history and in copies already made |
+| icon assets/vabs.svg | GPL-3.0-or-later (the project's) | file and git history | yes (repository) | as the rest of the project | verified (drawn in the repository) | the previous version remains in the git history and in copies already made |
 
 ## Personal distribution and distribution to others
 
@@ -349,14 +333,13 @@ downloads them on first use: V.A.B.S does not include them and does not copy the
   `qwen2.5:3b` (no longer the default, chosen only by the user) everyday personal use remains not determined.
 - **Public repository**: it contains no models, voices or third-party packages (except the MIT skills); the icon is
   the project's; the previous one remains in the commits already published.
-- **USB stick given to others**: **suspended** pending legal review; `--per-terzi` exits with code 5 without writing
-  anything. Reactivating it requires the source of piper-tts **and espeak-ng** on the same stick (code already
-  prepared) and closing the open questions. Models and voices are not on it, but whoever added them would have to follow their redistribution terms
-  (Notice, copy of the license, attributions).
+- **USB stick given to others**: no longer exists (removed from the code on 2026-12-14, after being suspended since
+  2026-12-12). Whoever copies an installation with its packages, models or voices to other people must follow their
+  redistribution terms (GPL source for piper-tts and espeak-ng, Notice, copy of the license, attributions).
 - **Web app shared with other people**: for Gemma it is a "Hosted Service"; for Llama and Qwen it is not determined;
   the use policies also apply to what the guests do.
 - **Professional legal review** recommended before commercial distribution or distribution to others for: Qwen
-  Research License, piper-tts and espeak-ng on USB sticks, Gemma and Llama in a service for others, paola voice
+  Research License, piper-tts and espeak-ng redistributed by others, Gemma and Llama in a service for others, paola voice
   (CC BY).
 
 ## Sources
@@ -401,21 +384,69 @@ If a secondary source contradicts these official sources, these prevail. Discrep
 Piper's commercial list although the M-AILABS license allows commercial use; the generic sentence "all Apache 2.0" in
 the QwenLM/Qwen3 README versus the LICENSE files of the 3B models.
 
+## AI provider terms
+
+Review of 2026-12-14 on the official pages (short quotes; terms change: read them again before use). These are
+**service contracts**, separate from the V.A.B.S license (GPL) and from the model licenses. This is not legal advice.
+
+| Provider | Page read | What it says (summary) | Status |
+|---|---|---|---|
+| Google Gemini API | https://ai.google.dev/gemini-api/terms (→ aistudio.google.com/docs/terms, effective 2026-03-23) | age 18; with the unpaid services Google uses inputs and responses to improve its products and human reviewers may read them; "Do not submit sensitive, confidential, or personal information to the Unpaid Services"; meant "for professional or business purposes, not for consumer use"; in the EEA, Switzerland and the UK the paid-services data rules apply to all services and "You may use only Paid Services when making API Clients available to users" there | verified |
+| Groq | https://console.groq.com/docs/legal/services-agreement (2026-06-22), https://console.groq.com/docs/your-data | age 18; by default no retention of inference data, logs up to 30 days only for reliability/abuse; no training on inputs; use "in a manner intended to avoid incurring Fees" is prohibited; you are responsible for your keys | verified (Acceptable Use Policy not read) |
+| OpenRouter | https://openrouter.ai/terms (2026-08-31), https://openrouter.ai/privacy (2026-12-02), limits and privacy-and-logging docs | age 18; some models/providers may store or train on inputs under their own terms; OpenRouter does not store inputs unless you opt in; `:free` models are limited (20 requests/minute, 50/day under 10 purchased credits); multiple accounts to bypass limits are prohibited | verified (individual provider terms not read) |
+| NVIDIA API (build.nvidia.com) | NVIDIA API Trial Terms of Service, v. September 19, 2025 (https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf, read on 2026-12-14) | legal age; access "for limited trial purposes only and without use of the API Service or Generated Content in production"; you may not "make available to others any portion of the API Service or Generated Content"; content not kept after the session, but usage logged for security and abuse and shared with third-party providers for that purpose | verified; **whether personal agent use is a "trial" not determined** |
+| DuckDuckGo (web search, `html.duckduckgo.com`) | https://duckduckgo.com/terms (2025-01-07), https://duckduckgo.com/acceptable-use (no date shown, read on 2026-12-14) | neither page mentions automated queries or scraping; the policy forbids access "without authorization" and anything that would "interfere with or disrupt the integrity or performance of the services", and reserves suspension for users "in violation of the spirit of these conditions" | read; **no explicit rule, interpretation open** |
+| Anthropic / Claude Code | https://code.claude.com/docs/en/legal-and-compliance, https://www.anthropic.com/legal/consumer-terms (effective 2025-10-08) | OAuth access is meant for "ordinary use of Claude Code and other native Anthropic applications"; developers of products must use API keys; prohibited: "route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users" and "collect, store, or intermediate Claude.ai credentials or session tokens"; the Consumer Terms prohibit access "through automated or non-human means" unless via an API key or explicitly permitted | verified; **V.A.B.S compatibility not determined** |
+| Ollama | see "Local models (Ollama)" | — | verified on 2026-12-11 |
+
+How V.A.B.S uses each provider (technical behavior, `vabs/providers.py` and `vabs/llm_router.py`):
+
+| Provider | Authentication | Input window used by V.A.B.S | Limits and errors | Cost |
+|---|---|---|---|---|
+| Gemini | `GEMINI_API_KEY` (AI Studio), only after `--gemini-terms` | 200,000 tokens | 429: wait as reported by the provider (`Retry-After` or the message), otherwise 60 s; daily quota: 1 hour | 0 on the free tier |
+| Groq | `GROQ_API_KEY` | 5,000 tokens (output 1,000) | same | 0 on the free tier |
+| OpenRouter | `OPENROUTER_API_KEY` | 50,000 tokens | same; only `:free` models | 0 for `:free` models |
+| NVIDIA | `NVIDIA_API_KEY`, only after `--nvidia-terms` | 60,000 tokens | same | 0 on the trial (evaluation only, no production) |
+| Ollama | none (runs on the PC) | depends on the model and the memory | no quota | 0 (your electricity) |
+
+Common rules: one key per provider, sent only to that provider's address; the SDK makes no retries of its own
+(`max_retries=0`); within a round every model is tried at most once, a new round starts only after a wait, and waiting
+is capped (20 s per pause, 90 s per request), then V.A.B.S stops with an error instead of retrying forever; `/quota` shows requests and tokens per provider
+(input/output, and whether the numbers come from the API or are estimates); optional daily caps
+`VABS_BUDGET_FREE_TOKENS_DAY` and `VABS_BUDGET_TOKENS_DAY_<PROVIDER>`. V.A.B.S never uses several accounts or keys to
+get around a provider's limits. The FreeGuard blocks a provider whose free tier cannot be confirmed.
+
+What V.A.B.S does with respect to these rules (technical behavior verified in the code and tests, `tests/test_fix127.py`):
+- **Claude**: always the official, unmodified `claude` program; V.A.B.S does not read, store or copy Claude
+  credentials and never passes an OAuth token to `claude`. With `ANTHROPIC_API_KEY` (commercial terms, paid usage)
+  Claude is available; the subscription login done inside `claude` is **off in the public version**
+  (`vabs/claude_access.py`, a constant decided by the owner, no variable changes it). Old tokens in vaults are neither loaded nor copied and are deleted with
+  `--vault-forget-token`. Without Claude the chat says so and the free models answer.
+- **Gemini**: no request until the user confirms the terms (`--gemini-terms`, stored on the PC, revocable); never for
+  web app guests. The confirmation is the user's statement: V.A.B.S cannot verify billing or purpose from the key.
+- Each person uses **their own** keys; web app guests do not use Claude.
+
+Open questions:
+- **Claude with a subscription**: to re-enable it the project owner must clarify with Anthropic the conditions for
+  running Claude Code inside a third-party product (Commercial Terms) and whether use through V.A.B.S is "ordinary use".
+- **Gemini**: whether a developer's personal use counts as "professional or business purposes" remains to be assessed;
+  the user's confirmation does not settle it.
+- **NVIDIA**: whether everyday personal use of an agent counts as a "trial" is not clear; NVIDIA stays off until you run
+  `--nvidia-terms`, and never serves web app guests.
+- **DuckDuckGo**: no explicit rule on automated queries; V.A.B.S makes one search per request of the user. For no
+  doubt at all, set `SEARXNG_URL` to your own SearXNG instance.
+
 ## Open questions
 
 - **`qwen2.5:3b` and `qwen2.5-coder:3b`**: no longer the default (since 2026-12-11 the default is `qwen2.5:1.5b`,
   Apache-2.0); for whoever chooses them the questions in the table of cases remain, to be put to Alibaba Cloud.
-- **piper-tts on USB sticks given to others**: distribution **suspended**; reactivating it requires definitive proof
-  that the wheels match the sources (rebuilding the wheel from source has not been tried), whether the stick counts as
-  a "physical product" and the overall legal assessment.
 - **`paola` voice**: attribution requirement for model, voice and generated audio (unresolved interpretation).
 - **`riccardo` voice**: original `info.txt` files not retrievable (server down, archive with error 502); missing from
   Piper's commercial list.
 - **Previous icon** (now replaced): the assistant that produced it and the original conversation are not available;
   ownership and license not determined; it remains in the git history and in copies already distributed.
 - **Other**: version of the Gemma Terms applicable to models downloaded before 2026-04-01; automated access in the
-  Ollama Terms; Claude Code must not be redistributed (it no longer goes on the stick; old ones with `claude/` remain
-  personal); the font from Google Fonts makes readers of the guides contact Google.
+  Ollama Terms; Claude Code must not be redistributed (old personal USB sticks with `claude/` must not be given away); the font from Google Fonts makes readers of the guides contact Google.
 
 ## Regenerating the list
 

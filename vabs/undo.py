@@ -82,7 +82,7 @@ def covered(root: Path | str, path: Path | str) -> bool:
         g = git_dir(root)   # check-ignore non accetta --literal-pathspecs (usato da _git)
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(GIT_DIR=str(g), GIT_WORK_TREE=str(root), LC_ALL="C")
-        r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "check-ignore", "-q", "--no-index", "--", rel],
+        r = subprocess.run(["git", "-c", "core.hooksPath=" + os.devnull, "check-ignore", "-q", "--no-index", "--", rel],
                            cwd=root, env=env, capture_output=True, timeout=30)
         return r.returncode == 1
     except Exception:  # noqa: BLE001
@@ -133,7 +133,7 @@ def _git(root: Path, *args: str, inp: bytes | None = None, check: bool = True) -
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_DIR=str(git_dir(root)), GIT_WORK_TREE=str(root), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     cmd = ["git", "-c", "user.name=vabs", "-c", "user.email=vabs@localhost", "-c", "commit.gpgsign=false",
-           "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false", "--literal-pathspecs", *args]
+           "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "--literal-pathspecs", *args]
     p = subprocess.run(cmd, cwd=root, env=env, input=inp, capture_output=True, timeout=30)
     if check and p.returncode != 0:
         raise RuntimeError(p.stderr.decode(errors="replace").strip()[:300] or f"git {args[0]} fallito")

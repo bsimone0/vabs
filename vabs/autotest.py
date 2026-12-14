@@ -4,7 +4,7 @@ vabs/autotest.py — AUTOCOLLAUDO: V.A.B.S rifà da solo TUTTE le prove fatte da
   0. BACKUP prima di tutto: progetto intero (anche .git, mai .env) + dati, in <dati>/backups/ (0600).
   1. SUITE dei test (elenco nella riga «Test:» di CLAUDE.md), con ulimit/timeout: zero token.
   2. COLLAUDO AUTOMATICO con modelli veri: docs/collaudo-auto (giro.sh, webtest.py, b10.py) su una ~/prova-vabs nuova.
-  3. CONTROLLO TEORICO delle prove che servono mani o dispositivi (telefono, voce, chiavetta, altri PC): Claude segue
+  3. CONTROLLO TEORICO delle prove che servono mani o dispositivi (telefono, voce, altri PC): Claude segue
      nel codice il percorso di ogni prova del Collaudo (docs/collaudo.html) e dà OK / DUBBIO / KO con file:riga.
   4. CORREZIONI in modalità auto, senza Sì/No (i dubbi veri → «salta», mai «esegui» fuori dalla cartella): ogni modifica
      passa dalla verifica automatica (test collegati, corpus di attacchi, revisione Haiku).
@@ -280,7 +280,7 @@ async def run_scripts(r: Run, only: list[str] | None = None) -> None:
 
 
 THEORY_PROMPT = """AUTOCOLLAUDO, controllo TEORICO. Queste prove del collaudo di V.A.B.S servono mani o dispositivi
-(telefono, voce, chiavetta, altri PC) e non posso farle davvero. Per OGNUNA segui nel codice di ~/vabs il percorso
+(telefono, voce, altri PC) e non posso farle davvero. Per OGNUNA segui nel codice di ~/vabs il percorso
 che la prova attraversa (delega le letture alla squadra gratuita, a pezzi, con estratti file:riga) e decidi se, in
 teoria, il risultato atteso si ottiene. Se trovi un bug evidente e la correzione è sicura e dentro ~/vabs, CORREGGILO
 e aggiungi o aggiorna un test in tests/. Non fare commit, non usare la rete se non serve.

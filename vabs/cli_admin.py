@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import fcntl
 import os
 import shutil
 import subprocess
@@ -20,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import scheduler, selfimprove, watcher
+from . import oscompat, scheduler, selfimprove, watcher
 from .agent import Agent, UI
 from .agentignore import AgentIgnore
 from .commands import history_lines
@@ -96,7 +95,7 @@ async def run_job(name: str, router: Any, free: FreeGuard, san: Any, home: Path,
     logdir.mkdir(parents=True, exist_ok=True)
     lock = (logdir / f"{name}.lock").open("w")
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        oscompat.lock_file(lock, blocking=False)
     except OSError:
         print("già in esecuzione: salto")
         return 0

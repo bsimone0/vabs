@@ -45,7 +45,7 @@ On a PC with little memory, limit each test: `(ulimit -v 2000000; timeout -s KIL
   ([docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md)).
 - Regenerate the locks with `./aggiorna_lock.sh` (requires [uv](https://github.com/astral-sh/uv), only for this step):
   versions already present do not change unless needed. To upgrade one: `./aggiorna_lock.sh --upgrade-package NOME`.
-- Check: `python portable/build_usb.py --verifica-lock` (all the USB stick's platforms) and
+- Check: `python lockcheck.py` (Linux x86_64/aarch64 and Windows x64, Python 3.10–3.13) and
   `pip-audit -r requirements-voice.lock --no-deps --disable-pip`.
 
 ## Pull requests

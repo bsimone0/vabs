@@ -23,11 +23,12 @@ def vabs_home() -> Path:
 
 
 def data_dir() -> Path:
-    base = Path(os.getenv("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+    from .oscompat import data_base
+    base = data_base()   # XDG su Linux, %LOCALAPPDATA% su Windows
     d, old = base / "vabs", base / "jarvis"
     if not d.exists() and old.is_dir() and not old.is_symlink():   # il progetto si chiamava JARVIS: i dati si spostano una volta
         old.rename(d)
-        old.symlink_to(d)        # i vecchi riferimenti (es. guide, chiavetta) continuano a funzionare
+        old.symlink_to(d)        # i vecchi riferimenti (es. guide) continuano a funzionare
     d.mkdir(parents=True, exist_ok=True)
     try:
         d.chmod(0o700)
