@@ -79,7 +79,7 @@ def plist_bytes(label: str, argv: list[str], workdir: str | Path | None = None, 
     """Agente launchd. Orari: StartCalendarInterval/StartInterval (un orario saltato col Mac in stop parte al risveglio)."""
     d: dict[str, Any] = {"Label": label, "ProgramArguments": [str(a) for a in argv], "Nice": nice,
                          "ProcessType": "Background", "LowPriorityIO": True,
-                         "EnvironmentVariables": {"PYTHONUNBUFFERED": "1"}}
+                         "EnvironmentVariables": {"PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1", "PATH": agent_path()}}
     if workdir:
         d["WorkingDirectory"] = str(workdir)
     if log:
@@ -98,6 +98,31 @@ def plist_bytes(label: str, argv: list[str], workdir: str | Path | None = None, 
     if keep_alive:
         d["KeepAlive"] = {"SuccessfulExit": False}   # riparte se si blocca, non se esce in modo pulito
     return plistlib.dumps(d)
+
+
+def agent_path(env_path: str | None = None) -> str:
+    """PATH per gli agenti: launchd dà solo /usr/bin:/bin:/usr/sbin:/sbin e senza Homebrew mancano ffmpeg, git, rg,
+    claude… → il PATH di quando si installa, più le cartelle di Homebrew."""
+    parts = [p for p in (env_path if env_path is not None else os.getenv("PATH", "")).split(":") if p]
+    for extra in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"):
+        if extra not in parts:
+            parts.append(extra)
+    return ":".join(parts)
+
+
+def ensure_streams(name: str, data: Path | None = None) -> None:
+    """pythonw.exe (lavori, app web e avvio vocale su Windows) non ha stdout/stderr: si scrive in logs/<name>.log."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    if data is None:
+        from .config import data_dir
+        data = data_dir()
+    (data / "logs").mkdir(parents=True, exist_ok=True)
+    f = open(data / "logs" / f"{name}.log", "a", encoding="utf-8", errors="replace", buffering=1)  # noqa: SIM115
+    if sys.stdout is None:
+        sys.stdout = f
+    if sys.stderr is None:
+        sys.stderr = f
 
 
 def _gui() -> str:
@@ -241,9 +266,9 @@ def install(name: str, argv: list[str], workdir: Path | str | None, data: Path, 
     os_name = os_name or current()
     if os_name == "mac":
         label = LABEL_PREFIX + name
+        (data / "logs").mkdir(parents=True, exist_ok=True)   # PRIMA: launchd non crea la cartella del log
         ok, err = launchd_install(label, plist_bytes(label, argv, workdir, spec, at_login, keep_alive, nice,
                                                      log=data / "logs" / f"{name}.log"), run)
-        (data / "logs").mkdir(parents=True, exist_ok=True)
         return ok, (str(launch_agents_dir() / f"{label}.plist") if ok else err)
     if os_name == "win":
         if at_login or (spec or {}).get("kind") == "boot":

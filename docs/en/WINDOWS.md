@@ -105,8 +105,7 @@ is not WSL). Without Git Bash it stays off and V.A.B.S says so.
 - Voice: `install.ps1 -Voice` (same hashed packages as Linux, ffmpeg from winget). Other microphone: `VABS_MIC_DEVICE`.
 - Power off from the phone: `shutdown /s`; notifications: a balloon in the notification area.
 - `--migrate` and `--ollama-permission` are Linux-only: they explain why they are not needed.
-- **Not yet tested** on a real Windows PC: everything above is covered by simulated tests only.
-  `uninstall.ps1` removes the Startup files and the `VABS` tasks.
+- **Not yet tested.** `uninstall.ps1` removes the Startup files and the `VABS` tasks.
 
 ## 7. Where things are
 

@@ -107,8 +107,7 @@ annulla le ultime modifiche ai file, `/language` passa da inglese a italiano.
 - Voce: `install.ps1 -Voice` (stessi pacchetti con hash di Linux, ffmpeg da winget). Altro microfono: `VABS_MIC_DEVICE`.
 - Spegnimento dal telefono: `shutdown /s`; notifiche: fumetto nell'area di notifica.
 - `--migrate` e `--ollama-permission` esistono solo su Linux: spiegano perché qui non servono.
-- **Non ancora provato** su un Windows vero: tutto questo è coperto solo da prove simulate.
-  `uninstall.ps1` toglie i file di Esecuzione automatica e i lavori `VABS`.
+- **Non ancora provato.** `uninstall.ps1` toglie i file di Esecuzione automatica e i lavori `VABS`.
 
 ## 7. Dove stanno le cose
 

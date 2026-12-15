@@ -537,6 +537,8 @@ def autotest_agent(root: Path, router: Any, free: Any, data: Path) -> Any:
 
 
 def main() -> None:
+    from vabs import osservice
+    osservice.ensure_streams("background")   # pythonw.exe su Windows (lavori, app web) non ha stdout/stderr
     i18n.install_streams()   # in inglese i print() dei comandi da riga di comando vengono tradotti
     ap = argparse.ArgumentParser(prog="vabs", description="Agente AI da terminale su API gratuite")
     ap.add_argument("prompt", nargs="*", help="(opzionale) prompt singolo, equivale a -p")

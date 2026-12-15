@@ -349,7 +349,8 @@ if __name__ == "__main__":   # usato dal servizio: carica SOLO voce + vosk, non 
     import sys
     from vabs.config import data_dir
     _home = Path(__file__).resolve().parent.parent
-    from vabs import i18n
+    from vabs import i18n, osservice
+    osservice.ensure_streams("wake")   # con pythonw.exe (Windows) non c'è stdout: si scrive nel log
     i18n.install_streams()   # anche i messaggi del servizio (registro di systemd) nella lingua dell'interfaccia
     _wd = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home()
     sys.exit(cli(sys.argv[1:2] or ["status"], _home, data_dir(), _wd))

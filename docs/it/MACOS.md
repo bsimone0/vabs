@@ -57,8 +57,7 @@ Lavori programmati, servizio dell'app web, avvio vocale e avvio all'accesso sono
 `~/Library/LaunchAgents` (`com.vabs.*`, senza sudo); il collegamento sul desktop è `~/Desktop/V.A.B.S.command`. Un lavoro
 saltato col Mac in stop parte al risveglio. Voce: `./setup_voice.sh` (installa ffmpeg con Homebrew; la prima volta macOS
 chiede il permesso al microfono). L'app web resta accesa dall'accesso a bassa priorità (su Linux è una porta in attesa).
-Gli orari `cal:<…>`, `--migrate` e `--ollama-permission` esistono solo su Linux. **Non ancora provato** su un Mac vero:
-solo prove simulate.
+Gli orari `cal:<…>`, `--migrate` e `--ollama-permission` esistono solo su Linux. **Non ancora provato.**
 
 ## 6. Aggiornare
 

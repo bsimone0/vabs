@@ -8,7 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
-- **Su macOS e Windows le stesse funzioni di Linux** (non ancora provato su macchine vere, solo prove simulate).
+- **Su macOS e Windows le stesse funzioni di Linux** (non ancora provati).
   Lavori programmati, servizio dell'app web, link pubblico con spegnimento automatico, avvio vocale, avvio all'accesso,
   collegamento sul desktop, notifiche e spegnimento dal telefono usano gli agenti launchd su macOS e l'Utilità di
   pianificazione / cartella Esecuzione automatica su Windows (per l'utente, senza amministratore). Microfono con ffmpeg

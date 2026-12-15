@@ -20,7 +20,7 @@
 | Avvio all'accesso | solo se lo chiedi (`--autostart on`) | uguale | solo se lo chiedi (`--autostart on` o `install.ps1 -Autostart`) |
 | Solo Linux, altrove non servono | — | `--migrate`, `--ollama-permission` spiegano perché | uguale |
 
-macOS e Windows **non ancora provati** su macchine vere: queste parti sono coperte solo da prove simulate.
+macOS e Windows: **non ancora provati**.
 
 Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 

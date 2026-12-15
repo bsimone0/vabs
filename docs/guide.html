@@ -202,7 +202,7 @@ footer{color:var(--soft);font-size:14px}
   <h2>Linux and Windows</h2>
   <p><b>Linux</b> (tested): <code>./setup.sh</code> installs, <code>./update.sh</code> updates, <code>./uninstall.sh</code> removes services, autostart entries, <code>.venv</code> and logs (<code>--purge-data</code> also the data, after a confirmation). <code>.env</code> is never deleted.</p>
   <p><b>Windows 10/11 x64</b> (experimental, tested only by simulation): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> updates, <code>-Autostart</code> only if you want it), then <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> removes it. No WSL and no administrator rights; the shell tool needs Git for Windows (Git Bash).</p>
-  <p class="note">Windows has <b>no sandbox</b>, so V.A.B.S fails closed: every shell command asks Yes/No (also in auto mode), Claude's Bash tool is off, and services, scheduled jobs, voice wake-up and autostart use the Task Scheduler and the Startup folder (macOS: launchd). Not yet tested on real Windows/Mac machines. Details: PLATFORMS.md.</p>
+  <p class="note">Windows has <b>no sandbox</b>, so V.A.B.S fails closed: every shell command asks Yes/No (also in auto mode), Claude's Bash tool is off, and services, scheduled jobs, voice wake-up and autostart use the Task Scheduler and the Startup folder (macOS: launchd). Not yet tested. Details: PLATFORMS.md.</p>
  </div>
  <div>
   <h3>Vault</h3>

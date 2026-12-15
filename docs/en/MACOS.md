@@ -57,7 +57,7 @@ Scheduled jobs, web app service, voice wake word and autostart are launchd agent
 (`com.vabs.*`, no sudo); the desktop launcher is `~/Desktop/V.A.B.S.command`. A job missed while the Mac sleeps runs
 at wake-up. Voice: `./setup_voice.sh` (installs ffmpeg with Homebrew; macOS asks for microphone access the first time).
 The web app stays on at login with low priority (on Linux it is a dormant port). `cal:<…>` schedules, `--migrate`
-and `--ollama-permission` are Linux-only. **Not yet tested** on a real Mac: simulated tests only.
+and `--ollama-permission` are Linux-only. **Not yet tested.**
 
 ## 6. Update
 

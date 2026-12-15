@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
-- **Same features on macOS and Windows as on Linux** (not yet tested on real machines, simulated tests only).
+- **Same features on macOS and Windows as on Linux** (not yet tested).
   Scheduled jobs, web app service, public link with automatic switch-off, voice wake-up, autostart, desktop launcher,
   desktop notifications and power off from the phone now use launchd agents on macOS and the Task Scheduler / Startup
   folder on Windows (per user, no admin). Microphone through ffmpeg (avfoundation / DirectShow); voice installer for

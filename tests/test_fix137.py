@@ -62,6 +62,9 @@ def test_plist_launchd():
     assert d["StartCalendarInterval"] == {"Weekday": 0, "Hour": 8, "Minute": 0}
     assert d["ProgramArguments"][-1] == "x" and d["WorkingDirectory"] == "/w" and d["Nice"] == 10
     assert "RunAtLoad" not in d and "KeepAlive" not in d
+    path = d["EnvironmentVariables"]["PATH"].split(":")          # launchd: senza questo mancano ffmpeg/git/claude di brew
+    assert "/opt/homebrew/bin" in path and "/usr/local/bin" in path and d["EnvironmentVariables"]["PYTHONUTF8"] == "1"
+    assert osservice.agent_path("/a:/opt/homebrew/bin").startswith("/a:/opt/homebrew/bin:/usr/local/bin")
     d = plistlib.loads(osservice.plist_bytes("l", ["a"], spec={"kind": "every", "seconds": 1800}))
     assert d["StartInterval"] == 1800
     d = plistlib.loads(osservice.plist_bytes("l", ["a"], at_login=True, keep_alive=True, nice=15))
@@ -95,6 +98,8 @@ def test_lavori_programmati_mac_e_windows():
             msgs = scheduler.install(job)
             p = Path(t) / "LaunchAgents" / "com.vabs.job-report.plist"
             assert p.is_file() and "attivato" in msgs[0], msgs
+            log = Path(plistlib.loads(p.read_bytes())["StandardOutPath"])
+            assert log.parent.is_dir()                               # creata PRIMA del bootstrap
             assert plistlib.loads(p.read_bytes())["ProgramArguments"][-2:] == ["--run-job", "report"]
             assert any(c[:2] == ["launchctl", "bootstrap"] for c in rec.calls)
             scheduler.uninstall("report")
@@ -236,11 +241,23 @@ def test_solo_due_opzioni_restano_linux_e_si_spiega():
     assert "oscompat.NOT_NEEDED[bad]" in mn and "usa systemd/D-Bus" not in mn
 
 
+def test_pythonw_senza_stdout_scrive_nel_log():
+    with tempfile.TemporaryDirectory() as t, mock.patch.object(sys, "stdout", None), mock.patch.object(sys, "stderr", None):
+        osservice.ensure_streams("background", Path(t))
+        print("ciao dal lavoro")
+        sys.stdout.flush()
+        assert sys.stdout is sys.stderr and sys.stdout.name.endswith("background.log")
+        sys.stdout.close()
+        assert (Path(t) / "logs" / "background.log").read_text(encoding="utf-8") == "ciao dal lavoro\n"
+    assert "osservice.ensure_streams(\"background\")" in (ROOT / "main.py").read_text()
+    assert "osservice.ensure_streams(\"wake\")" in (ROOT / "vabs" / "wakeword.py").read_text()
+
+
 def main() -> int:
     tests = [test_orari_forma_neutra_e_cal_solo_linux, test_plist_launchd, test_xml_utilita_di_pianificazione,
              test_lavori_programmati_mac_e_windows, test_avvio_accesso_collegamento_e_lancio, test_avvio_vocale_e_microfono,
              test_notifiche_senza_iniezione, test_spegnimento_e_link_pubblico_senza_systemd, test_app_web_servizio_e_tailscale,
-             test_solo_due_opzioni_restano_linux_e_si_spiega]
+             test_solo_due_opzioni_restano_linux_e_si_spiega, test_pythonw_senza_stdout_scrive_nel_log]
     ok = 0
     for t in tests:
         try:

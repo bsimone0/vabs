@@ -20,7 +20,7 @@
 | Start at login | only if you ask (`--autostart on`) | same | only if you ask (`--autostart on` or `install.ps1 -Autostart`) |
 | Linux-only, not needed elsewhere | — | `--migrate`, `--ollama-permission` explain why | same |
 
-macOS and Windows are **not yet tested** on real machines: these parts are covered by simulated tests only.
+macOS and Windows: **not yet tested**.
 
 Windows step by step: [WINDOWS.md](WINDOWS.md).
 
