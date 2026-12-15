@@ -13,8 +13,8 @@ permission (isolated in a sandbox on Linux), and can be reached from your phone.
 also available in Italian (`/language it`).*
 
 > **Platform:** tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
-> supported natively (no WSL) but **experimental**: tested only by simulation, never on a real Windows PC, and without
-> a sandbox (every command asks Yes/No). macOS is not supported. Details:
+> supported natively (no WSL) and **macOS** (Apple Silicon) too, both **not yet tested**: same features as Linux (table
+> below), but no full sandbox on Windows (every command asks Yes/No). Details:
 > [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
 ## Why V.A.B.S
@@ -208,17 +208,35 @@ Keys go in `.env` (section above, or `/chiave` in the chat). Other settings (san
 memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). The rules you give Claude in `CLAUDE.md`
 (global and per project) also apply to V.A.B.S.
 
+## Linux, macOS and Windows
+
+The same features on all three systems; only the plumbing changes. Linux is tested on a real computer (Debian 13);
+macOS and Windows: **not yet tested**.
+
+| What you can do | Linux | macOS | Windows |
+|---|---|---|---|
+| Agent, chat, windowed interface, phone app | yes | yes | yes |
+| Command sandbox | bubblewrap + passt + seccomp | `sandbox-exec`, only if the startup self-test passes | low integrity + Yes/No for every command |
+| Scheduled jobs (`--job-add`) | systemd timers | launchd agents | Task Scheduler, no admin |
+| Start at login, desktop launcher | yes | yes (Terminal) | yes (Startup folder) |
+| Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew) | `install.ps1 -Voice` (ffmpeg from winget) |
+| Web app service (`--web-setup`) | dormant port, 0% CPU until you connect | on at login, low priority | on at login |
+| Public link for a few hours, power off from the phone, notifications | yes | yes | yes |
+| Free models look at images, `/cartella` to change folder | yes | yes | yes |
+| Binary analysis helpers (suggested, never installed) | `apt` | `brew` | MSYS2, GitHub releases, `cargo` |
+
+Only on Linux: `cal:<…>` schedules, `--migrate`, `--ollama-permission` (they are not needed elsewhere).
+
 ## Known limitations
 
-- Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11: simulated tests only, no
-  sandbox, no systemd features (web app service, scheduled jobs, voice wake-up). Linux aarch64: package resolution
-  only. macOS: not supported ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
+- Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11 and macOS: not yet
+  tested. Linux aarch64: package resolution only ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
   fingerprints checked. Claude and the free models are instructed to reply in the interface language: it is an
   instruction to the model, which a model can occasionally ignore.
-- The command sandbox exists only on Linux; voice on the PC requires Python 3.11+.
+- Full command sandbox only on Linux (see the table above); voice on the PC requires Python 3.11+.
 - Security and privacy limits: [SECURITY.md](SECURITY.md#known-limitations).
 
 ## Documentation

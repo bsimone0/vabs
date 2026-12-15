@@ -189,6 +189,11 @@ def task_xml(description: str, argv: list[str], workdir: str | Path | None, spec
             "</Exec></Actions></Task>")
 
 
+def cmd_quote(a: str | Path) -> str:
+    """Per i file .cmd: come win_quote, e % raddoppiato (altrimenti %NOME% nel percorso diventa una variabile)."""
+    return win_quote(str(a).replace("%", "%%"))
+
+
 def win_quote(a: str | Path) -> str:
     s = str(a)
     return '"' + s.replace('"', '\\"') + '"' if (not s or re.search(r'[\s"&|<>^]', s)) else s
@@ -233,9 +238,9 @@ def startup_dir() -> Path:
 def startup_install(name: str, argv: list[str], workdir: str | Path | None = None, minimized: bool = True) -> Path:
     p = startup_dir() / f"vabs-{name}.cmd"
     p.parent.mkdir(parents=True, exist_ok=True)
-    cd = f'cd /d {win_quote(workdir)}\r\n' if workdir else ""
+    cd = f'cd /d {cmd_quote(workdir)}\r\n' if workdir else ""
     p.write_text(f"@echo off\r\nrem V.A.B.S ({name}) - creato da vabs, togli con vabs\r\n{cd}"
-                 f'start "V.A.B.S {name}"{" /min" if minimized else ""} {" ".join(win_quote(a) for a in argv)}\r\n',
+                 f'start "V.A.B.S {name}"{" /min" if minimized else ""} {" ".join(cmd_quote(a) for a in argv)}\r\n',
                  encoding="utf-8")
     return p
 
@@ -420,8 +425,8 @@ def terminal_argv(script: Path, os_name: str | None = None) -> list[str] | None:
 def launcher_script(home: Path, workdir: Path, os_name: str | None = None) -> str:
     """Contenuto del lanciatore: entra nella cartella e apre V.A.B.S (TUI)."""
     if (os_name or current()) == "win":
-        return (f"@echo off\r\nrem vabs-launcher v1\r\ncd /d {win_quote(workdir)}\r\n"
-                f"call {win_quote(home / 'vabs.cmd')} --tui\r\n")
+        return (f"@echo off\r\nrem vabs-launcher v1\r\ncd /d {cmd_quote(workdir)}\r\n"
+                f"call {cmd_quote(home / 'vabs.cmd')} --tui\r\n")
     return (f"#!/bin/bash\n# vabs-launcher v1\ncd {_sh(workdir)} || exit 1\nexec {_sh(home / 'vabs.sh')} --tui\n")
 
 

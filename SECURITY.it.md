@@ -53,7 +53,10 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
   architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file), e non è stato provato
-  su ARM vero. Windows non ha gabbia (vedi sopra); macOS non è supportato.
+  su ARM vero. Windows non ha una gabbia completa: i comandi girano a integrità bassa e ognuno chiede Sì/No (vedi sopra). macOS usa
+  `sandbox-exec` solo se una prova vera all'avvio riesce. Nessuno dei due è ancora provato su una macchina vera.
+- `view_image` manda l'immagine intera a un provider gratuito: un'immagine non si può oscurare come il testo, quindi
+  non mostrargli screenshot con chiavi o dati personali. Vale `.agentignore`; senza internet usa solo i modelli locali.
 - Senza `systemd-run --user --scope` funzionante non ci sono limiti di memoria/processi, solo il tempo massimo.
 - Provato su un solo PC Linux x86_64 (Debian, kernel 6.12) con bubblewrap, passt e systemd veri; altre distribuzioni,
   politiche AppArmor/SELinux e kernel possono comportarsi diversamente. Non è un audit indipendente.

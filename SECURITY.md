@@ -52,7 +52,10 @@ Supported versions: only the latest version of the main branch.
 
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
   architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and this has not
-  been tested on real ARM hardware. Windows has no sandbox at all (see above); macOS is not supported.
+  been tested on real ARM hardware. Windows has no full sandbox: commands run at low integrity and each one asks Yes/No (see above). macOS uses
+  `sandbox-exec` only if a real self-test at startup passes. Neither is tested on a real machine yet.
+- `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
+  screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
 - Without a working `systemd-run --user --scope` there are no memory/process limits, only the timeout.
 - Tested on one Linux x86_64 PC (Debian, kernel 6.12) with real bubblewrap, passt and systemd; other distributions,
   AppArmor/SELinux policies and kernels may behave differently. This is not an independent audit.

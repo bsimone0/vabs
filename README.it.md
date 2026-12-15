@@ -13,8 +13,8 @@ tuo permesso (isolati in una gabbia su Linux) e si raggiunge anche dal telefono.
 base l'interfaccia è in inglese.*
 
 > **Piattaforma:** provato su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
-> supportato in modo nativo (senza WSL) ma è **sperimentale**: provato solo per simulazione, mai su un PC Windows vero,
-> e senza gabbia (ogni comando chiede Sì/No). macOS non è supportato. Dettagli:
+> supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), entrambi **non ancora provati**: stesse
+> funzioni di Linux (tabella più sotto), ma su Windows niente gabbia completa (ogni comando chiede Sì/No). Dettagli:
 > [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
 ## Perché V.A.B.S
@@ -206,17 +206,35 @@ Chiavi in `.env` (sezione sopra o `/chiave` in chat). Altre impostazioni (limiti
 memoria dei modelli locali): tabella «Impostazioni utili» in [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md).
 Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche per V.A.B.S.
 
+## Linux, macOS e Windows
+
+Le stesse funzioni sui tre sistemi; cambiano solo i meccanismi. Linux è provato su un computer vero (Debian 13);
+macOS e Windows: **non ancora provati**.
+
+| Cosa puoi fare | Linux | macOS | Windows |
+|---|---|---|---|
+| Agente, chat, interfaccia a finestre, app sul telefono | sì | sì | sì |
+| Gabbia per i comandi | bubblewrap + passt + seccomp | `sandbox-exec`, solo se la prova all'avvio riesce | integrità bassa + Sì/No per ogni comando |
+| Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione, senza admin |
+| Avvio all'accesso, collegamento sul desktop | sì | sì (Terminale) | sì (Esecuzione automatica) |
+| Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew) | `install.ps1 -Voice` (ffmpeg da winget) |
+| Servizio dell'app web (`--web-setup`) | porta in attesa, 0% CPU finché non ti colleghi | acceso dall'accesso, bassa priorità | acceso dall'accesso |
+| Link pubblico per qualche ora, spegnimento dal telefono, notifiche | sì | sì | sì |
+| I modelli gratuiti guardano le immagini, `/cartella` per cambiare cartella | sì | sì | sì |
+| Programmi per l'analisi dei binari (consigliati, mai installati) | `apt` | `brew` | MSYS2, release GitHub, `cargo` |
+
+Solo su Linux: orari `cal:<…>`, `--migrate`, `--ollama-permission` (altrove non servono).
+
 ## Limitazioni note
 
-- Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11: solo prove simulate,
-  niente gabbia, niente funzioni systemd (servizio dell'app web, lavori programmati, avvio vocale). Linux aarch64: solo
-  risoluzione dei pacchetti. macOS: non supportato ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
+- Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11 e macOS: non ancora
+  provati. Linux aarch64: solo risoluzione dei pacchetti ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
   controllate. A Claude e ai modelli gratuiti si chiede di rispondere nella lingua dell'interfaccia: è un'istruzione al
   modello, che un modello può ogni tanto non rispettare.
-- La gabbia dei comandi esiste solo su Linux; la voce sul PC richiede Python 3.11+.
+- Gabbia completa per i comandi solo su Linux (vedi la tabella sopra); la voce sul PC richiede Python 3.11+.
 - Limiti di sicurezza e privacy: [SECURITY.it.md](SECURITY.it.md#limiti-noti).
 
 ## Documentazione

@@ -166,9 +166,19 @@ def test_cartella_senza_riavviare():
     assert '"/cartella"' in (ROOT / "vabs" / "webui.py").read_text()                # dal web non si cambia
 
 
+def test_prompt_dice_il_sistema_vero():
+    from vabs.agent import SYSTEM_PROMPT, os_facts
+    win = SYSTEM_PROMPT.format(cwd="C:/p", **os_facts("win"))
+    assert "Windows" in win and "Git Bash" in win and ".venv/Scripts/python.exe" in win and "Debian" not in win
+    mac = SYSTEM_PROMPT.format(cwd="/p", **os_facts("mac"))
+    assert "macOS" in mac and "./.venv/bin/python" in mac and "Debian" not in mac
+    assert "Debian GNU/Linux 13" not in SYSTEM_PROMPT
+
+
 def main() -> int:
     tests = [test_consigli_per_sistema_mai_installazioni, test_immagini_a_un_modello_gratuito_con_visione,
-             test_strumento_view_image_rispetta_agentignore, test_cartella_senza_riavviare]
+             test_strumento_view_image_rispetta_agentignore, test_cartella_senza_riavviare,
+             test_prompt_dice_il_sistema_vero]
     ok = 0
     for t in tests:
         try:

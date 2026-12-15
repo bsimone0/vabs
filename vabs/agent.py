@@ -40,11 +40,29 @@ SQUAD_NOTE = ("\n\n[V.A.B.S] I modelli gratuiti non ce l'hanno fatta: rispondi t
 from .sessions import SessionMeta, SessionStore
 from .tools import GUEST_TOOLS, TOOL_SCHEMAS, ToolBox, ToolResult
 
-__all__ = ["Agent", "UI", "SYSTEM_PROMPT", "MEMORY_FILE"]
+__all__ = ["Agent", "UI", "SYSTEM_PROMPT", "MEMORY_FILE", "os_facts"]
+
+
+def os_facts(os_name: str | None = None) -> dict[str, str]:
+    """il sistema VERO nel prompt (prima diceva sempre «Debian GNU/Linux 13», anche su Mac e Windows)."""
+    import platform
+    from . import osservice
+    os_name = os_name or osservice.current()
+    if os_name == "win":
+        return {"os_name": f"Windows {platform.release()} (i comandi di run_bash girano in Git Bash)",
+                "py": "python", "venv_py": "./.venv/Scripts/python.exe"}
+    if os_name == "mac":
+        return {"os_name": f"macOS {platform.mac_ver()[0]}".strip(), "py": "python3", "venv_py": "./.venv/bin/python"}
+    name = "Linux"
+    try:
+        name = platform.freedesktop_os_release().get("PRETTY_NAME") or name
+    except OSError:
+        pass
+    return {"os_name": name, "py": "python3", "venv_py": "./.venv/bin/python"}
 
 MEMORY_FILE = "VABS.md"
 
-SYSTEM_PROMPT = """Sei V.A.B.S, un agente di coding da terminale (stile Claude Code) che lavora su Debian GNU/Linux 13.
+SYSTEM_PROMPT = """Sei V.A.B.S, un agente di coding da terminale (stile Claude Code) che lavora su {os_name}.
 Cartella di lavoro: {cwd}. Rispondi nella lingua dell'interfaccia (indicata in fondo), in modo diretto e conciso, anche
 quando la risposta è una sola parola: nomi di luoghi e termini comuni nella forma di quella lingua (Lisbona in italiano,
 Lisbon in inglese).
@@ -58,8 +76,8 @@ METODO:
 4. Se un comando fallisce: leggi l'errore per intero, formula un'ipotesi, correggi. Mai ripetere lo stesso tentativo identico.
 REGOLA ANTI-STALLO: se un approccio, una libreria o un comando fallisce 4 volte di fila, ABBANDONALO e cambia completamente strategia (altra libreria, altro strumento, riscrittura diversa) oppure spiega all'utente cosa ti blocca.
 REGOLE:
-- Usa python3 (il comando `python` non esiste). Niente sudo, niente comandi interattivi: i comandi non hanno stdin e hanno un timeout.
-- I comandi di run_bash NON hanno nessun venv attivo (python3 è quello di sistema, senza i pacchetti del progetto): se nella cartella c'è `.venv`, usa ./.venv/bin/python (es. `./.venv/bin/python -m tests.test_x`). Un "No module named …" in quel caso NON è un guasto del progetto.
+- Usa {py} per Python. Niente sudo, niente comandi interattivi: i comandi non hanno stdin e hanno un timeout.
+- I comandi di run_bash NON hanno nessun venv attivo ({py} è quello di sistema, senza i pacchetti del progetto): se nella cartella c'è `.venv`, usa {venv_py} (es. `{venv_py} -m tests.test_x`). Un "No module named …" in quel caso NON è un guasto del progetto.
 - I file in .agentignore sono inaccessibili: non cercare di aggirare il blocco.
 - Le sequenze tra parentesi quadre come [REDACTED_KEY_1] sono segnaposto opachi di dati sensibili: copiali identici quando servono, non indovinare il valore e non chiedere all'utente di rivelarlo.
 - I comandi pericolosi chiedono conferma all'utente: se rifiuta, non insistere, proponi un'alternativa.
@@ -314,7 +332,7 @@ class Agent:
     def _system_text(self, chat: bool = False) -> str:
         if getattr(self, "guest", False):
             return GUEST_PROMPT
-        text = SYSTEM_PROMPT.format(cwd=self.cwd)
+        text = SYSTEM_PROMPT.format(cwd=self.cwd, **os_facts())
         if self.unattended:
             text += UNATTENDED_NOTE
         note = self._memory_text(6000)

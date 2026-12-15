@@ -186,6 +186,11 @@ def test_avvio_vocale_e_microfono():
                     assert "winget install ffmpeg" in str(e)
 
 
+def test_file_cmd_senza_espansione_di_variabili():
+    txt = osservice.launcher_script(Path(r"C:\v"), Path(r"C:\Users\u\100%USERNAME%x & y"), "win")
+    assert "100%%USERNAME%%x & y" in txt and '"C:\\Users' in txt     # % raddoppiato, & tra virgolette
+
+
 def test_notifiche_senza_iniezione():
     evil = 'x" & do shell script "rm -rf ~" & "'
     argv, env = osservice.notify_cmd(evil, "corpo", "mac")
@@ -257,7 +262,8 @@ def main() -> int:
     tests = [test_orari_forma_neutra_e_cal_solo_linux, test_plist_launchd, test_xml_utilita_di_pianificazione,
              test_lavori_programmati_mac_e_windows, test_avvio_accesso_collegamento_e_lancio, test_avvio_vocale_e_microfono,
              test_notifiche_senza_iniezione, test_spegnimento_e_link_pubblico_senza_systemd, test_app_web_servizio_e_tailscale,
-             test_solo_due_opzioni_restano_linux_e_si_spiega, test_pythonw_senza_stdout_scrive_nel_log]
+             test_solo_due_opzioni_restano_linux_e_si_spiega, test_pythonw_senza_stdout_scrive_nel_log,
+             test_file_cmd_senza_espansione_di_variabili]
     ok = 0
     for t in tests:
         try:
