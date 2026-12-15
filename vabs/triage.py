@@ -208,11 +208,13 @@ class Triage:
             d.effort = d.effort if d.effort in ("medium", "high") else "medium"
             d.source = (d.source + "; modifica di codice → almeno " + d.chi) if d.source else d.chi
         if d.chi != "gratis" and is_security(text) and (is_code_change(text) or self.catalog.tier(d.chi) >= 2):
-            if self.catalog.tier(d.chi) < 2:   # codice di sicurezza → almeno sonnet, ragionamento alto
+            if self.catalog.tier(d.chi) < 2:   # codice di sicurezza → almeno sonnet
                 d.chi = self.catalog.best(2)
-            if d.effort not in ("high", "xhigh", "max"):
-                d.effort = "high"
-            d.source = (d.source + "; " if d.source else "") + "sicurezza → ragionamento alto + revisione da attaccante"
+            # ragionamento «medium» (non più forzato a high): la revisione da attaccante INDIPENDENTE (Sonnet, dopo la
+            # modifica, verify.redteam) resta. Benchmark 14/12: T5 sicurezza 3× il tempo di Claude Code a pari risultato;
+            # ricerca: high ≈ 2,5× token di uscita con gli stessi risultati. Se Claude manca la verifica lo dice.
+            d.effort = d.effort if d.effort in ("medium", "high", "xhigh", "max") else "medium"
+            d.source = (d.source + "; " if d.source else "") + "sicurezza → almeno sonnet + revisione da attaccante"
         return d
 
     async def _decide(self, text: str, redact: Callable[[str], str] | None = None) -> Decision:
@@ -224,7 +226,8 @@ class Triage:
                 if d.chi == "gratis":
                     d.chi, d.source = cat.best(1), (d.source + "; chiesto Claude → " + cat.best(1))
                 return d
-            return Decision(cat.best(hard_tier(text)), "high", "parole", [why])   # difficile: sonnet alto (opus se chiesto)
+            # difficile → modello più forte ma ragionamento medium (prima high: ~2,5× token, stessi risultati)
+            return Decision(cat.best(hard_tier(text)), "medium", "parole", [why])
         return await self._decide_rest(text, redact)
 
     async def _decide_rest(self, text: str, redact: Callable[[str], str] | None = None) -> Decision:
@@ -239,6 +242,10 @@ class Triage:
             return Decision("gratis", "low", "generale")
         if d:
             return d
+        if is_code_change(text) and not is_general(text):
+            # una modifica di codice va comunque almeno a sonnet (decide), quindi chiedere a Haiku (~5 s) non
+            # cambia la scelta: regola fissa, zero token. Le skill le sceglie l'indice lessicale (agent: skills.pick).
+            return Decision(cat.best(2), "medium", "regole: modifica di codice")
         if self.runner is not None:
             sk = self.skills.catalog(text) if self.skills is not None else []
             prompt = decide_prompt(cat.lines(), cat.aliases(), "\n".join(f"- {s.name}: {s.desc[:150]}" for s in sk))

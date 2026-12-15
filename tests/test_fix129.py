@@ -141,7 +141,7 @@ def test_script_windows_e_guida():
     assert "System32|WindowsApps" in ps
     un = (ROOT / "uninstall.ps1").read_text()
     assert "try { Remove-Item -Recurse -Force $p" in un and "catch" in un
-    for lang, word in (("en", "never run on a real Windows computer"), ("it", "mai eseguito su un computer Windows vero")):
+    for lang, word in (("en", "not yet tested on a real Windows computer"), ("it", "non ancora provato su un computer Windows vero")):
         base = ROOT / "pubblico" if (ROOT / "pubblico" / "docs").is_dir() else ROOT   # privato | copia pubblica
         g = (base / "docs" / lang / "WINDOWS.md").read_text()
         assert word in g and "--dpapi" in g and "Git Bash" in g and "install.ps1 -Update" in g and "uninstall.ps1" in g

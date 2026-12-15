@@ -7,6 +7,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+
+### Cambiato
+- **Le richieste di codice costano meno tempo e token di Claude.** Un benchmark ha mostrato V.A.B.S circa due volte più
+  lento di Claude Code da solo sui compiti di codice. Ora: una modifica di codice va subito al modello medio senza
+  chiedere prima a Haiku (la sua scelta veniva comunque scavalcata); le richieste «difficili» e di sicurezza usano il
+  ragionamento medio invece di quello alto (la revisione indipendente da attaccante dopo una modifica di sicurezza
+  resta); il cervello legge da sé i file piccoli e delega solo le letture grandi; i test sono solo quelli pertinenti. Le
+  skill scelte per il cervello sono ora quattro skill brevi adattate dal progetto caveman (Apache-2.0, vedi
+  `vabs/claude_plugin/NOTICE-caveman`) al posto delle lunghe skill superpowers.
+
+### Corretto
+- **Una richiesta con «pianifica il lavoro» veniva presa per un lavoro programmato** e mandata prima ai modelli
+  gratuiti; ora «pianifica» richiede un'indicazione di tempo (ogni giorno, alle 8, domani…). «programma un lavoro» resta.
+
 ### Rimosso
 - **Chiavetta USB portatile.** Tutta la modalità chiavetta non c'è più: `portable/` (costruttore, lanciatore con
   installazione temporanea, lanciatori del telecomando), l'ascoltatore che la riconosceva (`--usb-watch`),
@@ -15,6 +29,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
   `--vault`). I controlli dei lock sono in `lockcheck.py`; pip è fissato con il suo SHA-256 in `requirements-pip.lock`.
 
 ### Aggiunto
+- **Analisi di binari (sola lettura, reverse engineering lecito).** Chiedi «analizza binario prog.exe»: lo strumento
+  `analyze_binary` mostra formato (ELF, PE, Mach-O, APK/JAR/DEX, ZIP, WebAssembly), SHA-256, entropia, protezioni
+  riconosciute, stringhe (ripulite dal sanitizer), simboli, sezioni e disassemblato, con i programmi liberi già
+  installati (binutils, rizin/radare2, binwalk solo scansione, jadx) o in Python puro. Solo file della cartella di
+  lavoro; crack, aggiramento di licenze e DRM vengono rifiutati.
+- macOS (sperimentale, mai provato su un Mac vero): `setup.sh` con Homebrew, gabbia dei comandi con `sandbox-exec`; Windows: comandi a integrità bassa (niente scritture fuori dal progetto). Entrambi si accendono solo dopo una prova vera all'avvio.
 - **Windows 10/11 x64, nativo (sperimentale).** `install.ps1` (installa, `-Update`, `-Autostart` solo se lo chiedi),
   `vabs.cmd`, `uninstall.ps1`; niente WSL, niente privilegi di amministratore. Su Windows non c'è la gabbia, quindi
   V.A.B.S chiude (fail-closed): ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di

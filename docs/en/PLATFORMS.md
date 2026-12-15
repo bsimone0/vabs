@@ -7,7 +7,7 @@
 | Install / update / uninstall | `setup.sh` · `update.sh` · `uninstall.sh` | same | `install.ps1` · `install.ps1 -Update` · `uninstall.ps1` |
 | Launcher | `./vabs.sh` | `./vabs.sh` | `.\vabs.cmd` |
 | Tested on a real machine | **yes** (Debian 13, Python 3.13) | no | **no** (adapters tested on Linux by simulation, PowerShell syntax checked with `pwsh`) |
-| Command sandbox | yes (bubblewrap + passt + seccomp) | yes, but seccomp is written for x86_64 | **no**: every shell command asks Yes/No, also in auto mode; Claude's Bash is off |
+| Command sandbox | yes (bubblewrap + passt + seccomp) | yes, but seccomp is written for x86_64 | **no full sandbox**: every shell command asks Yes/No, also in auto mode; Claude's Bash is off. Commands now run at **low integrity** (they cannot write outside the project folder) if a real self-test at startup passes |
 | Shell for commands | bash | bash | Git Bash (Git for Windows); never the WSL `bash.exe` |
 | Keys at rest | `.env` with permissions 600, or vault with password | same | `.env` restricted to your user (`icacls`), vault with password, or vault with **DPAPI** (`--vault-create FILE --dpapi`) |
 | Data folder | `~/.local/share/vabs` (XDG) | same | `%LOCALAPPDATA%\vabs` |
@@ -18,7 +18,11 @@
 
 Windows step by step: [WINDOWS.md](WINDOWS.md).
 
-macOS and Android are **not supported** (no installer and no tests).
+**macOS (not yet tested on a real Mac), step by step: [MACOS.md](MACOS.md).** `./setup.sh` installs with Homebrew (Apple Silicon; on Intel
+Macs some locked packages have no wheels). Command sandbox with the built-in `sandbox-exec` (private home, writes only
+in the project, no network unless confirmed), switched on **only if a real self-test at startup passes**, otherwise
+every command asks Yes/No. No RAM/process limits; systemd options (services, jobs, wake word, autostart) are not
+available. Android is not supported.
 
 **Python:** 3.10, 3.11, 3.12, 3.13 for the base program; **3.11 or later** recommended. **Voice on the PC**
 (faster-whisper, Vosk) requires **Python 3.11+**. Python 3.14 and later are not in the lock yet: the installers stop

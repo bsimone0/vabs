@@ -1,0 +1,66 @@
+# V.A.B.S su macOS: guida passo per passo
+
+**Lingua / Language:** Italiano · [English](../en/MACOS.md)
+
+> **Stato: non ancora provato su un Mac vero.**
+
+## 1. Cosa serve
+
+| Cosa | Obbligatorio? | Note |
+|---|---|---|
+| macOS 14 o successivo su **Apple Silicon** (M1 o più recente) | sì | sui Mac Intel alcuni pacchetti bloccati non hanno una versione pronta |
+| [Homebrew](https://brew.sh) | sì | `setup.sh` lo usa per installare Python 3.13, git e ripgrep |
+| Almeno una chiave API gratuita | sì, salvo se usi solo Ollama | Groq, OpenRouter, Gemini o NVIDIA |
+| Claude Code | facoltativo | Claude come cervello |
+| Ollama per macOS | facoltativo | modelli locali |
+| Diritti di amministratore | **no** | tutto si installa nella cartella del progetto e nella tua home |
+
+## 2. Installazione
+
+Apri il **Terminale** nella cartella dove vuoi V.A.B.S:
+
+```bash
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+./setup.sh
+```
+
+`setup.sh` su macOS:
+1. installa `python@3.13`, `git` e `ripgrep` con Homebrew (`--no-apt` salta questo passo);
+2. crea `.venv` e installa le dipendenze da `requirements.lock` **solo con hash SHA-256 verificati**;
+3. crea `.env` da `.env.example` con permessi 600.
+
+## 3. Chiavi e controllo
+
+Incolla almeno una chiave gratuita in `.env` (README, sezione «Chiavi API gratuite»), poi:
+
+```bash
+./vabs.sh --diagnostica
+./vabs.sh --controlli
+./vabs.sh
+```
+
+## 4. Sicurezza su macOS: cosa cambia rispetto a Linux
+
+- **Gabbia dei comandi con `sandbox-exec`** (incluso in macOS): la tua home è nascosta tranne il progetto e gli
+  strumenti di sviluppo, si scrive solo nella cartella del progetto e nelle cartelle temporanee, `.git` lo cambia solo
+  `git`, i file di `.agentignore` sono coperti, niente rete se non confermi il comando.
+- Si accende **solo se una prova vera all'avvio riesce** (deve poter scrivere nel progetto e NON deve leggere un file di
+  prova nella tua home né scrivere fuori). Se la prova fallisce non c'è gabbia e **ogni** comando della shell chiede
+  Sì/No. `./vabs.sh --diagnostica` ti dice in quale caso sei.
+- Mancano rispetto a Linux: i limiti di RAM/processi e, quando un comando confermato ha la rete, la separazione tra
+  internet e rete di casa.
+
+## 5. Cosa non c'è su macOS
+
+Le opzioni basate su systemd/D-Bus si fermano con una spiegazione: servizio dell'app web, lavori programmati, parola
+di attivazione vocale, avvio automatico, icona sul desktop. La voce sul PC non è stata provata su macOS.
+
+## 6. Aggiornare
+
+```bash
+git pull --ff-only
+.venv/bin/pip install --require-hashes --no-deps -r requirements.lock
+```
+
+Per disinstallare, cancella la cartella del progetto e la cartella dei dati `~/.local/share/vabs`.

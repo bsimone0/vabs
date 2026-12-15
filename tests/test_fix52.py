@@ -116,7 +116,7 @@ def test_triage_picks_plan_models_and_skills():
         h = fake_haiku([{"chi": "fable", "ragionamento": "high", "parole": ["pagamenti"], "skill": ["systematic-debugging", "x"]},
                         {"chi": "opus", "ragionamento": "medium", "parole": []}])
         t = Triage(e.data, runner=h, catalog=cat, skills=idx)
-        d = run(t.decide("sistema il modulo pagamenti"))
+        d = run(t.decide("analizza il modulo pagamenti"))   # fix133: le modifiche di codice non chiedono più a Haiku
         assert (d.chi, d.effort, d.skills) == ("fable", "high", ["systematic-debugging"]), d
         system = h.calls[0][0]
         assert '"chi":"gratis|haiku|sonnet|opus|fable|nova"' in system and "toughest" in system and "systematic-debugging" in system
@@ -165,7 +165,7 @@ def test_pro_plan_never_uses_paid_models():
                 fc.outcome = core.Outcome(True, "fatto da Opus")
             return await orig(text, ui, redact, effort, model)
         fc.ask = ask
-        run(ag.run_turn("sistema il modulo pagamenti"))
+        run(ag.run_turn("analizza il modulo pagamenti"))
         assert seen == ["nova", "opus"] and ag.last_reply == "fatto da Opus", seen
         assert "nova" not in c.aliases() and "nova" in json.loads((e.data / "claude_models.json").read_text())["denied"]
         assert any("non è incluso nel tuo piano" in n for n in ag.ui.notices)

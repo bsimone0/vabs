@@ -237,7 +237,7 @@ def test_route_per_request_level_and_quota():
         fc = FakeCore(core.Outcome(True, "claude"))
         ag, fr, _ = _agent(e, fc, [{"text": "gratis"}, {"text": "gratis2"}])
         run(ag.run_turn("fai un refactoring di tutto il progetto"))          # difficile → Claude, ragionamento alto
-        assert ag.last_reply == "claude" and fc.efforts == [core.EFFORT_HARD]
+        assert ag.last_reply == "claude" and fc.efforts == [core.EFFORT_HARD]   # fix133: difficile = medium
         run(ag.run_turn("ciao"))                                              # semplice (fast) → gratuiti
         assert ag.last_reply == "gratis" and len(fc.prompts) == 1 and any("chiacchiera" in n for n in ag.ui.notices)
         fc.level = ("risparmio", 0.75, 0.0)

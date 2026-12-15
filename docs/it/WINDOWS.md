@@ -2,10 +2,7 @@
 
 **Lingua / Language:** Italiano · [English](../en/WINDOWS.md)
 
-> **Stato: sperimentale, mai eseguito su un computer Windows vero.** Il codice e gli script per Windows sono stati
-> controllati solo su Linux: il parser di PowerShell per `install.ps1`/`uninstall.ps1`, e test automatici con il ramo
-> Windows forzato e DPAPI sostituito da una finta. Nessuna compatibilità è certificata. Se qualcosa non va, apri una
-> segnalazione con il messaggio che vedi: servirà a rendere vera questa guida.
+> **Stato: non ancora provato su un computer Windows vero.**
 
 ## 1. Cosa serve
 
@@ -37,7 +34,7 @@ Cosa fa l'installatore, in ordine:
 2. crea `.venv` nella cartella del progetto;
 3. installa pip e i pacchetti **solo con hash SHA-256 verificati** (`requirements-pip.lock`, `requirements.lock`);
 4. crea `.env` da `.env.example` e lo limita al tuo utente Windows con `icacls`;
-5. avvisa se manca Git Bash e ricorda che su Windows non c'è la gabbia per i comandi;
+5. avvisa se manca Git Bash e ricorda che su Windows non c'è una gabbia completa per i comandi;
 6. lancia `--diagnostics`.
 
 `-ExecutionPolicy Bypass` vale solo per quel processo di PowerShell: la politica del sistema non cambia. Senza git,
@@ -90,9 +87,10 @@ annulla le ultime modifiche ai file, `/language` passa da inglese a italiano.
 
 ## 5. Sicurezza su Windows: cosa cambia rispetto a Linux
 
-- **Niente gabbia.** Su Linux i comandi girano isolati (bubblewrap). Su Windows girano come te, con i tuoi file e la
-  rete: **ogni** comando della shell chiede Sì/No, anche in modalità `auto`, con quell'avviso. Leggi ogni comando
-  prima di dire Sì.
+- **Nessuna gabbia completa.** Su Linux i comandi girano isolati (bubblewrap). Su Windows **ogni** comando della shell
+  chiede Sì/No, anche in modalità `auto`. I comandi girano a **integrità bassa** (non possono scrivere i tuoi file fuori
+  dalla cartella del progetto) se una prova vera all'avvio riesce; possono comunque leggere i tuoi file e usare la rete.
+  Leggi ogni comando prima di dire Sì.
 - Il Bash di Claude è **spento** su Windows; Claude legge e modifica i file e delega ai modelli gratuiti.
 - Le scritture di file dentro il progetto sono automatiche in modalità `normal`, con `/undo`; la modalità `strict`
   chiede anche quelle.

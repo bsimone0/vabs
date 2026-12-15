@@ -1,0 +1,5 @@
+Caveman
+Copyright 2026 Julius Brussee
+Licensed under the Apache License, Version 2.0 (see LICENSE-caveman-Apache-2.0).
+
+Source: https://github.com/JuliusBrussee/caveman (commit c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97), skills/{lean-build,surgical-patch,verify-and-stop,investigate-first}/SKILL.md. Only these four skill texts were used (adapted, translated notes added by V.A.B.S); no engine/, browse/ or other third-party parts. "Caveman" is a trademark of its author and is used here only for attribution.

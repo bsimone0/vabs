@@ -43,7 +43,7 @@ def test_decide_learns_keywords_and_stops_asking_haiku():
         assert (d.chi, d.source) == ("haiku", "imparato") and len(h.calls) == 2
         assert Triage(e.data).words["elenca"]["n"] >= MIN_HITS                                  # salvato su disco
         d = run(t.decide("rifattorizza l'architettura del progetto"))                         # regola fissa: zero token
-        assert (d.chi, d.effort, d.source) == ("sonnet", "high", "parole") and len(h.calls) == 2
+        assert (d.chi, d.effort, d.source) == ("sonnet", "medium", "parole") and len(h.calls) == 2   # fix133: medium
         rows = [json.loads(l) for l in (e.root / "c.jsonl").read_text().splitlines()]
         assert rows[0]["event"] == "TRIAGE" and rows[0]["tokens"] == 732 and "elenca" not in json.dumps(rows)
         assert any("smistamento Haiku: 2 domande" in l for l in core.consumption(e.root / "c.jsonl"))
@@ -151,9 +151,9 @@ def test_fix36_brain_gets_only_vabs_skills():   # fix52: niente --plugin-dir, sk
         assert "--plugin-dir" not in a and "--disable-slash-commands" in a
         assert "Skill" not in a[a.index("--tools") + 1] and core.ISOLATION_ENV["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] == "1"
         names = sorted(p.parent.name for p in core.PLUGIN_DIR.glob("skills/*/SKILL.md"))
-        assert names == ["systematic-debugging", "test-driven-development", "verification-before-completion"]
-        assert (core.PLUGIN_DIR / "LICENSE-superpowers").is_file()
-        assert run(core.decide(None, "Skill", {"skill": "vabs-skills:systematic-debugging"}))[0]
+        assert names == ["investigate-first", "lean-build", "surgical-patch", "verify-and-stop"]   # fix133: caveman
+        assert (core.PLUGIN_DIR / "LICENSE-caveman-Apache-2.0").is_file() and (core.PLUGIN_DIR / "NOTICE-caveman").is_file()
+        assert run(core.decide(None, "Skill", {"skill": "vabs-skills:surgical-patch"}))[0]
 
 
 def main() -> int:

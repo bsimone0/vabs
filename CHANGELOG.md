@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- **Code requests cost less Claude time and tokens.** A benchmark showed V.A.B.S taking about twice the time of plain
+  Claude Code on coding tasks. Now: a code change goes straight to the medium model without asking Haiku first (it was
+  overridden anyway); "hard" and security requests use medium reasoning instead of high (the independent attacker review
+  after a security change stays); the brain reads small files itself and delegates only large reads; tests are kept to
+  the relevant ones. The skills chosen for the brain are now four short skills adapted from the caveman project
+  (Apache-2.0, see `vabs/claude_plugin/NOTICE-caveman`) instead of the long superpowers skills.
+
+### Fixed
+- **A request containing "pianifica il lavoro" (plan the work) was taken for a scheduled job** and sent to the free models
+  first; "pianifica" now needs a time expression (every day, at 8, tomorrow…). "programma un lavoro" still schedules.
+
 ### Removed
 - **Portable USB stick.** The whole USB-stick mode is gone: `portable/` (builder, temporary-install launcher, remote
   control launchers), the USB auto-start listener (`--usb-watch`), `--web-setup CHIAVETTA` (`remoto.json`), the note sync
@@ -15,6 +27,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   with its SHA-256 in `requirements-pip.lock`.
 
 ### Added
+- **Binary analysis (read-only, lawful reverse engineering).** Ask "analyze binary prog.exe": the `analyze_binary`
+  tool reports format (ELF, PE, Mach-O, APK/JAR/DEX, ZIP, WebAssembly), SHA-256, entropy, recognized protectors,
+  strings (passed through the sanitizer), symbols, sections and disassembly, using free tools already installed
+  (binutils, rizin/radare2, binwalk scan only, jadx) or plain Python. Only files in the working folder; requests to
+  crack, bypass licenses or remove DRM are refused.
+- macOS (experimental, untested on a real Mac): `setup.sh` with Homebrew, command sandbox with `sandbox-exec`; Windows: commands run at low integrity (no writes outside the project). Both switch on only after a real self-test at startup.
 - **Windows 10/11 x64, native (experimental).** `install.ps1` (install, `-Update`, `-Autostart` only if asked),
   `vabs.cmd`, `uninstall.ps1`; no WSL, no administrator rights. No sandbox on Windows, so V.A.B.S fails closed: every
   shell command asks Yes/No (also in auto mode), Claude's Bash tool is refused, the Claude ⇄ V.A.B.S permission bridge

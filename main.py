@@ -607,8 +607,9 @@ def main() -> None:
     ap.description = i18n.tr(ap.description)
     args = ap.parse_args(i18n.argv(sys.argv[1:]))
     from vabs import oscompat
-    if oscompat.IS_WIN and (bad := oscompat.linux_only(args)):   # servizi systemd/D-Bus, niente finte su Windows
-        print(f"{bad}: non disponibile su Windows (usa systemd/D-Bus, che Windows non ha). Vedi docs/en/PLATFORMS.md.",
+    if not sys.platform.startswith("linux") and (bad := oscompat.linux_only(args)):   #/135: systemd/D-Bus
+        osname = "Windows" if oscompat.IS_WIN else "macOS"
+        print(f"{bad}: non disponibile su {osname} (usa systemd/D-Bus, che {osname} non ha). Vedi docs/en/PLATFORMS.md.",
               file=sys.stderr)
         sys.exit(2)
     if args.oneshot:

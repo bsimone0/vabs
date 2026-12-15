@@ -84,8 +84,8 @@ Packages in addition to the base program (the common ones are in the table above
 
 ## Other material
 
-- `vabs/claude_plugin/`: skills from the superpowers project, MIT, © 2025 Jesse Vincent
-  (`vabs/claude_plugin/LICENSE-superpowers`).
+- `vabs/claude_plugin/`: four skills adapted (modified) from the caveman project, Apache-2.0, © 2026 Julius Brussee
+  (`vabs/claude_plugin/NOTICE-caveman`, `vabs/claude_plugin/LICENSE-caveman-Apache-2.0`). Apache-2.0 is compatible with GPL-3.0.
 - **Claude Code** (`claude`) is Anthropic software with its own terms: V.A.B.S does not include or copy it; the user
   installs it. Personal USB sticks made before 2026-12-11 had a `claude/` folder: they must not be given to other
   people.

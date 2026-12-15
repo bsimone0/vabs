@@ -9,8 +9,8 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
 General Public License (file LICENSE) for more details.
 
-Le skill in vabs/claude_plugin/ provengono dal progetto superpowers (MIT, Copyright (c) 2025 Jesse Vincent).
+Le skill in vabs/claude_plugin/ sono adattate dal progetto caveman (Apache-2.0, Copyright 2026 Julius Brussee; NOTICE-caveman).
 
 English: V.A.B.S — a free, lightweight AI agent for the terminal.
 Copyright (C) 2026 bsimone0 (original author) and the V.A.B.S contributors.
-The skills in vabs/claude_plugin/ come from the superpowers project (MIT, Copyright (c) 2025 Jesse Vincent).
+The skills in vabs/claude_plugin/ are adapted from the caveman project (Apache-2.0, Copyright 2026 Julius Brussee; NOTICE-caveman).

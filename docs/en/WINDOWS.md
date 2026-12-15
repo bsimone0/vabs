@@ -2,10 +2,7 @@
 
 **Language:** English · [Italiano](../it/WINDOWS.md)
 
-> **Status: experimental, never run on a real Windows computer.** The Windows code and scripts were checked only on
-> Linux: the PowerShell parser for `install.ps1`/`uninstall.ps1`, and automatic tests with the Windows branch forced
-> and DPAPI replaced by a fake. No compatibility is certified. If something fails, open an issue with the message you
-> see: it will help make this guide true.
+> **Status: not yet tested on a real Windows computer.**
 
 ## 1. What you need
 
@@ -37,7 +34,7 @@ What the installer does, in order:
 2. creates `.venv` in the project folder;
 3. installs pip and the packages **only with verified SHA-256 hashes** (`requirements-pip.lock`, `requirements.lock`);
 4. creates `.env` from `.env.example` and restricts it to your Windows user with `icacls`;
-5. warns if Git Bash is missing and reminds you that Windows has no command sandbox;
+5. warns if Git Bash is missing and reminds you that Windows has no full command sandbox;
 6. runs `--diagnostics`.
 
 `-ExecutionPolicy Bypass` applies only to that PowerShell process: your system policy does not change. Without git,
@@ -90,8 +87,10 @@ is not WSL). Without Git Bash it stays off and V.A.B.S says so.
 
 ## 5. Security on Windows: what is different from Linux
 
-- **No sandbox.** On Linux commands run isolated (bubblewrap). On Windows they run as you, with your files and network:
-  **every** shell command asks Yes/No, also in `auto` mode, with that warning. Read each command before you say Yes.
+- **No full sandbox.** On Linux commands run isolated (bubblewrap). On Windows **every** shell command asks Yes/No,
+  also in `auto` mode. Commands run at **low integrity** (they cannot write your files outside the project folder) if a
+  real self-test at startup passes; they can still read your files and use the network. Read each command before you
+  say Yes.
 - Claude's own Bash tool is **off** on Windows; Claude reads and edits files and delegates to the free models.
 - File writes inside the project are automatic in `normal` mode, with `/undo`; `strict` mode asks for those too.
 - The link between Claude and V.A.B.S for permissions uses `127.0.0.1` with a random secret for each session.

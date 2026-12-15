@@ -210,7 +210,8 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 | Guida completa (pagina HTML) | [docs/guida.html](docs/guida.html) | [docs/guide.html](docs/guide.html) |
 | Installazione (Linux, Windows), impostazioni | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) | [docs/en/INSTALL.md](docs/en/INSTALL.md) |
 | Piattaforme e limiti | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) |
-| Windows passo per passo (sperimentale) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) |
+| Windows passo per passo (non ancora provato su un PC vero) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) |
+| macOS passo per passo (non ancora provato su un Mac vero) | [docs/it/MACOS.md](docs/it/MACOS.md) | [docs/en/MACOS.md](docs/en/MACOS.md) |
 | Sicurezza e privacy | [SECURITY.it.md](SECURITY.it.md) | [SECURITY.md](SECURITY.md) |
 | Contribuire | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Novità | [CHANGELOG.it.md](CHANGELOG.it.md) | [CHANGELOG.md](CHANGELOG.md) |
@@ -253,8 +254,10 @@ Copyright © 2026 bsimone0 (autore originale) e i contributori di V.A.B.S.
 
 Distribuito con licenza [GNU GPL v3.0 o successiva](LICENSE): puoi usarlo, modificarlo e ridistribuirlo gratuitamente,
 ma ogni versione modificata che condividi deve restare **open source con la stessa licenza**, **mantenere questo avviso
-di copyright** e indicare che è stata modificata. Il programma è fornito senza alcuna garanzia.
-Le skill in `vabs/claude_plugin/` vengono dal progetto superpowers (MIT, © Jesse Vincent, vedi
-`vabs/claude_plugin/LICENSE-superpowers`). Licenze delle dipendenze: [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md).
+di copyright** e indicare che è stata modificata. Il programma è fornito «così com'è», senza alcuna garanzia (GPL-3.0,
+sezioni 15-16). Chi lo usa è responsabile di rispettare le condizioni d'uso dei servizi di IA a cui si collega e le
+licenze dei modelli che scarica.
+Le skill in `vabs/claude_plugin/` sono adattate dal progetto caveman (Apache-2.0, © 2026 Julius Brussee, vedi
+`vabs/claude_plugin/NOTICE-caveman` e `vabs/claude_plugin/LICENSE-caveman-Apache-2.0`). Licenze delle dipendenze: [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md).
 I nomi Google, Gemini, Groq, OpenRouter, Anthropic, Claude, Ollama e Tailscale sono marchi dei rispettivi proprietari e
 sono citati solo per indicare con quali servizi funziona.

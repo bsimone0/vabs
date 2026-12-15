@@ -7,7 +7,7 @@
 | Installa / aggiorna / disinstalla | `setup.sh` · `update.sh` · `uninstall.sh` | uguale | `install.ps1` · `install.ps1 -Update` · `uninstall.ps1` |
 | Avvio | `./vabs.sh` | `./vabs.sh` | `.\vabs.cmd` |
 | Provato su un computer vero | **sì** (Debian 13, Python 3.13) | no | **no** (adattatori provati su Linux per simulazione, sintassi PowerShell controllata con `pwsh`) |
-| Gabbia per i comandi | sì (bubblewrap + passt + seccomp) | sì, ma seccomp è scritto per x86_64 | **no**: ogni comando della shell chiede Sì/No, anche in modalità auto; il Bash di Claude è spento |
+| Gabbia per i comandi | sì (bubblewrap + passt + seccomp) | sì, ma seccomp è scritto per x86_64 | **nessuna gabbia completa**: ogni comando della shell chiede Sì/No, anche in modalità auto; il Bash di Claude è spento. Ora i comandi girano a **integrità bassa** (non scrivono fuori dalla cartella del progetto) se una prova vera all'avvio riesce |
 | Shell per i comandi | bash | bash | Git Bash (Git for Windows); mai il `bash.exe` di WSL |
 | Chiavi a riposo | `.env` con permessi 600, o vault con password | uguale | `.env` ristretto al tuo utente (`icacls`), vault con password, o vault con **DPAPI** (`--vault-create FILE --dpapi`) |
 | Cartella dei dati | `~/.local/share/vabs` (XDG) | uguale | `%LOCALAPPDATA%\vabs` |
@@ -18,7 +18,11 @@
 
 Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 
-macOS e Android **non sono supportati** (nessun installatore e nessuna prova).
+**macOS (non ancora provato su un Mac vero), passo per passo: [MACOS.md](MACOS.md).** `./setup.sh` installa con Homebrew (Apple Silicon; sui Mac Intel
+alcuni pacchetti bloccati non hanno versioni pronte). Gabbia dei comandi con `sandbox-exec` incluso nel sistema (home
+privata, scritture solo nel progetto, rete spenta salvo i comandi confermati), accesa **solo se una prova vera
+all'avvio riesce**, altrimenti ogni comando chiede Sì/No. Niente limiti RAM/processi; le opzioni systemd (servizi,
+lavori, parola di attivazione, avvio automatico) non ci sono. Android non è supportato.
 
 **Python:** 3.10, 3.11, 3.12, 3.13 per il programma base; consigliato **3.11 o più recente**. La **voce sul PC**
 (faster-whisper, Vosk) richiede **Python 3.11+**. Python 3.14 e successivi non sono ancora nel lock: gli installatori si

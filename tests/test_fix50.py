@@ -65,7 +65,7 @@ def test_triage_cancel_is_logged():
         t = Triage(e.data, log_path=e.root / "c.jsonl", runner=slow)
 
         async def go():
-            task = asyncio.create_task(t.decide("correggi la funzione divisione"))
+            task = asyncio.create_task(t.decide("spiegami la funzione divisione"))   # fix133: non codice → Haiku
             await asyncio.sleep(0.05)
             task.cancel()
             try:

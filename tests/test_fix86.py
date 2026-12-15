@@ -23,7 +23,7 @@ def test_sicurezza_almeno_sonnet_alto():
         t = Triage(e.data, runner=None, catalog=Cat())
         t.learn("sistema", ["permessi"], "haiku", "low", hits=MIN_HITS)
         d = run(t.decide("sistema il controllo dei permessi in safety.py"))
-        assert (d.chi, d.effort) == ("sonnet", "high") and "attaccante" in d.source, d
+        assert (d.chi, d.effort) == ("sonnet", "medium") and "attaccante" in d.source, d   # fix133: medium + attaccante
         assert is_security("rendi la guardia dei comandi resistente agli aggiramenti") and not is_security("aggiungi esporta_csv")
 
 

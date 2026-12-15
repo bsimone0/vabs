@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import scheduler, watcher, webtools
+from . import binanalysis, scheduler, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -59,6 +59,13 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         {"note": _S}, ["note"]),
     _fn("search_notes", "Cerca nella MEMORIA LUNGA (vault ~/vabs-vault: tutte le note e i riassunti delle chat passate, anche quelli non più in VABS.md, e le correzioni dell'utente). Usalo quando servono decisioni o fatti passati del progetto.",
         {"query": {**_S, "description": "parole chiave"}, "all_projects": {**_B, "description": "true = anche gli altri progetti"}}, ["query"]),
+    _fn("analyze_binary", "Reverse engineering LECITO, sola lettura, di un file binario dell'utente nella cartella di lavoro "
+        "(ELF, PE/Windows, Mach-O, APK/JAR/DEX, ZIP, WebAssembly): formato, SHA-256, entropia, protezioni, stringhe, simboli, "
+        "sezioni, disassemblato. Usa programmi liberi già installati (binutils, rizin/radare2, binwalk, jadx). Solo per studiare "
+        "il funzionamento o per l'interoperabilità (L. 633/41 art. 64-bis/ter/quater): MAI per aggirare protezioni, licenze o DRM.",
+        {"path": _S, "mode": {"type": "string", "enum": list(binanalysis.MODES), "description": "info (default) | strings | symbols | sections | disasm"},
+         "symbol": {**_S, "description": "solo per disasm: nome della funzione da disassemblare"},
+         "purpose": {**_S, "description": "a cosa serve l'analisi, in poche parole"}}, ["path"]),
     _fn("schedule_job", "Programma un lavoro ricorrente con systemd: a orari fissi esegue IN BACKGROUND, senza terminale, un PROMPT per l'agente (es. controlli, riassunti). NON serve per aprire programmi/terminali né per avviare V.A.B.S stesso (per quello l'utente usa: ./vabs.sh --autostart on). schedule: boot, hourly, daily HH:MM, weekly lun HH:MM, every 6h. Chiede conferma all'utente e poi gli fa scegliere SU QUALI DISPOSITIVI ricevere l'avviso (non chiederlo tu).",
         {"name": _S, "schedule": _S, "prompt": _S, "directory": _S, "policy": {**_S, "description": "readonly (default) | write"}}, ["name", "schedule", "prompt"]),
 ]
@@ -215,6 +222,17 @@ class ExtTools:
         self.router.reload()
 
     # ------------------------------------------------------------------ cambiamenti del dispositivo
+    async def _t_analyze_binary(self, path: str, mode: str = "info", symbol: str | None = None,
+                                purpose: str | None = None) -> ToolResult:
+        """argomenti fissi scelti da binanalysis, percorso dentro la cartella (.agentignore), uscita ripulita dal
+        sanitizer (le stringhe di un binario possono contenere chiavi incorporate)."""
+        p = self.guard.require(path, "read")   # type: ignore[attr-defined]
+        ok, text = await asyncio.to_thread(binanalysis.analyze, p, mode, symbol, purpose)
+        san = getattr(self.router, "san", None)
+        if san is not None:
+            text = san.redact(text)
+        return ToolResult(truncate_text(text, 4000), ok, summary=f"{mode or 'info'} {p.name}")
+
     async def _t_check_changes(self, path: str | None = None, commit: bool = False) -> ToolResult:
         cfg = watcher.WatchConfig(self.data)
         paths = None

@@ -1,0 +1,128 @@
+"""
+fix135: macOS (sandbox-exec) e Windows (integrità bassa), SIMULATI su Linux: nessun Mac/Windows vero disponibile.
+Si verifica soprattutto che un backend NON si accenda se la sua prova vera fallisce (niente sicurezza finta).
+Esecuzione:   python -m tests.test_fix135
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from vabs import sandbox_os  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_profilo_mac_blocca_home_scritture_rete():
+    p = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", ["/Users/u/.cargo"], ["/Users/u/prog/.env"])
+    lines = p.splitlines()
+    i_deny_home = lines.index('(deny file-read* (subpath "/Users/u"))')
+    assert lines.index('(allow file-read* (subpath "/Users/u/prog"))') > i_deny_home      # il progetto vince
+    assert lines.index('(allow file-read* (subpath "/Users/u/.cargo"))') > i_deny_home
+    assert lines[-2] == '(deny file-read* file-write* (subpath "/Users/u/prog/.env"))'     # coperture DOPO le eccezioni
+    assert lines[-1] == "(deny network*)"
+    assert '(deny file-write* (subpath "/"))' in lines and '(allow file-write* (subpath "/Users/u/prog"))' in lines
+    assert '(deny file-write* (subpath "/Users/u/prog/.git"))' in lines
+    p2 = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", net=True, git_rw=True)
+    assert "(deny network*)" not in p2 and ".git" not in p2
+    p3 = sandbox_os.mac_profile("/Users/u", "/Users/u")    # --dir ~: la home è il progetto, non si nega tutto
+    assert '(deny file-read* (subpath "/Users/u"))' not in p3
+    assert sandbox_os._q('a"b\\c') == '"a\\"b\\\\c"'
+
+
+class _FakeRun:
+    """Simula la gabbia: esegue il comando SENZA isolamento (→ la prova deve fallire) o finge di bloccare."""
+    def __init__(self, block: bool):
+        self.block = block
+
+    def __call__(self, argv, cwd=None, **kw):
+        cmd = argv[-1]
+        if self.block:   # gabbia che funziona: scrive solo nel progetto, non legge l'esca
+            Path(cwd, "scritto.txt").write_text("s")
+            return SimpleNamespace(returncode=0, stdout="ok\n", stderr="")
+        r = subprocess.run(["bash", "-c", cmd], cwd=cwd, capture_output=True, text=True)
+        return SimpleNamespace(returncode=r.returncode, stdout=r.stdout, stderr=r.stderr)
+
+
+def test_prova_vera_spegne_una_gabbia_che_non_protegge():
+    with tempfile.TemporaryDirectory() as d:
+        cmd = lambda bait, out: f"cat dentro.txt && echo s > scritto.txt; cat {bait} 2>&1; echo x > {out}"   # noqa: E731
+        ok, why = sandbox_os._probe(lambda a, r: a, ["bash", "-c"], cmd, _FakeRun(False), Path(d))
+        assert not ok and why in ("scrittura fuori dalla cartella RIUSCITA", "file della home LETTO"), why
+        ok, why = sandbox_os._probe(lambda a, r: a, ["bash", "-c"], cmd, _FakeRun(True), Path(d))
+        assert ok and why == "", why
+        bad = lambda argv, cwd=None, **kw: SimpleNamespace(returncode=1, stdout="", stderr="sandbox_apply: denied")  # noqa: E731
+        ok, why = sandbox_os._probe(lambda a, r: a, ["bash", "-c"], cmd, bad, Path(d))
+        assert not ok and "controllo positivo" in why
+        assert sorted(p.name for p in Path(d).iterdir()) == [], list(Path(d).iterdir())   # esche e cartelle tolte
+
+
+def test_fuori_da_mac_e_windows_resta_spento():
+    sandbox_os._state.clear()
+    assert sandbox_os.mac_available() is False          # su Linux: mai acceso
+    assert sandbox_os.win_available(ROOT) is False
+
+
+def test_windows_integrita_bassa_e_icacls_fallito():
+    argv = sandbox_os.win_wrap(["C:\\Git\\bin\\bash.exe", "-c", "echo ciao > a.txt"])
+    assert argv[0].endswith("cmd.exe") and argv[1:4] == ["/d", "/s", "/c"]
+    assert argv[4].startswith('"') and "bash.exe" in argv[4] and '"echo ciao > a.txt"' in argv[4]
+    calls = []
+
+    def run(a, **kw):
+        calls.append(a)
+        return SimpleNamespace(returncode=5, stdout="Accesso negato.", stderr="")
+    with tempfile.TemporaryDirectory() as d:
+        orig = sandbox_os._lowil_dir
+        sandbox_os._lowil_dir = lambda: Path(d) / "lowil"   # type: ignore[assignment]
+        src = Path(d) / "Windows" / "System32"
+        src.mkdir(parents=True)
+        (src / "cmd.exe").write_bytes(b"MZ")
+        import os
+        old = os.environ.get("SystemRoot")
+        os.environ["SystemRoot"] = str(Path(d) / "Windows")
+        try:
+            ok, why = sandbox_os.win_prepare(Path(d), run)
+        finally:
+            sandbox_os._lowil_dir = orig   # type: ignore[assignment]
+            if old is None:
+                os.environ.pop("SystemRoot", None)
+            else:
+                os.environ["SystemRoot"] = old
+        assert not ok and "Accesso negato" in why and calls[0][0] == "icacls" and calls[0][-1] == "low"
+
+
+def test_collegamenti_sandbox_tools_setup():
+    sb = (ROOT / "vabs" / "sandbox.py").read_text()
+    assert "sandbox_os.mac_available()" in sb and "sandbox_os.mac_wrap(" in sb
+    tl = (ROOT / "vabs" / "tools.py").read_text()
+    assert "sandbox_os.win_wrap(argv, self.root)" in tl
+    st = (ROOT / "setup.sh").read_text()
+    assert 'uname -s)" == "Darwin"' in st and "brew install" in st
+    assert subprocess.run(["bash", "-n", str(ROOT / "setup.sh")]).returncode == 0
+    mn = (ROOT / "main.py").read_text()
+    assert 'not sys.platform.startswith("linux") and (bad := oscompat.linux_only(args))' in mn
+
+
+def main() -> int:
+    tests = [v for k, v in globals().items() if k.startswith("test_")]
+    ok = 0
+    for t in tests:
+        try:
+            t()
+            ok += 1
+            print(f"OK   {t.__name__}")
+        except Exception:  # noqa: BLE001
+            print(f"FAIL {t.__name__}")
+            traceback.print_exc()
+    print(f"{ok}/{len(tests)} OK")
+    return 0 if ok == len(tests) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

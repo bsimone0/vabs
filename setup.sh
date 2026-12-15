@@ -17,6 +17,7 @@ for a in "$@"; do
   esac
 done
 
+MAC=""
 if [[ -r /etc/os-release ]]; then
   # shellcheck disable=SC1091
   . /etc/os-release
@@ -25,13 +26,24 @@ if [[ -r /etc/os-release ]]; then
 fi
 [[ ${EUID} -eq 0 ]] && warn "Esecuzione come root sconsigliata: usa un utente normale (sudo verrà chiamato solo per apt)."
 
+if [[ "$(uname -s)" == "Darwin" ]]; then   # macOS (Apple Silicon; mai provato su un Mac vero)
+  [[ "$(uname -m)" == "arm64" ]] || warn "Mac Intel: alcune dipendenze bloccate (cryptography) non hanno pacchetti per Intel: l'installazione può fallire."
+  if [[ ${SKIP_APT} -eq 0 ]]; then
+    command -v brew >/dev/null || die "Serve Homebrew (https://brew.sh): poi rilancia ./setup.sh"
+    info "Installo dipendenze di sistema (Homebrew)..."
+    brew install python@3.13 git ripgrep || die "brew install non riuscito."
+    export PATH="$(brew --prefix)/opt/python@3.13/libexec/bin:$PATH"
+  fi
+  [[ -x /usr/bin/sandbox-exec ]] || warn "sandbox-exec assente: niente gabbia, ogni comando chiederà Sì/No."
+  SKIP_APT=1; MAC=1
+fi
 if [[ ${SKIP_APT} -eq 0 ]]; then
   SUDO=""; [[ ${EUID} -ne 0 ]] && SUDO="sudo"
   command -v apt-get >/dev/null || die "apt-get non trovato."
   info "Installo dipendenze di sistema (apt)..."
   ${SUDO} apt-get update
   ${SUDO} apt-get install -y --no-install-recommends python3 python3-venv python3-pip git ripgrep curl ca-certificates bubblewrap passt
-else
+elif [[ -z "${MAC:-}" ]]; then
   warn "--no-apt: salto l'installazione dei pacchetti di sistema."
 fi
 

@@ -50,7 +50,7 @@ quando la risposta è una sola parola: nomi di luoghi e termini comuni nella for
 Lisbon in inglese).
 
 STRUMENTI: read_file, list_dir, find_files, grep, edit_file, write_file, run_bash, web_search, web_fetch, list_providers,
-add_provider, check_changes, remember, search_notes, schedule_job.
+add_provider, check_changes, remember, search_notes, schedule_job, analyze_binary.
 METODO:
 1. Esplora prima di modificare (list_dir / grep / read_file). Non inventare percorsi, API o risultati: verifica.
 2. Leggi un file prima di modificarlo. Preferisci edit_file (modifiche mirate) a write_file.
@@ -886,10 +886,10 @@ class Agent:
         prompt = ClaudeBridge.build_prompt(user_text, reason, self._recent_history(), tried)
         san = getattr(self.router, "san", None)
         if self._core_on():   # V.A.B.S 2: la richiesta difficile va al cervello (stessa sessione, ragionamento alto)
-            from .core import EFFORT_HARD
+            from .core import EFFORT_FIX
             prompt += SQUAD_NOTE
-            self._show_claude(self.models.best(2) if self.models is not None else "sonnet", EFFORT_HARD)
-            out = await self.core.ask(prompt, self.ui, san.redact if san is not None else None, effort=EFFORT_HARD,
+            self._show_claude(self.models.best(2) if self.models is not None else "sonnet", EFFORT_FIX)
+            out = await self.core.ask(prompt, self.ui, san.redact if san is not None else None, effort=EFFORT_FIX,
                                         model=self.models.best(2) if self.models is not None else "sonnet")  # type: ignore[union-attr]
             if out.ok:
                 self._core_seen = len(self.ctx.messages) + 1

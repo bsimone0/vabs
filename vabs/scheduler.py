@@ -218,9 +218,23 @@ SCHEDULE_RE = re.compile(r"\b(ogni|tutti i|tutte le)\s+(giorn|mattin|sera|sere|n
                          r"controll|pulizi|backup|notizi)", re.I)
 
 
+# «Pianifica il lavoro, implementa…» (benchmark T7) è un piano di lavoro, non un lavoro a orario: «pianifica
+# un lavoro» vale solo con un'indicazione di TEMPO; «programma un lavoro» e «ogni giorno/lunedì/…» bastano da sole.
+_EVERY_RE = re.compile(SCHEDULE_RE.pattern.split(")|\\b(programm", 1)[0] + ")", re.I)
+WHEN_RE = re.compile(r"\b(alle\s+\d|all'\s*\d|domani|stasera|stanotte|stamattina|giornalier|settimanal|mensil|"
+                     r"quotidian|ricorrent|periodic|cron|ogni\s+\d|tra\s+\d+\s*(minut|or[ae])|fra\s+\d+\s*(minut|or[ae])|"
+                     r"(il|di|ogni)\s+(luned|marted|mercoled|gioved|venerd|sabat|domenic)|\d{1,2}[:.]\d{2})", re.I)
+
+
 def is_schedule_request(text: str) -> bool:
     """Richiesta di un lavoro programmato: la crea l'agente con schedule_job (Sì/No + scelta dei dispositivi), non Claude."""
-    return bool(SCHEDULE_RE.search(text or ""))
+    text = text or ""
+    m = SCHEDULE_RE.search(text)
+    if not m:
+        return False
+    if not m.group(0).lower().startswith("pianific"):   # «ogni giorno…», «programma un lavoro…»: richiesta di orario
+        return True
+    return bool(_EVERY_RE.search(text) or WHEN_RE.search(text))   # «pianifica»: anche «piano di lavoro» → serve un tempo
 
 
 def describe(job: Job) -> str:

@@ -212,7 +212,8 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 | Complete guide (HTML page) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
 | Installation (Linux, Windows), settings | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
 | Platforms and limits | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
-| Windows step by step (experimental) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| Windows step by step (not yet tested on a real PC) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| macOS step by step (not yet tested on a real Mac) | [docs/en/MACOS.md](docs/en/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
 | Security and privacy | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
@@ -255,10 +256,12 @@ Copyright © 2026 bsimone0 (original author) and the V.A.B.S contributors.
 
 Distributed under the [GNU GPL v3.0 or later](LICENSE): you may use, modify and redistribute it free of charge, but any
 modified version you share must remain **open source under the same license**, **keep this copyright notice** and state
-that it has been modified. The program is provided without any warranty. This summary is for convenience only: the
+that it has been modified. The program is provided "as is", without any warranty (GPL-3.0 sections 15-16). Whoever
+uses it is responsible for complying with the terms of use of the AI services it connects to and with the licenses of
+the models they download. This summary is for convenience only: the
 binding terms are those of [LICENSE](LICENSE).
-The skills in `vabs/claude_plugin/` come from the superpowers project (MIT, © Jesse Vincent, see
-`vabs/claude_plugin/LICENSE-superpowers`). Dependency licenses:
+The skills in `vabs/claude_plugin/` are adapted from the caveman project (Apache-2.0, © 2026 Julius Brussee, see
+`vabs/claude_plugin/NOTICE-caveman` and `vabs/claude_plugin/LICENSE-caveman-Apache-2.0`). Dependency licenses:
 [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md).
 Google, Gemini, Groq, OpenRouter, Anthropic, Claude, Ollama and Tailscale are trademarks of their respective owners and
 are mentioned only to indicate which services V.A.B.S works with.

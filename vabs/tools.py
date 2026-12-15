@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import oscompat
+from . import oscompat, sandbox_os
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
@@ -336,7 +336,10 @@ class ToolBox(ExtTools):
             if lost:
                 detail += f"\n⚠ NON recuperabile: {lost}"
             if risk.host or not sandbox.available():   # chi conferma deve sapere che non c'è la gabbia
-                detail += "\n\n⚠ Gira SENZA isolamento: può leggere/scrivere tutto ciò che puoi tu."
+                low = oscompat.IS_WIN and not risk.host and await asyncio.to_thread(sandbox_os.win_available, self.root)
+                detail += ("\n\n⚠ Gira SENZA gabbia: può LEGGERE tutto e usare la rete; a integrità bassa NON "
+                           "può scrivere fuori dalla cartella." if low else
+                           "\n\n⚠ Gira SENZA isolamento: può leggere/scrivere tutto ciò che puoi tu.")
             part = risky_parts(command, self.mode, self.root, self.guard)
             if not await self.confirm("Eseguire questo comando?" + (f" Da confermare: {part}" if part else ""), detail):
                 return ToolResult("L'utente ha RIFIUTATO l'esecuzione del comando. Non ripeterlo e NON ottenere lo stesso effetto in altro modo (altro comando, python/node, altro strumento): continua senza, proponi un'alternativa che non fa la stessa cosa, o chiedi.", False, refused=True, summary="rifiutato")
@@ -353,6 +356,8 @@ class ToolBox(ExtTools):
         before = sandbox.protected_state(self.root) if boxed else {}
         if boxed:   #/93: isolamento vero; rete solo se il comando la chiede ed è stato deciso
             argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command))
+        elif oscompat.IS_WIN and not risk.host and await asyncio.to_thread(sandbox_os.win_available, self.root):
+            argv = sandbox_os.win_wrap(argv, self.root)   # integrità bassa, niente scritture fuori dalla cartella
         proc = await asyncio.create_subprocess_exec(
             *argv, cwd=self.root, stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=self._clean_env(), **oscompat.session_kwargs())

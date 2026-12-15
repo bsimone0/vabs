@@ -159,7 +159,10 @@ def available() -> bool:
         return _state["ok"]
     ok = False
     exe = shutil.which("bwrap")
-    if sys.platform.startswith("linux") and exe:
+    if sys.platform == "darwin":   # sandbox-exec, acceso solo se la prova vera all'avvio riesce
+        from . import sandbox_os
+        ok = sandbox_os.mac_available()
+    elif sys.platform.startswith("linux") and exe:
         try:
             ok = subprocess.run([exe, "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-pid", "--unshare-net",
                                  "--die-with-parent", "true"], capture_output=True, timeout=10).returncode == 0
@@ -183,6 +186,9 @@ def degraded() -> list[str]:
     """protezioni della gabbia NON attive su questo PC (vuoto = tutto attivo). Per status e diagnostica."""
     if not available():
         return ["isolamento"]
+    if sys.platform == "darwin":   # cosa la gabbia macOS NON fa rispetto a quella Linux
+        return ["limiti RAM/processi (non esistono su macOS)",
+                "rete dei comandi confermati: anche rete locale (sandbox-exec non separa internet dalla LAN)"]
     out = []
     if not seccomp_supported():
         out.append(f"seccomp (filtro solo x86_64, qui {os.uname().machine})")
@@ -195,6 +201,10 @@ def degraded() -> list[str]:
 
 
 def status() -> str:
+    if available() and sys.platform == "darwin":
+        return ("isolamento macOS sandbox-exec ATTIVO (provato all'avvio: home privata tranne progetto e strumenti, "
+                "scritture solo nella cartella di lavoro e nei temporanei, .git solo per git, rete spenta salvo i comandi "
+                "confermati; SENZA limiti RAM/processi)")
     if available():
         net = ("rete solo per i comandi confermati: internet pubblica, niente LAN/tailnet/servizi del PC" if net_jail_available()
                else "comandi di rete fuori dalla gabbia dopo il Sì (installa passt e iproute2 per isolarli)")
@@ -206,7 +216,15 @@ def status() -> str:
         sec = "seccomp" if seccomp_supported() else f"SENZA seccomp (filtro solo x86_64, qui {os.uname().machine})"
         return (f"isolamento bubblewrap ATTIVO ({net}; home privata (solo progetto e strumenti di sviluppo), scritture solo nella cartella di lavoro, .git solo per git; "
                 f"niente D-Bus/X11/ssh-agent; {sec}; {lim})")
-    return "isolamento NON disponibile (manca bubblewrap o non è Linux): ogni esecuzione di codice chiede Sì/No"
+    if os.name == "nt":
+        from . import sandbox_os
+        low = sandbox_os._state.get("win:" + str(Path.cwd().resolve()))
+        return ("Windows: nessuna gabbia completa, ogni esecuzione di codice chiede Sì/No"
+                + ("; i comandi girano a integrità BASSA (non scrivono fuori dalla cartella)" if low else
+                   "; integrità bassa non attiva" + (f" ({sandbox_os.why_not()})" if sandbox_os.why_not() else "")))
+    from . import sandbox_os
+    why = f" (prova macOS fallita: {sandbox_os.why_not()})" if sys.platform == "darwin" and sandbox_os.why_not() else ""
+    return "isolamento NON disponibile (manca bubblewrap o non è Linux)" + why + ": ogni esecuzione di codice chiede Sì/No"
 
 
 def _net_all() -> bool:
@@ -498,6 +516,9 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
     gli oggetti… falliscono: la cronologia non è coperta da «annulla»)."""
     root_p = Path(root).resolve()
     net = net or _net_all()
+    if sys.platform == "darwin":
+        from . import sandbox_os
+        return sandbox_os.mac_wrap(argv, root_p, guard, net, git_rw)
     exe = shutil.which("bwrap") or "bwrap"
     a = [exe, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--die-with-parent", "--new-session",
          "--unshare-ipc", "--unshare-pid", "--unshare-uts", "--hostname", "vabs-sandbox", "--cap-drop", "ALL"]
