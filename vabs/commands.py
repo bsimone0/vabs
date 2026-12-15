@@ -9,6 +9,8 @@ Nessuno di questi comandi è invocabile dal modello: sono tue decisioni (in part
 from __future__ import annotations
 
 import asyncio
+import os
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,7 +59,7 @@ def key_howto(name: str) -> list[str]:
 
 HELP_ROWS = [
     ("/history [attive|chiuse|programmate]", "cronologia delle chat"), ("/resume [id|ultima]", "riprende una chat salvata"),
-    ("/new", "nuova chat (la precedente resta in cronologia)"), ("/voice [lingua]", "detta il prompt con il microfono"),
+    ("/new", "nuova chat (la precedente resta in cronologia)"), ("/cartella [percorso]", "cambia la cartella di lavoro senza riavviare (chat nuova)"), ("/voice [lingua]", "detta il prompt con il microfono"),
     ("/free [confirm X|all|recheck]", "stato 'solo gratuito' e conferme di gratuità"), ("/providers", "provider, modelli, stato"),
     ("/chiave [openrouter|gemini|groq|nvidia] [togli|come]", "aggiunge (o toglie) la chiave di un provider gratuito: la digiti solo tu, finisce in .env"),
     ("/tune [apply]", "riordina i provider in base ai risultati reali"), ("/maintain [apply]", "controlla i modelli e propone sostituti"),
@@ -75,6 +77,20 @@ HELP_ROWS = [
     ("/lingua [it|en]", "lingua dell'interfaccia (it = italiano, en = inglese), ricordata per i prossimi avvii"),
     ("/copy [tutto|schermo]", "copia l'ultima risposta · tutto = l'intera chat dall'inizio · schermo = ciò che vedi"),
 ]
+
+SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys", "/usr",
+               "/System", "/Library", "/Applications")
+
+
+def forbidden_workdir(p: Path) -> bool:
+    """Cartelle di sistema (Linux, macOS, Windows) che non devono diventare la cartella di lavoro."""
+    s = str(p)
+    if any(s == d or s.startswith(d + "/") for d in SYSTEM_DIRS):
+        return True
+    low = s.lower().replace("/", "\\")
+    return bool(re.match(r"^[a-z]:\\(windows|program files|program files \(x86\)|programdata)(\\|$)", low)) or \
+        bool(re.fullmatch(r"[a-z]:\\?", low))
+
 
 # comandi gestiti direttamente dalle interfacce (TUI/classica/web), mostrati nell'anteprima insieme a HELP_ROWS
 CORE_ROWS = [
@@ -345,6 +361,28 @@ class Commands:
         last = [m for m in msgs if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"].strip()][-2:]
         tail = [f"  {'tu' if m['role'] == 'user' else 'vabs'}: {' '.join(m['content'].split())[:160]}" for m in last]
         return CmdResult([f"✓ ripresa «{meta.title[:60]}» ({meta.messages} messaggi)", *note, *tail])
+
+    async def _c_cartella(self, rest: str = "", *_: Any) -> CmdResult:
+        """cambia la cartella di lavoro senza riavviare. Mai «/», cartelle di sistema o la home intera
+        (la gabbia non può renderla privata/99): per quella resta --dir ~ all'avvio, scelta esplicita."""
+        arg = rest.strip().strip('"').strip("'")
+        if not arg:
+            return CmdResult([f"cartella di lavoro: {self.workdir}", "  cambiala con: /cartella PERCORSO"])
+        new = Path(os.path.expanduser(arg))
+        if not new.is_absolute():
+            new = self.workdir / new
+        new = new.resolve()
+        if not new.is_dir():
+            return CmdResult([f"✗ cartella inesistente: {new}"])
+        if new == new.parent or new == Path.home().resolve() or forbidden_workdir(new):
+            return CmdResult([f"✗ {new} non può essere la cartella di lavoro (tutto il disco, la home o una cartella di "
+                              "sistema): scegli la cartella di un progetto"])
+        if new == self.workdir:
+            return CmdResult([f"sei già in {new}"])
+        self.agent.change_dir(new)
+        self.workdir = new
+        return CmdResult([f"✓ cartella di lavoro: {new}", "  chat nuova (la precedente è in /history); .agentignore e "
+                          "VABS.md sono quelli di questa cartella"])
 
     async def _c_new(self, *_: Any) -> CmdResult:
         self.agent.new_session()

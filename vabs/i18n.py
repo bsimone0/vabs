@@ -282,7 +282,7 @@ def t(text: str, **kw: Any) -> str:
 # ------------------------------------------------------------------ comandi in inglese → nomi originali
 COMMANDS = {
     "/key": "/chiave", "/notes": "/note", "/diagnostics": "/diagnostica", "/repair": "/ripara", "/brain": "/cervello",
-    "/selftest": "/autocollaudo", "/undo": "/annulla", "/language": "/lingua", "/lang": "/lingua", "/shutdown": "/spegni", "/pair": "/collega",
+    "/selftest": "/autocollaudo", "/undo": "/annulla", "/language": "/lingua", "/lang": "/lingua", "/shutdown": "/spegni", "/pair": "/collega", "/folder": "/cartella",
 }
 ARGS = {   # sottocomandi in inglese (solo come parola intera)
     "active": "attive", "closed": "chiuse", "scheduled": "programmate", "last": "ultima", "remove": "togli",
@@ -310,7 +310,7 @@ def norm_command(line: str) -> str:
     return cmd + (" " + rest if rest else "")
 
 
-_LABEL_WORDS = {"lingua": "language", "MINUTI": "MINUTES", "ORE": "HOURS", "annulla": "cancel", "stato": "status"}   # parole segnaposto dell'aiuto (non argomenti veri: non vanno in ARGS)
+_LABEL_WORDS = {"percorso": "path", "lingua": "language", "MINUTI": "MINUTES", "ORE": "HOURS", "annulla": "cancel", "stato": "status"}   # parole segnaposto dell'aiuto (non argomenti veri: non vanno in ARGS)
 
 
 def cmd_label(label: str) -> str:

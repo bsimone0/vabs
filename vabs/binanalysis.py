@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-__all__ = ["MODES", "LEGAL_NOTE", "analyze", "forbidden_purpose", "detect_format", "extract_strings", "tools_available"]
+__all__ = ["MODES", "LEGAL_NOTE", "INSTALL", "suggestions", "analyze", "forbidden_purpose", "detect_format", "extract_strings", "tools_available"]
 
 MODES = ("info", "strings", "symbols", "sections", "disasm")
 LEGAL_NOTE = ("Nota legale: analisi solo di file che usi legalmente, per studiarne il funzionamento o per "
@@ -47,6 +47,51 @@ PROTECTORS = {b"UPX!": "UPX (compressore)", b"VMProtect": "VMProtect", b".themid
               b"denuvo": "Denuvo (DRM)", b"Denuvo": "Denuvo (DRM)", b"Armadillo": "Armadillo", b".vmp0": "VMProtect"}
 _ELF_MACHINE = {3: "x86", 8: "MIPS", 20: "PowerPC", 21: "PowerPC64", 40: "ARM", 62: "x86-64", 183: "AArch64", 243: "RISC-V"}
 _PE_MACHINE = {0x14C: "x86", 0x8664: "x86-64", 0x1C0: "ARM", 0xAA64: "ARM64", 0x1C4: "ARMv7"}
+
+
+# Programmi liberi CONSIGLIATI (mai installati da V.A.B.S): come installarli su ogni sistema. Licenze: binutils GPL-3.0,
+# rizin LGPL-3.0, jadx Apache-2.0, binwalk MIT, Ghidra Apache-2.0 (serve Java 21: OpenJDK, gratuito).
+INSTALL = {
+    "binutils": {"why": "simboli, sezioni e disassemblato di ELF/PE (objdump, nm, readelf)",
+                 "linux": "sudo apt install binutils", "mac": "brew install binutils",
+                 "win": "MSYS2 (https://www.msys2.org) poi: pacman -S mingw-w64-ucrt-x86_64-binutils"},
+    "rizin": {"why": "funzioni, import e disassemblato anche di PE (Windows) e Mach-O (macOS)",
+              "linux": "sudo apt install rizin", "mac": "brew install rizin",
+              "win": "installer da https://github.com/rizinorg/rizin/releases (poi la cartella bin nel PATH)"},
+    "jadx": {"why": "classi Java dentro APK, JAR e DEX",
+             "linux": "zip da https://github.com/skylot/jadx/releases (serve Java 11+), bin/ nel PATH",
+             "mac": "brew install jadx",
+             "win": "zip da https://github.com/skylot/jadx/releases (serve Java 11+), bin\\ nel PATH"},
+    "binwalk": {"why": "firme di file incorporati (firmware, immagini, formati sconosciuti); qui SOLO scansione",
+                "linux": "sudo apt install binwalk", "mac": "brew install binwalk",
+                "win": "cargo install binwalk (Rust da https://rustup.rs)"},
+    "ghidra": {"why": "decompilatore in pseudo-C per un'analisi completa, da usare tu (interfaccia grafica)",
+               "linux": "zip da https://ghidra-sre.org + OpenJDK 21 (sudo apt install openjdk-21-jdk)",
+               "mac": "brew install --cask ghidra",
+               "win": "zip da https://ghidra-sre.org + OpenJDK 21 (winget install Microsoft.OpenJDK.21)"},
+}
+_ARCHIVE = ("APK (Android)", "JAR (Java)", "DEX (Android)")
+
+
+def suggestions(fmt: str, mode: str, tools: dict[str, str], os_name: str | None = None) -> list[str]:
+    """Programmi che mancano e renderebbero QUESTA analisi più completa, col comando per il sistema in uso."""
+    if os_name is None:
+        from .osservice import current
+        os_name = current()
+    want: list[str] = []
+    native = fmt.startswith(("ELF", "PE", "Mach-O"))
+    has_rz = "rizin" in tools or "radare2" in tools
+    if fmt in _ARCHIVE and "jadx" not in tools and mode in ("info", "symbols"):
+        want.append("jadx")
+    if native and mode in ("symbols", "sections", "disasm") and "objdump" not in tools and not (fmt.startswith("ELF") and "nm" in tools and mode == "symbols"):
+        want.append("binutils")
+    if native and not has_rz and (mode == "disasm" or (mode == "symbols" and not fmt.startswith("ELF"))):
+        want.append("rizin")
+    if mode == "info" and "binwalk" not in tools and (fmt == "sconosciuto" or not native and fmt not in _ARCHIVE):
+        want.append("binwalk")
+    if native and mode == "disasm" and "ghidra" not in tools:
+        want.append("ghidra")
+    return [f"  · {n}: {INSTALL[n]['why']} → {INSTALL[n][os_name]}" for n in want]
 
 
 def forbidden_purpose(purpose: str | None) -> bool:
@@ -265,4 +310,7 @@ def analyze(p: Path, mode: str = "info", symbol: str | None = None, purpose: str
         body = _sections(p, fmt, tools)
     else:
         body = _disasm(p, symbol, tools)
+    tips = suggestions(fmt, mode, tools)
+    if tips:   # consigli, mai installazioni: decide l'utente
+        body += "\n\nPer un'analisi più completa puoi installare (gratuiti, open source; V.A.B.S non li installa):\n" + "\n".join(tips)
     return True, f"[{fmt}] {mode}\n{body}\n\n{LEGAL_NOTE}"

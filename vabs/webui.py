@@ -1194,6 +1194,8 @@ class WebServer:
             out = "\n".join(f"**{r['slot']}**\n  {r['state']} · fallimenti {r['fails']}" for r in self.router.status())
         elif cmd in ("/voice", "/quit", "/exit", "/q"):
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
+        elif cmd == "/cartella":   # dal web la cartella è quella del servizio (mai la home)
+            out = "dal web la cartella di lavoro non si cambia: è quella scelta sul PC con --web-setup --dir"
         elif cmd == "/collega":   # nell'app lo gestisce la pagina (/api/pair); quello del PC non è per il web
             out = "/collega nell'app: scrivilo nella chat dell'app o usa 🔗 dal telefono principale (solo admin)"
         elif self.commands is not None:

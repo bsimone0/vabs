@@ -8,6 +8,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- **Free models can look at images**: the agent's new `view_image` tool sends a screenshot or photo (PNG, JPEG, GIF,
+  WebP, up to 8 MB, `.agentignore` applies) to a free model that can see images and gets the answer as text. Offline:
+  local Ollama models with vision.
+- **`/cartella PERCORSO`** (`/folder`): change the working folder without restarting (new chat; never the whole disk, the
+  home folder or a system folder; not from the web app).
+- **Binary analysis suggests free tools** (binutils, rizin, jadx, binwalk, Ghidra) with the install command for your
+  system when one would make the analysis more complete. It never installs them.
 - **Same features on macOS and Windows as on Linux** (not yet tested).
   Scheduled jobs, web app service, public link with automatic switch-off, voice wake-up, autostart, desktop launcher,
   desktop notifications and power off from the phone now use launchd agents on macOS and the Task Scheduler / Startup

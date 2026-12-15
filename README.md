@@ -128,7 +128,9 @@ available to others, so web app guests never use NVIDIA either.
 In order: chat in the current folder; windowed interface; ask before every action that is not a read; a single
 question, then exit; resume the last chat; the integrity checks done at every start.
 
-In the chat: `/help` lists the commands, `annulla` ("undo") reverts the last change, `/clear` opens a new chat.
+In the chat: `/help` lists the commands, `annulla` ("undo") reverts the last change, `/clear` opens a new chat,
+`/cartella` or `/folder` followed by a path moves to another project folder without restarting. To show V.A.B.S a screenshot or a photo, give the
+file name: a free model that can see images reads it (`VABS_VISION_MODELS` chooses which).
 
 ### Local models (optional)
 
@@ -175,6 +177,21 @@ approve it from the main device or from the PC.
 ```
 
 The prompt can be written in English too ("check the disk space and warn me if it is below 10%"); `--jobs` lists the jobs.
+
+### Binary analysis (optional tools)
+
+Ask "analyze the binary prog.exe": V.A.B.S reads it without running or changing it (format, SHA-256, strings, symbols,
+sections, disassembly) and only for lawful study or interoperability; cracks, keygens and licence or DRM bypasses are
+refused. It works in pure Python and gets more complete with these free programs, which V.A.B.S suggests but never
+installs:
+
+| Program | Adds | Linux (Debian/Ubuntu) | macOS | Windows |
+|---|---|---|---|---|
+| binutils | symbols, sections, disassembly | `sudo apt install binutils` | `brew install binutils` | MSYS2, then `pacman -S mingw-w64-ucrt-x86_64-binutils` |
+| rizin | functions and imports of PE and Mach-O | `sudo apt install rizin` | `brew install rizin` | installer from github.com/rizinorg/rizin/releases |
+| jadx | Java classes in APK, JAR, DEX | zip from github.com/skylot/jadx/releases | `brew install jadx` | zip from github.com/skylot/jadx/releases |
+| binwalk | embedded files (scan only) | `sudo apt install binwalk` | `brew install binwalk` | `cargo install binwalk` |
+| Ghidra | pseudo-C decompiler, used by you | zip from ghidra-sre.org + OpenJDK 21 | `brew install --cask ghidra` | zip from ghidra-sre.org + OpenJDK 21 |
 
 ## Where the data lives
 

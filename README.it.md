@@ -131,7 +131,9 @@ vietano di rendere l'API disponibile ad altri, quindi neanche NVIDIA serve gli o
 Nell'ordine: chat nella cartella corrente; interfaccia a finestre; chiede conferma per ogni azione che non sia
 lettura; una domanda sola e poi esce; riprende l'ultima chat; i controlli d'integrità fatti a ogni avvio.
 
-Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova.
+Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova,
+`/cartella` o `/folder` seguito da un percorso passa a un'altra cartella di progetto senza riavviare. Per mostrare a V.A.B.S uno screenshot o una
+foto basta il nome del file: lo guarda un modello gratuito che vede le immagini (`VABS_VISION_MODELS` sceglie quale).
 
 ### Modelli locali (facoltativo)
 
@@ -173,6 +175,21 @@ non lo approvi dal dispositivo principale o dal PC.
 ./vabs.sh --job-add spazio --schedule "daily 09:00" --job-prompt "controlla lo spazio su disco e avvisami se è sotto il 10%"
 ./vabs.sh --jobs
 ```
+
+### Analisi di binari (programmi facoltativi)
+
+Chiedi «analizza il binario prog.exe»: V.A.B.S lo legge senza eseguirlo né modificarlo (formato, SHA-256, stringhe,
+simboli, sezioni, disassemblato) e solo per studio lecito o interoperabilità; crack, keygen e aggiramento di licenze o
+DRM vengono rifiutati. Funziona in Python puro e diventa più completo con questi programmi gratuiti, che V.A.B.S
+consiglia ma non installa mai:
+
+| Programma | Aggiunge | Linux (Debian/Ubuntu) | macOS | Windows |
+|---|---|---|---|---|
+| binutils | simboli, sezioni, disassemblato | `sudo apt install binutils` | `brew install binutils` | MSYS2, poi `pacman -S mingw-w64-ucrt-x86_64-binutils` |
+| rizin | funzioni e import di PE e Mach-O | `sudo apt install rizin` | `brew install rizin` | installer da github.com/rizinorg/rizin/releases |
+| jadx | classi Java in APK, JAR, DEX | zip da github.com/skylot/jadx/releases | `brew install jadx` | zip da github.com/skylot/jadx/releases |
+| binwalk | file incorporati (solo scansione) | `sudo apt install binwalk` | `brew install binwalk` | `cargo install binwalk` |
+| Ghidra | decompilatore in pseudo-C, lo usi tu | zip da ghidra-sre.org + OpenJDK 21 | `brew install --cask ghidra` | zip da ghidra-sre.org + OpenJDK 21 |
 
 ## Dove stanno i dati
 

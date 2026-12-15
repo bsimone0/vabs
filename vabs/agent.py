@@ -50,7 +50,7 @@ quando la risposta è una sola parola: nomi di luoghi e termini comuni nella for
 Lisbon in inglese).
 
 STRUMENTI: read_file, list_dir, find_files, grep, edit_file, write_file, run_bash, web_search, web_fetch, list_providers,
-add_provider, check_changes, remember, search_notes, schedule_job, analyze_binary.
+add_provider, check_changes, remember, search_notes, schedule_job, analyze_binary, view_image (immagini).
 METODO:
 1. Esplora prima di modificare (list_dir / grep / read_file). Non inventare percorsi, API o risultati: verifica.
 2. Leggi un file prima di modificarlo. Preferisci edit_file (modifiche mirate) a write_file.
@@ -388,6 +388,21 @@ class Agent:
         self.transcript.append((role, text))
         if self.store and self.session:
             self.store.transcript_add(self.session.id, role, text)
+
+    def change_dir(self, new: str | Path) -> Path:
+        """ (/cartella): nuova cartella di lavoro senza riavviare. Stesso guard (condiviso con interfacce e
+        strumenti: si reinizializza sul posto, .agentignore della cartella nuova), cervello Claude riaperto lì, chat nuova."""
+        new = Path(new).expanduser().resolve()
+        g = self.tools.guard
+        g.__init__(new, allow_outside_read=g.allow_outside_read, allow_write_roots=g.write_roots[1:])
+        self.tools.root = new
+        self.cwd = new
+        if self.core is not None:
+            self.core.workdir = new
+            self.core.reset()
+        os.chdir(new)
+        self.new_session()
+        return new
 
     def new_session(self) -> None:
         if self.store:

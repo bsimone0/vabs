@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import binanalysis, scheduler, watcher, webtools
+from . import binanalysis, scheduler, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -66,6 +66,10 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         {"path": _S, "mode": {"type": "string", "enum": list(binanalysis.MODES), "description": "info (default) | strings | symbols | sections | disasm"},
          "symbol": {**_S, "description": "solo per disasm: nome della funzione da disassemblare"},
          "purpose": {**_S, "description": "a cosa serve l'analisi, in poche parole"}}, ["path"]),
+    _fn("view_image", "Guarda un'immagine (PNG, JPEG, GIF, WebP: screenshot, foto di un errore, schema, interfaccia) con un "
+        "modello gratuito con visione e restituisce la risposta in testo. Usalo quando l'utente ti indica un'immagine o "
+        "ti serve vedere uno screenshot; read_file non legge le immagini.",
+        {"path": _S, "question": {**_S, "description": "cosa vuoi sapere dell'immagine (es. «che errore mostra?»)"}}, ["path"]),
     _fn("schedule_job", "Programma un lavoro ricorrente con systemd: a orari fissi esegue IN BACKGROUND, senza terminale, un PROMPT per l'agente (es. controlli, riassunti). NON serve per aprire programmi/terminali né per avviare V.A.B.S stesso (per quello l'utente usa: ./vabs.sh --autostart on). schedule: boot, hourly, daily HH:MM, weekly lun HH:MM, every 6h. Chiede conferma all'utente e poi gli fa scegliere SU QUALI DISPOSITIVI ricevere l'avviso (non chiederlo tu).",
         {"name": _S, "schedule": _S, "prompt": _S, "directory": _S, "policy": {**_S, "description": "readonly (default) | write"}}, ["name", "schedule", "prompt"]),
 ]
@@ -232,6 +236,17 @@ class ExtTools:
         if san is not None:
             text = san.redact(text)
         return ToolResult(truncate_text(text, 4000), ok, summary=f"{mode or 'info'} {p.name}")
+
+    async def _t_view_image(self, path: str, question: str = "") -> ToolResult:
+        """l'immagine va a UN modello gratuito con visione (vabs/vision.py); torna solo testo, ripulito."""
+        p = self.guard.require(path, "read")   # type: ignore[attr-defined]
+        try:
+            ok, text, used = await vision.describe(self.router, p, question)
+        except vision.VisionError as e:
+            return ToolResult(f"ERRORE: {e}", False)
+        if not ok:
+            return ToolResult(f"ERRORE: {text}", False)
+        return ToolResult(truncate_text(f"[{p.name}, visto da {used}]\n{text}", 4000), summary=f"immagine {p.name} ({used})")
 
     async def _t_check_changes(self, path: str | None = None, commit: bool = False) -> ToolResult:
         cfg = watcher.WatchConfig(self.data)

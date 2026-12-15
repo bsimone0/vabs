@@ -8,6 +8,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
+- **I modelli gratuiti guardano le immagini**: il nuovo strumento `view_image` manda uno screenshot o una foto (PNG,
+  JPEG, GIF, WebP, fino a 8 MB, vale `.agentignore`) a un modello gratuito che vede le immagini e riceve la risposta in
+  testo. Senza internet: modelli locali di Ollama con visione.
+- **`/cartella PERCORSO`** (`/folder`): cambia la cartella di lavoro senza riavviare (chat nuova; mai tutto il disco,
+  la home o una cartella di sistema; non dall'app web).
+- **L'analisi dei binari consiglia programmi liberi** (binutils, rizin, jadx, binwalk, Ghidra) col comando di
+  installazione per il tuo sistema quando renderebbero l'analisi più completa. Non li installa mai.
 - **Su macOS e Windows le stesse funzioni di Linux** (non ancora provati).
   Lavori programmati, servizio dell'app web, link pubblico con spegnimento automatico, avvio vocale, avvio all'accesso,
   collegamento sul desktop, notifiche e spegnimento dal telefono usano gli agenti launchd su macOS e l'Utilità di

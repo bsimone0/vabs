@@ -7,6 +7,16 @@ Una voce mancante lascia il testo in italiano. Bozza dai modelli gratuiti, rivis
 # flake8: noqa: E501
 
 EN = {
+    'cambia la cartella di lavoro senza riavviare (chat nuova)': 'change the working folder without restarting (new chat)',
+    'cartella di lavoro: {0}': 'working folder: {0}',
+    '  cambiala con: /cartella PERCORSO': '  change it with: /folder PATH',
+    '✗ cartella inesistente: {0}': '✗ folder not found: {0}',
+    '✗ {0} non può essere la cartella di lavoro (tutto il disco, la home o una cartella di sistema): scegli la cartella di un progetto': '✗ {0} cannot be the working folder (whole disk, home or a system folder): choose a project folder',
+    'sei già in {0}': 'you are already in {0}',
+    '✓ cartella di lavoro: {0}': '✓ working folder: {0}',
+    '  chat nuova (la precedente è in /history); .agentignore e VABS.md sono quelli di questa cartella': "  new chat (the previous one is in /history); .agentignore and VABS.md are this folder's",
+    'dal web la cartella di lavoro non si cambia: è quella scelta sul PC con --web-setup --dir': 'the working folder cannot be changed from the web: it is the one chosen on the PC with --web-setup --dir',
+    "Per un'analisi più completa puoi installare (gratuiti, open source; V.A.B.S non li installa):": 'For a more complete analysis you can install (free, open source; V.A.B.S does not install them):',
     '{0}: non serve su {1}: {2}.': '{0}: not needed on {1}: {2}.',
     'serve solo a chi aveva la vecchia installazione JARVIS su Linux': 'it is only for old JARVIS installations on Linux',
     "su Linux dà il permesso polkit al servizio di sistema di Ollama; su macOS e Windows Ollama è un'app dell'utente e non serve alcun permesso": "on Linux it gives the polkit permission to Ollama's system service; on macOS and Windows Ollama is a user app and needs no permission",
