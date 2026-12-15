@@ -58,7 +58,24 @@ dell'interfaccia, scaricato al primo uso con impronta SHA-256 controllata. Anche
 - `./vabs.sh --web-setup` installa il servizio utente systemd dell'app web (lavora su `~/progetti`) e configura
   Tailscale. Nessun servizio parte all'accensione se non lo chiedi.
 
-## Windows 10/11 x64 (sperimentale, mai provato su un PC Windows vero)
+## macOS (Apple Silicon, non ancora provato)
+
+Passo per passo, con i limiti di sicurezza: [MACOS.md](MACOS.md). In breve, con [Homebrew](https://brew.sh) installato:
+
+```bash
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+./setup.sh
+open -e .env
+./vabs.sh --diagnostics
+./vabs.sh
+```
+
+Voce: `./setup_voice.sh` (installa ffmpeg con Homebrew). Lavori programmati, avvio all'accesso, avvio vocale e app web
+usano agenti launchd in `~/Library/LaunchAgents`. Gabbia dei comandi con `sandbox-exec`, solo se una prova vera
+all'avvio riesce; altrimenti ogni comando chiede Sì/No. Mac Intel: alcuni pacchetti bloccati non hanno versioni pronte.
+
+## Windows 10/11 x64 (non ancora provato)
 
 Passo per passo, con limiti di sicurezza e problemi: [WINDOWS.md](WINDOWS.md). In breve:
 
@@ -77,11 +94,11 @@ notepad .env                                                # your free keys
 L'installatore usa solo pacchetti con hash SHA-256 verificati, restringe `.env` al tuo utente (`icacls`) ed esegue
 `--diagnostica`.
 
-Su Windows **non c'è la gabbia**: ogni comando della shell chiede Sì/No (anche in modalità auto) e lo strumento Bash
-di Claude è spento. Per non tenere le chiavi in un file in chiaro usa un vault protetto dal tuo account Windows (DPAPI,
+Voce: aggiungi `-Voice` a `install.ps1`. Su Windows **non c'è una gabbia completa**: i comandi girano a integrità
+bassa, ogni comando della shell chiede Sì/No (anche in modalità auto) e lo strumento Bash di Claude è spento. Per non tenere le chiavi in un file in chiaro usa un vault protetto dal tuo account Windows (DPAPI,
 senza password): `.\vabs.cmd --vault-create "$env:LOCALAPPDATA\vabs\keys.vault" --dpapi`, poi avvia con
-`.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` e togli le chiavi da `.env`. Limiti e l'elenco completo di
-ciò che su Windows non esiste: [PIATTAFORME.md](PIATTAFORME.md).
+`.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` e togli le chiavi da `.env`. Differenze tra i sistemi:
+[PIATTAFORME.md](PIATTAFORME.md).
 
 ## Aggiornare
 

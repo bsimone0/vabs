@@ -58,8 +58,8 @@ finge: su Windows **chiude** (fail-closed).
   3.12 e 3.13 (2026-12-10).
 - Windows: **nessun computer Windows vero è stato usato**. Gli adattatori Windows (`vabs/oscompat.py`,
   `vabs/dpapi.py`) sono provati su Linux forzando il ramo Windows e con un DPAPI finto; `install.ps1`/`uninstall.ps1`
-  sono controllati con il parser di PowerShell (`pwsh`), non eseguiti su Windows. Considera il supporto Windows
-  **sperimentale** finché qualcuno non segnala un'installazione vera.
+  sono controllati con il parser di PowerShell (`pwsh`), non eseguiti su Windows. Windows e macOS: **non ancora
+  provati**.
 - `lockcheck.py`: risoluzione con pip, hash compresi, di `requirements.lock` per Linux x86_64, Linux aarch64 e
   Windows x64 × Python 3.10–3.13.
 

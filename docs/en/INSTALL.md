@@ -64,7 +64,24 @@ downloaded on first use with its SHA-256 fingerprint checked. The spoken voices 
 - `./vabs.sh --web-setup` installs the systemd user service of the web app (it works in `~/progetti`) and configures
   Tailscale. No service starts at boot unless you ask for it.
 
-## Windows 10/11 x64 (experimental, not tested on a real Windows PC)
+## macOS (Apple Silicon, not yet tested)
+
+Step by step, with security limits: [MACOS.md](MACOS.md). In short, with [Homebrew](https://brew.sh) installed:
+
+```bash
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+./setup.sh
+open -e .env
+./vabs.sh --diagnostics
+./vabs.sh
+```
+
+Voice: `./setup_voice.sh` (installs ffmpeg with Homebrew). Scheduled jobs, autostart, voice wake-up and the web app
+use launchd agents in `~/Library/LaunchAgents`. Command sandbox with `sandbox-exec`, only if a real self-test at
+startup passes; otherwise every command asks Yes/No. Intel Macs: some pinned packages have no ready-made build.
+
+## Windows 10/11 x64 (not yet tested)
 
 Step by step, with security limits and troubleshooting: [WINDOWS.md](WINDOWS.md). In short:
 
@@ -82,10 +99,11 @@ notepad .env                                                # your free keys
 `-ExecutionPolicy Bypass` applies only to that PowerShell process; the system policy does not change. The installer
 uses only packages with verified SHA-256 hashes, restricts `.env` to your user (`icacls`) and runs `--diagnostics`.
 
-On Windows there is **no sandbox**: every shell command asks Yes/No (also in auto mode) and Claude's Bash tool is off.
+Voice: add `-Voice` to `install.ps1`. On Windows there is **no full sandbox**: commands run at low integrity, every
+shell command asks Yes/No (also in auto mode) and Claude's Bash tool is off.
 To keep the keys out of a plain file use a vault protected by your Windows account (DPAPI, no password):
 `.\vabs.cmd --vault-create "$env:LOCALAPPDATA\vabs\keys.vault" --dpapi`, then start with
-`.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` and remove the keys from `.env`. Limits and the full list of what does not exist on Windows: [PLATFORMS.md](PLATFORMS.md).
+`.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` and remove the keys from `.env`. Differences between the systems: [PLATFORMS.md](PLATFORMS.md).
 
 ## Updating
 

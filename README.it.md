@@ -78,9 +78,11 @@ gratuiti. Dettagli: [Condizioni dei provider AI](docs/it/LICENZE-TERZE-PARTI.md#
 
 ## Avvio rapido
 
-Prima di installare controlla di avere: **Linux con `apt`** (Debian, Ubuntu e derivate) e `sudo` per i pacchetti di
-sistema, **Python 3.10–3.13** (consigliato 3.11+; la voce sul PC richiede 3.11+), `git` e **almeno una chiave API
-gratuita** (Groq o OpenRouter; Gemini dopo aver confermato le condizioni di Google, vedi sotto). Bastano 4 GB di RAM senza modelli locali.
+Scegli il tuo sistema. Ovunque servono **Python 3.10–3.13** (consigliato 3.11+; la voce sul PC richiede 3.11+),
+`git` e **almeno una chiave API gratuita** (Groq o OpenRouter; Gemini dopo aver confermato le condizioni di Google, vedi
+sotto). Bastano 4 GB di RAM senza modelli locali. Non servono permessi di amministratore, salvo `sudo` per `apt` su Linux.
+
+### Linux (Debian, Ubuntu e derivate)
 
 ```bash
 git clone https://github.com/bsimone0/vabs.git
@@ -97,7 +99,41 @@ qualcosa di non verificato); in `.env` (creato da `setup.sh`, permessi 600) inco
 vengono inviate solo al loro provider; `--diagnostics` (in italiano `--diagnostica`) controlla chiavi,
 provider, gabbia e hardware e dice cosa manca; l'ultima riga avvia la chat nella cartella corrente.
 
-Guida completa, Windows, voce, aggiornamenti, disinstallazione e impostazioni: **[docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md)**.
+### macOS (Apple Silicon, non ancora provato)
+
+Serve [Homebrew](https://brew.sh). Nel **Terminale**:
+
+```bash
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+./setup.sh
+open -e .env
+./vabs.sh --diagnostics
+./vabs.sh
+```
+
+`setup.sh` installa Python 3.13, git e ripgrep con Homebrew, poi gli stessi pacchetti con hash di Linux.
+Passo per passo: [docs/it/MACOS.md](docs/it/MACOS.md).
+
+### Windows 10/11 x64 (non ancora provato)
+
+Servono Python da python.org (non quello del Microsoft Store) e Git for Windows (porta Git Bash per lo strumento
+shell). In **PowerShell**, non come amministratore:
+
+```powershell
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+notepad .env
+.\vabs.cmd --diagnostics
+.\vabs.cmd
+```
+
+`-ExecutionPolicy Bypass` vale solo per quel processo di PowerShell. Aggiungi `-Voice` per installare anche la voce.
+Passo per passo: [docs/it/WINDOWS.md](docs/it/WINDOWS.md).
+
+Cosa cambia tra i tre sistemi: sezione [Linux, macOS e Windows](#linux-macos-e-windows).
+Guida completa, voce, aggiornamenti, disinstallazione e impostazioni: **[docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md)**.
 
 ## Chiavi gratuite
 

@@ -54,8 +54,7 @@ not pretend: on Windows it **fails closed**.
   3.12 and 3.13 (2026-12-10).
 - Windows: **no real Windows computer was used**. The Windows adapters (`vabs/oscompat.py`, `vabs/dpapi.py`) are
   tested on Linux with the Windows branch forced and DPAPI replaced by a fake; `install.ps1`/`uninstall.ps1` are
-  checked with the PowerShell parser (`pwsh`), not run on Windows. Treat Windows support as **experimental** until
-  someone reports a real installation.
+  checked with the PowerShell parser (`pwsh`), not run on Windows. Windows and macOS: **not yet tested**.
 - `lockcheck.py`: resolution with pip, hashes included, of `requirements.lock` for Linux x86_64, Linux aarch64 and
   Windows x64 × Python 3.10–3.13.
 

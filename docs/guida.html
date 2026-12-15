@@ -200,7 +200,8 @@ footer{color:var(--soft);font-size:14px}
  <div>
   <h2>Linux e Windows</h2>
   <p><b>Linux</b> (provato): <code>./setup.sh</code> installa, <code>./update.sh</code> aggiorna, <code>./uninstall.sh</code> toglie servizi, avvii automatici, <code>.venv</code> e log (<code>--purge-data</code> anche i dati, dopo una conferma). <code>.env</code> non viene mai cancellato.</p>
-  <p><b>Windows 10/11 x64</b> (sperimentale, provato solo per simulazione): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
+  <p><b>Windows 10/11 x64</b> (non ancora provato): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
+  <p><b>macOS, Apple Silicon</b> (non ancora provato): con Homebrew, <code>./setup.sh</code> poi <code>./vabs.sh</code>, come su Linux; voce con <code>./setup_voice.sh</code>. Passo per passo: MACOS.md.</p>
   <p class="note">Windows <b>non ha la gabbia</b>, quindi V.A.B.S chiude: ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di Claude è spento, e servizi, lavori programmati, avvio vocale e avvio automatico usano l'Utilità di pianificazione e la cartella Esecuzione automatica (macOS: launchd). Non ancora provati. Dettagli: PIATTAFORME.md.</p>
  </div>
  <div>

@@ -75,9 +75,11 @@ Details: [AI provider terms](docs/en/THIRD-PARTY-LICENSES.md#ai-provider-terms).
 
 ## Quick start
 
-Before installing, check that you have: **Linux with `apt`** (Debian, Ubuntu and derivatives) and `sudo` for the system
-packages, **Python 3.10–3.13** (3.11+ recommended; voice on the PC requires 3.11+), `git`, and **at least one free API
-key** (Groq or OpenRouter; Gemini after confirming Google's terms, see below). 4 GB of RAM is enough without local models.
+Choose your system. Everywhere you need **Python 3.10–3.13** (3.11+ recommended; voice on the PC requires 3.11+),
+`git` and **at least one free API key** (Groq or OpenRouter; Gemini after confirming Google's terms, see below).
+4 GB of RAM is enough without local models. No administrator rights are needed except `sudo` for `apt` on Linux.
+
+### Linux (Debian, Ubuntu and derivatives)
 
 ```bash
 git clone https://github.com/bsimone0/vabs.git
@@ -95,7 +97,41 @@ are sent only to their own provider; `--diagnostics` checks keys, providers, san
 tells you what is missing; the last line starts the chat in the current folder. Every command and option also works
 with its Italian name (`--diagnostica`).
 
-Full guide, Windows, voice, updates, uninstalling and settings: **[docs/en/INSTALL.md](docs/en/INSTALL.md)**.
+### macOS (Apple Silicon, not yet tested)
+
+Needs [Homebrew](https://brew.sh). In **Terminal**:
+
+```bash
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+./setup.sh
+open -e .env
+./vabs.sh --diagnostics
+./vabs.sh
+```
+
+`setup.sh` installs Python 3.13, git and ripgrep with Homebrew, then the same hashed packages as on Linux.
+Step by step: [docs/en/MACOS.md](docs/en/MACOS.md).
+
+### Windows 10/11 x64 (not yet tested)
+
+Needs Python from python.org (not the Microsoft Store one) and Git for Windows (it brings Git Bash for the shell
+tool). In **PowerShell**, not as administrator:
+
+```powershell
+git clone https://github.com/bsimone0/vabs.git
+cd vabs
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+notepad .env
+.\vabs.cmd --diagnostics
+.\vabs.cmd
+```
+
+`-ExecutionPolicy Bypass` applies only to that PowerShell process. Add `-Voice` to install voice too.
+Step by step: [docs/en/WINDOWS.md](docs/en/WINDOWS.md).
+
+What changes between the three systems: section [Linux, macOS and Windows](#linux-macos-and-windows).
+Full guide, voice, updates, uninstalling and settings: **[docs/en/INSTALL.md](docs/en/INSTALL.md)**.
 
 ## Free API keys
 
