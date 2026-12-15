@@ -79,7 +79,7 @@ gratuiti. Dettagli: [Condizioni dei provider AI](docs/it/LICENZE-TERZE-PARTI.md#
 ## Avvio rapido
 
 Scegli il tuo sistema. Ovunque servono **Python 3.10–3.13** (consigliato 3.11+; la voce sul PC richiede 3.11+),
-`git` e **almeno una chiave API gratuita** (Groq o OpenRouter; Gemini dopo aver confermato le condizioni di Google, vedi
+`git` e **almeno una chiave API gratuita** (OpenRouter; Groq e Gemini dopo aver confermato le loro condizioni, vedi
 sotto). Bastano 4 GB di RAM senza modelli locali. Non servono permessi di amministratore, salvo `sudo` per `apt` su Linux.
 
 ### Linux (Debian, Ubuntu e derivate)
@@ -140,7 +140,7 @@ Guida completa, voce, aggiornamenti, disinstallazione e impostazioni: **[docs/it
 | Provider | Dove si prende | Variabile in `.env` |
 |---|---|---|
 | Google Gemini (dopo `./vabs.sh --gemini-terms`) | https://aistudio.google.com/apikey | `GEMINI_API_KEY` |
-| Groq | https://console.groq.com/keys | `GROQ_API_KEY` |
+| Groq (dopo `./vabs.sh --groq-terms`) | https://console.groq.com/keys | `GROQ_API_KEY` |
 | OpenRouter (modelli `:free`) | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY` |
 | NVIDIA (facoltativo, dopo `./vabs.sh --nvidia-terms`) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
 
@@ -151,7 +151,11 @@ SEE, in Svizzera e nel Regno Unito le app offerte ad altri utenti devono usare i
 dell'app web non usano mai Gemini. La conferma resta sul PC e si revoca (`--gemini-terms revoke`); è una tua
 dichiarazione, non una prova di conformità. **NVIDIA** funziona allo
 stesso modo con `./vabs.sh --nvidia-terms`: le sue condizioni permettono solo l'uso di prova, non la produzione, e
-vietano di rendere l'API disponibile ad altri, quindi neanche NVIDIA serve gli ospiti dell'app web.
+vietano di rendere l'API disponibile ad altri, quindi neanche NVIDIA serve gli ospiti dell'app web. **Groq** si usa
+solo dopo `./vabs.sh --groq-terms`: il Groq Services Agreement dice che i suoi servizi cloud e di modelli AI non sono
+per uso consumer (sono per sviluppatori e aziende) e richiede 18 anni. Senza queste conferme V.A.B.S funziona con i
+modelli `:free` di OpenRouter o con i modelli locali di Ollama. Cosa esce dal PC e chi decide sui dati:
+[PRIVACY.it.md](PRIVACY.it.md).
 
 ## Uso
 
@@ -308,10 +312,11 @@ Novità di ogni versione: [CHANGELOG.it.md](CHANGELOG.it.md).
 V.A.B.S è un software sperimentale fornito **«così com'è», senza alcuna garanzia** (sezioni 15-16 della [LICENSE](LICENSE)).
 È un agente che **legge, scrive e cancella file ed esegue comandi** sul computer dove lo installi: chi lo scarica, lo
 installa o lo usa lo fa **a proprio rischio e sotto la propria esclusiva responsabilità**, anche per ciò che i modelli AI
-decidono di fare. Gli autori non rispondono di danni, perdita di dati, costi, violazioni dei termini dei provider o usi
+decidono di fare. Nei limiti consentiti dalla legge, gli autori non rispondono di danni, perdita di dati, costi, violazioni dei termini dei provider o usi
 illeciti. Usalo solo su computer e account tuoi o per cui hai il permesso, rivedi sempre le richieste di conferma e tieni
 copie di sicurezza dei tuoi dati. Il progetto non è affiliato né approvato da Google, Groq, OpenRouter, Anthropic,
-Ollama o Tailscale; i loro servizi sono soggetti ai rispettivi termini e limiti gratuiti.
+Ollama o Tailscale; i loro servizi sono soggetti ai rispettivi termini e limiti gratuiti. Nulla qui limita le responsabilità che la legge non
+permette di escludere (per esempio per dolo o colpa grave, art. 1229 c.c.) né i diritti dei consumatori.
 
 Usando V.A.B.S accetti i termini d'uso di ogni provider che configuri (anche su età minima e usi consentiti). Con i livelli
 gratuiti alcuni provider possono usare i testi inviati per migliorare i loro servizi: **non inviare dati personali di

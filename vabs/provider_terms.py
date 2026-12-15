@@ -13,6 +13,10 @@ NVIDIA API Trial Terms of Service (v. 19 settembre 2025, PDF su assets.ngc.nvidi
   Se l'uso personale come agente sia «trial» è un dubbio: NVIDIA resta spento finché l'utente non conferma
   (`./vabs.sh --nvidia-terms`, revoca `--nvidia-terms revoke`).
 
+Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement, letto il 2026-12-15):
+  - Cloud Services e AI Model Services «are not for consumer use»: per sviluppatori, aziende, organizzazioni;
+  - servono 18 anni. Groq resta spento finché l'utente non conferma (`./vabs.sh --groq-terms`, revoca `revoke`).
+
 Finché l'utente non conferma (`./vabs.sh --gemini-terms`), il router non manda nessuna richiesta a Gemini; gli altri
 provider funzionano come prima. La conferma è una dichiarazione dell'utente, non una prova di conformità: V.A.B.S non
 può sapere dalla chiave se il progetto Google ha la fatturazione attiva. Si revoca con `--gemini-terms revoke`.
@@ -27,13 +31,16 @@ from .config import atomic_write, data_dir
 
 __all__ = ["GEMINI", "TERMS_URL", "gemini_ok", "confirm_gemini", "revoke_gemini", "status_line", "cli", "INFO",
            "NVIDIA", "NV_TERMS_URL", "nvidia_ok", "confirm_nvidia", "revoke_nvidia", "nv_status_line", "cli_nvidia",
-           "NV_INFO", "GUEST_EXCLUDED"]
+           "NV_INFO", "GUEST_EXCLUDED", "GROQ", "GROQ_TERMS_URL", "groq_ok", "confirm_groq", "revoke_groq",
+           "groq_status_line", "cli_groq", "GROQ_INFO"]
 
 GEMINI = "gemini"
 TERMS_URL = "https://ai.google.dev/gemini-api/terms"
 FILE = "provider_terms.json"
 NVIDIA = "nvidia"
 NV_TERMS_URL = "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf"
+GROQ = "groq"
+GROQ_TERMS_URL = "https://console.groq.com/docs/legal/services-agreement"
 GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA})   # mai per gli ospiti dell'app web (condizioni dei due provider)
 
 INFO = (
@@ -55,6 +62,15 @@ NV_INFO = (
     "  • serve la maggiore età; niente dati personali salvo dove un servizio lo permette.\n"
     "Se il tuo uso di V.A.B.S sia una «prova» lo decidi tu: la conferma è una tua dichiarazione, non una prova di\n"
     "conformità. Testo: " + NV_TERMS_URL
+)
+
+GROQ_INFO = (
+    "Groq API — Groq Services Agreement (" + GROQ_TERMS_URL + ", letto il 2026-12-15):\n"
+    "  • i servizi cloud e i modelli AI di Groq «are not for consumer use»: sono per sviluppatori, aziende e\n"
+    "    organizzazioni (uso professionale), non per l'uso privato da consumatore;\n"
+    "  • servono 18 anni; sei responsabile della tua chiave e dei dati che invii.\n"
+    "Se il tuo uso rientra lo decidi tu: la conferma è una tua dichiarazione, non una prova di conformità.\n"
+    "Senza conferma usa OpenRouter (modelli «:free») o i modelli locali con Ollama."
 )
 
 
@@ -132,6 +148,52 @@ def cli_nvidia(arg: str = "") -> int:
         return 1
     confirm_nvidia()
     print(f"✓ conferma registrata sul PC ({_path()}); revoca: ./vabs.sh --nvidia-terms revoke")
+    return 0
+
+
+def groq_ok(data: Path | None = None) -> bool:
+    g = _read(data).get(GROQ)
+    return isinstance(g, dict) and g.get("purpose") == "professional" and g.get("age18") is True
+
+
+def confirm_groq(data: Path | None = None) -> None:
+    d = _read(data)
+    d[GROQ] = {"purpose": "professional", "age18": True, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "terms": GROQ_TERMS_URL}
+    atomic_write(_path(data), json.dumps(d, indent=2))
+
+
+def revoke_groq(data: Path | None = None) -> bool:
+    d = _read(data)
+    if d.pop(GROQ, None) is None:
+        return False
+    atomic_write(_path(data), json.dumps(d, indent=2))
+    return True
+
+
+def groq_status_line(data: Path | None = None) -> str:
+    if groq_ok(data):
+        return "Groq: condizioni confermate dall'utente (uso professionale, non consumer)"
+    return "Groq: NON usato finché non confermi le condizioni di Groq: ./vabs.sh --groq-terms"
+
+
+def cli_groq(arg: str = "") -> int:
+    """`--groq-terms [revoke]`: mostra le condizioni di Groq e registra (o revoca) la conferma, sul PC."""
+    if arg.strip().lower() in ("revoke", "revoca", "off"):
+        print("✓ conferma per Groq revocata: V.A.B.S non lo userà più" if revoke_groq()
+              else "nessuna conferma per Groq da revocare")
+        return 0
+    print(GROQ_INFO)
+    try:
+        a = input("Hai almeno 18 anni e usi Groq come sviluppatore per finalità professionali, non da consumatore? [s/N] ")
+        b = input("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
+    except (EOFError, KeyboardInterrupt):
+        print("\nannullato: Groq resta spento")
+        return 2
+    if not (_yes(a) and _yes(b)):
+        print("Groq resta spento; gli altri provider funzionano come prima")
+        return 1
+    confirm_groq()
+    print(f"✓ conferma registrata sul PC ({_path()}); revoca: ./vabs.sh --groq-terms revoke")
     return 0
 
 

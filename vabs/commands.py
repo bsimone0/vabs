@@ -40,6 +40,7 @@ KEY_HOWTO = {
     "groq": ["apri https://console.groq.com e accedi (email, Google o GitHub)",
              "menu «API Keys» (https://console.groq.com/keys) → «Create API Key», dai un nome",
              "copia la chiave subito (dopo non si rivede); piano Free, nessuna carta",
+             "nel terminale: ./vabs.sh --groq-terms (solo uso professionale, non consumer): senza conferma Groq resta spento",
              "qui scrivi /chiave groq e incollala nel campo nascosto"],
     "openrouter": ["apri https://openrouter.ai e accedi (Sign in)",
                    "vai su https://openrouter.ai/settings/keys → «Create Key» (limite di credito 0 va benissimo)",

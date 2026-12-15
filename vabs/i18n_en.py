@@ -7,6 +7,16 @@ Una voce mancante lascia il testo in italiano. Bozza dai modelli gratuiti, rivis
 # flake8: noqa: E501
 
 EN = {
+    "Groq API — Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement, letto il 2026-12-15):\n  • i servizi cloud e i modelli AI di Groq «are not for consumer use»: sono per sviluppatori, aziende e\n    organizzazioni (uso professionale), non per l'uso privato da consumatore;\n  • servono 18 anni; sei responsabile della tua chiave e dei dati che invii.\nSe il tuo uso rientra lo decidi tu: la conferma è una tua dichiarazione, non una prova di conformità.\nSenza conferma usa OpenRouter (modelli «:free») o i modelli locali con Ollama.": "Groq API — Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement, read on 2026-12-15):\n  • Groq's cloud services and AI models «are not for consumer use»: they are for developers, businesses and\n    organisations (professional use), not for private consumer use;\n  • you must be 18; you are responsible for your key and for the data you send.\nWhether your use qualifies is your decision: the confirmation is your statement, not proof of compliance.\nWithout confirmation use OpenRouter («:free» models) or local models with Ollama.",
+    "Groq: condizioni confermate dall'utente (uso professionale, non consumer)": "Groq: terms confirmed by the user (professional use, not consumer)",
+    "Groq: NON usato finché non confermi le condizioni di Groq: ./vabs.sh --groq-terms": "Groq: NOT used until you confirm Groq's terms: ./vabs.sh --groq-terms",
+    "✓ conferma per Groq revocata: V.A.B.S non lo userà più": "✓ Groq confirmation revoked: V.A.B.S will not use it any more",
+    "nessuna conferma per Groq da revocare": "no Groq confirmation to revoke",
+    "Hai almeno 18 anni e usi Groq come sviluppatore per finalità professionali, non da consumatore? [s/N] ": "Are you at least 18 and using Groq as a developer for professional purposes, not as a consumer? [y/N] ",
+    "\nannullato: Groq resta spento": "\ncancelled: Groq stays off",
+    "Groq resta spento; gli altri provider funzionano come prima": "Groq stays off; the other providers work as before",
+    "✓ conferma registrata sul PC ({0}); revoca: ./vabs.sh --groq-terms revoke": "✓ confirmation saved on the PC ({0}); revoke: ./vabs.sh --groq-terms revoke",
+    "nel terminale: ./vabs.sh --groq-terms (solo uso professionale, non consumer): senza conferma Groq resta spento": "in the terminal: ./vabs.sh --groq-terms (professional use only, not consumer): without confirmation Groq stays off",
     'cambia la cartella di lavoro senza riavviare (chat nuova)': 'change the working folder without restarting (new chat)',
     'cartella di lavoro: {0}': 'working folder: {0}',
     '  cambiala con: /cartella PERCORSO': '  change it with: /folder PATH',
@@ -2117,7 +2127,7 @@ WEB = {
     "👂 microfono non consentito: abilitalo nelle impostazioni del browser": "👂 microphone not allowed: enable it in browser settings",
     "👂 serve Chrome/Safari in HTTPS per l'ascolto della frase": "👂 Chrome/Safari in HTTPS is required to listen for the phrase",
     "👂 ti ascolto…": "👂 listening…",
-    "👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica).": "👤 GUEST: this device is not yet trusted. You can chat and search the web; PC files and settings unlock when a trusted device approves you (they received a notification).",
+    '👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica). Privacy: i messaggi vanno ai provider AI scelti dal proprietario di questo PC (non a Gemini né NVIDIA) e la chat resta su questo PC: non scrivere dati personali di altri.': "👤 GUEST: this device is not yet trusted. You can chat and search the web; PC files and settings unlock when a trusted device approves you (they received a notification). Privacy: messages go to the AI providers chosen by the owner of this PC (never Gemini or NVIDIA) and the chat stays on this PC: do not write other people's personal data.",
     "📊 CONSUMI": "📊 USAGE",
     "📊 consumi": "📊 usage",
     "📋 **lavoro «{0}» — ultima esecuzione** {1}": "📋 **job \"{0}\" — last run** {1}",

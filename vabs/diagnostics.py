@@ -193,6 +193,9 @@ def check_terms(data: Path) -> list[Check]:
     if os.getenv("GEMINI_API_KEY"):
         out.append(Check("gemini-termini", OK, provider_terms.status_line(data)) if provider_terms.gemini_ok(data)
                    else Check("gemini-termini", WARN, provider_terms.status_line(data), "./vabs.sh --gemini-terms"))
+    if os.getenv("GROQ_API_KEY"):   # Groq solo uso professionale
+        out.append(Check("groq-termini", OK, provider_terms.groq_status_line(data)) if provider_terms.groq_ok(data)
+                   else Check("groq-termini", WARN, provider_terms.groq_status_line(data), "./vabs.sh --groq-terms"))
     if os.getenv("NVIDIA_API_KEY"):   # condizioni di prova NVIDIA
         out.append(Check("nvidia-termini", OK, provider_terms.nv_status_line(data)) if provider_terms.nvidia_ok(data)
                    else Check("nvidia-termini", WARN, provider_terms.nv_status_line(data), "./vabs.sh --nvidia-terms"))

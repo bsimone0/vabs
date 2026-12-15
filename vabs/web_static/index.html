@@ -377,7 +377,7 @@ let guestShown = false;
 function enterGuest() {
   if (hudOn) exitHud();
   $("#gate").classList.remove("show"); $("#menu").style.display = "none"; $("#chips").style.display = "none";
-  if (!guestShown) { guestShown = true; add("sys", "👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica).", true); }
+  if (!guestShown) { guestShown = true; add("sys", "👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica). Privacy: i messaggi vanno ai provider AI scelti dal proprietario di questo PC (non a Gemini né NVIDIA) e la chat resta su questo PC: non scrivere dati personali di altri.", true); }
 }
 function freshStart() {   // aprendo o riprendendo l'app si torna alla scelta ADMIN / VOCE
   const fromNotif = /^#(job-|bg-|dispositivi|nuovo-)/.test(location.hash);

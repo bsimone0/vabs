@@ -572,6 +572,8 @@ def main() -> None:
     ap.add_argument("--web-pubblico", "--web-public", nargs="?", const="", default=None, metavar="ORE|off|stato",
                     help="link dell'app usabile da qualsiasi telefono senza Tailscale (Funnel) per ORE ore (default 3)")
     ap.add_argument("--gemini-terms", nargs="?", const="", metavar="revoke", help="mostra le condizioni di Gemini e registra (o revoca) la tua conferma")
+    ap.add_argument("--groq-terms", nargs="?", const="", metavar="revoke",
+                    help="mostra le condizioni di Groq (non per uso consumer) e registra (o revoca) la conferma")
     ap.add_argument("--nvidia-terms", nargs="?", const="", metavar="revoke",
                     help="mostra le condizioni di prova di NVIDIA e registra (o revoca) la conferma")
     ap.add_argument("--vault-create", metavar="FILE", help="cifra con una password il .env del progetto in FILE (vault locale)")
@@ -615,6 +617,9 @@ def main() -> None:
         sys.exit(0)
     if args.oneshot:
         args.prompt = [args.oneshot]
+    if args.groq_terms is not None:
+        from vabs import provider_terms
+        sys.exit(provider_terms.cli_groq(args.groq_terms))
     if args.nvidia_terms is not None:
         from vabs import provider_terms
         sys.exit(provider_terms.cli_nvidia(args.nvidia_terms))

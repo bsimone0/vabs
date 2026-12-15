@@ -22,3 +22,11 @@ if not _os.environ.get("VABS_TEST_TMP"):
     _atexit.register(_shutil.rmtree, _tmp, True)
 # fix100: archivi di annullamento SOLO nella cartella temporanea del giro (prima finivano in ~/.local/share/vabs/undo)
 _os.environ["VABS_UNDO_DIR"] = _os.path.join(_os.environ["VABS_TEST_TMP"], "undo")
+
+# fix140: Groq si usa solo dopo la conferma dell'utente (--groq-terms). I test simulano la conferma in memoria, MAI
+# scrivendola nei dati veri; test_fix140 prova la funzione vera (provider_terms.real_groq_ok).
+from vabs import provider_terms as _pt   # noqa: E402
+
+if not hasattr(_pt, "real_groq_ok"):
+    _pt.real_groq_ok = _pt.groq_ok
+    _pt.groq_ok = lambda data=None: True

@@ -297,6 +297,8 @@ class LLMRouter:
             return False
         if tetti.provider_limit(provider) and tetti.provider_over(self.log_path, provider):   # tetto utente
             return False
+        if provider == provider_terms.GROQ:     # Groq «not for consumer use», conferma dell'utente
+            return provider_terms.groq_ok()
         if provider == provider_terms.NVIDIA:   # condizioni di prova NVIDIA, conferma dell'utente
             return provider_terms.nvidia_ok()
         if provider != provider_terms.GEMINI:

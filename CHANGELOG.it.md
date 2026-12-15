@@ -8,6 +8,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
+- **Groq** si usa solo dopo `./vabs.sh --groq-terms`: il Groq Services Agreement dice che i suoi servizi non sono per
+  uso consumer. Nuovo [PRIVACY.it.md](PRIVACY.it.md); avviso privacy per gli ospiti dell'app web; esclusione di responsabilità nei limiti di legge.
 - **I modelli gratuiti guardano le immagini**: il nuovo strumento `view_image` manda uno screenshot o una foto (PNG,
   JPEG, GIF, WebP, fino a 8 MB, vale `.agentignore`) a un modello gratuito che vede le immagini e riceve la risposta in
   testo. Senza internet: modelli locali di Ollama con visione.
