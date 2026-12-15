@@ -110,7 +110,7 @@ def test_windows_autocollaudo_rifiutato_e_kill_albero():
     """fix129 (audit): l'autocollaudo usa killpg/systemctl → rifiutato su Windows; escalate ferma l'albero con taskkill."""
     import argparse
     from vabs import escalate, oscompat
-    assert oscompat.linux_only(argparse.Namespace(autocollaudo="rapido")) == "--selftest"
+    assert oscompat.linux_only(argparse.Namespace(autocollaudo="rapido")) == ""   # fix135b: anche su Windows/macOS
     assert oscompat.linux_only(argparse.Namespace(autocollaudo=None, dispositivi=["elenco"])) == ""
     calls = []
 

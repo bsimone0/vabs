@@ -12,17 +12,23 @@
 | Chiavi a riposo | `.env` con permessi 600, o vault con password | uguale | `.env` ristretto al tuo utente (`icacls`), vault con password, o vault con **DPAPI** (`--vault-create FILE --dpapi`) |
 | Cartella dei dati | `~/.local/share/vabs` (XDG) | uguale | `%LOCALAPPDATA%\vabs` |
 | Pacchetti Python dal lock | sì | sì | sì |
-| Voce (faster-whisper), Python 3.11+ | sì | sì | non provata |
-| Servizi systemd (servizio dell'app web, lavori programmati, avvio vocale, avvio automatico) | sì | sì | **no**: queste opzioni si fermano spiegando il motivo |
-| Avvio all'accesso | solo se lo chiedi (`--autostart on`) | uguale | solo se lo chiedi (`install.ps1 -Autostart`) |
+| Voce (faster-whisper, Vosk, Piper), Python 3.11+ | sì | `./setup_voice.sh` (ffmpeg da Homebrew) | `install.ps1 -Voice` (ffmpeg da winget) |
+| Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione (per l'utente, senza admin); lavori `boot` in Esecuzione automatica |
+| Servizio dell'app web (`--web-setup`), link pubblico (`--web-public`) | su richiesta: porta in attesa, 0% CPU | agente launchd all'accesso, bassa priorità | Esecuzione automatica, all'accesso |
+| Avvio vocale (`--wake`), avvio automatico, collegamento sul desktop | sì | sì (launchd, Terminale) | sì (Esecuzione automatica, finestra cmd) |
+| Notifiche sul desktop, spegnimento dal telefono | sì | sì (Centro notifiche, System Events) | sì (fumetto, `shutdown /s`) |
+| Avvio all'accesso | solo se lo chiedi (`--autostart on`) | uguale | solo se lo chiedi (`--autostart on` o `install.ps1 -Autostart`) |
+| Solo Linux, altrove non servono | — | `--migrate`, `--ollama-permission` spiegano perché | uguale |
+
+macOS e Windows **non ancora provati** su macchine vere: queste parti sono coperte solo da prove simulate.
 
 Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 
 **macOS (non ancora provato su un Mac vero), passo per passo: [MACOS.md](MACOS.md).** `./setup.sh` installa con Homebrew (Apple Silicon; sui Mac Intel
 alcuni pacchetti bloccati non hanno versioni pronte). Gabbia dei comandi con `sandbox-exec` incluso nel sistema (home
 privata, scritture solo nel progetto, rete spenta salvo i comandi confermati), accesa **solo se una prova vera
-all'avvio riesce**, altrimenti ogni comando chiede Sì/No. Niente limiti RAM/processi; le opzioni systemd (servizi,
-lavori, parola di attivazione, avvio automatico) non ci sono. Android non è supportato.
+all'avvio riesce**, altrimenti ogni comando chiede Sì/No. Niente limiti RAM/processi. Servizi, lavori, avvio vocale e
+avvio automatico usano launchd. Android non è supportato.
 
 **Python:** 3.10, 3.11, 3.12, 3.13 per il programma base; consigliato **3.11 o più recente**. La **voce sul PC**
 (faster-whisper, Vosk) richiede **Python 3.11+**. Python 3.14 e successivi non sono ancora nel lock: gli installatori si
@@ -42,8 +48,9 @@ finge: su Windows **chiude** (fail-closed).
   (MCP `delega`).
 - Il ponte dei permessi tra Claude (server MCP) e V.A.B.S usa TCP solo su 127.0.0.1, con un segreto casuale per ogni
   sessione (su Linux: un socket Unix in una cartella 0700).
-- Le opzioni che richiedono systemd o D-Bus (`--web-setup`, `--wake`, `--jobs`, `--autostart`, `--desktop`, …) si
-  fermano con un messaggio chiaro invece di funzionare a metà.
+- Servizi, lavori programmati, avvio vocale, avvio automatico e collegamento sul desktop usano l'Utilità di
+  pianificazione e la cartella Esecuzione automatica al posto di systemd. Solo `--migrate` e `--ollama-permission`
+  esistono solo su Linux (altrove non servono).
 
 ## Come è stato verificato
 

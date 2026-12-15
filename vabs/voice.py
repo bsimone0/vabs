@@ -88,6 +88,14 @@ def recorder_cmd() -> list[str]:
     custom = os.getenv("VABS_REC_CMD", "").strip()
     if custom:
         return shlex.split(custom)
+    from . import osservice   # macOS (avfoundation) e Windows (DirectShow) con ffmpeg
+    if (os_name := osservice.current()) != "linux":
+        cmd = osservice.recorder_cmd(RATE, os_name)
+        if cmd:
+            return cmd
+        raise VoiceError("serve ffmpeg per il microfono: " + ("brew install ffmpeg" if os_name == "mac" else
+                         "winget install ffmpeg (poi riapri il terminale; microfono a scelta con VABS_MIC_DEVICE)")
+                         + " — oppure imposta VABS_REC_CMD")
     if shutil.which("arecord"):
         return ["arecord", "-q", "-t", "raw", "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-"]
     if shutil.which("parecord"):

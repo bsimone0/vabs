@@ -24,6 +24,14 @@ desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 for f in "$CFG/autostart/vabs.desktop" "$CFG/autostart/vabs-wake.desktop" "$desk/vabs.desktop"; do
   [[ -e "$f" ]] && rm -f -- "$f" && echo "tolto $f"
 done
+if [[ "$(uname -s)" == "Darwin" ]]; then   # agenti launchd (lavori, avvio all'accesso, voce, app web)
+  for f in "$HOME/Library/LaunchAgents"/com.vabs.*.plist; do
+    [[ -e "$f" ]] || continue
+    launchctl bootout "gui/$(id -u)/$(basename "$f" .plist)" >/dev/null 2>&1 || true
+    rm -f -- "$f" && echo "tolto $f"
+  done
+  [[ -e "$HOME/Desktop/V.A.B.S.command" ]] && rm -f -- "$HOME/Desktop/V.A.B.S.command" && echo "tolto il collegamento sul desktop"
+fi
 for d in "$ROOT/.venv" "$ROOT/logs"; do
   [[ -d "$d" ]] && rm -rf -- "$d" && echo "tolto $d"
 done

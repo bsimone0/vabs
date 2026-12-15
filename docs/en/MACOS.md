@@ -51,10 +51,13 @@ Paste at least one free key into `.env` (README, section "Free API keys"), then:
 - Missing compared to Linux: RAM/process limits, and when a confirmed command has network it can also reach your
   local network (not only the internet).
 
-## 5. What does not exist on macOS
+## 5. Same features as Linux, with launchd
 
-The options based on systemd/D-Bus stop with an explanation: web app service, scheduled jobs, voice wake word,
-autostart, desktop launcher. Voice on the PC has not been tried on macOS.
+Scheduled jobs, web app service, voice wake word and autostart are launchd agents in `~/Library/LaunchAgents`
+(`com.vabs.*`, no sudo); the desktop launcher is `~/Desktop/V.A.B.S.command`. A job missed while the Mac sleeps runs
+at wake-up. Voice: `./setup_voice.sh` (installs ffmpeg with Homebrew; macOS asks for microphone access the first time).
+The web app stays on at login with low priority (on Linux it is a dormant port). `cal:<…>` schedules, `--migrate`
+and `--ollama-permission` are Linux-only. **Not yet tested** on a real Mac: simulated tests only.
 
 ## 6. Update
 

@@ -96,12 +96,17 @@ is not WSL). Without Git Bash it stays off and V.A.B.S says so.
 - The link between Claude and V.A.B.S for permissions uses `127.0.0.1` with a random secret for each session.
 - `.env` is limited to your user by the installer; file permissions like `600` do not exist on Windows.
 
-## 6. What does not exist on Windows
+## 6. Same features as Linux, different plumbing
 
-These options stop with a message: `--web-setup`, `--wake` (voice wake-up), `--jobs` and scheduled jobs, `--autostart`
-(use `install.ps1 -Autostart`), `--desktop`, `--selftest`, `--migrate`, `--ollama-permission`. They need systemd or
-D-Bus. Not tested on Windows: voice on the PC, the web app started by hand (`.\vabs.cmd --web`, only on
-`http://127.0.0.1:8765`), Ollama started by V.A.B.S.
+- Scheduled jobs (`--job-add`, `--jobs`): Task Scheduler, folder `VABS`, for your user, no admin. A missed time runs
+  when the PC is back on. `boot` jobs go in the Startup folder. `cal:<…>` schedules exist only on Linux.
+- `--autostart on`, `--desktop`, `--wake on`, `--web-setup`: a `vabs-*.cmd` file in the Startup folder (at login).
+  The web app stays on at login with low use (on Linux it is a dormant port that starts V.A.B.S only when you connect).
+- Voice: `install.ps1 -Voice` (same hashed packages as Linux, ffmpeg from winget). Other microphone: `VABS_MIC_DEVICE`.
+- Power off from the phone: `shutdown /s`; notifications: a balloon in the notification area.
+- `--migrate` and `--ollama-permission` are Linux-only: they explain why they are not needed.
+- **Not yet tested** on a real Windows PC: everything above is covered by simulated tests only.
+  `uninstall.ps1` removes the Startup files and the `VABS` tasks.
 
 ## 7. Where things are
 
@@ -139,7 +144,7 @@ The installer's own messages are in Italian; V.A.B.S itself follows your interfa
 | `serve Python 3.10-3.13 x64` | install 64-bit Python 3.10–3.13 from python.org, open a new PowerShell |
 | hash or "requirements.lock" errors from pip | you are probably on Python 3.14 or 32-bit Python: use 3.10–3.13 64-bit |
 | `Git Bash non trovato` | install Git for Windows; the WSL `bash.exe` is never used |
-| `not available on Windows` | the option needs systemd (section 6) |
+| `not needed on Windows` | `--migrate` / `--ollama-permission` exist only on Linux (section 6) |
 | uninstall cannot remove `.venv` | V.A.B.S is still open: close it and run the uninstaller again |
 | PowerShell refuses to run the script | use the exact `powershell -ExecutionPolicy Bypass -File ...` command shown above |
 

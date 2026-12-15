@@ -233,9 +233,10 @@ def unit_path() -> Path:
 
 def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[..., Any] = subprocess.run,
         out: Callable[[str], None] = print) -> int:
-    from vabs import autostart
+    from vabs import autostart, osservice
     act = (action[0] if action else "status").lower()
     conf = load_conf(data)
+    other = osservice.current() != "linux"   # launchd (Mac) / Esecuzione automatica (Windows)
     if act in ("frase", "phrase"):
         phrase = " ".join(action[1:]).strip()
         if len(normalize(phrase).split()) < 2:
@@ -243,6 +244,10 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
             return 2
         conf["phrase"] = phrase
         save_conf(data, conf)
+        if other:
+            on = osservice.active("wake", run=run)
+            out(f"✓ frase: «{phrase}»" + ("  (vale dal prossimo avvio dell'ascolto: --wake on)" if on else ""))
+            return 0
         out(f"✓ frase: «{phrase}»" + ("  (riavvio l'ascolto)" if unit_path().is_file() else ""))
         if unit_path().is_file():
             run(["systemctl", "--user", "restart", UNIT], capture_output=True, text=True)
@@ -266,6 +271,16 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         ensure_model(data, out)
         conf.setdefault("phrase", DEFAULT_PHRASES[_lang()])
         save_conf(data, conf)
+        if other:
+            argv = [osservice.python_for(home, windowless=True), "-m", "vabs.wakeword", "run", str(workdir)]
+            ok, where = osservice.install("wake", argv, home, data, at_login=True, keep_alive=True, nice=15, run=run)
+            if not ok:
+                out(f"✗ avvio vocale non attivato: {where[:300]}")
+                return 1
+            osservice.start_now("wake", argv, home, run=run)
+            out(f"✓ avvio vocale acceso: di' «{phrase_for(conf)}» e si apre V.A.B.S (parte da solo a ogni accesso: {where})")
+            out("  cambia frase: --wake frase ehi agente · spegni: --wake off")
+            return 0
         up = unit_path()
         up.parent.mkdir(parents=True, exist_ok=True)
         py = home / ".venv" / "bin" / "python"
@@ -282,6 +297,17 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         out(f"✓ avvio vocale acceso: di' «{phrase_for(conf)}» e si apre V.A.B.S (limiti: CPU 15%, RAM 350 MB)")
         out("  cambia frase: ./vabs.sh --wake frase ehi agente · spegni: ./vabs.sh --wake off")
         return 0
+    if act in ("off", "disattiva") and other:
+        osservice.remove("wake", run=run)
+        try:   # Windows: l'ascolto in corso non è legato a un servizio → si ferma dal pid che ha scritto
+            pid = int((data / "wake.pid").read_text().strip())
+            from vabs.oscompat import kill_tree
+            kill_tree(pid, hard=True)
+        except (OSError, ValueError):
+            pass
+        (data / "wake.pid").unlink(missing_ok=True)
+        out("✓ avvio vocale spento (il modello resta in " + str(model_dir(data)) + ")")
+        return 0
     if act in ("off", "disattiva"):
         run(["systemctl", "--user", "stop", UNIT], capture_output=True, text=True)
         unit_path().unlink(missing_ok=True)
@@ -290,6 +316,9 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         out("✓ avvio vocale spento (il modello resta in " + str(model_dir(data)) + ")")
         return 0
     if act == "run":       # usato dal servizio
+        if other:
+            data.mkdir(parents=True, exist_ok=True)
+            (data / "wake.pid").write_text(str(os.getpid()))
         listen(data, lambda: autostart.launch(home, workdir, data))
         return 0
     if act in ("prova", "test"):
@@ -307,7 +336,8 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
             pass
         return 0
     if act == "status":
-        active = run(["systemctl", "--user", "is-active", UNIT], capture_output=True, text=True).stdout.strip()
+        active = ("active" if osservice.active("wake", run=run) else "") if other else \
+            run(["systemctl", "--user", "is-active", UNIT], capture_output=True, text=True).stdout.strip()
         out(f"avvio vocale: {'ACCESO' if active == 'active' else 'spento'} · frase «{phrase_for(conf)}»"
             f" · modello {'presente' if model_dir(data).is_dir() else 'non scaricato'}")
         return 0

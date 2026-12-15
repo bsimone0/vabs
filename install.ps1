@@ -3,11 +3,12 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1            installa
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update    aggiorna (git pull --ff-only, poi dipendenze)
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Autostart apre V.A.B.S all'accesso (solo se lo chiedi)
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Voice     voce: Vosk + faster-whisper + Piper (hash verificati) e ffmpeg
 #
 # -ExecutionPolicy Bypass vale solo per questo processo: la politica del sistema non cambia.
 # Installa solo pacchetti con hash SHA-256 verificati (requirements-pip.lock, requirements.lock): mai senza hash.
 [CmdletBinding()]
-param([switch]$Update, [switch]$Autostart)
+param([switch]$Update, [switch]$Autostart, [switch]$Voice)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -95,6 +96,23 @@ $startup = Join-Path ([Environment]::GetFolderPath("Startup")) "V.A.B.S.cmd"
 if ($Autostart) {
     Set-Content -Path $startup -Encoding ASCII -Value "@echo off`r`nstart `"V.A.B.S`" /D `"$Root`" `"$Root\vabs.cmd`""
     Info "avvio all'accesso attivato: $startup (togli con uninstall.ps1 o cancellando il file)"
+}
+
+if ($Voice) {   # voce anche su Windows (stessi pacchetti e hash di Linux/macOS)
+    & $venvPy -c "import sys; sys.exit(sys.version_info < (3, 11))"
+    if ($LASTEXITCODE -ne 0) { Die "la voce richiede Python 3.11 o piu' recente: ricrea .venv con Python 3.11-3.13." }
+    if (-not (Test-Path (Join-Path $Root "requirements-voice.lock"))) { Die "manca requirements-voice.lock." }
+    Info "voce: pacchetti con hash verificati (requirements-voice.lock)..."
+    & $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements-voice.lock
+    if ($LASTEXITCODE -ne 0) { Die "requirements-voice.lock non si installa con questo Python." }
+    if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+        Info "microfono: installo ffmpeg (winget, gratuito)..."
+        & winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -ne 0) { Warn "ffmpeg non installato: fallo tu (winget install ffmpeg) e riapri il terminale." }
+    }
+    Info "voce: scarico il modello di trascrizione 'small' (una volta sola, poi offline)..."
+    & $venvPy -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
+    Info "voce pronta. Microfono diverso dal primo trovato: variabile VABS_MIC_DEVICE (nome come in ffmpeg -list_devices)."
 }
 
 Info "controllo finale..."

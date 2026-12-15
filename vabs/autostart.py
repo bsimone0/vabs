@@ -3,10 +3,11 @@ vabs/autostart.py — Apre V.A.B.S in un terminale ad ogni accesso al desktop:  
 
 Scrive ~/.config/autostart/vabs.desktop (standard freedesktop: Xfce, GNOME, KDE, MATE, Cinnamon lo leggono) e un piccolo
 lanciatore in ~/.local/share/vabs/autostart.sh che entra nella cartella di lavoro e avvia ./vabs.sh --tui.
+su macOS agente launchd che apre Terminale; su Windows un .cmd nella cartella Esecuzione automatica.
 NON è un "lavoro programmato" (quelli girano in background, senza terminale, e servono ad altro).
 
 Robustezza: il lanciatore porta un marcatore di versione (LAUNCHER_MARK). Uno generato da una versione vecchia
-(es. senza --tui, che apriva l'interfaccia classica) viene rigenerato da repair(), chiamata da `--autostart status`
+(es. senza --tui, che apriva l'interfaccia classica) viene rigenerato da repair, chiamata da `--autostart status`
 e a ogni avvio di V.A.B.S. Se Textual manca, il lanciatore lo dice in modo visibile e aspetta Invio prima del fallback.
 """
 from __future__ import annotations
@@ -98,7 +99,26 @@ def repair(home: Path, data: Path) -> str | None:
     return f"lanciatore autostart obsoleto rigenerato (ora apre la TUI): {launcher}"
 
 
+def _other() -> str:
+    from . import osservice
+    return "" if osservice.current() == "linux" else osservice.current()
+
+
+def _other_enable(home: Path, workdir: Path, data: Path, os_name: str) -> list[str]:
+    """Mac = agente launchd all'accesso che apre Terminale; Windows = cartella Esecuzione automatica."""
+    from . import osservice
+    script = osservice.write_launcher(home, workdir, data, "autostart", os_name)
+    argv = osservice.terminal_argv(script, os_name) or []
+    ok, where = osservice.install("autostart", argv, workdir, data, at_login=True, os_name=os_name)
+    if not ok:
+        return [f"✗ autostart non attivato: {where[:300]}"]
+    return [f"✓ autostart attivo: ad ogni accesso si apre V.A.B.S (TUI) in {workdir}", f"  file: {where}",
+            "  per toglierlo: --autostart off"]
+
+
 def enable(home: Path, workdir: Path, data: Path, delay: int = 5) -> list[str]:
+    if os_name := _other():
+        return _other_enable(home, workdir, data, os_name)
     term = find_terminal()
     if term is None:
         return ["✗ nessun terminale trovato (provati: " + ", ".join(t for t, _ in TERMINALS) + "). Installane uno o dimmi quale usi."]
@@ -117,6 +137,12 @@ def enable(home: Path, workdir: Path, data: Path, delay: int = 5) -> list[str]:
 
 
 def disable(data: Path) -> list[str]:
+    if _other():
+        from . import osservice
+        gone = osservice.remove("autostart")
+        for ext in ("command", "cmd"):
+            (data / f"autostart.{ext}").unlink(missing_ok=True)
+        return ["✓ autostart disattivato"] if gone else ["autostart non era attivo"]
     df, out = desktop_file(), []
     for p in (df, data / "autostart.sh"):
         if p.exists():
@@ -126,6 +152,9 @@ def disable(data: Path) -> list[str]:
 
 
 def status(data: Path, home: Path | None = None) -> list[str]:
+    if _other():
+        from . import osservice
+        return ["autostart: ACCESO" if osservice.active("autostart") else "autostart: spento  (--autostart on)"]
     df = desktop_file()
     if not df.is_file():
         return ["autostart: spento  (./vabs.sh --autostart on)"]
@@ -161,6 +190,9 @@ def cli(action: list[str], home: Path, default_dir: Path, data: Path) -> int:
 
 # ───────────── collegamento sul desktop e avvio a comando (usato anche dall'avvio vocale) ─────────────
 def desktop_dir() -> Path:
+    if _other():
+        from . import osservice
+        return osservice.desktop_dir()
     env = os.getenv("VABS_DESKTOP_DIR")
     if env:
         return Path(env)
@@ -181,6 +213,15 @@ def _launcher(home: Path, workdir: Path, data: Path) -> Path:
 
 
 def shortcut(home: Path, workdir: Path, data: Path) -> list[str]:
+    if os_name := _other():   # doppio clic su V.A.B.S.command (Mac) / V.A.B.S.cmd (Windows)
+        from . import osservice
+        d = desktop_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / ("V.A.B.S.cmd" if os_name == "win" else "V.A.B.S.command")
+        p.write_text(osservice.launcher_script(home, workdir, os_name), encoding="utf-8")
+        if os_name != "win":
+            p.chmod(0o755)
+        return [f"✓ collegamento sul desktop: {p}", f"  apre V.A.B.S (TUI) in {workdir}"]
     term = find_terminal()
     if term is None:
         return ["✗ nessun terminale trovato (provati: " + ", ".join(t for t, _ in TERMINALS) + ")."]
@@ -205,6 +246,13 @@ def shortcut(home: Path, workdir: Path, data: Path) -> list[str]:
 
 def launch(home: Path, workdir: Path, data: Path) -> bool:
     """Apre V.A.B.S in un terminale, staccato dal processo chiamante. False se manca il terminale."""
+    if os_name := _other():   # Terminale su Mac, finestra cmd su Windows
+        from . import osservice
+        argv = osservice.terminal_argv(osservice.write_launcher(home, workdir, data, "launcher", os_name), os_name)
+        if not argv:
+            return False
+        osservice.detached(argv)
+        return True
     term = find_terminal()
     if term is None:
         return False

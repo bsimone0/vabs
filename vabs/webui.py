@@ -1302,7 +1302,8 @@ def systemd_socket() -> socket.socket | None:
 
 # ───────────────────────────── configurazione (tailscale, systemd) ─────────────────────────────
 def _ts(*args: str, timeout: float = 20) -> tuple[int, str]:
-    exe = shutil.which("tailscale")
+    from . import osservice   # anche la CLI dentro le app Tailscale di macOS/Windows
+    exe = osservice.tailscale_exe()
     if not exe:
         return 127, "tailscale non installato"
     try:
@@ -1435,6 +1436,16 @@ def workdir_exposes_home(workdir: Path | None, home: Path | None = None) -> bool
 def install_units(home: Path, workdir: Path, port: int = DEFAULT_PORT, run: Any = subprocess.run) -> Any:
     """Scrive vabs-web.service + vabs-web.socket e attiva la porta in attesa. Restituisce l'esito di systemctl enable.
     I drop-in in vabs-web.service.d (l'override con --dir) non si toccano: se cambiano ExecStart, vincono loro."""
+    from . import osservice
+    if (os_name := osservice.current()) != "linux":   # niente porta «dormiente»: servizio leggero all'accesso
+        from types import SimpleNamespace
+        argv = [osservice.python_for(home, os_name, windowless=True), str(home / "main.py"), "--web", "--web-port",
+                str(port), "--dir", str(workdir)]
+        from .config import data_dir
+        ok, where = osservice.install("web", argv, home, data_dir(), at_login=True, keep_alive=True, os_name=os_name, run=run)
+        if ok:
+            osservice.start_now("web", argv, home, os_name, run=run)
+        return SimpleNamespace(returncode=0 if ok else 1, stdout=where, stderr="" if ok else where)
     udir = unit_dir()
     udir.mkdir(parents=True, exist_ok=True)
     py = home / ".venv" / "bin" / "python"
@@ -1458,7 +1469,11 @@ def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT,
         out(f"ℹ override mantenuto ({', '.join(str(o) for o in overrides)}): cartella effettiva {real}")
     if workdir_exposes_home(real):   # scelta esplicita dell'utente: si avvisa, l'esito di setup non cambia
         out(f"⚠ il servizio web lavora su {real}: la home non può essere privata nella sandbox → meglio --dir ~/progetti")
-    if r.returncode == 0:
+    from . import osservice
+    if r.returncode == 0 and osservice.current() != "linux":
+        out(f"✓ servizio web: parte a ogni accesso, a bassa priorità ({r.stdout})")
+        out("  (su Linux c'è solo una porta in attesa a 0% CPU; su macOS/Windows il server resta acceso ma fermo)")
+    elif r.returncode == 0:
         out(f"✓ avvio su richiesta: V.A.B.S web parte quando ti colleghi e si spegne dopo {IDLE_MIN} min di inattività")
         out("  (all'accensione del PC non parte nulla: systemd tiene solo la porta in attesa, 0% CPU)")
     else:
@@ -1469,7 +1484,8 @@ def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT,
     if not info.get("ok"):
         todo.append(f"Tailscale: {info.get('error')} → installalo da https://tailscale.com/download")
     elif info.get("state") != "Running":
-        todo.append(f"Tailscale è «{info.get('state')}»: esegui  sudo tailscale up")
+        todo.append(f"Tailscale è «{info.get('state')}»: " + ("esegui  sudo tailscale up" if osservice.current() == "linux"
+                                                               else "apri l'app Tailscale e accedi"))
     else:
         if not info.get("https"):
             todo.append("abilita «HTTPS Certificates» in https://login.tailscale.com/admin/dns (serve per il microfono)")

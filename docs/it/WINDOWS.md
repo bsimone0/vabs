@@ -97,12 +97,18 @@ annulla le ultime modifiche ai file, `/language` passa da inglese a italiano.
 - Il collegamento tra Claude e V.A.B.S per i permessi usa `127.0.0.1` con un segreto casuale per ogni sessione.
 - `.env` è limitato al tuo utente dall'installatore; i permessi tipo `600` su Windows non esistono.
 
-## 6. Cosa non esiste su Windows
+## 6. Stesse funzioni di Linux, altri meccanismi
 
-Queste opzioni si fermano con un messaggio: `--web-setup`, `--wake` (avvio vocale), `--jobs` e i lavori pianificati,
-`--autostart` (usa `install.ps1 -Autostart`), `--desktop`, `--selftest`, `--migrate`, `--ollama-permission`. Servono
-systemd o D-Bus. Non provati su Windows: la voce sul PC, l'app web avviata a mano (`.\vabs.cmd --web`, solo su
-`http://127.0.0.1:8765`), Ollama avviato da V.A.B.S.
+- Lavori programmati (`--job-add`, `--jobs`): Utilità di pianificazione, cartella `VABS`, per il tuo utente, senza
+  amministratore. Un orario saltato parte quando il PC si riaccende. I lavori `boot` vanno in Esecuzione automatica.
+  Gli orari `cal:<…>` esistono solo su Linux.
+- `--autostart on`, `--desktop`, `--wake on`, `--web-setup`: un file `vabs-*.cmd` nella cartella Esecuzione automatica.
+  L'app web resta accesa dall'accesso con pochi consumi (su Linux è una porta in attesa che avvia V.A.B.S solo quando ti colleghi).
+- Voce: `install.ps1 -Voice` (stessi pacchetti con hash di Linux, ffmpeg da winget). Altro microfono: `VABS_MIC_DEVICE`.
+- Spegnimento dal telefono: `shutdown /s`; notifiche: fumetto nell'area di notifica.
+- `--migrate` e `--ollama-permission` esistono solo su Linux: spiegano perché qui non servono.
+- **Non ancora provato** su un Windows vero: tutto questo è coperto solo da prove simulate.
+  `uninstall.ps1` toglie i file di Esecuzione automatica e i lavori `VABS`.
 
 ## 7. Dove stanno le cose
 
@@ -141,7 +147,7 @@ I messaggi dell'installatore sono in italiano; V.A.B.S segue la lingua dell'inte
 | `serve Python 3.10-3.13 x64` | installa Python 3.10–3.13 a 64 bit da python.org, apri un PowerShell nuovo |
 | errori di hash o di «requirements.lock» da pip | probabilmente sei su Python 3.14 o a 32 bit: usa 3.10–3.13 a 64 bit |
 | `Git Bash non trovato` | installa Git for Windows; il `bash.exe` di WSL non viene mai usato |
-| `non disponibile su Windows` | l'opzione richiede systemd (sezione 6) |
+| `non serve su Windows` | `--migrate` / `--ollama-permission` esistono solo su Linux (sezione 6) |
 | la disinstallazione non toglie `.venv` | V.A.B.S è ancora aperto: chiudilo e rilancia la disinstallazione |
 | PowerShell rifiuta lo script | usa esattamente il comando `powershell -ExecutionPolicy Bypass -File ...` qui sopra |
 

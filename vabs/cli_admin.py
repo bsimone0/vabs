@@ -34,22 +34,19 @@ EXIT_LOCKED = 3
 
 def _notify(title: str, body: str, targets: list[str] | None = None, url: str = "/") -> None:
     """targets (G9b) = destinazioni scelte per il lavoro: "pc" = desktop, altri = id dei dispositivi fidati; None = ovunque."""
-    if (targets is None or "pc" in targets) and shutil.which("notify-send"):
-        try:
-            subprocess.run(["notify-send", "-a", "V.A.B.S", title[:80], body[:300]], timeout=5, check=False)
-        except (OSError, subprocess.SubprocessError):
-            pass
+    from . import osservice   # notify-send su Linux, Centro notifiche su Mac, fumetto su Windows
+    if targets is None or "pc" in targets:
+        osservice.notify(title, body)
     from . import push   # anche sul telefono iscritto (notifiche push dell'app web), se ce n'è uno
     from .config import data_dir
     if targets is None:
         push.send_all(data_dir(), title, body, tag="job", url=url)
     elif only := {t for t in targets if t != "pc"}:
-        if push.send_all(data_dir(), title, body, tag="job", only=only, url=url) == 0 and shutil.which("notify-send"):
+        if push.send_all(data_dir(), title, body, tag="job", only=only, url=url) == 0:
             # il telefono scelto non è iscritto (o l'iscrizione è scaduta): dirlo invece di tacere
             try:
-                subprocess.run(["notify-send", "-a", "V.A.B.S", "Telefono non raggiunto",
-                                "La notifica non è arrivata al telefono: apri l'app e tocca «🔔 notifiche» per riattivarle."],
-                               timeout=5, check=False)
+                osservice.notify("Telefono non raggiunto",
+                                 "La notifica non è arrivata al telefono: apri l'app e tocca «🔔 notifiche» per riattivarle.")
             except (OSError, subprocess.SubprocessError):
                 pass
 

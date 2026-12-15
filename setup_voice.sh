@@ -47,7 +47,13 @@ PY
 fi
 
 echo "1/3  Registrazione: controllo che ci sia un programma per il microfono…"
-if ! command -v arecord >/dev/null && ! command -v parecord >/dev/null && ! command -v pw-record >/dev/null; then
+if [[ "$(uname -s)" == "Darwin" ]]; then   # su macOS il microfono passa da ffmpeg (avfoundation)
+  if ! command -v ffmpeg >/dev/null; then
+    command -v brew >/dev/null || { echo "✗ Serve Homebrew (https://brew.sh) per installare ffmpeg." >&2; exit 1; }
+    brew install ffmpeg
+  fi
+  echo "     ok: $(command -v ffmpeg)  (la prima volta macOS chiede il permesso al microfono per il Terminale)"
+elif ! command -v arecord >/dev/null && ! command -v parecord >/dev/null && ! command -v pw-record >/dev/null; then
   echo "     Manca 'arecord'. Installo alsa-utils (serve sudo):"
   sudo apt-get install -y --no-install-recommends alsa-utils
 fi

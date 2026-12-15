@@ -30,7 +30,7 @@ CLAUDE_BASH_REFUSED = ("su Windows il Bash di Claude è spento (nessun isolament
                        "o la squadra gratuita (strumento delega)")
 
 __all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
-           "kill_tree", "session_kwargs", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY",
+           "kill_tree", "session_kwargs", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
            "linux_only"]
 
 
@@ -87,11 +87,13 @@ def kill_tree(pid: int, hard: bool = False, run: Callable[..., Any] = subprocess
         pass
 
 
-# opzioni che dipendono da systemd, D-Bus, udisks o dalla gabbia: su Windows si rifiutano con un messaggio chiaro
-LINUX_ONLY = {"autostart": "--autostart", "web_setup": "--web-setup", "web_pubblico": "--web-public", "wake": "--wake",
-              "jobs": "--jobs", "job_add": "--job-add", "job_remove": "--job-remove", "run_job": "--run-job",
-              "desktop": "--desktop", "migra": "--migrate", "ollama_permesso": "--ollama-permission",
-              "autocollaudo": "--selftest"}
+# parità. Lavori programmati, avvio all'accesso, voce, app web, link pubblico, spegnimento e autocollaudo
+# funzionano anche su macOS (launchd) e Windows (Utilità di pianificazione), vedi vabs/osservice.py. Restano solo
+# due opzioni che riguardano cose che esistono SOLO su Linux (e altrove non servono): si spiega perché.
+LINUX_ONLY = {"migra": "--migrate", "ollama_permesso": "--ollama-permission"}
+NOT_NEEDED = {"--migrate": "serve solo a chi aveva la vecchia installazione JARVIS su Linux",
+              "--ollama-permission": "su Linux dà il permesso polkit al servizio di sistema di Ollama; su macOS e "
+                                     "Windows Ollama è un'app dell'utente e non serve alcun permesso"}
 
 
 def linux_only(args: Any) -> str:

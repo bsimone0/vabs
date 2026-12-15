@@ -1,7 +1,8 @@
 """
 vabs/scheduler.py — Chat/lavori programmati con i timer di systemd (utente): ogni giorno, ogni ora, all'accesso, ecc.
+su macOS agenti launchd, su Windows Utilità di pianificazione (vabs/osservice.py); cal:<…> solo su Linux.
 
-  jobs = JobStore(data_dir())
+  jobs = JobStore(data_dir)
   jobs.add(Job(name="report", schedule="daily 09:00", prompt="riassumi i cambiamenti in ~/progetti", directory="~/progetti"))
   install(job)      scrive ~/.config/systemd/user/vabs-job-<nome>.{service,timer} e fa  systemctl --user enable --now
   remove(name)
@@ -119,6 +120,9 @@ class JobStore:
         if job.action == "agent" and not job.prompt.strip():
             raise ValueError("serve un prompt")
         parse_schedule(job.schedule)
+        from . import osservice
+        if osservice.current() != "linux":
+            osservice.schedule_spec(job.schedule)   # cal:<…> esiste solo con systemd
         if not Path(job.directory).expanduser().is_dir():
             raise ValueError(f"cartella inesistente: {job.directory}")
         jobs = [j for j in self.all() if j.name != job.name]
@@ -172,7 +176,23 @@ def _systemctl(*args: str) -> tuple[bool, str]:
     return r.returncode == 0, (r.stderr or r.stdout).strip()
 
 
+def _other_install(job: Job, activate: bool) -> list[str]:
+    """macOS (launchd) e Windows (Utilità di pianificazione / Esecuzione automatica) al posto di systemd."""
+    from . import osservice
+    from .config import data_dir
+    spec = osservice.schedule_spec(job.schedule)          # ValueError se l'orario non vale su questo sistema
+    if not activate:
+        return [f"lavoro '{job.name}' pronto ({osservice.current()}, non attivato)"]
+    home = Path(vabs_home())
+    argv = [osservice.python_for(home, windowless=True), str(home / "main.py"), "--run-job", job.name]
+    ok, where = osservice.install(f"job-{job.name}", argv, Path(job.directory).expanduser(), data_dir(), spec)
+    return [f"lavoro attivato: {where}"] if ok else [f"ATTENZIONE: attivazione non riuscita ({where[:300]})"]
+
+
 def install(job: Job, unit_dir: Path | None = None, activate: bool = True) -> list[str]:
+    from . import osservice
+    if unit_dir is None and osservice.current() != "linux":
+        return _other_install(job, activate)
     d = unit_dir or UNIT_DIR
     d.mkdir(parents=True, exist_ok=True)
     service, timer = unit_texts(job)
@@ -187,6 +207,11 @@ def install(job: Job, unit_dir: Path | None = None, activate: bool = True) -> li
 
 
 def uninstall(name: str, unit_dir: Path | None = None, activate: bool = True) -> list[str]:
+    from . import osservice
+    if unit_dir is None and osservice.current() != "linux":
+        if activate:
+            osservice.remove(f"job-{name}")
+        return [f"lavoro '{name}' disinstallato"]
     d = unit_dir or UNIT_DIR
     if activate:
         _systemctl("disable", "--now", f"vabs-job-{name}.timer")
@@ -201,7 +226,10 @@ def uninstall(name: str, unit_dir: Path | None = None, activate: bool = True) ->
 
 
 def next_runs() -> dict[str, str]:
-    """nome lavoro -> prossima esecuzione (da systemctl list-timers), se disponibile."""
+    """nome lavoro -> prossima esecuzione (da systemctl list-timers / schtasks), se disponibile."""
+    from . import osservice
+    if osservice.current() == "win":
+        return osservice.schtasks_next("job-")
     if not shutil.which("systemctl"):
         return {}
     r = subprocess.run(["systemctl", "--user", "list-timers", "--all", "--no-legend", "--plain"], capture_output=True, text=True, timeout=10, check=False)

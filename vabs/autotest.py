@@ -250,20 +250,24 @@ def _fresh_prova(prova: Path = PROVA) -> None:
 
 
 async def run_scripts(r: Run, only: list[str] | None = None) -> None:
-    d, py = r.root / "docs" / "collaudo-auto", str(r.root / ".venv" / "bin" / "python")
+    from . import oscompat, osservice   # anche su macOS/Windows (Git Bash), app web dal servizio di quel sistema
+    d = r.root / "docs" / "collaudo-auto"
+    py = str(Path(oscompat.venv_bin(r.root / ".venv")) / ("python.exe" if osservice.current() == "win" else "python"))
     logs = r.data / "autocollaudo" / "giro"
     logs.mkdir(parents=True, exist_ok=True)
     if not only:
         _fresh_prova(r.prova)
     env = {"S": str(logs), "VABS_PROVA": str(r.prova)}
     r.say(f"giro.sh (modelli veri, in {r.prova})…")
-    out = await _proc(["bash", str(d / "giro.sh"), *(only or [])], r.prova, 5400, env)
+    out = await _proc([oscompat.find_bash() or "bash", str(d / "giro.sh"), *(only or [])], r.prova, 5400, env)
     r.scripts.update(parse_results(out))
     if only and not any(i in only for i in ("G2", "G3", "G4", "G5", "G7", "J1", "J2", "J3", "O12", "R7", "R8", "B10")):
         return
     if r.parallel:   # webtest fa /clear sulla chat dell'app web: disturberebbe le prove dell'utente
         r.skipped.append("app web non provata (modalità parallelo): G2-G5 G7 J1-J3 O12 R7 R8 → giro completo o rapido")
         web_ok = None
+    elif osservice.current() != "linux":
+        web_ok = osservice.active("web")   # servizio web di --web-setup (launchd / Esecuzione automatica)
     else:
         web_ok = subprocess.run(["systemctl", "--user", "start", "vabs-web.socket"], capture_output=True).returncode == 0
     if web_ok:

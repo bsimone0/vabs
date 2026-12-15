@@ -45,7 +45,8 @@ def from_internet(headers: dict[str, str]) -> bool:
 
 
 def _tailscale() -> str:
-    return shutil.which("tailscale") or "tailscale"
+    from vabs import osservice   # anche la CLI dentro le app Tailscale di macOS/Windows
+    return osservice.tailscale_exe() or "tailscale"
 
 
 def off_script(port: int, data: Path) -> str:
@@ -97,6 +98,14 @@ def on(data: Path, port: int, hours: float = DEFAULT_HOURS, ts: Any = None, run:
     hours = (end - (time.time() if now is None else now)) / 3600
     data.mkdir(parents=True, exist_ok=True)
     state_path(data).write_text(json.dumps({"until": end, "port": int(port)}))
+    from vabs import osservice
+    if osservice.current() != "linux":   # niente systemd-run → processo staccato che aspetta e spegne
+        ts_exe = _tailscale()
+        osservice.delayed("funnel-off", end - (time.time() if now is None else now),
+                          [[ts_exe, "funnel", "--https=443", "off"], [ts_exe, "serve", "--bg", f"http://127.0.0.1:{int(port)}"]],
+                          data)
+        return True, (f"link pubblico ACCESO fino alle {time.strftime('%H:%M', time.localtime(end))} (si spegne da solo; "
+                      "se il PC si riavvia prima, chi arriva da internet viene comunque rifiutato: spegnilo con --web-public off)")
     run(["systemctl", "--user", "stop", f"{UNIT}.timer"], capture_output=True)   # un timer vecchio non deve spegnerlo prima
     run(["systemctl", "--user", "reset-failed", f"{UNIT}.service"], capture_output=True)
     r = run(["systemd-run", "--user", f"--unit={UNIT}", "--collect", f"--on-active={int(hours * 3600)}",
@@ -112,7 +121,11 @@ def on(data: Path, port: int, hours: float = DEFAULT_HOURS, ts: Any = None, run:
 def off(data: Path, port: int, ts: Any = None, run: Any = subprocess.run) -> tuple[bool, str]:
     from vabs import webui
     ts = ts or webui._ts
-    run(["systemctl", "--user", "stop", f"{UNIT}.timer"], capture_output=True)
+    from vabs import osservice
+    if osservice.current() != "linux":
+        osservice.cancel_delayed("funnel-off", data)
+    else:
+        run(["systemctl", "--user", "stop", f"{UNIT}.timer"], capture_output=True)
     ts("funnel", "--https=443", "off", timeout=30)
     rc, msg = ts("serve", "--bg", f"http://127.0.0.1:{int(port)}", timeout=30)
     try:

@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- **Same features on macOS and Windows as on Linux** (not yet tested on real machines, simulated tests only).
+  Scheduled jobs, web app service, public link with automatic switch-off, voice wake-up, autostart, desktop launcher,
+  desktop notifications and power off from the phone now use launchd agents on macOS and the Task Scheduler / Startup
+  folder on Windows (per user, no admin). Microphone through ffmpeg (avfoundation / DirectShow); voice installer for
+  Windows: `install.ps1 -Voice`. Only `--migrate` and `--ollama-permission` remain Linux-only, and say why.
+
 ### Changed
 - **Code requests cost less Claude time and tokens.** A benchmark showed V.A.B.S taking about twice the time of plain
   Claude Code on coding tasks. Now: a code change goes straight to the medium model without asking Haiku first (it was

@@ -607,11 +607,10 @@ def main() -> None:
     ap.description = i18n.tr(ap.description)
     args = ap.parse_args(i18n.argv(sys.argv[1:]))
     from vabs import oscompat
-    if not sys.platform.startswith("linux") and (bad := oscompat.linux_only(args)):   #/135: systemd/D-Bus
+    if not sys.platform.startswith("linux") and (bad := oscompat.linux_only(args)):   #/135/135b: solo Linux
         osname = "Windows" if oscompat.IS_WIN else "macOS"
-        print(f"{bad}: non disponibile su {osname} (usa systemd/D-Bus, che {osname} non ha). Vedi docs/en/PLATFORMS.md.",
-              file=sys.stderr)
-        sys.exit(2)
+        print(f"{bad}: non serve su {osname}: {oscompat.NOT_NEEDED[bad]}.", file=sys.stderr)
+        sys.exit(0)
     if args.oneshot:
         args.prompt = [args.oneshot]
     if args.nvidia_terms is not None:

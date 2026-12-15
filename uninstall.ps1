@@ -11,6 +11,11 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 $startup = Join-Path ([Environment]::GetFolderPath("Startup")) "V.A.B.S.cmd"
 if (Test-Path $startup) { Remove-Item $startup; Write-Host "tolto l'avvio all'accesso" }
+# avvio all'accesso, avvio vocale e app web (vabs-*.cmd) + lavori programmati (cartella VABS di schtasks)
+Get-ChildItem -Path ([Environment]::GetFolderPath("Startup")) -Filter "vabs-*.cmd" -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item $_.FullName; Write-Host "tolto $($_.Name)" }
+$tasks = @(& schtasks /Query /FO CSV /NH 2>$null | Where-Object { $_ -match '^"\\VABS\\' })
+foreach ($t in $tasks) { $n = ($t -split '","')[0].Trim('"'); & schtasks /Delete /TN $n /F | Out-Null; Write-Host "tolto il lavoro $n" }
 foreach ($d in ".venv", "logs") {
     $p = Join-Path $Root $d
     if (Test-Path $p) {

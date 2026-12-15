@@ -51,10 +51,14 @@ Incolla almeno una chiave gratuita in `.env` (README, sezione «Chiavi API gratu
 - Mancano rispetto a Linux: i limiti di RAM/processi e, quando un comando confermato ha la rete, la separazione tra
   internet e rete di casa.
 
-## 5. Cosa non c'è su macOS
+## 5. Stesse funzioni di Linux, con launchd
 
-Le opzioni basate su systemd/D-Bus si fermano con una spiegazione: servizio dell'app web, lavori programmati, parola
-di attivazione vocale, avvio automatico, icona sul desktop. La voce sul PC non è stata provata su macOS.
+Lavori programmati, servizio dell'app web, avvio vocale e avvio all'accesso sono agenti launchd in
+`~/Library/LaunchAgents` (`com.vabs.*`, senza sudo); il collegamento sul desktop è `~/Desktop/V.A.B.S.command`. Un lavoro
+saltato col Mac in stop parte al risveglio. Voce: `./setup_voice.sh` (installa ffmpeg con Homebrew; la prima volta macOS
+chiede il permesso al microfono). L'app web resta accesa dall'accesso a bassa priorità (su Linux è una porta in attesa).
+Gli orari `cal:<…>`, `--migrate` e `--ollama-permission` esistono solo su Linux. **Non ancora provato** su un Mac vero:
+solo prove simulate.
 
 ## 6. Aggiornare
 
