@@ -13,8 +13,10 @@ def test_html():
 
 
 def test_md():
-    for f, k in (("PRIVACY.md", "DuckDuckGo"), ("PRIVACY.it.md", "DuckDuckGo")):
-        assert k in (ROOT / "pubblico" / f).read_text()
+    for f in ("PRIVACY.md", "PRIVACY.it.md"):
+        p = ROOT / "pubblico" / f
+        p = p if p.exists() else ROOT / f   # nella copia pubblica i file stanno in radice
+        assert "DuckDuckGo" in p.read_text()
 
 
 if __name__ == "__main__":
