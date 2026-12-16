@@ -40,21 +40,24 @@ To delete everything, remove these folders and files.
 
 If you let other people use the web app from their phone, you are the one offering them the service:
 
-- tell them that their messages go to the AI providers you chose and that the chat is saved on your PC;
-- guests never use Gemini, NVIDIA or Gemma models (the providers' terms), never see the PC's files and stay in a separate chat;
+- tell them that their messages go to the AI providers you chose and that guest chats stay only in the program's memory (lost on restart or when closed: not saved to disk), while only device data (name, type, user-agent, first/last access dates in `devices.json`) is kept on disk;
+- guests never use Gemini, NVIDIA, Gemma or local Ollama models (the providers' terms and the models' licences), never see the PC's files and stay in a separate chat;
 - the app tells them they are talking to an AI assistant (not a person) and shows a short privacy note when they enter;
-- to delete a guest's chats, remove the device from the app and its chats from `~/.local/share/vabs/`.
+- to delete a guest's data, remove the device from the app.
 
 ## Notice template (GDPR art. 13) — only if you offer the app to others
 
-If you use V.A.B.S only for yourself you do not need this. If you offer it to other people (family, customers, staff) you are the controller: fill in and show them this text. It is not legal advice.
+If you use V.A.B.S only for yourself you do not need this. If you offer it to customers, staff or in a professional/commercial setting you (or your organisation) are usually the controller; purely personal/household use by family may fall under the GDPR Art. 2 household exemption (recital 18). If you are not exempt, fill in and show them this text. It is not legal advice.
 
 - **Controller:** [name and contact]
-- **What we process:** the messages you type in the chat and the device name.
+- **What we process:** the messages you type in the chat; device name, type and user-agent; first and last access dates.
 - **Why and legal basis:** to answer your requests ([consent / legitimate interest / contract]).
-- **Who receives it:** the AI providers chosen by the controller ([list, e.g. OpenRouter]), which process it to answer; they may be outside the EU.
-- **How long:** [e.g. 30 days] on the controller's PC, then deleted.
+- **Who receives it:** the AI providers chosen by the controller (for guests only services such as OpenRouter and Groq, depending on the keys you configured; never Gemini, NVIDIA, Gemma or local models), which process it to answer; they may be outside the EU.
+- **How long:** guest chats only in memory, until the session ends or the program restarts; device data until the device is removed; at the providers their own retention policies apply ([links to the providers' policies]).
+- **Transfers outside the EEA:** the listed providers are generally US-based; check their data processing agreement for the safeguard they rely on (Data Privacy Framework or standard contractual clauses) and write it here: [safeguard].
+- **Obligation to provide data:** optional; without messages the assistant cannot answer. **DPO:** [if appointed, otherwise "not appointed"].
 - **Your rights:** access, rectification, erasure, restriction, objection, portability; complaint to your data protection authority.
+- **Marking (AI Act Art. 50):** web responses carry the HTTP header `X-AI-Generated: true`; the app tells guests they are talking to an AI. Generated source code is exempt from the marking duty; whoever offers the service to third parties should assess their own role.
 - **AI assistant:** you are talking to an AI system, not a person; answers may be wrong.
 
 ## Questions

@@ -317,6 +317,7 @@ class LLMRouter:
             and not (need_tools and (s.no_tools or not s.provider.supports_tools))
             and self._terms_ok(s.provider.name)
             and not any(m.startswith("model:") and m[6:] in s.model.lower() for m in EXCLUDE.get())   # modelli esclusi (Gemma per gli ospiti)
+            and not (s.local and "local" in EXCLUDE.get())   # niente modelli sul PC per gli ospiti
         ]
         fit = [s for s in pool if est_tokens <= s.provider.max_input_tokens]
         if not local_only:

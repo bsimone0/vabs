@@ -47,7 +47,8 @@ LANG_MARK, CAT_MARK = b"__VABS_LANG__", b"__VABS_I18N__"   # in index.html: ling
 TR_EVENTS = {"choose", "command", "confirm", "device_new", "device_ask", "error", "notice", "status", "tool_end"}
 VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
 # intestazioni di sicurezza per ogni risposta (niente iframe altrui, niente fotocamera/posizione)
-SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
+SEC_HEADERS = {"X-AI-Generated": "true",   # marcatura leggibile da macchina (AI Act art. 50) delle risposte generate dall'IA
+               "X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
                "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"}
 _INLINE_SCRIPT = re.compile(rb"<script>(.*?)</script>", re.S)
 PAIR_CODE_RE = re.compile(r"[A-Za-z0-9_-]{8,100}")
