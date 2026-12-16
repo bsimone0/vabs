@@ -43,6 +43,7 @@ Se fai usare l'app web ad altre persone dal loro telefono, sei tu a offrire loro
 - dì loro che i messaggi vanno ai provider AI che hai scelto e che la chat degli ospiti resta solo nella memoria del programma (si perde al riavvio o quando la chiudi: non è salvata su disco), mentre su disco restano solo i dati del dispositivo (nome, tipo, user-agent, date di primo e ultimo accesso in `devices.json`);
 - gli ospiti non usano mai Gemini, NVIDIA né modelli Gemma, né modelli locali Ollama (condizioni d'uso e licenze dei rispettivi modelli/servizi), non vedono i file del PC e restano in una chat separata;
 - l'app dice loro che parlano con un assistente IA (non con una persona) e mostra un breve avviso sulla privacy quando entrano;
+- OpenRouter e Groq sono per utenti maggiorenni e chiedono a chi integra le API di far rispettare le condizioni del servizio e dei singoli modelli: l'app avvisa gli ospiti (solo maggiorenni, condizioni di provider e modelli) ma NON verifica l'età né raccoglie un'accettazione: se ti serve, aggiungila tu;
 - per cancellare i dati di un ospite togli il dispositivo dall'app: ferma il lavoro in corso e cancella subito dalla memoria la sua chat e i suoi eventi.
 
 ## Modello di informativa (art. 13 GDPR) — solo se offri l'app a terzi
@@ -51,8 +52,8 @@ Se usi V.A.B.S solo per te stesso non serve. Se lo offri a clienti, dipendenti o
 
 - **Titolare:** [nome e contatto]
 - **Cosa trattiamo:** i messaggi che scrivi nella chat; nome, tipo e user-agent del dispositivo; date di primo e ultimo accesso.
-- **Perché e base giuridica:** per rispondere alle tue richieste ([consenso / legittimo interesse / contratto]). Se la base è il legittimo interesse, indica quale; se è il consenso, ricorda il diritto di revocarlo in ogni momento. Nessuna decisione automatizzata con effetti giuridici (art. 22): l'IA risponde solo a ciò che scrivi.
-- **A chi vanno:** per gli ospiti SOLO a OpenRouter e Groq (elenco fisso nel programma: ogni altro provider, anche personalizzato, è escluso per gli ospiti); possono trovarsi fuori dall'UE.
+- **Perché e base giuridica:** per rispondere alle tue richieste ([consenso / legittimo interesse / contratto]). Se la base è il legittimo interesse, indica quale; se è il consenso, ricorda il diritto di revocarlo in ogni momento. Per come è fatta l'app non prende decisioni automatizzate con effetti giuridici (art. 22): l'IA risponde solo a ciò che scrivi; verifica che valga per il tuo uso.
+- **A chi vanno:** per gli ospiti SOLO a OpenRouter e Groq (elenco fisso nel programma: ogni altro provider, anche personalizzato, è escluso per gli ospiti; per modello sono esclusi anche i modelli NVIDIA/Nemotron, Gemini e Gemma raggiungibili tramite OpenRouter, ma OpenRouter inoltra comunque i dati al fornitore del modello scelto e questo può avere una propria conservazione: verifica i modelli attivi); possono trovarsi fuori dall'UE.
 - **Quanto restano:** la chat degli ospiti solo in memoria, fino alla chiusura della sessione o al riavvio; i dati del dispositivo finché non lo rimuovi; presso i provider valgono le loro politiche di conservazione ([link alle politiche dei provider usati]).
 - **Trasferimenti fuori SEE:** i provider indicati hanno in genere sede negli USA; verifica sul loro accordo sul trattamento dei dati quale garanzia usano (Data Privacy Framework o clausole contrattuali standard) e scrivila qui: [garanzia].
 - **Obbligo di conferire i dati:** facoltativo; senza i messaggi l'assistente non può rispondere. **DPO:** [se designato, altrimenti «non designato»].

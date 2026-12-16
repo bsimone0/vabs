@@ -42,7 +42,7 @@ NV_TERMS_URL = "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%
 GROQ = "groq"
 GROQ_TERMS_URL = "https://console.groq.com/docs/legal/services-agreement"
 GUEST_ALLOWED = frozenset({"openrouter", "groq"})   # ALLOWLIST ospiti: solo provider cloud con condizioni verificate; ogni altro (anche personalizzato) è escluso
-GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "model:gemma", "local"})   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»; "local" = niente modelli Ollama (Qwen/Llama: licenze di ricerca/uso via servizio)
+GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "model:gemma", "model:nvidia", "model:nemotron", "model:gemini", "local"})   # anche per MODELLO (nvidia/… via OpenRouter)   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»; "local" = niente modelli Ollama (Qwen/Llama: licenze di ricerca/uso via servizio)
 
 def guest_exclusions(provider_names: Any) -> frozenset[str]:
     """Esclusioni per un turno ospite: quelle fisse + OGNI provider non nell'allowlist (provider personalizzati compresi)."""
