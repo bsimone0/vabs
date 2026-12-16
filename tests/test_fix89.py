@@ -126,10 +126,14 @@ def test_funnel_non_permesso_e_timeout():
     def slow(*a, **k):
         raise subprocess.TimeoutExpired(a[0], 30, output=b"To enable, visit: https://x")
     subprocess.run = slow
+    from vabs import osservice
+    old_exe = osservice.tailscale_exe
+    osservice.tailscale_exe = lambda: "/usr/bin/tailscale"   # la CI non ha Tailscale installato
     try:
         rc, out = webui._ts("funnel", "--bg", timeout=30)
     finally:
         subprocess.run = old
+        osservice.tailscale_exe = old_exe
     assert rc == 124 and "https://x" in out and "30 s" in out
 
 
