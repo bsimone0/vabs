@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import binanalysis, scheduler, vision, watcher, webtools
+from . import binanalysis, scheduler, video, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -70,6 +70,12 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         "modello gratuito con visione e restituisce la risposta in testo. Usalo quando l'utente ti indica un'immagine o "
         "ti serve vedere uno screenshot; read_file non legge le immagini.",
         {"path": _S, "question": {**_S, "description": "cosa vuoi sapere dell'immagine (es. «che errore mostra?»)"}}, ["path"]),
+    _fn("analyze_video", "Guarda un VIDEO con modelli gratuiti e restituisce testo: per un FILE nella cartella di lavoro dà durata, "
+        "parlato (sottotitoli o trascrizione locale) e la descrizione di alcuni fotogrammi con il tempo; per un URL http(s) "
+        "legge solo titolo e sottotitoli (il video non si scarica). Usalo quando l'utente indica un video o un link.",
+        {"source": {**_S, "description": "percorso del file video nella cartella, oppure URL http(s)"},
+         "question": {**_S, "description": "cosa cercare nel video (es. «che errore compare?»)"},
+         "frames": {"type": "integer", "description": f"fotogrammi da descrivere, 1-{video.MAX_FRAMES} (default {video.DEFAULT_FRAMES}); solo file"}}, ["source"]),
     _fn("schedule_job", "Programma un lavoro ricorrente con systemd: a orari fissi esegue IN BACKGROUND, senza terminale, un PROMPT per l'agente (es. controlli, riassunti). NON serve per aprire programmi/terminali né per avviare V.A.B.S stesso (per quello l'utente usa: ./vabs.sh --autostart on). schedule: boot, hourly, daily HH:MM, weekly lun HH:MM, every 6h. Chiede conferma all'utente e poi gli fa scegliere SU QUALI DISPOSITIVI ricevere l'avviso (non chiederlo tu).",
         {"name": _S, "schedule": _S, "prompt": _S, "directory": _S, "policy": {**_S, "description": "readonly (default) | write"}}, ["name", "schedule", "prompt"]),
 ]
@@ -247,6 +253,24 @@ class ExtTools:
         if not ok:
             return ToolResult(f"ERRORE: {text}", False)
         return ToolResult(truncate_text(f"[{p.name}, visto da {used}]\n{text}", 4000), summary=f"immagine {p.name} ({used})")
+
+    async def _t_analyze_video(self, source: str, question: str = "", frames: int = video.DEFAULT_FRAMES) -> ToolResult:
+        """URL → solo titolo e sottotitoli; file → percorso risolto dal guard (.agentignore), fotogrammi a un modello gratuito."""
+        source = str(source).strip()
+        try:
+            frames = max(1, min(int(frames), video.MAX_FRAMES))
+        except (TypeError, ValueError):
+            frames = video.DEFAULT_FRAMES
+        is_url = bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", source))
+        p = None if is_url else self.guard.require(source, "read")   # type: ignore[attr-defined]
+        try:
+            ok, text = await video.analyze(self.router, source, p, question, frames)
+        except vision.VisionError as e:
+            return ToolResult(f"ERRORE: {e}", False)
+        except Exception as e:  # noqa: BLE001 - ffmpeg/yt-dlp/rete: l'errore torna al modello, non abbatte l'agente
+            return ToolResult(f"ERRORE: {type(e).__name__}: {e}", False)
+        label = source if is_url else (p.name if p else source)
+        return ToolResult(truncate_text(text, 5000), ok, summary=f"video {label[:60]}")
 
     async def _t_check_changes(self, path: str | None = None, commit: bool = False) -> ToolResult:
         cfg = watcher.WatchConfig(self.data)

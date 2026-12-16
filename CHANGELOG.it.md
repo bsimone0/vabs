@@ -13,6 +13,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - **I modelli gratuiti guardano le immagini**: il nuovo strumento `view_image` manda uno screenshot o una foto (PNG,
   JPEG, GIF, WebP, fino a 8 MB, vale `.agentignore`) a un modello gratuito che vede le immagini e riceve la risposta in
   testo. Senza internet: modelli locali di Ollama con visione.
+- **I modelli gratuiti guardano i video**: il nuovo strumento `analyze_video` trasforma un file video della tua cartella in
+  testo (durata, parlato da sottotitoli o trascrizione locale, alcuni fotogrammi descritti con il tempo) con un modello
+  gratuito che vede le immagini; per un link web legge solo titolo e sottotitoli e non scarica il video. Servono `ffmpeg`
+  (e `yt-dlp` per i link); suggeriti, mai installati. Idea da claude-video (MIT).
 - **`/cartella PERCORSO`** (`/folder`): cambia la cartella di lavoro senza riavviare (chat nuova; mai tutto il disco,
   la home o una cartella di sistema; non dall'app web).
 - **L'analisi dei binari consiglia programmi liberi** (binutils, rizin, jadx, binwalk, Ghidra) col comando di

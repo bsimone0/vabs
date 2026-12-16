@@ -13,6 +13,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - **Free models can look at images**: the agent's new `view_image` tool sends a screenshot or photo (PNG, JPEG, GIF,
   WebP, up to 8 MB, `.agentignore` applies) to a free model that can see images and gets the answer as text. Offline:
   local Ollama models with vision.
+- **Free models can watch videos**: the new `analyze_video` tool turns a video file in your folder into text (length,
+  speech from subtitles or a local transcript, a few frames described with their time) using a free model that can see
+  images; for a web link it reads only the title and subtitles and does not download the video. Needs `ffmpeg` (and
+  `yt-dlp` for links); suggested, never installed. Idea from claude-video (MIT).
 - **`/cartella PERCORSO`** (`/folder`): change the working folder without restarting (new chat; never the whole disk, the
   home folder or a system folder; not from the web app).
 - **Binary analysis suggests free tools** (binutils, rizin, jadx, binwalk, Ghidra) with the install command for your

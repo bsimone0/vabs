@@ -236,6 +236,15 @@ non lo approvi dal dispositivo principale o dal PC.
 ./vabs.sh --jobs
 ```
 
+### Video e immagini (programmi facoltativi)
+
+Chiedi «che errore compare in demo.mp4?» o dai un link: V.A.B.S trasforma un **file video** della tua cartella in testo
+(durata, parlato da sottotitoli o trascrizione locale e alcuni fotogrammi descritti con il tempo) con un modello gratuito
+che sa guardare le immagini. Per un **link web** legge solo titolo e sottotitoli e non scarica il video (molti siti lo
+vietano nelle condizioni d'uso). Servono `ffmpeg` (`sudo apt install ffmpeg` / `brew install ffmpeg` / `winget install
+Gyan.FFmpeg`) e, per i link, `yt-dlp`; V.A.B.S li suggerisce e non li installa mai. I fotogrammi vanno al provider
+gratuito configurato, come ogni immagine. L'idea viene da [claude-video](https://github.com/bradautomates/claude-video) (MIT).
+
 ### Analisi di binari (programmi facoltativi)
 
 Chiedi «analizza il binario prog.exe»: V.A.B.S lo legge senza eseguirlo né modificarlo (formato, SHA-256, stringhe,

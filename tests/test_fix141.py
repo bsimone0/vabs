@@ -15,7 +15,10 @@ from vabs import llm_router, provider_terms  # noqa: E402
 
 
 def _rd(p: str) -> str:
-    return (ROOT / p).read_text()
+    q = ROOT / p
+    if not q.exists() and p.startswith("pubblico/"):   # nella copia pubblica i file di pubblico/ stanno nella radice
+        q = ROOT / p[len("pubblico/"):]
+    return q.read_text()
 
 
 def test_gemma_escluso_per_gli_ospiti():

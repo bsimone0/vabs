@@ -236,6 +236,15 @@ approve it from the main device or from the PC.
 
 The prompt can be written in English too ("check the disk space and warn me if it is below 10%"); `--jobs` lists the jobs.
 
+### Videos and images (optional tools)
+
+Ask "what error shows in demo.mp4?" or give a link: V.A.B.S turns a **video file** in your folder into text (length,
+speech from subtitles or a local transcript, and a few frames described with their time) using a free model that can
+see images. For a **web link** it reads only the title and subtitles and does not download the video (many sites forbid
+it in their terms). It needs `ffmpeg` (`sudo apt install ffmpeg` / `brew install ffmpeg` / `winget install Gyan.FFmpeg`)
+and, for links, `yt-dlp`; V.A.B.S suggests them and never installs them. Frames are sent to the free provider you
+configured, like any image. The idea comes from [claude-video](https://github.com/bradautomates/claude-video) (MIT).
+
 ### Binary analysis (optional tools)
 
 Ask "analyze the binary prog.exe": V.A.B.S reads it without running or changing it (format, SHA-256, strings, symbols,
