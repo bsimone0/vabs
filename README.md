@@ -1,4 +1,4 @@
-# V.A.B.S — a terminal AI agent on free-tier models, with optional Claude Code
+# V.A.B.S — terminal AI agent for Linux, macOS and Windows: spares your Claude quota, private by design, free models or any you connect
 
 **Language:** English · [Italiano](README.it.md)
 
@@ -18,6 +18,15 @@ also available in Italian (`/language it`).*
 > [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
 ## Why V.A.B.S
+
+- **Spares your Claude quota**: measured against a real Claude Code setup, V.A.B.S cost 58% less at the same speed
+  (table [below](#claude-code-with-far-fewer-tokens)).
+- **Linux, macOS and Windows**: one install per system, the same features everywhere (macOS and Windows not yet
+  tested on real hardware, see the note above).
+- **Private by design**: API keys and secrets are filtered out before anything reaches a model, `.agentignore` hides
+  files from it, and chats, notes and settings stay on your PC.
+- **Your models, free works fine**: connect the models you want (free-tier providers, local models with Ollama,
+  Claude Code or your own Anthropic key), and it also works very well with free models alone.
 
 - **Free-tier models first, many providers**: it rotates between several providers and models and moves to the next one
   when a quota runs out. A guard only accepts providers documented as having a free tier and models that pass each
@@ -54,10 +63,20 @@ checks their answers, while making it consume **much less** of your quota:
 - **Delegation**: Claude does not read whole files or long logs; it asks the free "team" and only receives the summary.
 - **Quota under control**: close to the plan's limit, V.A.B.S switches to the free models by itself.
 
-In one internal test on 5 programming tasks, with results we judged of comparable quality, V.A.B.S used about
-**8 times less** of the Claude plan than Claude Code used directly. It is a small, indicative test, not independently
-reproduced: real savings depend on your tasks and can be much lower. Without Claude Code, V.A.B.S still works, only
-with the free models.
+Measured on 8 programming tasks (hidden tests, same prompts and model for every setup; Claude Code "real" = `claude -p`
+with the owner's own plugins, skills, MCP and CLAUDE.md; costs are estimated at API prices, not a plan bill):
+
+| Setup | Hidden tests | Time (8 tasks) | Estimated cost |
+|---|---|---|---|
+| Claude Code, bare (no plugins) | 8/8 tasks | 200 s | $0.79 |
+| **V.A.B.S** | 8/8 tasks | 296 s | **$0.91** |
+| Claude Code, real setup | 8/8 tasks | 287 s | $2.17 |
+
+Against the real Claude Code, V.A.B.S cost **58% less** (2.4× cheaper) at about the same time: its isolated session
+does not carry ~45k tokens of plugins, MCP and skills into every request. Against a bare Claude Code, V.A.B.S cost 15%
+more and was slower on code-only work. Limits: 8 tasks, one repetition for the real setup, not independently
+reproduced; real savings depend on your tasks and setup. Without Claude Code, V.A.B.S still works, only with the free
+models.
 
 V.A.B.S always starts the **official, unmodified** `claude` program and never reads, stores or copies Claude
 credentials. How Claude gets access:
