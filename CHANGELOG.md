@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-16
+
 ### Added
 - **Groq** is used only after `./vabs.sh --groq-terms`: the Groq Services Agreement says its services are not for
   consumer use. New [PRIVACY.md](PRIVACY.md); privacy note for web app guests; disclaimer limited to what the law allows.
