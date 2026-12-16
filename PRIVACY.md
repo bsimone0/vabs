@@ -43,7 +43,7 @@ If you let other people use the web app from their phone, you are the one offeri
 - tell them that their messages go to the AI providers you chose and that guest chats stay only in the program's memory (lost on restart or when closed: not saved to disk), while only device data (name, type, user-agent, first/last access dates in `devices.json`) is kept on disk;
 - guests never use Gemini, NVIDIA, Gemma or local Ollama models (the providers' terms and the models' licences), never see the PC's files and stay in a separate chat;
 - the app tells them they are talking to an AI assistant (not a person) and shows a short privacy note when they enter;
-- to delete a guest's data, remove the device from the app.
+- to delete a guest's data, remove the device from the app: it stops any running work and immediately erases its chat and events from memory.
 
 ## Notice template (GDPR art. 13) — only if you offer the app to others
 
@@ -51,13 +51,13 @@ If you use V.A.B.S only for yourself you do not need this. If you offer it to cu
 
 - **Controller:** [name and contact]
 - **What we process:** the messages you type in the chat; device name, type and user-agent; first and last access dates.
-- **Why and legal basis:** to answer your requests ([consent / legitimate interest / contract]).
+- **Why and legal basis:** to answer your requests ([consent / legitimate interest / contract]). If the basis is legitimate interest, state which; if it is consent, mention the right to withdraw it at any time. No automated decision with legal effects (Art. 22): the AI only answers what you write.
 - **Who receives it:** the AI providers chosen by the controller (for guests only services such as OpenRouter and Groq, depending on the keys you configured; never Gemini, NVIDIA, Gemma or local models), which process it to answer; they may be outside the EU.
 - **How long:** guest chats only in memory, until the session ends or the program restarts; device data until the device is removed; at the providers their own retention policies apply ([links to the providers' policies]).
 - **Transfers outside the EEA:** the listed providers are generally US-based; check their data processing agreement for the safeguard they rely on (Data Privacy Framework or standard contractual clauses) and write it here: [safeguard].
 - **Obligation to provide data:** optional; without messages the assistant cannot answer. **DPO:** [if appointed, otherwise "not appointed"].
 - **Your rights:** access, rectification, erasure, restriction, objection, portability; complaint to your data protection authority.
-- **Marking (AI Act Art. 50):** web responses carry the HTTP header `X-AI-Generated: true`; the app tells guests they are talking to an AI. Generated source code is exempt from the marking duty; whoever offers the service to third parties should assess their own role.
+- **Marking (AI Act Art. 50):** chat updates that contain generated text carry the HTTP header `X-AI-Generated: true`; the app tells guests they are talking to an AI. Generated source code is exempt from the marking duty; whoever offers the service to third parties should assess their own role.
 - **AI assistant:** you are talking to an AI system, not a person; answers may be wrong.
 
 ## Questions

@@ -31,7 +31,7 @@ from .config import atomic_write, data_dir
 
 __all__ = ["GEMINI", "TERMS_URL", "gemini_ok", "confirm_gemini", "revoke_gemini", "status_line", "cli", "INFO",
            "NVIDIA", "NV_TERMS_URL", "nvidia_ok", "confirm_nvidia", "revoke_nvidia", "nv_status_line", "cli_nvidia",
-           "NV_INFO", "GUEST_EXCLUDED", "GROQ", "GROQ_TERMS_URL", "groq_ok", "confirm_groq", "revoke_groq",
+           "NV_INFO", "GUEST_EXCLUDED", "GUEST_ALLOWED", "guest_exclusions", "GROQ", "GROQ_TERMS_URL", "groq_ok", "confirm_groq", "revoke_groq",
            "groq_status_line", "cli_groq", "GROQ_INFO"]
 
 GEMINI = "gemini"
@@ -41,7 +41,12 @@ NVIDIA = "nvidia"
 NV_TERMS_URL = "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf"
 GROQ = "groq"
 GROQ_TERMS_URL = "https://console.groq.com/docs/legal/services-agreement"
+GUEST_ALLOWED = frozenset({"openrouter", "groq"})   # ALLOWLIST ospiti: solo provider cloud con condizioni verificate; ogni altro (anche personalizzato) è escluso
 GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "model:gemma", "local"})   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»; "local" = niente modelli Ollama (Qwen/Llama: licenze di ricerca/uso via servizio)
+
+def guest_exclusions(provider_names: Any) -> frozenset[str]:
+    """Esclusioni per un turno ospite: quelle fisse + OGNI provider non nell'allowlist (provider personalizzati compresi)."""
+    return GUEST_EXCLUDED | frozenset(n for n in provider_names if n not in GUEST_ALLOWED)
 
 INFO = (
     "Gemini API — condizioni di Google (" + TERMS_URL + ", lette il 2026-12-14):\n"

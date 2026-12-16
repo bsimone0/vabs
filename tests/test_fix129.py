@@ -192,7 +192,7 @@ def test_nvidia_solo_con_conferma_mai_ospiti_e_ping_senza_richieste():
             os.environ.pop("NVIDIA_API_KEY", None)
             os.environ.pop("GEMINI_API_KEY", None)
     src = (ROOT / "vabs" / "agent.py").read_text()
-    assert "EXCLUDE.get() | GUEST_EXCLUDED" in src
+    assert "guest_exclusions(" in src
 
 
 if __name__ == "__main__":

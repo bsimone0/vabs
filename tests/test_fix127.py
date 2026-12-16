@@ -183,7 +183,7 @@ def test_ospite_esclude_gemini_solo_nel_suo_turno():
             seen.append(llm_router.EXCLUDE.get())
         ag._run_turn = fake
         run(ag.run_turn("ciao"))
-        assert seen == [frozenset({"gemini", "nvidia", "model:gemma", "local"})] and llm_router.EXCLUDE.get() == frozenset()   # fix129d: anche NVIDIA (§4.2)
+        assert len(seen) == 1 and {"gemini", "nvidia", "model:gemma", "local"} <= seen[0] and "openrouter" not in seen[0] and "groq" not in seen[0] and llm_router.EXCLUDE.get() == frozenset()   # fix129d: anche NVIDIA (§4.2)
         ag2, _, _ = _agent(e, None)
         ag2._run_turn = fake
         run(ag2.run_turn("ciao"))

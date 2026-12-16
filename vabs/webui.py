@@ -47,8 +47,8 @@ LANG_MARK, CAT_MARK = b"__VABS_LANG__", b"__VABS_I18N__"   # in index.html: ling
 TR_EVENTS = {"choose", "command", "confirm", "device_new", "device_ask", "error", "notice", "status", "tool_end"}
 VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
 # intestazioni di sicurezza per ogni risposta (niente iframe altrui, niente fotocamera/posizione)
-SEC_HEADERS = {"X-AI-Generated": "true",   # marcatura leggibile da macchina (AI Act art. 50) delle risposte generate dall'IA
-               "X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
+AI_EVENTS = frozenset({"text", "thinking"})   # eventi con testo del modello (AI Act art. 50)
+SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
                "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"}
 _INLINE_SCRIPT = re.compile(rb"<script>(.*?)</script>", re.S)
 PAIR_CODE_RE = re.compile(r"[A-Za-z0-9_-]{8,100}")
@@ -405,6 +405,14 @@ class GuestChats:
             return True
         return False
 
+    def purge(self, did: str) -> None:
+        """cancella DAVVERO i dati di un ospite: ferma il lavoro, toglie agente e chat dalla RAM, svuota la coda eventi."""
+        t = self.tasks.pop(did, None)
+        self.agents.pop(did, None)          # prima dell'annullamento: _run non scrive più eventi per un ospite rimosso
+        if t is not None and not t.done():
+            t.cancel()
+        self.hub.forget(lambda e: e.get("guest") == did)
+
     def send(self, did: str, text: str) -> tuple[dict[str, Any], str]:
         text = i18n.norm_command(text)
         if not text:
@@ -426,6 +434,7 @@ class GuestChats:
 
     async def _run(self, did: str, text: str) -> None:
         a = self.agents[did]
+        live = lambda: self.agents.get(did) is a   # noqa: E731 — falso dopo purge(): niente più eventi per quel dispositivo
         try:
             if text.startswith("/"):
                 cmd = text.split()[0]
@@ -440,11 +449,14 @@ class GuestChats:
             else:
                 await a.run_turn(text)
         except asyncio.CancelledError:
-            self.hub.push("notice", guest=did, text="■ interrotto")
+            if live():
+                self.hub.push("notice", guest=did, text="■ interrotto")
         except Exception:  # noqa: BLE001 — niente dettagli (nomi di modelli/provider) a un dispositivo non fidato
-            self.hub.push("error", guest=did, text="non riesco a rispondere adesso: riprova tra un minuto")
+            if live():
+                self.hub.push("error", guest=did, text="non riesco a rispondere adesso: riprova tra un minuto")
         finally:
-            self.hub.push("idle", guest=did)
+            if live():
+                self.hub.push("idle", guest=did)
 
 
 # ───────────────────────────── server HTTP ─────────────────────────────
@@ -908,8 +920,11 @@ class WebServer:
             self.last = time.monotonic()
             first = self.hub.events[0]["seq"] if self.hub.events else self.hub.seq + 1
             st = self.state() if self.trusted(req) else self.guest_state(req.device)
-            return self._json({"events": evs, "seq": self.hub.seq, "gap": since + 1 < first and since > 0, "state": st,
-                               "ver": self.version})
+            r = self._json({"events": evs, "seq": self.hub.seq, "gap": since + 1 < first and since > 0, "state": st,
+                            "ver": self.version})
+            if any(e.get("type") in AI_EVENTS for e in evs):   # marcatura SOLO dove c'è testo generato dall'IA
+                r[1]["X-AI-Generated"] = "true"
+            return r
         if p.startswith("/api/devices"):
             return await self._devices(req, p, admin)
         if p == "/api/usage":
@@ -1056,8 +1071,7 @@ class WebServer:
         elif p == "/api/devices/block":   # «Blocca» dalla notifica o dalla scheda; close = spegne anche il link pubblico
             ok = devices.set_blocked(self.data, did, bool(d.get("ok", True)))
             if ok and d.get("ok", True):
-                self.guests.agents.pop(did, None)
-                self.hub.forget(lambda e: e.get("guest") == did)
+                self.guests.purge(did)
                 dev = devices.get(self.data, did) or {}
                 self.hub.push("notice", text=f"⛔ «{dev.get('name')}» bloccato")
                 self.hub.push("device_done", id=did)
@@ -1070,7 +1084,7 @@ class WebServer:
         elif p == "/api/devices/remove":
             ok = devices.remove(self.data, did)
             if ok:
-                self.guests.agents.pop(did, None)
+                self.guests.purge(did)
         elif p == "/api/devices/primary":
             ok = devices.make_primary(self.data, did)
         else:

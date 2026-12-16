@@ -452,8 +452,8 @@ class Agent:
         self._turn_began, self._turn_who = False, "free"
         from .llm_router import EXCLUDE
         # ospiti dell'app web = altri utenti: Gemini solo coi servizi a pagamento nel SEE → mai per loro (provider_terms)
-        from .provider_terms import GUEST_EXCLUDED   # Gemini e NVIDIA: mai per gli ospiti (condizioni dei provider)
-        tok = EXCLUDE.set(EXCLUDE.get() | GUEST_EXCLUDED) if self.guest else None
+        from .provider_terms import guest_exclusions   # allowlist ospiti (solo provider verificati) + esclusioni fisse
+        tok = EXCLUDE.set(EXCLUDE.get() | guest_exclusions(getattr(self.router, "_by_provider", {}))) if self.guest else None
         try:
             await self._run_turn(user_text)
         finally:
