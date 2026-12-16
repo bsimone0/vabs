@@ -290,6 +290,9 @@ def set_blocked(data: Path, did: str, on: bool) -> bool:
     return True
 
 
+GUEST_TERMS_VERSION = "2026-12-16"   # cambiala quando cambia l'informativa agli ospiti
+
+
 def guest_acked(data: Path, did: str) -> bool:
     """l'ospite ha dichiarato di essere maggiorenne e ha accettato le condizioni (provider, modelli, privacy)."""
     dev = get(data, did)
@@ -301,7 +304,8 @@ def set_guest_ack(data: Path, did: str) -> bool:
     dev = d["devices"].get(did)
     if not dev:
         return False
-    dev["guest_ack"] = int(time.time())   # solo la data: nessuna data di nascita (minimizzazione)
+    dev["guest_ack"] = int(time.time())
+    dev["guest_ack_v"] = GUEST_TERMS_VERSION   # quale versione delle condizioni (privacy.html) ha visto   # solo la data: nessuna data di nascita (minimizzazione)
     _save(data, d)
     return True
 

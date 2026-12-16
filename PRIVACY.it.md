@@ -49,7 +49,7 @@ Se fai usare l'app web ad altre persone dal loro telefono, sei tu a offrire loro
 
 ## Responsabilità
 
-Offrire l'app web ad altre persone è una scelta di chi gestisce il PC. L'informativa che gli ospiti vedono è la pagina `/privacy.html` dell'app, già pronta e senza campi da compilare. V.A.B.S è fornito «così com'è» (GPL-3.0, art. 15-16) e questo testo non è consulenza legale né una garanzia di conformità a GDPR o AI Act: se non vuoi questa responsabilità, non condividere con altri il link dell'app.
+Offrire l'app web ad altre persone è una scelta di chi gestisce il PC. L'informativa che gli ospiti vedono è la pagina `/privacy.html` dell'app, già pronta come base generica. Se offri l'app a terzi, copia `vabs/web_static/privacy.html` in `~/.local/share/vabs/privacy.html` (Windows: `%LOCALAPPDATA%\vabs`) e completala con i tuoi dati di titolare, base giuridica, conservazione e trasferimenti: quel file ha la precedenza e non finisce mai nel repository. V.A.B.S è fornito «così com'è» (GPL-3.0, art. 15-16) e questo testo non è consulenza legale né una garanzia di conformità a GDPR o AI Act: se non vuoi questa responsabilità, non condividere con altri il link dell'app.
 
 ## Domande
 

@@ -19,6 +19,26 @@ def test_md():
         assert "DuckDuckGo" in p.read_text()
 
 
+def test_privacy_locale_cookie_modelli():
+    import asyncio, tempfile
+    from vabs import devices, webui
+    h = (ROOT / "vabs/web_static/privacy.html").read_text()
+    assert "vabs_d" in h and "<!--MODELLI-->" in h
+    from tests.test_fix20 import make
+    async def go():
+        with tempfile.TemporaryDirectory() as d:
+            srv, _ = make()
+            srv.data = Path(d)
+            req = lambda: webui.Request("GET", "/privacy.html", {}, b"")
+            st, _, b = await srv.handle(req())
+            assert st.startswith("200") and b"openai/gpt-oss-120b" in b and b"<!--MODELLI-->" not in b
+            (Path(d) / "privacy.html").write_text("<p>TITOLARE LOCALE</p>")
+            st, _, b = await srv.handle(req())
+            assert b"TITOLARE LOCALE" in b
+    asyncio.run(go())
+    assert devices.GUEST_TERMS_VERSION
+
+
 if __name__ == "__main__":
     ts = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     ok = 0

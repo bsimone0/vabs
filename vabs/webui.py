@@ -846,7 +846,15 @@ class WebServer:
             await asyncio.sleep(FAIL_DELAY)
         if req.method == "GET" and (p == "/" or p.lstrip("/") in STATIC_FILES):
             name = "index.html" if p == "/" else p.lstrip("/")
-            body = (STATIC / name).read_bytes().replace(VER_MARK, self.version.encode())
+            src = STATIC / name
+            if name == "privacy.html" and self.data is not None and (self.data / "privacy.html").is_file():   # informativa del gestore (titolare, base giuridica, trasferimenti) ha la precedenza
+                src = self.data / "privacy.html"
+            body = src.read_bytes().replace(VER_MARK, self.version.encode())
+            if name == "privacy.html":   # modelli davvero abilitati per gli ospiti (elenco dinamico, testo già escapato)
+                import html as _h
+                from . import provider_terms
+                ids = ", ".join(_h.escape(m) for m in sorted(provider_terms.guest_models()))
+                body = body.replace(b"<!--MODELLI-->", ids.encode())
             if name == "index.html":   # lingua: catalogo come DATI (non eseguibile: la CSP resta quella degli script)
                 body = body.replace(LANG_MARK, i18n.lang().encode()).replace(CAT_MARK, i18n.web_catalog_json().encode())
             hdr = {"Content-Type": STATIC_FILES[name], "Cache-Control": "no-cache"}

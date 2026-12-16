@@ -49,7 +49,7 @@ If you let other people use the web app from their phone, you are the one offeri
 
 ## Responsibility
 
-Offering the web app to other people is the choice of whoever runs the PC. The notice guests see is the app's `/privacy.html` page, ready to use with no fields to fill in. V.A.B.S is provided "as is" (GPL-3.0, §15-16) and this text is neither legal advice nor a guarantee of GDPR or AI Act compliance: if you do not want this responsibility, do not share the app's link with others.
+Offering the web app to other people is the choice of whoever runs the PC. The notice guests see is the app's `/privacy.html` page, ready to use as a generic base. If you offer the app to third parties, copy `vabs/web_static/privacy.html` to `~/.local/share/vabs/privacy.html` (Windows: `%LOCALAPPDATA%\vabs`) and complete it with your controller details, legal basis, retention and transfers: that file takes precedence and never ends up in the repository. V.A.B.S is provided "as is" (GPL-3.0, §15-16) and this text is neither legal advice nor a guarantee of GDPR or AI Act compliance: if you do not want this responsibility, do not share the app's link with others.
 
 ## Questions
 
