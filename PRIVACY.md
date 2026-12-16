@@ -21,7 +21,7 @@ information, not legal advice; V.A.B.S does not claim compliance with the GDPR o
 |---|---|---|
 | Chat messages and the pieces of files the agent reads | the AI provider chosen for that request | every request to a cloud model |
 | Images you ask it to look at (`view_image`) | one free provider with vision | only when you ask |
-| Web searches | the search service | only for web searches |
+| Web searches and public pages the agent reads | DuckDuckGo (or the SearXNG you set) and the sites opened; they see the PC's IP address and the search text, which may contain parts of your message | only for web searches / page reads (also for guests) |
 | Everything | nowhere | with local Ollama models (offline) |
 
 Keys and sensitive data that V.A.B.S recognizes are masked before sending; images cannot be masked. `.agentignore`

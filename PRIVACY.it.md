@@ -21,7 +21,7 @@ un'informazione, non una consulenza legale; V.A.B.S non dichiara la conformità 
 |---|---|---|
 | Messaggi della chat e pezzi di file letti dall'agente | il provider AI scelto per quella richiesta | a ogni richiesta a un modello cloud |
 | Immagini che gli chiedi di guardare (`view_image`) | un provider gratuito con visione | solo quando lo chiedi |
-| Ricerche web | il servizio di ricerca | solo per le ricerche web |
+| Ricerche web e pagine pubbliche lette dall'agente | DuckDuckGo (o il SearXNG che imposti) e i siti aperti; vedono l'IP del PC e il testo della ricerca, che può contenere parti del tuo messaggio | solo per ricerche / letture di pagine (anche per gli ospiti) |
 | Tutto | da nessuna parte | con i modelli locali di Ollama (offline) |
 
 Le chiavi e i dati sensibili che V.A.B.S riconosce vengono oscurati prima dell'invio; le immagini non si possono
