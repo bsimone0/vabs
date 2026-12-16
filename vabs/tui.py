@@ -29,7 +29,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Footer, Header, Input, ProgressBar, RichLog, SelectionList, Static
 
-from . import i18n
+from . import aimark, i18n
 from .agent import Agent, UI
 from .agentignore import AgentIgnore
 from .commands import CORE_ROWS, HELP_ROWS, Commands, suggest
@@ -258,7 +258,7 @@ class TuiUI(UI):
         a = self.app.agent
         avail, rss = ram_parts()
         prov = (self.last_provider or "-").split("/")[-1]
-        self.app.w_chat.write(Text(f"— {prov} · ctx ~{a.ctx.total_tokens()} tk · RAM {avail} MB", style="dim"))
+        self.app.w_chat.write(Text(f"— {prov} · {aimark.LABEL} · ctx ~{a.ctx.total_tokens()} tk · RAM {avail} MB", style="dim"))
         self.app.update_status()
 
     async def confirm(self, title: str, detail: str) -> bool:

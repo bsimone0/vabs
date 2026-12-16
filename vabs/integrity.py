@@ -68,6 +68,15 @@ def check_security(home: Path) -> list[Check]:
     return [Check("sicurezza", OK, "safety, .agentignore e sanitizer rispondono come previsto")]
 
 
+def check_invariants(home: Path) -> list[Check]:
+    """impostazioni di sicurezza di serie (app web, Funnel, ospiti) mai allentate in silenzio."""
+    from . import invarianti
+    bad = invarianti.violations(home)
+    if bad:
+        return [Check("invarianti", ERR, "; ".join(bad)[:200], "vabs/invarianti.py: serve la scelta esplicita dell'utente")]
+    return [Check("invarianti", OK, "app web solo locale, Funnel a tempo, ospiti con elenco fisso")]
+
+
 def check_config(home: Path) -> list[Check]:
     out: list[Check] = []
     pj = home / "providers.json"
@@ -155,7 +164,7 @@ def _start_local(base: str, wait: float = 8.0, models: list[str] | tuple[str, ..
 async def run(router: Any, free: Any, data: Path, home: Path, workdir: Path) -> list[Check]:
     from . import diagnostics
     checks: list[Check] = []
-    for fn in (lambda: check_code(home), lambda: check_security(home), lambda: check_config(home),
+    for fn in (lambda: check_code(home), lambda: check_security(home), lambda: check_invariants(home), lambda: check_config(home),
                lambda: check_rules(workdir), lambda: check_local(router)):
         try:
             checks += fn()
@@ -180,5 +189,5 @@ def summary(checks: list[Check]) -> list[str]:
     return [head] + [c.line() for c in stop + warn] + (["dettagli: ./vabs.sh --controlli"] if stop else [])
 
 
-__all__ = ["run", "blocking", "summary", "check_code", "check_security", "check_config", "check_rules", "check_local",
+__all__ = ["run", "blocking", "summary", "check_code", "check_security", "check_invariants", "check_config", "check_rules", "check_local",
            "CRITICAL", "NON_BLOCKING"]

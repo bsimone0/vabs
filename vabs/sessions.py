@@ -28,6 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import aimark
 from .config import atomic_write
 
 __all__ = ["SessionStore", "SessionMeta", "pid_alive"]
@@ -247,7 +248,7 @@ class SessionStore:
         try:
             self.unpack(sid)
             with (self.dir / f"{sid}.transcript.jsonl").open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"t": time.time(), "role": role, "text": text}, ensure_ascii=False) + "\n")
+                f.write(json.dumps({"t": time.time(), "role": role, "text": text, **aimark.flag(role)}, ensure_ascii=False) + "\n")   # marcatura leggibile da macchina
         except OSError:
             pass
 

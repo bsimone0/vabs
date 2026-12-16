@@ -353,6 +353,13 @@ altre persone** né informazioni riservate. I livelli gratuiti hanno limiti al m
 Età minima, uso dei dati e regole per regione di ogni provider, come letti il 2026-12-14:
 [Condizioni dei provider AI](docs/it/LICENZE-TERZE-PARTI.md#condizioni-dei-provider-ai).
 
+## Gratuito e non commerciale
+
+V.A.B.S è e resta un progetto amatoriale gratuito e non commerciale: nessuna versione a pagamento, nessun servizio a
+pagamento, nessuna raccolta di sponsorizzazioni o donazioni. È rilasciato con GPL-3.0 «così com'è» (articoli 15-16). Le
+segnalazioni di sicurezza sono benvenute tramite la segnalazione privata di GitHub (vedi `SECURITY.it.md`) e vengono
+gestite appena possibile.
+
 ## Licenza
 
 Copyright © 2026 bsimone0 (autore originale) e i contributori di V.A.B.S.

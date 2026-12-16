@@ -51,7 +51,7 @@ sys.path.insert(0, str(HERE))
 
 from vabs.agent import Agent, UI  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
-from vabs import i18n  # noqa: E402
+from vabs import aimark, i18n  # noqa: E402
 from vabs.cli_admin import run_admin  # noqa: E402
 from vabs.commands import HELP_ROWS, Commands  # noqa: E402
 from vabs.config import data_dir  # noqa: E402
@@ -176,7 +176,7 @@ class RichUI(UI):
         self.close()
         if self.agent:
             prov = (self.last_provider or "-").split("/")[-1]
-            console.print(Text(f"— {prov} · ctx ~{self.agent.ctx.total_tokens()} tk · {ram_short()}", style="dim"))
+            console.print(Text(f"— {prov} · {aimark.LABEL} · ctx ~{self.agent.ctx.total_tokens()} tk · {ram_short()}", style="dim"))
 
     async def confirm(self, title: str, detail: str) -> bool:
         self.close()

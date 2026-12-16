@@ -353,6 +353,12 @@ personal data** or confidential information. Free tiers have rate and daily limi
 data use and regional rules of each provider, as read on 2026-12-14:
 [AI provider terms](docs/en/THIRD-PARTY-LICENSES.md#ai-provider-terms).
 
+## Free and non-commercial
+
+V.A.B.S is and stays a free, non-commercial hobby project: no paid version, no paid service, no sponsorship or
+donation scheme. It is released under the GPL-3.0 «as is» (articles 15-16). Security reports are welcome through
+GitHub private reporting (see `SECURITY.md`) and are handled as soon as possible.
+
 ## License
 
 Copyright © 2026 bsimone0 (original author) and the V.A.B.S contributors.

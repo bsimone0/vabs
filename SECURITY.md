@@ -48,6 +48,15 @@ Supported versions: only the latest version of the main branch.
   attempts per device, time-limited trust, guests in a separate chat without access to the PC.
 - **Dependencies**: installed with verified SHA-256 hashes (`requirements.lock`).
 
+## Safe defaults (checked at every start)
+
+The web app listens only on `127.0.0.1`; reaching it from outside needs Tailscale (`serve`) and, for the public link,
+Funnel for a limited time (default 3 h, at most 24 h) that switches itself off. Guests (not trusted devices) cannot use
+admin functions (power off, pairing, token, devices, notes) and only use a fixed list of models. `vabs/invarianti.py`
+checks these settings when V.A.B.S starts; if one is loosened, V.A.B.S does not start. **Do not expose the app to the
+public internet permanently and do not weaken these settings**: the author's «as is» disclaimer does not cover gross
+negligence.
+
 ## Known limitations
 
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other

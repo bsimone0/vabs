@@ -49,6 +49,15 @@ Versioni supportate: solo l'ultima versione del ramo principale.
   limitati per dispositivo, fiducia a tempo, ospiti in una chat separata senza accesso al PC.
 - **Dipendenze**: installate con hash SHA-256 verificati (`requirements.lock`).
 
+## Impostazioni sicure di serie (controllate a ogni avvio)
+
+L'app web ascolta solo su `127.0.0.1`; da fuori si raggiunge con Tailscale (`serve`) e, per il link pubblico, con
+Funnel a tempo (di serie 3 ore, al massimo 24) che si spegne da solo. Gli ospiti (dispositivi non fidati) non possono usare
+le funzioni di amministrazione (spegnimento, collegamento, token, dispositivi, note) e usano solo un elenco fisso di
+modelli. `vabs/invarianti.py` controlla queste impostazioni all'avvio; se una viene allentata, V.A.B.S non parte.
+**Non esporre l'app a internet in modo permanente e non indebolire queste impostazioni**: la clausola «così com'è»
+dell'autore non copre la colpa grave.
+
 ## Limiti noti
 
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
