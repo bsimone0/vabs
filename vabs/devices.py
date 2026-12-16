@@ -290,7 +290,7 @@ def set_blocked(data: Path, did: str, on: bool) -> bool:
     return True
 
 
-GUEST_TERMS_VERSION = "2026-12-16"   # cambiala quando cambia l'informativa agli ospiti
+GUEST_TERMS_VERSION = "2026-12-16"   # cambiala a mano quando cambiano le condizioni ESTERNE (OpenRouter, Groq, fornitori dei modelli): terms_version() rileva da solo solo testo informativa e modelli
 
 
 def terms_version(data: Path) -> str:

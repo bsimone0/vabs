@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Fixed
-- Guests: accepting the terms now only counts for the CURRENT version (notice text + allowed models); after a change they must accept again. Privacy notice: cookie lifetimes, what stays in the browser after removal, clickable provider terms.
+- Guests: accepting the terms now only counts for the CURRENT version (notice text + allowed models); after a change they must accept again. Privacy notice: cookie lifetimes, what stays in the browser after removal, clickable provider terms. The privacy notice now describes the session cookie as it really behaves (30 days from issue).
 
 ## [0.4.0] — 2026-12-16
 

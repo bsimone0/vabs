@@ -45,7 +45,7 @@ def test_invio_bloccato_senza_ack_attuale():
 
 def test_privacy_html():
     h = (ROOT / "vabs/web_static/privacy.html").read_text()
-    assert "30 giorni" in h and "https://openrouter.ai/terms" in h and "https://console.groq.com/docs/legal" in h
+    assert "30 giorni dopo l'emissione" in h and "https://openrouter.ai/terms" in h and "https://console.groq.com/docs/legal" in h
     assert "autorizzati" in h and "restano nel browser" in h
 
 
