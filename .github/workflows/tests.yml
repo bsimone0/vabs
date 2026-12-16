@@ -15,6 +15,6 @@ jobs:
           fail=0
           for f in tests/test_*.py; do
             t=$(basename "$f" .py)
-            timeout 180 python -m "tests.$t" > /tmp/out.txt 2>&1 || { echo "FALLITO: $t"; tail -5 /tmp/out.txt; fail=1; }
+            timeout 180 python -m "tests.$t" > /tmp/out.txt 2>&1 || { echo "FALLITO: $t"; grep -v "^  PASS" /tmp/out.txt | tail -25; fail=1; }
           done
           exit $fail
