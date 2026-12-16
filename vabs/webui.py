@@ -35,7 +35,7 @@ from vabs.results import ToolResult
 
 STATIC = Path(__file__).resolve().parent / "web_static"
 STATIC_FILES = {"index.html": "text/html; charset=utf-8", "sw.js": "text/javascript; charset=utf-8",
-                "manifest.json": "application/manifest+json"}
+                "manifest.json": "application/manifest+json", "privacy.html": "text/html; charset=utf-8"}
 DEFAULT_PORT = 8765
 COOKIE = "vabs_s"
 MAX_BODY = 64 * 1024
@@ -213,6 +213,8 @@ class Hub:
         if kind in TR_EVENTS:     # lingua dell'interfaccia: mai i testi del modello o dell'utente (text/thinking/user)
             kw = i18n.tr_payload(kw)
         self.seq += 1
+        if kind in AI_EVENTS:
+            kw["ai_generated"] = True   # marca nel dato stesso (resta con l'evento anche fuori dall'intestazione HTTP)
         self.events.append({"seq": self.seq, "type": kind, **kw})
         if len(self.events) > self.cap:
             del self.events[: len(self.events) - self.cap]
@@ -394,6 +396,7 @@ class GuestChats:
         self.hub, self.make_agent, self.redact = hub, make_agent, redact
         self.agents: dict[str, Any] = {}
         self.tasks: dict[str, asyncio.Task[None]] = {}
+        self.guest_root: Path | None = None   # impostata da serve(): data/guest
 
     def busy(self, did: str) -> bool:
         t = self.tasks.get(did)
@@ -412,6 +415,8 @@ class GuestChats:
         if t is not None and not t.done():
             t.cancel()
         self.hub.forget(lambda e: e.get("guest") == did)
+        if self.guest_root is not None and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", did or ""):   # via anche la cartella vuota dell'ospite
+            shutil.rmtree(self.guest_root / did, ignore_errors=True)
 
     def send(self, did: str, text: str) -> tuple[dict[str, Any], str]:
         text = i18n.norm_command(text)
@@ -964,11 +969,17 @@ class WebServer:
                 return self._json({"commands": [], "wake": self._wake()})
             return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self._wake()})
         guest = self.is_guest(req)
+        if p == "/api/guest/ack" and req.method == "POST":
+            if not (guest and self.data and req.device and req.json().get("ok") is True):
+                return self._json({"error": "non consentito"}, "403 Forbidden")
+            return self._json({"ok": devices.set_guest_ack(self.data, req.device)})
         if p == "/api/state":
             return self._json(self.state() if self.trusted(req) else self.guest_state(req.device))
         if p == "/api/send" and req.method == "POST":
             text = str(req.json().get("text", "")).strip()
             if guest:
+                if not (self.data and devices.guest_acked(self.data, req.device)):   # prima maggiore età + condizioni
+                    return self._json({"error": "Prima conferma di avere almeno 18 anni e di accettare le condizioni.", "ack": False}, "403 Forbidden")
                 return self._json(*self.guests.send(req.device, text))
             if not self.trusted(req):
                 return self._json({"error": "dispositivo non fidato: entra con la password admin"}, "403 Forbidden")
@@ -1121,7 +1132,8 @@ class WebServer:
                 "confirm": [{"id": k} for k in self.ui.pending]}
 
     def guest_state(self, did: str) -> dict[str, Any]:
-        return {"busy": self.guests.busy(did), "host": "", "cwd": "", "mode": "", "task": "", "confirm": [], "guest": True}
+        return {"busy": self.guests.busy(did), "host": "", "cwd": "", "mode": "", "task": "", "confirm": [], "guest": True,
+                "ack": bool(self.data and devices.guest_acked(self.data, did))}
 
     def stop(self) -> bool:
         if self.busy():
@@ -1280,9 +1292,11 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
         gdir = data / "guest" / did
         gdir.mkdir(parents=True, exist_ok=True, mode=0o700)
         tb = ToolBox(gdir, AgentIgnore(gdir), gui.confirm, mode="strict", router=router, free=free, data=data)
+        tb.web_ok = True   # la ricerca web annunciata agli ospiti funziona (letture pubbliche, SSRF/segreti già filtrati)
         return Agent(router, tb, gui, gdir, pivot_log=pivot_log, free=free, guest=True)
 
     srv.guests.make_agent = make_guest_agent
+    srv.guests.guest_root = data / "guest"
     from vabs import wakeword
     srv.wake_phrase = wakeword.phrase_for(wakeword.load_conf(data))   # predefinita della lingua attiva
     from vabs import tts

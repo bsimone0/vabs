@@ -290,6 +290,22 @@ def set_blocked(data: Path, did: str, on: bool) -> bool:
     return True
 
 
+def guest_acked(data: Path, did: str) -> bool:
+    """l'ospite ha dichiarato di essere maggiorenne e ha accettato le condizioni (provider, modelli, privacy)."""
+    dev = get(data, did)
+    return bool(dev and dev.get("guest_ack"))
+
+
+def set_guest_ack(data: Path, did: str) -> bool:
+    d = _load(data)
+    dev = d["devices"].get(did)
+    if not dev:
+        return False
+    dev["guest_ack"] = int(time.time())   # solo la data: nessuna data di nascita (minimizzazione)
+    _save(data, d)
+    return True
+
+
 def remove(data: Path, did: str) -> bool:
     d = _load(data)
     dev = d["devices"].get(did)

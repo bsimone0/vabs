@@ -106,6 +106,11 @@ def test_web_ospite_e_approvazione():
                 assert st.startswith("403")
                 st, _, b = await ahandle(srv, "GET", "/api/state", cookie=ab)
                 assert b["guest"] and b["cwd"] == "" and b["host"] == ""
+                # fix146: senza dichiarazione 18+ l'ospite non scrive
+                st, _, b = await ahandle(srv, "POST", "/api/send", {"text": "che tempo fa?"}, cookie=ab)
+                assert st.startswith("403") and b.get("ack") is False and made == []
+                st, _, b = await ahandle(srv, "POST", "/api/guest/ack", {"ok": True}, cookie=ab)
+                assert st.startswith("200") and b["ok"]
                 # chat ospite: agente separato, eventi solo suoi
                 st, _, b = await ahandle(srv, "POST", "/api/send", {"text": "che tempo fa?"}, cookie=ab)
                 assert st.startswith("202") and made == [B] and not srv.busy()

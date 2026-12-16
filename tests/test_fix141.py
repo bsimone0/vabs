@@ -46,7 +46,7 @@ def test_avviso_assistente_ia_agli_ospiti():
 
 
 def test_informativa_e_licenze():
-    for f, k in (("pubblico/PRIVACY.md", "GDPR art. 13"), ("pubblico/PRIVACY.it.md", "art. 13 GDPR")):
+    for f, k in (("pubblico/PRIVACY.md", "/privacy.html"), ("pubblico/PRIVACY.it.md", "/privacy.html")):
         s = _rd(f)
         assert k in s and "Gemma" in s
     assert "not consumer use" in _rd("pubblico/docs/en/THIRD-PARTY-LICENSES.md")

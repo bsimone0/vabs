@@ -43,23 +43,13 @@ Se fai usare l'app web ad altre persone dal loro telefono, sei tu a offrire loro
 - dì loro che i messaggi vanno ai provider AI che hai scelto e che la chat degli ospiti resta solo nella memoria del programma (si perde al riavvio o quando la chiudi: non è salvata su disco), mentre su disco restano solo i dati del dispositivo (nome, tipo, user-agent, date di primo e ultimo accesso in `devices.json`);
 - gli ospiti non usano mai Gemini, NVIDIA né modelli Gemma, né modelli locali Ollama (condizioni d'uso e licenze dei rispettivi modelli/servizi), non vedono i file del PC e restano in una chat separata;
 - l'app dice loro che parlano con un assistente IA (non con una persona) e mostra un breve avviso sulla privacy quando entrano;
-- OpenRouter e Groq sono per utenti maggiorenni e chiedono a chi integra le API di far rispettare le condizioni del servizio e dei singoli modelli: l'app avvisa gli ospiti (solo maggiorenni, condizioni di provider e modelli) ma NON verifica l'età né raccoglie un'accettazione: se ti serve, aggiungila tu;
-- per cancellare i dati di un ospite togli il dispositivo dall'app: ferma il lavoro in corso e cancella subito dalla memoria la sua chat e i suoi eventi.
+- OpenRouter e Groq sono per utenti maggiorenni e chiedono a chi integra le API di far rispettare le condizioni del servizio e dei singoli modelli: prima di scrivere, l'ospite deve dichiarare di avere almeno 18 anni e accettare le condizioni (casella obbligatoria, controllata dal server, salvata solo come data; nessuna data di nascita né verifica documentale: è un'autodichiarazione) e può leggere `/privacy.html`;
+- gli ospiti usano SOLO modelli di un elenco per ID esatto (di serie: `openai/gpt-oss-120b` e `openai/gpt-oss-20b` su Groq). OpenRouter non ha modelli di serie per gli ospiti: per attivarlo scrivi in `.env` `VABS_GUEST_MODELS=id1,id2` con modelli di cui hai verificato le condizioni;
+- per cancellare i dati di un ospite togli il dispositivo dall'app: ferma il lavoro in corso, cancella subito dalla memoria la sua chat e i suoi eventi e toglie la sua cartella vuota.
 
-## Modello di informativa (art. 13 GDPR) — solo se offri l'app a terzi
+## Responsabilità
 
-Se usi V.A.B.S solo per te stesso non serve. Se lo offri a clienti, dipendenti o in un contesto professionale/commerciale di solito sei (o è la tua organizzazione) il titolare del trattamento; l'uso familiare puramente personale/domestico può rientrare nell'esenzione dell'art. 2 GDPR (considerando 18). Se non rientri nell'esenzione, compila e mostra loro questo testo. Non è consulenza legale.
-
-- **Titolare:** [nome e contatto]
-- **Cosa trattiamo:** i messaggi che scrivi nella chat; nome, tipo e user-agent del dispositivo; date di primo e ultimo accesso.
-- **Perché e base giuridica:** per rispondere alle tue richieste ([consenso / legittimo interesse / contratto]). Se la base è il legittimo interesse, indica quale; se è il consenso, ricorda il diritto di revocarlo in ogni momento. Per come è fatta l'app non prende decisioni automatizzate con effetti giuridici (art. 22): l'IA risponde solo a ciò che scrivi; verifica che valga per il tuo uso.
-- **A chi vanno:** per gli ospiti SOLO a OpenRouter e Groq (elenco fisso nel programma: ogni altro provider, anche personalizzato, è escluso per gli ospiti; per modello sono esclusi anche i modelli NVIDIA/Nemotron, Gemini e Gemma raggiungibili tramite OpenRouter, ma OpenRouter inoltra comunque i dati al fornitore del modello scelto e questo può avere una propria conservazione: verifica i modelli attivi); possono trovarsi fuori dall'UE.
-- **Quanto restano:** la chat degli ospiti solo in memoria, fino alla chiusura della sessione o al riavvio; i dati del dispositivo finché non lo rimuovi; presso i provider valgono le loro politiche di conservazione ([link alle politiche dei provider usati]).
-- **Trasferimenti fuori SEE:** i provider indicati hanno in genere sede negli USA; verifica sul loro accordo sul trattamento dei dati quale garanzia usano (Data Privacy Framework o clausole contrattuali standard) e scrivila qui: [garanzia].
-- **Obbligo di conferire i dati:** facoltativo; senza i messaggi l'assistente non può rispondere. **DPO:** [se designato, altrimenti «non designato»].
-- **I tuoi diritti:** accesso, rettifica, cancellazione, limitazione, opposizione, portabilità; reclamo al Garante (garanteprivacy.it).
-- **Marcatura (AI Act art. 50):** gli aggiornamenti della chat che contengono testo generato portano l'intestazione HTTP `X-AI-Generated: true`; l'app dice agli ospiti che parlano con un'IA. Il codice sorgente generato è escluso dall'obbligo di marcatura; chi offre il servizio a terzi valuti il proprio ruolo.
-- **Assistente IA:** stai parlando con un sistema di intelligenza artificiale, non con una persona; le risposte possono essere sbagliate.
+Offrire l'app web ad altre persone è una scelta di chi gestisce il PC. L'informativa che gli ospiti vedono è la pagina `/privacy.html` dell'app, già pronta e senza campi da compilare. V.A.B.S è fornito «così com'è» (GPL-3.0, art. 15-16) e questo testo non è consulenza legale né una garanzia di conformità a GDPR o AI Act: se non vuoi questa responsabilità, non condividere con altri il link dell'app.
 
 ## Domande
 

@@ -31,7 +31,7 @@ from .config import atomic_write, data_dir
 
 __all__ = ["GEMINI", "TERMS_URL", "gemini_ok", "confirm_gemini", "revoke_gemini", "status_line", "cli", "INFO",
            "NVIDIA", "NV_TERMS_URL", "nvidia_ok", "confirm_nvidia", "revoke_nvidia", "nv_status_line", "cli_nvidia",
-           "NV_INFO", "GUEST_EXCLUDED", "GUEST_ALLOWED", "guest_exclusions", "GROQ", "GROQ_TERMS_URL", "groq_ok", "confirm_groq", "revoke_groq",
+           "NV_INFO", "GUEST_EXCLUDED", "GUEST_ALLOWED", "GUEST_MODELS", "guest_models", "guest_exclusions", "GROQ", "GROQ_TERMS_URL", "groq_ok", "confirm_groq", "revoke_groq",
            "groq_status_line", "cli_groq", "GROQ_INFO"]
 
 GEMINI = "gemini"
@@ -44,9 +44,20 @@ GROQ_TERMS_URL = "https://console.groq.com/docs/legal/services-agreement"
 GUEST_ALLOWED = frozenset({"openrouter", "groq"})   # ALLOWLIST ospiti: solo provider cloud con condizioni verificate; ogni altro (anche personalizzato) è escluso
 GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "model:gemma", "model:nvidia", "model:nemotron", "model:gemini", "local"})   # anche per MODELLO (nvidia/… via OpenRouter)   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»; "local" = niente modelli Ollama (Qwen/Llama: licenze di ricerca/uso via servizio)
 
+GUEST_MODELS = frozenset({"openai/gpt-oss-120b", "openai/gpt-oss-20b"})   # ALLOWLIST per ID esatto (Groq, Apache-2.0); altri: VABS_GUEST_MODELS
+
+
+def guest_models() -> frozenset[str]:
+    """Modelli ammessi agli ospiti: quelli di serie + quelli che il PROPRIETARIO ha verificato (VABS_GUEST_MODELS=id1,id2)."""
+    import os
+    extra = {m.strip() for m in os.getenv("VABS_GUEST_MODELS", "").split(",") if m.strip()}
+    return GUEST_MODELS | extra
+
+
 def guest_exclusions(provider_names: Any) -> frozenset[str]:
-    """Esclusioni per un turno ospite: quelle fisse + OGNI provider non nell'allowlist (provider personalizzati compresi)."""
-    return GUEST_EXCLUDED | frozenset(n for n in provider_names if n not in GUEST_ALLOWED)
+    """Esclusioni per un turno ospite: quelle fisse + OGNI provider non nell'allowlist + «allow:<id>» (solo questi modelli esatti)."""
+    return (GUEST_EXCLUDED | frozenset(n for n in provider_names if n not in GUEST_ALLOWED)
+            | frozenset("allow:" + m for m in guest_models()))
 
 INFO = (
     "Gemini API — condizioni di Google (" + TERMS_URL + ", lette il 2026-12-14):\n"

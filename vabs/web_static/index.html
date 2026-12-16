@@ -377,8 +377,26 @@ let guestShown = false;
 function enterGuest() {
   if (hudOn) exitHud();
   $("#gate").classList.remove("show"); $("#menu").style.display = "none"; $("#chips").style.display = "none";
+  guestAckCheck();
   if (!guestShown) { guestShown = true; add("sys", "🤖 Stai parlando con un assistente IA, non con una persona. 👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica). Privacy: i messaggi vanno ai provider AI scelti dal proprietario di questo PC (non a Gemini né NVIDIA) e la chat resta solo nella memoria del programma, non su disco: non scrivere dati personali di altri. Servizio per maggiorenni: usandolo accetti le condizioni dei provider e dei modelli.", true); }
 }
+function showAck() {   // ospiti: dichiarazione di maggiore età + accettazione delle condizioni PRIMA di scrivere
+  if ($("#ackbox")) return;
+  const b = document.createElement("div"); b.id = "ackbox";
+  b.style.cssText = "position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px";
+  const c = document.createElement("div");
+  c.style.cssText = "background:#1b1b22;color:#eee;max-width:420px;padding:18px;border-radius:12px;font-size:15px;line-height:1.4";
+  const p = document.createElement("p"); p.textContent = T("Per usare l'assistente come ospite: i tuoi messaggi vanno a provider AI esterni (OpenRouter, Groq) e ai fornitori dei modelli; il servizio è per maggiorenni.");
+  const a = document.createElement("a"); a.href = "/privacy.html"; a.target = "_blank"; a.rel = "noopener"; a.textContent = T("Leggi l'informativa privacy e le condizioni"); a.style.color = "#8cf";
+  const l = document.createElement("label"); l.style.cssText = "display:block;margin:12px 0";
+  const k = document.createElement("input"); k.type = "checkbox"; k.style.marginRight = "8px";
+  l.append(k, T("Dichiaro di avere almeno 18 anni e accetto le condizioni."));
+  const g = document.createElement("button"); g.textContent = T("Continua"); g.disabled = true; g.style.cssText = "padding:8px 16px";
+  k.onchange = () => { g.disabled = !k.checked; };
+  g.onclick = async () => { const d = await api("/api/guest/ack", {ok: true}); if (d.ok) b.remove(); else add("sys err", d.error || "errore", true); };
+  c.append(p, a, l, g); b.append(c); document.body.append(b);
+}
+async function guestAckCheck() { const s = await api("/api/state"); if (s && s.guest && s.ack === false) showAck(); }
 function freshStart() {   // aprendo o riprendendo l'app si torna alla scelta ADMIN / VOCE
   const fromNotif = /^#(job-|bg-|dispositivi|nuovo-)/.test(location.hash);
   localStorage.vabsMode = fromNotif ? "admin" : "";
@@ -736,7 +754,7 @@ async function send(text, viaVoice = false) {
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
   const d = await api("/api/send", {text});
   if (d.ok) { $("#in").value = ""; grow(); paintSug(); setBusy(true); }
-  else { add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
+  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
 }
 $("#send").onclick = () => busy ? api("/api/stop", {}) : send();
 const inp = $("#in");

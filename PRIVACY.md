@@ -43,23 +43,13 @@ If you let other people use the web app from their phone, you are the one offeri
 - tell them that their messages go to the AI providers you chose and that guest chats stay only in the program's memory (lost on restart or when closed: not saved to disk), while only device data (name, type, user-agent, first/last access dates in `devices.json`) is kept on disk;
 - guests never use Gemini, NVIDIA, Gemma or local Ollama models (the providers' terms and the models' licences), never see the PC's files and stay in a separate chat;
 - the app tells them they are talking to an AI assistant (not a person) and shows a short privacy note when they enter;
-- OpenRouter and Groq are for adults and require whoever integrates the APIs to make users comply with the service and per-model terms: the app warns guests (adults only, provider and model terms) but does NOT verify age or collect an acceptance: add that yourself if you need it;
-- to delete a guest's data, remove the device from the app: it stops any running work and immediately erases its chat and events from memory.
+- OpenRouter and Groq are for adults and require whoever integrates the APIs to make users comply with the service and per-model terms: before writing, a guest must declare to be at least 18 and accept the terms (mandatory checkbox, enforced by the server, stored only as a date; no date of birth and no document check: it is a self-declaration) and can read `/privacy.html`;
+- guests use ONLY models from a list of exact IDs (built in: `openai/gpt-oss-120b` and `openai/gpt-oss-20b` on Groq). OpenRouter has no built-in guest models: to enable it put `VABS_GUEST_MODELS=id1,id2` in `.env` with models whose terms you checked;
+- to delete a guest's data, remove the device from the app: it stops any running work and immediately erases its chat and events from memory and removes its empty folder.
 
-## Notice template (GDPR art. 13) — only if you offer the app to others
+## Responsibility
 
-If you use V.A.B.S only for yourself you do not need this. If you offer it to customers, staff or in a professional/commercial setting you (or your organisation) are usually the controller; purely personal/household use by family may fall under the GDPR Art. 2 household exemption (recital 18). If you are not exempt, fill in and show them this text. It is not legal advice.
-
-- **Controller:** [name and contact]
-- **What we process:** the messages you type in the chat; device name, type and user-agent; first and last access dates.
-- **Why and legal basis:** to answer your requests ([consent / legitimate interest / contract]). If the basis is legitimate interest, state which; if it is consent, mention the right to withdraw it at any time. As built, the app takes no automated decisions with legal effects (Art. 22): the AI only answers what you write; check this holds for your use.
-- **Who receives it:** for guests ONLY OpenRouter and Groq (fixed list in the program: every other provider, including custom ones, is excluded for guests; per model, NVIDIA/Nemotron, Gemini and Gemma models reachable through OpenRouter are also excluded, but OpenRouter still forwards data to the chosen model's vendor, which may apply its own retention: check the active models); they may be outside the EU.
-- **How long:** guest chats only in memory, until the session ends or the program restarts; device data until the device is removed; at the providers their own retention policies apply ([links to the providers' policies]).
-- **Transfers outside the EEA:** the listed providers are generally US-based; check their data processing agreement for the safeguard they rely on (Data Privacy Framework or standard contractual clauses) and write it here: [safeguard].
-- **Obligation to provide data:** optional; without messages the assistant cannot answer. **DPO:** [if appointed, otherwise "not appointed"].
-- **Your rights:** access, rectification, erasure, restriction, objection, portability; complaint to your data protection authority.
-- **Marking (AI Act Art. 50):** chat updates that contain generated text carry the HTTP header `X-AI-Generated: true`; the app tells guests they are talking to an AI. Generated source code is exempt from the marking duty; whoever offers the service to third parties should assess their own role.
-- **AI assistant:** you are talking to an AI system, not a person; answers may be wrong.
+Offering the web app to other people is the choice of whoever runs the PC. The notice guests see is the app's `/privacy.html` page, ready to use with no fields to fill in. V.A.B.S is provided "as is" (GPL-3.0, §15-16) and this text is neither legal advice nor a guarantee of GDPR or AI Act compliance: if you do not want this responsibility, do not share the app's link with others.
 
 ## Questions
 

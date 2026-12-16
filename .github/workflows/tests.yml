@@ -1,0 +1,20 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    if: github.repository == 'bsimone0/vabs'   # solo la copia pubblica (la privata ha test legati alla macchina)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Test (stub di rete, nessuna chiave)
+        run: |
+          fail=0
+          for f in tests/test_*.py; do
+            t=$(basename "$f" .py)
+            timeout 180 python -m "tests.$t" > /tmp/out.txt 2>&1 || { echo "FALLITO: $t"; tail -5 /tmp/out.txt; fail=1; }
+          done
+          exit $fail
