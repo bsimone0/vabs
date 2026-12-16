@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Fixed
+- Guests: accepting the terms now only counts for the CURRENT version (notice text + allowed models); after a change they must accept again. Privacy notice: cookie lifetimes, what stays in the browser after removal, clickable provider terms.
+
 ## [0.4.0] — 2026-12-16
 
 ### Added

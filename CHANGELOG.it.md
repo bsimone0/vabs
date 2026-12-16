@@ -7,6 +7,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Corretto
+- Ospiti: l'accettazione delle condizioni vale solo per la versione ATTUALE (testo informativa + modelli ammessi); dopo un cambiamento devono riaccettare. Informativa: durata dei cookie, cosa resta nel browser dopo la rimozione, link alle condizioni dei provider.
+
 ## [0.4.0] — 2026-12-16
 
 ### Aggiunto

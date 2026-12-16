@@ -293,10 +293,28 @@ def set_blocked(data: Path, did: str, on: bool) -> bool:
 GUEST_TERMS_VERSION = "2026-12-16"   # cambiala quando cambia l'informativa agli ospiti
 
 
+def terms_version(data: Path) -> str:
+    """versione REALE delle condizioni agli ospiti = costante + testo dell'informativa (locale o di serie)
+    + elenco dei modelli ammessi. Cambia uno dei tre → chi aveva accettato deve accettare di nuovo."""
+    import hashlib
+    from . import provider_terms
+    local = Path(data) / "privacy.html"
+    src = local if local.is_file() else Path(__file__).resolve().parent / "web_static" / "privacy.html"
+    try:
+        txt = src.read_bytes()
+    except OSError:
+        txt = b""
+    h = hashlib.sha256()
+    for part in (GUEST_TERMS_VERSION.encode(), txt, ",".join(sorted(provider_terms.guest_models())).encode()):
+        h.update(part + b"\0")
+    return f"{GUEST_TERMS_VERSION}-{h.hexdigest()[:10]}"
+
+
 def guest_acked(data: Path, did: str) -> bool:
-    """l'ospite ha dichiarato di essere maggiorenne e ha accettato le condizioni (provider, modelli, privacy)."""
+    """l'ospite ha dichiarato di essere maggiorenne e ha accettato le condizioni (provider, modelli, privacy).
+    vale solo per la versione ATTUALE delle condizioni (guest_ack_v), non per una vecchia."""
     dev = get(data, did)
-    return bool(dev and dev.get("guest_ack"))
+    return bool(dev and dev.get("guest_ack") and dev.get("guest_ack_v") == terms_version(data))
 
 
 def set_guest_ack(data: Path, did: str) -> bool:
@@ -305,7 +323,7 @@ def set_guest_ack(data: Path, did: str) -> bool:
     if not dev:
         return False
     dev["guest_ack"] = int(time.time())
-    dev["guest_ack_v"] = GUEST_TERMS_VERSION   # quale versione delle condizioni (privacy.html) ha visto   # solo la data: nessuna data di nascita (minimizzazione)
+    dev["guest_ack_v"] = terms_version(data)   # quale versione delle condizioni (privacy.html) ha visto   # solo la data: nessuna data di nascita (minimizzazione)
     _save(data, d)
     return True
 
