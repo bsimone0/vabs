@@ -380,7 +380,7 @@ class GuestUI(UI):
         return None
 
 
-GUEST_HELP = ("**ospite** — questo dispositivo non è ancora fidato: puoi chattare e cercare sul web, ma non accedere ai file "
+GUEST_HELP = ("**ospite** (assistente IA, non una persona) — questo dispositivo non è ancora fidato: puoi chattare e cercare sul web, ma non accedere ai file "
               "del PC né alle impostazioni di V.A.B.S. Un dispositivo fidato riceve la richiesta di approvarti.\n"
               "/clear = nuova chat")
 

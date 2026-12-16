@@ -41,9 +41,21 @@ Per cancellare tutto basta togliere queste cartelle e questi file.
 Se fai usare l'app web ad altre persone dal loro telefono, sei tu a offrire loro il servizio:
 
 - dì loro che i messaggi vanno ai provider AI che hai scelto e che la chat viene salvata sul tuo PC;
-- gli ospiti non usano mai Gemini né NVIDIA, non vedono i file del PC e restano in una chat separata;
-- l'app mostra loro un breve avviso sulla privacy quando entrano;
+- gli ospiti non usano mai Gemini, NVIDIA né modelli Gemma (condizioni d'uso dei rispettivi servizi), non vedono i file del PC e restano in una chat separata;
+- l'app dice loro che parlano con un assistente IA (non con una persona) e mostra un breve avviso sulla privacy quando entrano;
 - per cancellare le chat di un ospite togli il dispositivo dall'app e le sue chat da `~/.local/share/vabs/`.
+
+## Modello di informativa (art. 13 GDPR) — solo se offri l'app a terzi
+
+Se usi V.A.B.S solo per te stesso non serve. Se lo offri ad altre persone (famiglia, clienti, dipendenti) sei il titolare del trattamento: compila e mostra loro questo testo. Non è consulenza legale.
+
+- **Titolare:** [nome e contatto]
+- **Cosa trattiamo:** i messaggi che scrivi nella chat e il nome del dispositivo.
+- **Perché e base giuridica:** per rispondere alle tue richieste ([consenso / legittimo interesse / contratto]).
+- **A chi vanno:** ai provider di intelligenza artificiale scelti dal titolare ([elenco, es. OpenRouter]), che li elaborano per rispondere; possono trovarsi fuori dall'UE.
+- **Quanto restano:** [es. 30 giorni] sul PC del titolare, poi cancellati.
+- **I tuoi diritti:** accesso, rettifica, cancellazione, limitazione, opposizione, portabilità; reclamo al Garante (garanteprivacy.it).
+- **Assistente IA:** stai parlando con un sistema di intelligenza artificiale, non con una persona; le risposte possono essere sbagliate.
 
 ## Domande
 

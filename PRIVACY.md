@@ -41,9 +41,21 @@ To delete everything, remove these folders and files.
 If you let other people use the web app from their phone, you are the one offering them the service:
 
 - tell them that their messages go to the AI providers you chose and that the chat is saved on your PC;
-- guests never use Gemini or NVIDIA, never see the PC's files and stay in a separate chat;
-- the app shows them a short privacy note when they enter;
+- guests never use Gemini, NVIDIA or Gemma models (the providers' terms), never see the PC's files and stay in a separate chat;
+- the app tells them they are talking to an AI assistant (not a person) and shows a short privacy note when they enter;
 - to delete a guest's chats, remove the device from the app and its chats from `~/.local/share/vabs/`.
+
+## Notice template (GDPR art. 13) — only if you offer the app to others
+
+If you use V.A.B.S only for yourself you do not need this. If you offer it to other people (family, customers, staff) you are the controller: fill in and show them this text. It is not legal advice.
+
+- **Controller:** [name and contact]
+- **What we process:** the messages you type in the chat and the device name.
+- **Why and legal basis:** to answer your requests ([consent / legitimate interest / contract]).
+- **Who receives it:** the AI providers chosen by the controller ([list, e.g. OpenRouter]), which process it to answer; they may be outside the EU.
+- **How long:** [e.g. 30 days] on the controller's PC, then deleted.
+- **Your rights:** access, rectification, erasure, restriction, objection, portability; complaint to your data protection authority.
+- **AI assistant:** you are talking to an AI system, not a person; answers may be wrong.
 
 ## Questions
 

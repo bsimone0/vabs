@@ -41,7 +41,7 @@ NVIDIA = "nvidia"
 NV_TERMS_URL = "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf"
 GROQ = "groq"
 GROQ_TERMS_URL = "https://console.groq.com/docs/legal/services-agreement"
-GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA})   # mai per gli ospiti dell'app web (condizioni dei due provider)
+GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "model:gemma"})   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»
 
 INFO = (
     "Gemini API — condizioni di Google (" + TERMS_URL + ", lette il 2026-12-14):\n"
