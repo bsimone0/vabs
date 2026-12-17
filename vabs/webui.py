@@ -13,6 +13,7 @@ Sicurezza:
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import hmac
 import json
@@ -171,21 +172,29 @@ def session_value(token: str) -> str:
     return hmac.new(token.encode(), b"vabs-web-session", hashlib.sha256).hexdigest()
 
 
+_V_POLY = ((30, 32), (42, 32), (54, 68), (66, 32), (78, 32), (60, 82), (48, 82))   # stessa «V» di android/res/drawable/ic_launcher.xml (viewport 108)
+
+
+def _in_poly(x: float, y: float) -> bool:
+    inside, n = False, len(_V_POLY)
+    for i in range(n):
+        (x1, y1), (x2, y2) = _V_POLY[i], _V_POLY[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+@functools.lru_cache(maxsize=4)
 def icon_png(size: int) -> bytes:
-    """Icona PNG generata al volo (niente file binari nel repo): anello ciano su fondo scuro, stile reattore."""
-    c, r_out, r_in = (size - 1) / 2, size * 0.40, size * 0.28
-    rows = []
+    """Icona PNG generata al volo (niente file binari nel repo): «V» azzurra su fondo scuro, come l'app Android
+    (la V sta nella zona sicura delle icone maskable)."""
+    k, rows = 108 / size, []
     for y in range(size):
         row = bytearray([0])
         for x in range(size):
-            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
-            if r_in <= d <= r_out:
-                px = (0, 229, 255)
-            elif d < r_in * 0.45:
-                px = (180, 250, 255)
-            else:
-                px = (10, 16, 28)
-            row += bytes(px)
+            hit = sum(_in_poly((x + dx) * k, (y + dy) * k) for dx in (0.25, 0.75) for dy in (0.25, 0.75))
+            t = hit / 4
+            row += bytes(int(bg + (fg - bg) * t) for bg, fg in zip((10, 16, 28), (79, 195, 247)))
         rows.append(bytes(row))
 
     def chunk(tag: bytes, body: bytes) -> bytes:
