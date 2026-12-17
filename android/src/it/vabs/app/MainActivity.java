@@ -1,0 +1,232 @@
+package it.vabs.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Locale;
+
+/**
+ * Guscio sottile: una WebView sull'app web del PC (solo https, solo quell'indirizzo) + riconoscimento vocale di sistema
+ * (la WebView non ha SpeechRecognition) + tel:/sms:/geo: aperti con le app di sistema (tocca l'utente). Niente altro.
+ */
+public class MainActivity extends Activity {
+    static final String EXTRA_VOCE = "voce";
+    private static final int REQ_MIC = 7;
+    private SharedPreferences prefs;
+    private WebView web;
+    private SpeechRecognizer rec;
+    private String host = "";
+    private boolean pendingVoice = false;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("vabs", MODE_PRIVATE);
+        pendingVoice = getIntent().getBooleanExtra(EXTRA_VOCE, false);
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+        String url = prefs.getString("url", "");
+        if (validUrl(url) != null) openWeb(url); else askAddress("");
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i.getBooleanExtra(EXTRA_VOCE, false) && web != null) web.evaluateJavascript(
+                "(function(){var m=document.querySelector('#mic');if(m&&!document.querySelector('#mic.rec'))m.click();})()", null);
+    }
+
+    /** Solo https con host; nient'altro (niente http, niente file:). */
+    static Uri validUrl(String s) {
+        if (s == null) return null;
+        Uri u = Uri.parse(s.trim());
+        if (u.getScheme() == null || !u.getScheme().equals("https") || u.getHost() == null || u.getHost().isEmpty()) return null;
+        return u;
+    }
+
+    private void askAddress(String err) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(48, 96, 48, 48);
+        l.setBackgroundColor(Color.parseColor("#0a101c"));
+        TextView t = new TextView(this);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(18);
+        t.setText("V.A.B.S\nScrivi l'indirizzo https dell'app sul tuo PC (quello che apri nel browser, es. https://nome-pc.tailXXXX.ts.net).");
+        l.addView(t);
+        final EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        e.setTextColor(Color.WHITE);
+        e.setHint("https://…");
+        e.setText(prefs.getString("url", ""));
+        l.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (!err.isEmpty()) {
+            TextView x = new TextView(this);
+            x.setTextColor(Color.parseColor("#ff8080"));
+            x.setText(err);
+            l.addView(x);
+        }
+        Button go = new Button(this);
+        go.setText("Collega");
+        go.setOnClickListener(v -> {
+            Uri u = validUrl(e.getText().toString());
+            if (u == null) { Toast.makeText(this, "Serve un indirizzo https://…", Toast.LENGTH_LONG).show(); return; }
+            String clean = u.getScheme() + "://" + u.getAuthority() + "/";
+            prefs.edit().putString("url", clean).apply();
+            openWeb(clean);
+        });
+        l.addView(go);
+        setContentView(l);
+    }
+
+    private void openWeb(String url) {
+        Uri u = validUrl(url);
+        host = u.getHost();
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setBackgroundColor(Color.parseColor("#0a101c"));
+        web.addJavascriptInterface(new Bridge(), "VabsNative");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return route(r.getUrl());
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError err) {
+                if (r.isForMainFrame()) askAddress("Il PC non risponde (acceso? Tailscale attivo?): " + err.getDescription());
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest req) {   // microfono solo per l'indirizzo configurato
+                if (host.equals(req.getOrigin().getHost())) req.grant(req.getResources()); else req.deny();
+            }
+        });
+        setContentView(web);
+        web.loadUrl(pendingVoice ? url + "?voce=1" : url);
+        pendingVoice = false;
+    }
+
+    /** true = gestita qui. Solo lo stesso host nella WebView; tel/sms/geo → app di sistema; https esterni → browser; il resto bloccato. */
+    private boolean route(Uri u) {
+        String sc = u.getScheme() == null ? "" : u.getScheme();
+        try {
+            switch (sc) {
+                case "https":
+                    if (host.equals(u.getHost())) return false;
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    return true;
+                case "tel":
+                    startActivity(new Intent(Intent.ACTION_DIAL, u));   // compone il numero, NON chiama: tocca l'utente
+                    return true;
+                case "sms": case "smsto": case "geo":
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    return true;
+                default:
+                    return true;
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "Nessuna app per aprirlo", Toast.LENGTH_SHORT).show();
+            return true;
+        }
+    }
+
+    /** Ponte voce: la pagina chiama VabsNative.listen(lingua); il testo torna con window.vabsNative.onresult/onerror/onend. */
+    private class Bridge {
+        @JavascriptInterface
+        public void listen(String lang) {
+            runOnUiThread(() -> startListening(lang));
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> { if (rec != null) rec.stopListening(); });
+        }
+    }
+
+    private void js(String call) {
+        if (web != null) web.post(() -> web.evaluateJavascript("window.vabsNative&&window.vabsNative." + call, null));
+    }
+
+    private void startListening(String lang) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            js("onerror('not-allowed')"); js("onend()");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("onerror('service-not-allowed')"); js("onend()"); return; }
+        if (rec != null) rec.destroy();
+        rec = SpeechRecognizer.createSpeechRecognizer(this);
+        rec.setRecognitionListener(new RecognitionListener() {
+            public void onReadyForSpeech(Bundle p) {}
+            public void onBeginningOfSpeech() {}
+            public void onRmsChanged(float v) {}
+            public void onBufferReceived(byte[] b) {}
+            public void onEndOfSpeech() {}
+            public void onEvent(int t, Bundle p) {}
+            public void onPartialResults(Bundle p) { pass(p); }
+            public void onResults(Bundle p) { pass(p); js("onend()"); }
+            public void onError(int code) {
+                js("onerror(" + JSONObject.quote(code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                        ? "no-speech" : "error-" + code) + ")");
+                js("onend()");
+            }
+            private void pass(Bundle p) {
+                ArrayList<String> r = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (r != null && !r.isEmpty()) js("onresult(" + JSONObject.quote(r.get(0)) + ")");
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang == null || lang.isEmpty() ? Locale.getDefault().toLanguageTag() : lang);
+        rec.startListening(i);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (rec != null) rec.destroy();
+        super.onDestroy();
+    }
+}

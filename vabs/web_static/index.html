@@ -153,7 +153,7 @@ textarea:focus{border-color:var(--cy)}
 <div class="chips" id="chips">
   <button data-cmd="/status">stato</button><button data-cmd="/mode strict">sola lettura</button><button data-cmd="/mode auto">auto</button>
   <button data-cmd="/mode normal">normale</button><button data-cmd="/clear">nuova chat</button><button data-cmd="/help">aiuto</button>
-  <button id="cVoice">🎙 voce normale</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
+  <button id="cVoice">🎙 voce normale</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
 </div>
 <div id="sug"></div>
 <footer>
@@ -609,6 +609,17 @@ function handle(e) {
     case "confirm": case "choose": hudMsg("⚠ azione da autorizzare: serve l'admin"); break;
   }
   switch (e.type) {
+    case "phone_action": {   // il PC prepara, TU tocchi: tel:/sms:/geo: si aprono solo dal tocco (nessun permesso speciale)
+      if (replay || !/^(call|sms|map)$/.test(e.what || "")) break;
+      const num = String(e.number || "").replace(/[^0-9+]/g, ""), enc = encodeURIComponent;
+      const uri = e.what === "call" ? "tel:" + num
+        : e.what === "sms" ? "sms:" + num + (isIOS ? "&" : "?") + "body=" + enc(String(e.text || "").slice(0, 500))
+        : "geo:0,0?q=" + enc(String(e.query || "").slice(0, 200));
+      const c = add("card", `<h3>📲 ${esc(e.label || "")}</h3>${e.what === "sms" ? `<p>${esc(String(e.text || ""))}</p>` : ""}<p><small>${T("Non parte da sola: tocca il pulsante per aprirla sul telefono.")}</small></p>
+        <div style="display:flex;gap:6px"><button data-k="go">${e.what === "call" ? "📞" : e.what === "sms" ? "✉️" : "🗺"} ${T("Apri")}</button><button data-k="no">${T("Annulla")}</button></div>`, true);
+      c.querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k === "go") location.href = uri; c.remove(); });
+      break;
+    }
     case "user": aiEl = null; add("msg me", e.text, true); break;
     case "cleared": log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
@@ -789,7 +800,20 @@ $("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "
 // Voce: riconoscimento del browser (Chrome/Android, Safari/iOS). Serve HTTPS (tailscale serve).
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+function nativeMic() {   // app Android (WebView senza SpeechRecognition): il riconoscimento lo fa il sistema, il testo torna qui
+  if (rec) { window.VabsNative.stop(); return; }
+  const base = inp.value ? inp.value + " " : "";
+  rec = {stop: () => window.VabsNative.stop()};
+  window.vabsNative = {
+    onresult: t => { inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; },
+    onerror: c => { if (c !== "no-speech" && c !== "aborted") add("sys err", "🎤 " + c, true); },
+    onend: () => { $("#mic").classList.remove("rec"); rec = null; if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
+      if (hudOn) hudState(); wakeStart(); }
+  };
+  wakeStop(); $("#mic").classList.add("rec"); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");
+}
 $("#mic").onclick = () => {
+  if (window.VabsNative) { nativeMic(); return; }
   if (!SR || !window.isSecureContext) {
     add("sys", !window.isSecureContext ? "🎤 Il microfono del browser funziona solo in HTTPS: sul PC esegui ./vabs.sh --web-setup (tailscale serve). Intanto usa il microfono della tastiera."
                                        : "🎤 Questo browser non ha il riconoscimento vocale: usa il microfono della tastiera (o Chrome).", true);
@@ -837,6 +861,45 @@ function setWake(on) {
 $("#wake").textContent = wakeOn ? "👂" : "💤";
 $("#wake").onclick = () => setWake(!wakeOn);
 document.addEventListener("visibilitychange", () => document.hidden ? wakeStop() : wakeStart());
+
+// installazione dell'app (PWA), avvio vocale ?voce=1, «Condividi → V.A.B.S», pagina «app telefono».
+// Tutto lato browser: nessun permesso speciale; il PC resta il cervello. Android nativo = solo se l'utente lo compila.
+let installEv = null;
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function installHint(force) {
+  if (standalone() || (!force && localStorage.noInstall === "1")) return;
+  if (!installEv && !isIOS && !force) return;
+  const c = add("card", `<h3>📲 Installa V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
+    : installEv ? T("Aggiungila alla schermata Home: si apre come un'app, a schermo intero.") : T("Dal menu ⋮ del browser scegli «Installa app» o «Aggiungi a schermata Home».")}</p>
+    <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">${T("Installa")}</button>` : ""}<button data-k="no">${T("Non ora")}</button></div>`, true);
+  c.querySelectorAll("button").forEach(b => b.onclick = async () => {
+    if (b.dataset.k === "inst" && installEv) { installEv.prompt(); try { await installEv.userChoice; } catch (x) {} installEv = null; }
+    else localStorage.noInstall = "1";
+    c.remove();
+  });
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; setTimeout(() => installHint(false), 4000); });
+window.addEventListener("appinstalled", () => { installEv = null; });
+if (isIOS) setTimeout(() => installHint(false), 6000);
+(() => {   // «Condividi → V.A.B.S» riempie la casella (NON invia da solo); ?voce=1 apre il microfono
+  const q = new URLSearchParams(location.search);
+  const shared = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n").slice(0, 4000);
+  if (!shared && q.get("voce") !== "1") return;
+  history.replaceState(null, "", location.pathname);
+  if (shared) { $("#in").value = shared; grow(); }
+  if (q.get("voce") === "1") { let n = 0; const t = setInterval(() => { if (online || ++n > 40) { clearInterval(t); if (online && !rec) $("#mic").click(); } }, 250); }
+})();
+$("#cPhone").onclick = async () => {
+  if (!role.admin) { add("sys err", "/telefono: solo l'admin dal telefono fidato", true); return; }
+  const d = await api("/api/telefono"); 
+  const apk = d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${Math.round((d.size || 0) / 1048576)} MB)<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
+    : `<p>${T("App Android (facoltativa): la compili tu sul PC con ./android/build.sh; poi qui compare il download.")}</p>`;
+  add("card", `<h3>📲 App telefono</h3><p>${T("Qualsiasi telefono: apri questa pagina nel browser e installala come app (Android: Installa; iPhone: Condividi → Aggiungi a Home).")}</p>${apk}
+    <p><small>${T("Android bloccherà l'installazione di app non dal Play Store finché non lo consenti per il browser; dal 2027 può servire il «percorso avanzato» di Android (gratuito, una volta sola).")}</small></p>
+    <p><button id="pwaNow">${T("Mostra il suggerimento di installazione")}</button></p>`, true);
+  const b = $("#pwaNow"); if (b) b.onclick = () => installHint(true);
+};
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 loop();

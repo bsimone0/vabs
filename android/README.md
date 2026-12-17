@@ -1,0 +1,26 @@
+# V.A.B.S for Android / V.A.B.S per Android (optional / facoltativa)
+
+**EN.** A thin shell around the web app of *your own PC* (https only, e.g. Tailscale). The PC does everything; the app adds:
+voice input through Android's own speech recognition, the assistant button/gesture (Settings → Apps → Default apps → Digital assistant app),
+and `tel:` / `sms:` / `geo:` links opened in the system apps (you tap to call or send). Permissions: Internet and microphone only
+(no SMS, calls, contacts, location, screen reading). Free, GPL-3.0, no Play Store, no account, no analytics, no data to the authors.
+You build it yourself, so **you** hold the signing key (`~/.local/share/vabs/android/vabs.keystore`, never committed).
+Android's speech recognition service may send audio to its maker (Google/Samsung), like Chrome does for the web app.
+
+**IT.** Guscio sottile sull'app web del *tuo* PC (solo https, es. Tailscale). Il PC fa tutto; l'app aggiunge: voce col riconoscimento
+di Android, tasto/gesto assistente (Impostazioni → App → App predefinite → Assistente digitale) e link `tel:`/`sms:`/`geo:` aperti con
+le app di sistema (chiami o invii solo con un tuo tocco). Permessi: solo Internet e microfono. Gratis, GPL-3.0, niente Play Store,
+niente account né statistiche. La compili tu: la chiave di firma è tua e resta sul tuo PC.
+
+## Build / Compilazione
+Needs a JDK and the free Android SDK (build-tools + a platform); no Gradle, no libraries. / Servono JDK e Android SDK gratuito.
+
+    ./android/build.sh            # → ~/.local/share/vabs/android/vabs.apk
+    ./android/build.sh install    # + install by USB cable (adb, USB debugging on; turn it off afterwards)
+
+The web app (admin) then offers the download in «📲 app telefono». / L'app web (admin) offre poi il download in «📲 app telefono».
+
+## Installing outside the Play Store / Installare fuori dal Play Store
+Android asks you to allow installs from the browser or file manager. Android's developer verification is enforced since 2026-09-30 only in
+Brazil, Indonesia, Singapore and Thailand, with global rollout announced for 2027; unverified apps remain installable through Android's free
+«advanced flow» (one time) — developer.android.com/developer-verification. `adb install` is the other free route.

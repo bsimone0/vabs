@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import binanalysis, scheduler, video, vision, watcher, webtools
+from . import binanalysis, phone_actions, scheduler, video, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -70,6 +70,13 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         "modello gratuito con visione e restituisce la risposta in testo. Usalo quando l'utente ti indica un'immagine o "
         "ti serve vedere uno screenshot; read_file non legge le immagini.",
         {"path": _S, "question": {**_S, "description": "cosa vuoi sapere dell'immagine (es. «che errore mostra?»)"}}, ["path"]),
+    _fn("phone_action", "Prepara un'azione sul TELEFONO dell'utente (l'app web aperta sul telefono): chiamata, SMS o mappa. Sul telefono compare un "
+        "pulsante; è l'utente a toccarlo (conferma sua): V.A.B.S non chiama né invia nulla da solo. Usalo solo se l'utente lo chiede "
+        "(«chiama Marco», «scrivi un SMS a…», «portami a…»). Servono numeri veri: non inventarli e non cercarli nelle note senza dirlo.",
+        {"kind": {"type": "string", "enum": ["call", "sms", "map"], "description": "call = chiamata, sms = messaggio, map = apri la mappa"},
+         "number": {**_S, "description": "numero di telefono (solo call/sms), es. +39 333 1234567"},
+         "text": {**_S, "description": "testo dell'SMS (solo sms, max 500 caratteri)"},
+         "query": {**_S, "description": "luogo o indirizzo (solo map)"}}, ["kind"]),
     _fn("analyze_video", "Guarda un VIDEO con modelli gratuiti e restituisce testo: per un FILE nella cartella di lavoro dà durata, "
         "parlato (sottotitoli o trascrizione locale) e la descrizione di alcuni fotogrammi con il tempo; per un URL http(s) "
         "legge solo titolo e sottotitoli (il video non si scarica). Usalo quando l'utente indica un video o un link.",
@@ -242,6 +249,19 @@ class ExtTools:
         if san is not None:
             text = san.redact(text)
         return ToolResult(truncate_text(text, 4000), ok, summary=f"{mode or 'info'} {p.name}")
+
+    async def _t_phone_action(self, kind: str, number: str = "", text: str = "", query: str = "") -> ToolResult:
+        """l'azione parte SOLO dal tocco dell'utente sul telefono (pulsante nell'app web); qui si validano i dati."""
+        send = getattr(self, "phone", None)
+        if send is None:
+            return ToolResult("ERRORE: nessun telefono collegato (serve l'app web aperta sul telefono).", False)
+        ok, why, act = phone_actions.build(kind, number, text, query)
+        if not ok or act is None:
+            return ToolResult(f"ERRORE: {why}", False)
+        if not send(act):
+            return ToolResult("ERRORE: questo ingresso non può mandare azioni al telefono (solo l'admin dall'app).", False)
+        return ToolResult(f"Mostrato sul telefono: {act['label']}. Aspetta che l'utente tocchi il pulsante; non dire che è fatto.",
+                          summary=act["label"])
 
     async def _t_view_image(self, path: str, question: str = "") -> ToolResult:
         """l'immagine va a UN modello gratuito con visione (vabs/vision.py); torna solo testo, ripulito."""

@@ -7,6 +7,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Aggiunto
+- **App sul telefono, senza store e senza account.** L'app web ora propone di installarsi (Android/iPhone), apre l'ascolto con `/?voce=1` (anche scorciatoia a pressione lunga sull'icona), accetta «Condividi → V.A.B.S» su Android (il testo riempie solo la casella, non invia) e mostra `📲 app telefono` (admin) con il download dell'app Android facoltativa. Strumento `phone_action`: il PC prepara una chiamata / SMS / mappa e il telefono mostra un pulsante; **lo tocchi tu** (niente parte da solo; ospiti e ingresso voce non possono).
+- **App Android (facoltativa, `android/`)**: guscio sottile sull'app web del TUO PC (solo https), la compili tu (`./android/build.sh`, JDK + Android SDK gratuito, niente Gradle né librerie, chiave di firma tua e fuori dal repository). Permessi: solo Internet e microfono; tasto/gesto assistente; voce col riconoscimento di Android. Informativa: il riconoscimento vocale del browser/sistema può mandare l'audio al suo produttore.
+
 ### Corretto
 - Ospiti: l'accettazione delle condizioni vale solo per la versione ATTUALE (testo informativa + modelli ammessi); dopo un cambiamento devono riaccettare. Informativa: durata dei cookie, cosa resta nel browser dopo la rimozione, link alle condizioni dei provider. L'informativa descrive il cookie di sessione com'è davvero (30 giorni dall'emissione).
 

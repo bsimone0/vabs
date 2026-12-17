@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- **Phone app, no store, no account.** The web app now offers to install itself (Android/iPhone), opens listening with `/?voce=1` (also a long-press shortcut on the icon), accepts «Share → V.A.B.S» on Android (the text only fills the box, it never sends), and shows `📲 phone app` (admin) with a download of the optional Android app. `phone_action` tool: the PC prepares a call / SMS / map and the phone shows a button; **you tap it** (nothing is called or sent by itself; guests and the voice entry cannot).
+- **Android app (optional, `android/`)**: a thin shell around the web app of your own PC (https only), you build it yourself (`./android/build.sh`, JDK + free Android SDK, no Gradle, no libraries, your own signing key kept out of the repository). Permissions: Internet and microphone only; assistant button/gesture; voice through Android's own recognizer. Privacy notice: browser/OS speech recognition may send audio to its maker.
+
 ### Fixed
 - Guests: accepting the terms now only counts for the CURRENT version (notice text + allowed models); after a change they must accept again. Privacy notice: cookie lifetimes, what stays in the browser after removal, clickable provider terms. The privacy notice now describes the session cookie as it really behaves (30 days from issue).
 

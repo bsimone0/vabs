@@ -309,6 +309,15 @@ class WebUI(UI):
             self.pending.pop(cid, None)
             self.hub.push("confirm_done", id=cid)
 
+    def phone_action(self, act: dict[str, Any]) -> bool:
+        """l'app sul telefono mostra un pulsante; l'utente lo tocca (nessuna esecuzione dal PC). Non dall'ingresso voce."""
+        if self.deny_confirms:
+            return False
+        self.hub.push("phone_action", id=secrets.token_hex(4), what=str(act.get("kind", "")),
+                      **{k: self.redact(str(v)) for k, v in act.items() if k != "kind"})
+        push.notify_bg(self.push_data, "V.A.B.S: azione sul telefono", self.redact(str(act.get("label", ""))), tag="confirm", urgency="high")
+        return True
+
     async def choose(self, title: str, options: list[tuple[str, str]], pre: list[str]) -> list[str] | None:
         """G9b: scelta multipla (es. dispositivi a cui mandare l'avviso di un lavoro). None = nessuna risposta."""
         if self.deny_confirms:
@@ -740,6 +749,24 @@ class WebServer:
         return "; Secure" if (req.headers.get("x-forwarded-proto") == "https" or "tailscale-user-login" in req.headers
                               or funnel.HEADER in req.headers) else ""   # anche dal link pubblico (Funnel, HTTPS)
 
+    APK_MAX = 150 * 1024 * 1024   # un APK più grande non è la nostra app
+
+    def _telefono(self, download: bool) -> tuple[str, dict[str, str], bytes]:
+        """l'app Android la compila l'utente sul proprio PC (android/build.sh → <dati>/android/vabs.apk).
+        Qui solo informazioni e download, SOLO admin; nessuna firma né distribuzione nostra."""
+        apk = (self.data / "android" / "vabs.apk") if self.data is not None else None
+        ok = bool(apk and apk.is_file() and 0 < apk.stat().st_size <= self.APK_MAX)
+        if not download:
+            info: dict[str, Any] = {"apk": ok, "build": "./android/build.sh"}
+            if ok and apk is not None:
+                info["size"] = apk.stat().st_size
+                info["sha256"] = hashlib.sha256(apk.read_bytes()).hexdigest()
+            return self._json(info)
+        if not ok or apk is None:
+            return self._json({"error": "app non ancora compilata: ./android/build.sh"}, "404 Not Found")
+        return "200 OK", {"Content-Type": "application/vnd.android.package-archive", "Cache-Control": "no-store",
+                          "Content-Disposition": 'attachment; filename="vabs.apk"'}, apk.read_bytes()
+
     def _notes(self, req: Request) -> dict[str, Any]:
         from . import notes
         v = notes.vault_dir()
@@ -944,6 +971,10 @@ class WebServer:
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
             return self._json(await asyncio.to_thread(usage.snapshot, self.router, getattr(self.agent, "core", None)))
+        if p in ("/api/telefono", "/api/telefono/apk") and req.method == "GET":   # app Android compilata dall'utente (solo admin)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            return await asyncio.to_thread(self._telefono, p.endswith("/apk"))
         if p == "/api/notes":   # memoria lunga dal telefono (solo admin: gli ospiti non vedono nulla del PC)
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
@@ -1264,6 +1295,7 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     guard = AgentIgnore(workdir, allow_outside_read=allow_outside)
     toolbox = ToolBox(workdir, guard, ui.confirm, mode=mode, router=router, free=free, ask_secret=ui.ask_secret, data=data)
     toolbox.choose = ui.choose
+    toolbox.phone = ui.phone_action
     agent = Agent(router, toolbox, ui, workdir, pivot_log=pivot_log, free=free, store=store,
                   session=store.new(workdir, mode, "smart"), claude=claude, core=make_core(workdir, data))
     commands = Commands(agent, router, toolbox, free, store, data, workdir)

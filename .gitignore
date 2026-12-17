@@ -27,3 +27,8 @@ id_ed25519*
 .git-credentials
 *.orig
 *.rej
+
+# chiave di firma e app Android compilate dall utente: mai nel repository
+*.keystore
+*.keypass
+*.apk
