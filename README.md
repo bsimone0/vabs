@@ -1,4 +1,4 @@
-# V.A.B.S — terminal AI agent for Linux, macOS and Windows: spares your Claude quota, private by design, free models or any you connect
+# V.A.B.S — terminal AI agent for Windows, macOS and Linux: spares your Claude quota, private by design, free models or any you connect
 
 **Language:** English · [Italiano](README.it.md)
 
