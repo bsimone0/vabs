@@ -899,7 +899,7 @@ class WebServer:
             return "200 OK", hdr, body
         if req.method == "GET" and p in ("/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"):
             size = 512 if "512" in p else (180 if "apple" in p else 192)
-            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "max-age=86400"}, icon_png(size)
+            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, icon_png(size)
         if p == "/api/ping":
             return self._json({"ok": True, "app": "vabs", "host": socket.gethostname()})
         if not p.startswith("/api/"):
