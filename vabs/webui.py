@@ -76,7 +76,7 @@ def csp_for(body: bytes) -> str:
                       for m in _INLINE_SCRIPT.findall(body))
     return ("default-src 'self'; script-src 'self' " + hashes + "; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; "
-            "manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+            "manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 WEB_SKIP = {"/voice", "/copy"}  # comandi del terminale che dal web non hanno senso
 
 

@@ -12,6 +12,9 @@ di Android, tasto/gesto assistente (Impostazioni → App → App predefinite →
 le app di sistema (chiami o invii solo con un tuo tocco). Permessi: solo Internet e microfono. Gratis, GPL-3.0, niente Play Store,
 niente account né statistiche. La compili tu: la chiave di firma è tua e resta sul tuo PC.
 
+**Limiti noti / Known limits.** IT: `VabsRecognitionService` NON è un riconoscitore vocale: è un segnaposto che risponde sempre con un errore (serve solo perché Android accetti l'app come assistente su alcune versioni; da Android 12 l'attributo è ignorato). La voce vera la fa `MainActivity` col riconoscimento di sistema (Google). Il ponte `VabsNative` è esposto dalla WebView a ogni frame: per questo la pagina del PC non ha iframe (CSP `frame-src 'none'`), la WebView blocca ogni richiesta di altra origine e il ponte risponde solo se la pagina corrente ha la tua origine (schema+host+porta). Un controllo per singolo frame (`WebViewCompat.addWebMessageListener`) richiederebbe la libreria androidx e Gradle: non usati.
+EN: `VabsRecognitionService` is NOT a speech recognizer: it is a placeholder that always returns an error (some Android versions only accept an assistant that declares one; since Android 12 the attribute is ignored). Real speech uses the system recognizer (Google) from `MainActivity`. The `VabsNative` bridge is visible to every frame of the WebView: that is why the PC page has no iframes (CSP `frame-src 'none'`), the WebView blocks any other-origin request, and the bridge answers only when the current page has your origin (scheme+host+port). A per-frame check (`WebViewCompat.addWebMessageListener`) would need the androidx library and Gradle: not used.
+
 ## Build / Compilazione
 Needs a JDK and the free Android SDK (build-tools + a platform); no Gradle, no libraries. / Servono JDK e Android SDK gratuito.
 

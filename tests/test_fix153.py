@@ -86,6 +86,8 @@ def test_webview_fidata_solo_origine_completa():
     m = (A / "AndroidManifest.xml").read_text()
     assert "category.DEFAULT" in m and "@xml/recognition_service" in m
     assert (A / "res/xml/recognition_service.xml").exists()
+    assert "frame-src 'none'" in (ROOT / "vabs/webui.py").read_text()          # il ponte è visibile ai frame: la pagina non ne ha
+    assert "NON è un riconoscitore" in (A / "README.md").read_text()
 
 
 if __name__ == "__main__":

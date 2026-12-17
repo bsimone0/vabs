@@ -48,7 +48,7 @@ def test_security_headers_and_csp_hash():
         assert scripts
         for sc in scripts:   # l'hash è quello dello script SERVITO (versione già sostituita)
             assert "'sha256-" + base64.b64encode(hashlib.sha256(sc).digest()).decode() + "'" in csp
-        for part in ("default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "base-uri 'none'"):
+        for part in ("default-src 'self'", "object-src 'none'", "frame-src 'none'", "child-src 'none'", "frame-ancestors 'none'", "base-uri 'none'"):
             assert part in csp, part
         assert "unsafe-eval" not in csp and "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]
         assert h["x-frame-options"] == "DENY" and "camera=()" in h["permissions-policy"]
