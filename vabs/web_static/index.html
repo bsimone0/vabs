@@ -42,12 +42,13 @@ button.ghost{background:none;border:none;padding:6px;font-size:18px}
 .tool{align-self:flex-start;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--dim);background:#0c1422;border-left:3px solid var(--cy);padding:5px 9px;border-radius:6px;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tool.ko{border-color:var(--err)}.tool.done{border-color:var(--ok)}
 .think{align-self:flex-start;font-size:12.5px;color:var(--dim);font-style:italic;max-width:92%;white-space:pre-wrap}
-.card{align-self:stretch;border:1px solid var(--warn);background:#1d1606;border-radius:12px;padding:10px 12px}
+.card{align-self:stretch;overflow-wrap:anywhere;word-break:break-word;min-width:0;border:1px solid var(--warn);background:#1d1606;border-radius:12px;padding:10px 12px}
+.card code,.card small,.card b{overflow-wrap:anywhere;word-break:break-all}
 .card h3{margin:0 0 6px;font-size:14px;color:var(--warn);max-height:22vh;overflow:auto}
 .card pre{max-height:min(240px,30vh);overflow:auto;background:#060b14;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap}
 .card .row{display:flex;gap:8px;margin-top:8px}.card .row button{flex:1}
 .card.closed{opacity:.5;border-color:var(--line)}
-#sug{display:none;flex-direction:column;max-height:42vh;overflow-y:auto;border-top:1px solid var(--line);background:#0c1322}
+#sug{display:none;flex-direction:column;max-height:30dvh;overflow-y:auto;border-top:1px solid var(--line);background:#0c1322}
 #sug.show{display:flex}
 #sug button{all:unset;cursor:pointer;padding:7px 12px;font-size:13.5px;border-bottom:1px solid #16213a}
 #sug button b{color:#4dd0e1;font-family:ui-monospace,monospace;font-weight:600;margin-right:8px}
@@ -66,8 +67,8 @@ textarea:focus{border-color:var(--cy)}
 .steps{text-align:left;max-width:420px;display:flex;flex-direction:column;gap:10px}
 .step{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .step b{color:var(--cy)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 6px}
-.chips button{font-size:12.5px;padding:5px 10px;border-radius:20px}
+.chips{flex:none;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:0 10px 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;white-space:nowrap;font-size:12.5px;padding:5px 10px;border-radius:20px}
 /* ── ingresso: ADMIN (password) o VOCE (HUD) ── */
 #gate{z-index:4}
 #usage{justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6}
@@ -430,8 +431,7 @@ function openNew() {   // #nuovo-ID (dalla notifica «Nuovo collegamento») → 
   const m = location.hash.match(/^#nuovo-([0-9a-f]{16})$/); if (!m || !role.admin) return;
   history.replaceState(null, "", "/");
   if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
-  if (!$("#n-" + m[1])) handle({type: "device_new", id: m[1], text: "Un dispositivo nuovo ha aperto il link.", public: true});
-  const c = $("#n-" + m[1]); if (c) c.scrollIntoView();
+  openDevs();
 }
 window.addEventListener("hashchange", openNew);
 async function openJob() {   // #job-NOME (dalla notifica di un lavoro) → risultato completo nella chat
@@ -616,7 +616,7 @@ function handle(e) {
         : e.what === "sms" ? "sms:" + num + (isIOS ? "&" : "?") + "body=" + enc(String(e.text || "").slice(0, 500))
         : "geo:0,0?q=" + enc(String(e.query || "").slice(0, 200));
       const c = add("card", `<h3>📲 ${esc(e.label || "")}</h3>${e.what === "sms" ? `<p>${esc(String(e.text || ""))}</p>` : ""}<p><small>${T("Non parte da sola: tocca il pulsante per aprirla sul telefono.")}</small></p>
-        <div style="display:flex;gap:6px"><button data-k="go">${e.what === "call" ? "📞" : e.what === "sms" ? "✉️" : "🗺"} ${T("Apri")}</button><button data-k="no">${T("Annulla")}</button></div>`, true);
+        <div style="display:flex;gap:6px"><button data-k="go">${e.what === "call" ? "📞" : e.what === "sms" ? "✉️" : "🗺"} ${T("Apri")}</button><button data-k="no">${T("Annulla")}</button></div>`);
       c.querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k === "go") location.href = uri; c.remove(); });
       break;
     }
@@ -656,26 +656,7 @@ function handle(e) {
       };
       if (navigator.vibrate) navigator.vibrate(200);
       break; }
-    case "device_ask": {
-      const c = add("card", `<h3>📱 Nuovo dispositivo: «${esc(e.name)}» (${esc(e.dkind || "")})</h3><p>Chiede di entrare. Se lo aggiungi ai fidati potrà accedere ai file di questo PC, ai modelli e ai comandi.</p><input placeholder="nome (es. PC ufficio)" style="width:100%"><div class="row"><button data-ok="0">No, resta ospite</button><button class="pri" data-ok="1">Sì, fidati</button></div>`);
-      c.id = "d-" + e.id;
-      c.querySelectorAll("button").forEach(b => b.onclick = async () => {
-        c.querySelectorAll("button").forEach(x => x.disabled = true);
-        await api("/api/devices/trust", {id: e.id, ok: b.dataset.ok === "1", name: c.querySelector("input").value});
-      });
-      if (navigator.vibrate) navigator.vibrate(200);
-      break; }
-    case "device_new": {   // avviso di collegamento con Blocca (anche «e chiudi il link pubblico»)
-      if ($("#n-" + e.id)) break;
-      const c = add("card", `<h3>🔔 Nuovo collegamento</h3><p>${esc(e.text || "")}</p><div class="row"><button data-k="ok">✓ Lascia entrare</button><button class="pri" data-k="block">⛔ Blocca</button>${e.public ? '<button data-k="close">⛔ Blocca e chiudi link pubblico</button>' : ""}</div>`);
-      c.id = "n-" + e.id;
-      c.querySelectorAll("button").forEach(b => b.onclick = async () => {
-        c.querySelectorAll("button").forEach(x => x.disabled = true); c.classList.add("closed");
-        if (b.dataset.k === "ok") await api("/api/devices/admit", {id: e.id, ok: true});   // col link pubblico aspetta questo
-        else await api("/api/devices/block", {id: e.id, ok: true, close: b.dataset.k === "close"});
-      });
-      if (navigator.vibrate) navigator.vibrate(200);
-      break; }
+    case "device_ask": case "device_new": break;   // niente card in chat; avviso = notifica push (Lascia/Blocca lì o in 📱 dispositivi)
     case "device_done": for (const k of ["#d-", "#n-"]) { const c = $(k + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } } break;
     case "role": chooseMode(); break;
     case "confirm_done": { const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
@@ -872,7 +853,7 @@ function installHint(force) {
   if (!installEv && !isIOS && !force) return;
   const c = add("card", `<h3>📲 Installa V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
     : installEv ? T("Aggiungila alla schermata Home: si apre come un'app, a schermo intero.") : T("Dal menu ⋮ del browser scegli «Installa app» o «Aggiungi a schermata Home».")}</p>
-    <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">${T("Installa")}</button>` : ""}<button data-k="no">${T("Non ora")}</button></div>`, true);
+    <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">${T("Installa")}</button>` : ""}<button data-k="no">${T("Non ora")}</button></div>`);
   c.querySelectorAll("button").forEach(b => b.onclick = async () => {
     if (b.dataset.k === "inst" && installEv) { installEv.prompt(); try { await installEv.userChoice; } catch (x) {} installEv = null; }
     else localStorage.noInstall = "1";
@@ -893,12 +874,16 @@ if (isIOS) setTimeout(() => installHint(false), 6000);
 $("#cPhone").onclick = async () => {
   if (!role.admin) { add("sys err", "/telefono: solo l'admin dal telefono fidato", true); return; }
   const d = await api("/api/telefono"); 
-  const apk = d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${Math.round((d.size || 0) / 1048576)} MB)<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
+  const apk = d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
     : `<p>${T("App Android (facoltativa): la compili tu sul PC con ./android/build.sh; poi qui compare il download.")}</p>`;
   add("card", `<h3>📲 App telefono</h3><p>${T("Qualsiasi telefono: apri questa pagina nel browser e installala come app (Android: Installa; iPhone: Condividi → Aggiungi a Home).")}</p>${apk}
-    <p><small>${T("Android bloccherà l'installazione di app non dal Play Store finché non lo consenti per il browser; dal 2027 può servire il «percorso avanzato» di Android (gratuito, una volta sola).")}</small></p>
-    <p><button id="pwaNow">${T("Mostra il suggerimento di installazione")}</button></p>`, true);
-  const b = $("#pwaNow"); if (b) b.onclick = () => installHint(true);
+    <p>${T("Indirizzo da scrivere nell'app Android alla prima apertura:")}<br><b id="phUrl">${esc(location.origin + "/")}</b> <button id="phCopy">${T("copia")}</button></p>
+    <p><small>${T("Se Android blocca l'installazione: consenti «installa da questa fonte» per il browser; se chiede la verifica dello sviluppatore scegli «installa comunque» (percorso avanzato di Android, gratuito, una volta sola; può richiedere un giorno di attesa).")}</small></p>
+    <p>${T("Token d'accesso (lo chiede la pagina dopo il link):")}<br><code id="phTok">••••••••</code> <button id="phShow">${T("mostra")}</button> <button id="phTokCopy">${T("copia token")}</button><br><small>${T("Sul PC lo stesso valore è nel file ~/.local/share/vabs/web_token. Non condividerlo.")}</small></p>`);
+  const tok = async () => (await api("/api/telefono/token")).token || "";
+  const sh = $("#phShow"); if (sh) sh.onclick = async () => { const t = await tok(), e = $("#phTok"); if (e.dataset.on) { e.textContent = "••••••••"; delete e.dataset.on; sh.textContent = T("mostra"); } else { e.textContent = t || "?"; e.dataset.on = "1"; sh.textContent = T("nascondi"); } };
+  const tc = $("#phTokCopy"); if (tc) tc.onclick = async () => { try { await navigator.clipboard.writeText(await tok()); tc.textContent = "✓"; } catch (x) { tc.textContent = "usa «mostra»"; } };
+  const c = $("#phCopy"); if (c) c.onclick = () => navigator.clipboard.writeText(location.origin + "/").then(() => { c.textContent = "✓"; }, () => {});
 };
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

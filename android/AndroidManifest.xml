@@ -8,7 +8,7 @@
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
-    <application android:label="V.A.B.S" android:allowBackup="false" android:usesCleartextTraffic="false"
+    <application android:label="V.A.B.S" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:supportsRtl="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
@@ -28,5 +28,8 @@
         </service>
         <service android:name=".VabsSessionService" android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service android:name=".VabsRecognitionService" android:exported="true">
+            <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
+        </service>
     </application>
 </manifest>

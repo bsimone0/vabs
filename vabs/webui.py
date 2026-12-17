@@ -975,6 +975,11 @@ class WebServer:
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
             return await asyncio.to_thread(self._telefono, p.endswith("/apk"))
+        if p == "/api/telefono/token" and req.method == "GET":   # il token d'accesso per scriverlo sul telefono (SOLO admin, mai in cache né tradotto)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            return "200 OK", {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, \
+                json.dumps({"token": self.token}).encode()
         if p == "/api/notes":   # memoria lunga dal telefono (solo admin: gli ospiti non vedono nulla del PC)
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")

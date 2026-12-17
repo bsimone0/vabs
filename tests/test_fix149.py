@@ -54,7 +54,8 @@ def test_non_admin_non_raggiunge_funzioni_di_amministrazione():
                   ("POST", "/api/admin/token/rotate", {}), ("GET", "/api/devices", None), ("GET", "/api/notes", None),
                   ("POST", "/api/devices/block", {"id": "x"}), ("POST", "/api/devices/trust", {"id": "x"}),
                   ("POST", "/api/devices/primary", {"id": "x"}), ("POST", "/api/admin/voice", {"on": True}),
-                  ("GET", "/api/telefono", None), ("GET", "/api/telefono/apk", None)]   # fix151
+                  ("GET", "/api/telefono", None), ("GET", "/api/telefono/apk", None),
+                  ("GET", "/api/telefono/token", None)]   # fix151, fix154
 
     async def go():
         with tempfile.TemporaryDirectory() as d:

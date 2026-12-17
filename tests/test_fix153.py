@@ -21,6 +21,8 @@ def test_manifest_permessi_minimi_e_niente_http():
     app = m.find("application")
     assert app.get(NS + "usesCleartextTraffic") == "false" and app.get(NS + "allowBackup") == "false"
     for svc in app.iter("service"):   # i servizi assistente si legano solo con il permesso di sistema
+        if svc.get(NS + "name") == ".VabsRecognitionService":
+            continue   # stub che rifiuta ogni richiesta (Android non prevede un permesso di sistema per i RecognitionService)
         assert svc.get(NS + "permission") == "android.permission.BIND_VOICE_INTERACTION"
 
 
@@ -47,6 +49,31 @@ def test_pagina_usa_il_ponte_voce_nativo():
     h = (ROOT / "vabs/web_static/index.html").read_text(encoding="utf-8")
     assert "window.VabsNative" in h and "function nativeMic" in h and "window.vabsNative = {" in h
     assert 'if (window.VabsNative) { nativeMic(); return; }' in h
+
+
+def test_icona_e_indirizzo_nel_pannello():
+    root = Path(__file__).resolve().parent.parent
+    assert "ic_launcher" in (root / "android/AndroidManifest.xml").read_text()
+    assert (root / "android/res/drawable/ic_launcher.xml").is_file()
+    h = (root / "vabs/web_static/index.html").read_text()
+    assert 'id="phUrl"' in h and "dal 2027" not in h
+    # add(cls, html, raw): raw=true mostra i tag come testo → le card con HTML non devono passarlo
+    assert "pwaNow" not in h   # fix154c: pulsante «suggerimento» tolto
+    assert 'case "device_ask": case "device_new": break;' in h   # niente card in chat, resta la notifica push
+    assert 'T("Annulla")}</button></div>`);' in h
+    import re as _re
+    assert not _re.search(r'add\("card", `[^;]*`, true\);', h), 'card con HTML e raw=true'
+    assert "overflow-wrap:anywhere" in h
+    assert "flex-wrap:nowrap;overflow-x:auto" in h and 'id="phTok"' in h   # fix154: chips su una riga, token nel pannello
+
+
+def test_assistente_ha_recognition_service():
+    m = (A / "AndroidManifest.xml").read_text()
+    x = (A / "res/xml/interaction_service.xml").read_text()
+    assert "VabsRecognitionService" in m and "android.speech.RecognitionService" in m
+    assert 'android:recognitionService="it.vabs.app.VabsRecognitionService"' in x
+    assert "supportsLaunchVoiceAssistFromKeyguard" in x
+    assert (A / "src/it/vabs/app/VabsRecognitionService.java").exists()
 
 
 if __name__ == "__main__":
