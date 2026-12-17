@@ -19,6 +19,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebResourceError;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private WebView web;
     private SpeechRecognizer rec;
-    private String host = "";
+    private String origin = "";   // schema://host:porta della sola origine fidata
     private boolean pendingVoice = false;
 
     @Override
@@ -111,7 +112,7 @@ public class MainActivity extends Activity {
 
     private void openWeb(String url) {
         Uri u = validUrl(url);
-        host = u.getHost();
+        origin = originOf(u);
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -128,6 +129,16 @@ public class MainActivity extends Activity {
                 return route(r.getUrl());
             }
 
+            /** Il ponte VabsNative è visibile anche agli iframe: nella WebView entra SOLO la nostra origine (sottorisorse comprese). */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                Uri q = r.getUrl();
+                String sc = q.getScheme() == null ? "" : q.getScheme();
+                if ((sc.equals("https") || sc.equals("http")) && !origin.equals(originOf(q)))
+                    return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new java.io.ByteArrayInputStream(new byte[0]));
+                return null;
+            }
+
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError err) {
                 if (r.isForMainFrame()) askAddress("Il PC non risponde (acceso? Tailscale attivo?): " + err.getDescription());
@@ -136,7 +147,9 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest req) {   // microfono solo per l'indirizzo configurato
-                if (host.equals(req.getOrigin().getHost())) req.grant(req.getResources()); else req.deny();
+                if (origin.equals(originOf(req.getOrigin())) && isAudioOnly(req.getResources()))
+                    req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});   // solo microfono, mai camera/altro
+                else req.deny();
             }
         });
         setContentView(web);
@@ -144,13 +157,31 @@ public class MainActivity extends Activity {
         pendingVoice = false;
     }
 
-    /** true = gestita qui. Solo lo stesso host nella WebView; tel/sms/geo → app di sistema; https esterni → browser; il resto bloccato. */
+    /** Origine completa: schema + host + porta (443 se assente). Mai solo il nome host. */
+    static String originOf(Uri u) {
+        if (u == null || u.getScheme() == null || u.getHost() == null) return "";
+        int port = u.getPort() == -1 ? ("https".equals(u.getScheme()) ? 443 : 80) : u.getPort();
+        return u.getScheme().toLowerCase(Locale.ROOT) + "://" + u.getHost().toLowerCase(Locale.ROOT) + ":" + port;
+    }
+
+    private static boolean isAudioOnly(String[] res) {
+        if (res == null || res.length == 0) return false;
+        for (String r : res) if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) return false;
+        return true;
+    }
+
+    /** Il ponte risponde solo se la pagina corrente ha la nostra origine. */
+    private boolean trusted() {
+        return web != null && origin.equals(originOf(Uri.parse(String.valueOf(web.getUrl()))));
+    }
+
+    /** true = gestita qui. Solo la stessa origine nella WebView; tel/sms/geo → app di sistema; https esterni → browser; il resto bloccato. */
     private boolean route(Uri u) {
         String sc = u.getScheme() == null ? "" : u.getScheme();
         try {
             switch (sc) {
                 case "https":
-                    if (host.equals(u.getHost())) return false;
+                    if (origin.equals(originOf(u))) return false;
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                     return true;
                 case "tel":
@@ -172,12 +203,12 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void listen(String lang) {
-            runOnUiThread(() -> startListening(lang));
+            runOnUiThread(() -> { if (trusted()) startListening(lang); });
         }
 
         @JavascriptInterface
         public void stop() {
-            runOnUiThread(() -> { if (rec != null) rec.stopListening(); });
+            runOnUiThread(() -> { if (trusted() && rec != null) rec.stopListening(); });
         }
     }
 

@@ -31,7 +31,7 @@ def test_codice_solo_https_e_azioni_con_tocco():
     assert 'equals("https")' in src and "setAllowFileAccess(false)" in src and "MIXED_CONTENT_NEVER_ALLOW" in src
     assert "ACTION_DIAL" in src and "ACTION_CALL" not in src          # compone, non chiama
     assert "CALL_PHONE" not in src and "SEND_SMS" not in src and "READ_CONTACTS" not in src
-    assert "host.equals(req.getOrigin().getHost())" in src            # microfono solo per l'indirizzo configurato
+    assert "origin.equals(originOf(req.getOrigin()))" in src            # microfono solo per l'origine configurata
     sess = (A / "src/it/vabs/app/VabsSession.java").read_text()
     assert "onHandleAssist" in sess and "// volutamente vuoto" in sess   # non legge lo schermo
 
@@ -74,6 +74,18 @@ def test_assistente_ha_recognition_service():
     assert 'android:recognitionService="it.vabs.app.VabsRecognitionService"' in x
     assert "supportsLaunchVoiceAssistFromKeyguard" in x
     assert (A / "src/it/vabs/app/VabsRecognitionService.java").exists()
+
+
+def test_webview_fidata_solo_origine_completa():
+    j = (A / "src/it/vabs/app/MainActivity.java").read_text()
+    assert "host.equals" not in j and "getOrigin().getHost()" not in j      # mai il solo nome host
+    assert "static String originOf" in j and "getPort()" in j               # schema+host+porta
+    assert "RESOURCE_AUDIO_CAPTURE" in j and "req.grant(req.getResources())" not in j   # solo microfono
+    assert "shouldInterceptRequest" in j and "403" in j                    # niente iframe/sottorisorse esterne col ponte
+    assert j.count("trusted()") >= 3                                       # il ponte controlla la pagina corrente
+    m = (A / "AndroidManifest.xml").read_text()
+    assert "category.DEFAULT" in m and "@xml/recognition_service" in m
+    assert (A / "res/xml/recognition_service.xml").exists()
 
 
 if __name__ == "__main__":
