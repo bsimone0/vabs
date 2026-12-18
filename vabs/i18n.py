@@ -21,6 +21,15 @@ from typing import Any
 
 LANGS = ("it", "en")
 _override: str | None = None
+import contextvars
+_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("vabs_lang", default="")
+
+
+def use(code: str) -> None:
+    """Lingua SOLO per la richiesta/task corrente (web: cookie vabs_lang del browser). Codice non valido = ignorato."""
+    code = (code or "").strip().lower()[:2]
+    if code in LANGS:
+        _ctx.set(code)
 
 
 def _saved_file() -> Path:
@@ -40,6 +49,8 @@ def lang() -> str:
     env = os.environ.get("VABS_LANG", "").strip().lower()[:2]
     if env in LANGS:
         return env
+    if _ctx.get() in LANGS:
+        return _ctx.get()
     if _override in LANGS:
         return _override  # type: ignore[return-value]
     try:

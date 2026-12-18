@@ -187,6 +187,9 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
 #gate .feat div{flex:1;text-align:center;font-size:11.5px;color:var(--dim);padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.03)}
 #gate .feat div b{display:block;font-size:20px;margin-bottom:2px}
 #gate .door.main b{font-size:19px;color:#fff}
+#gate .langs{display:flex;gap:10px;margin-top:20px}
+#gate .langs button{padding:8px 14px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--dim)}
+#gate .langs button.on{color:#fff;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)}
 #gate .stat{margin:2px 0 0;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
 </style>
 </head>
@@ -238,7 +241,8 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
     <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">tocca e parla con V.A.B.S</span></button>
     <button class="door" id="gAdmin"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><b>CONTROLLO</b><span>chat, comandi, dispositivi, spegnimento</span></button>
   </div>
-    <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
+    <div class="langs" id="langs"><button data-l="en">🇬🇧 English</button><button data-l="it">🇮🇹 Italiano</button></div>
+  <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
     <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
   <div id="gerr" class="err"></div>
 </div>
@@ -431,10 +435,15 @@ $("#hexit").onclick = () => { exitHud(); localStorage.vabsMode = ""; gate(); };
 
 // ── ingresso ──
 async function loadRole() { const d = await api("/api/role"); if (d.status === 200) role = d; return role; }
+document.querySelectorAll("#langs button").forEach(b => {
+  if (b.dataset.l === LANG) b.classList.add("on");
+  b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
+});
 function gate() {
   $("#gVoice").disabled = !role.voice;
   $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta (la accende il controllo)";
-  { const h = new Date().getHours(); $("#greet").textContent = (h < 6 ? "Buonanotte" : h < 13 ? "Buongiorno" : h < 19 ? "Buon pomeriggio" : "Buonasera") + " · il tuo agente, sul tuo PC"; }
+  { const h = new Date().getHours(); const g = LANG === "en" ? ["Good night", "Good morning", "Good afternoon", "Good evening"] : ["Buonanotte", "Buongiorno", "Buon pomeriggio", "Buonasera"];
+    $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + (LANG === "en" ? " · your agent, on your PC" : " · il tuo agente, sul tuo PC"); }
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
   $("#apw").classList.remove("show"); $("#gate").classList.add("show");
 }
