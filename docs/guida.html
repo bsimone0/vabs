@@ -81,7 +81,7 @@ footer{color:var(--soft);font-size:14px}
  <div class="wrap">
   <div class="langs" role="navigation" aria-label="Lingua / Language"><span aria-current="page">Italiano</span><a id="lang" href="guide.html" hreflang="en" lang="en">English</a></div>
   <h1>V.A.B.S: tutto quello che sa fare</h1>
-  <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono o a voce, su Linux o Windows. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così il tuo uso di Claude dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
+  <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono o a voce, su Linux, macOS, Windows, Android e iPhone. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così il tuo uso di Claude dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
   <div class="route" aria-label="Percorso di una richiesta">
    <div class="stop"><b>Tu</b><small>tastiera (terminale o TUI), app sul telefono, voce</small></div>
    <div class="stop"><b>Smistamento</b><small>sceglie chi risponde in base alla richiesta, alla quota di Claude e alla connessione</small></div>
@@ -98,7 +98,7 @@ footer{color:var(--soft);font-size:14px}
 </header>
 
 <nav><div class="scroll">
- <a href="#avvio">Avvio</a><a href="#chi-risponde">Chi risponde</a><a href="#sicurezza">Sicurezza</a><a href="#telefono">Telefono e voce</a><a href="#windows">Linux e Windows</a><a href="#memoria">Memoria</a><a href="#comandi">Comandi</a><a href="#opzioni">Opzioni di avvio</a><a href="#cura">Manutenzione</a><a href="#autocontrollo">Farsi controllare da V.A.B.S</a>
+ <a href="#avvio">Avvio</a><a href="#chi-risponde">Chi risponde</a><a href="#sicurezza">Sicurezza</a><a href="#telefono">Telefono e voce</a><a href="#windows">Installare su ogni sistema</a><a href="#memoria">Memoria</a><a href="#comandi">Comandi</a><a href="#opzioni">Opzioni di avvio</a><a href="#cura">Manutenzione</a><a href="#autocontrollo">Farsi controllare da V.A.B.S</a>
 </div></nav>
 
 <section class="band" id="avvio"><div class="wrap cols">
@@ -195,6 +195,15 @@ footer{color:var(--soft);font-size:14px}
    <li>Frase di avvio «agente svegliati»: <code>./vabs.sh --wake on</code>, provala con <code>--wake prova</code>.</li>
   </ul>
   <p class="note">La voce sul PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) richiede <b>Python 3.11 o più recente</b>. Con Python 3.10 il resto di V.A.B.S funziona normalmente, ma <code>setup_voice.sh</code>, <code>/voice</code> e <code>--wake on</code> si fermano spiegando il motivo: i pacchetti della voce per 3.10 avrebbero vulnerabilità note. La voce dell'app sul telefono non dipende da questo.</p>
+  <h3>Se qualcosa non va, dal telefono</h3>
+  <ul>
+   <li>Pagina vuota nell'app: controlla che l'indirizzo del PC sia giusto e inizi con https; dopo 5 secondi l'app mostra l'ultimo errore.</li>
+   <li>Chiede ancora la password admin: hai toccato «esci admin» (due tocchi) o la sessione sul browser è scaduta (168 ore).</li>
+   <li>La voce non risponde: l'ingresso VOCE lo accende l'admin. Sì/No fermo: i pulsanti si riattivano dopo 25 secondi.</li>
+   <li>Risposte lente: di solito è il modello gratuito (20-30 secondi); Groq e Gemini restano spenti finché non li abiliti tu con <code>--groq-terms</code> o <code>--gemini-terms</code>.</li>
+   <li>Notifiche: arrivano solo dalla web app (PWA) installata da Chrome, non dall'app Android; tocca 🔔 una volta sola.</li>
+   <li>Lingua: segue il telefono o il browser; le bandiere 🇮🇹/🇬🇧 sotto la home la cambiano.</li>
+  </ul>
   <h3>Lavori programmati</h3>
   <p>«Ogni lunedì alle 9 controlla i test e avvisami»: V.A.B.S prepara il lavoro, chiede Sì/No e su quali dispositivi avvisarti. Da riga di comando: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
  </div>
@@ -202,10 +211,12 @@ footer{color:var(--soft);font-size:14px}
 
 <section class="band" id="windows"><div class="wrap cols">
  <div>
-  <h2>Linux e Windows</h2>
+  <h2>Installare su ogni sistema</h2>
   <p><b>Linux</b> (provato): <code>./setup.sh</code> installa, <code>./update.sh</code> aggiorna, <code>./uninstall.sh</code> toglie servizi, avvii automatici, <code>.venv</code> e log (<code>--purge-data</code> anche i dati, dopo una conferma). <code>.env</code> non viene mai cancellato.</p>
   <p><b>Windows 10/11 x64</b> (non ancora provato): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (non ancora provato): con Homebrew, <code>./setup.sh</code> poi <code>./vabs.sh</code>, come su Linux; voce con <code>./setup_voice.sh</code>. Passo per passo: MACOS.md.</p>
+  <p><b>Android</b> (provato su un Samsung): la web app si apre da Chrome e si installa come «V.A.B.S Web»; in più c'è l'app facoltativa (vedi «Telefono e voce»), che compili sul PC con <code>./android/build.sh</code>.</p>
+  <p><b>iPhone</b> (non ancora provato): solo la web app, da Safari con Condividi → «Aggiungi alla schermata Home». Niente app nativa né assistente di sistema (Apple li lega a un account a pagamento).</p>
   <p class="note">Windows <b>non ha la gabbia</b>, quindi V.A.B.S chiude: ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di Claude è spento, e servizi, lavori programmati, avvio vocale e avvio automatico usano l'Utilità di pianificazione e la cartella Esecuzione automatica (macOS: launchd). Non ancora provati. Dettagli: PIATTAFORME.md.</p>
  </div>
  <div>

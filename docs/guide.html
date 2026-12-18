@@ -81,7 +81,7 @@ footer{color:var(--soft);font-size:14px}
  <div class="wrap">
   <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a></div>
   <h1>V.A.B.S: everything it can do</h1>
-  <p class="lead">A coding assistant you use from the keyboard, from your phone or by voice, on Linux or Windows. The free models do most of the work; Claude decides, reviews and does the hard parts, so your Claude usage lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
+  <p class="lead">A coding assistant you use from the keyboard, from your phone or by voice, on Linux, macOS, Windows, Android and iPhone. The free models do most of the work; Claude decides, reviews and does the hard parts, so your Claude usage lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
   <p class="note">The program's interface is in English or Italian (English by default; switch with /language it or VABS_LANG=it, which also switches the voices). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Voice on the PC is Italian. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
   <div class="route" aria-label="Path of a request">
    <div class="stop"><b>You</b><small>keyboard (terminal or TUI), app on the phone, voice</small></div>
@@ -99,7 +99,7 @@ footer{color:var(--soft);font-size:14px}
 </header>
 
 <nav><div class="scroll">
- <a href="#avvio">Start</a><a href="#chi-risponde">Who answers</a><a href="#sicurezza">Security</a><a href="#telefono">Phone and voice</a><a href="#windows">Linux and Windows</a><a href="#memoria">Memory</a><a href="#comandi">Commands</a><a href="#opzioni">Start options</a><a href="#cura">Maintenance</a><a href="#autocontrollo">Let V.A.B.S check itself</a>
+ <a href="#avvio">Start</a><a href="#chi-risponde">Who answers</a><a href="#sicurezza">Security</a><a href="#telefono">Phone and voice</a><a href="#windows">Install on every system</a><a href="#memoria">Memory</a><a href="#comandi">Commands</a><a href="#opzioni">Start options</a><a href="#cura">Maintenance</a><a href="#autocontrollo">Let V.A.B.S check itself</a>
 </div></nav>
 
 <section class="band" id="avvio"><div class="wrap cols">
@@ -196,6 +196,15 @@ footer{color:var(--soft);font-size:14px}
    <li>Wake phrase "agent wake up" («agente svegliati» in Italian): <code>./vabs.sh --wake on</code>, try it with <code>--wake prova</code> (test).</li>
   </ul>
   <p class="note">Voice on the PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) requires <b>Python 3.11 or newer</b>. With Python 3.10 the rest of V.A.B.S works normally, but <code>setup_voice.sh</code>, <code>/voice</code> and <code>--wake on</code> stop and explain the reason: the voice packages for 3.10 would have known vulnerabilities. The voice of the phone app does not depend on this.</p>
+  <h3>If something goes wrong, from the phone</h3>
+  <ul>
+   <li>Blank page in the app: check that the PC address is right and starts with https; after 5 seconds the app shows the last error.</li>
+   <li>Asks for the admin password again: you tapped "exit admin" (two taps) or the browser session expired (168 hours).</li>
+   <li>Voice does not answer: the VOICE entry is switched on by the admin. Yes/No stuck: the buttons re-enable after 25 seconds.</li>
+   <li>Slow answers: usually the free model (20-30 seconds); Groq and Gemini stay off until you enable them with <code>--groq-terms</code> or <code>--gemini-terms</code>.</li>
+   <li>Notifications: they come only from the web app (PWA) installed from Chrome, not from the Android app; tap 🔔 once.</li>
+   <li>Language: it follows the phone or browser; the 🇮🇹/🇬🇧 flags under the home screen change it.</li>
+  </ul>
   <h3>Scheduled jobs</h3>
   <p>«Ogni lunedì alle 9 controlla i test e avvisami» ("Every Monday at 9 check the tests and let me know"): V.A.B.S prepares the job, asks Yes/No and on which devices to notify you. From the command line: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
  </div>
@@ -203,10 +212,12 @@ footer{color:var(--soft);font-size:14px}
 
 <section class="band" id="windows"><div class="wrap cols">
  <div>
-  <h2>Linux and Windows</h2>
+  <h2>Install on every system</h2>
   <p><b>Linux</b> (tested): <code>./setup.sh</code> installs, <code>./update.sh</code> updates, <code>./uninstall.sh</code> removes services, autostart entries, <code>.venv</code> and logs (<code>--purge-data</code> also the data, after a confirmation). <code>.env</code> is never deleted.</p>
   <p><b>Windows 10/11 x64</b> (not yet tested): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> updates, <code>-Autostart</code> only if you want it), then <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> removes it. No WSL and no administrator rights; the shell tool needs Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (not yet tested): with Homebrew, <code>./setup.sh</code> then <code>./vabs.sh</code>, as on Linux; voice with <code>./setup_voice.sh</code>. Step by step: MACOS.md.</p>
+  <p><b>Android</b> (tested on a Samsung): the web app opens in Chrome and installs as "V.A.B.S Web"; there is also the optional app (see "Phone and voice"), which you build on the PC with <code>./android/build.sh</code>.</p>
+  <p><b>iPhone</b> (not yet tested): the web app only, from Safari with Share → "Add to Home Screen". No native app and no system assistant (Apple ties both to a paid account).</p>
   <p class="note">Windows has <b>no sandbox</b>, so V.A.B.S fails closed: every shell command asks Yes/No (also in auto mode), Claude's Bash tool is off, and services, scheduled jobs, voice wake-up and autostart use the Task Scheduler and the Startup folder (macOS: launchd). Not yet tested. Details: PLATFORMS.md.</p>
  </div>
  <div>
