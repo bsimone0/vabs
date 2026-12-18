@@ -169,7 +169,7 @@ footer{color:var(--soft);font-size:14px}
     <li>Reads outside the folder only with <code>/allow-outside</code>.</li>
    </ul>
    <h3>Devices</h3>
-   <p>The first phone with the admin password is the main one. The others are guests: app only, a folder of their own, no files of the PC until you approve them.</p>
+   <p>The first phone with the admin password is the main one. The others are guests: app only, a folder of their own, no files of the PC until you approve them. In the 📱 panel devices are split into "Android app" and "Web": there is one main device per channel.</p>
   </div>
  </div>
 </div></section>
@@ -183,6 +183,9 @@ footer{color:var(--soft);font-size:14px}
    <li><b>VOCE</b> (voice): large screen, you speak and it answers by voice (Piper: in English the voices LJSpeech or Norman, in Italian Paola or Riccardo; say "change voice"). After the answer it keeps listening for 7 seconds.</li>
    <li>In the ADMIN app it answers by voice only if you spoke; if you type, it answers in writing.</li>
    <li>«… e avvisami» ("… and let me know") or <code>/bg</code>: the job runs in the background (at most 2) and you get a notification that opens the result.</li>
+   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); flags 🇮🇹/🇬🇧 under the home screen switch it. The models answer in the chosen language.</li>
+   <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. "Exit admin" needs two taps, so you do not leave by accident.</li>
+   <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app does not support them and hides the 🔔 button.</li>
    <li><b>Android app</b> (optional): <b>📲 phone app</b> in the web app shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language (Italian or English). There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
   </ul>
  </div>
@@ -289,7 +292,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Guide updated on 11 December 2026 (translation of the Italian guide; if the two differ, the Italian version prevails). The features added in the last few days pass the tests but have not all been tried for real yet.</div></footer>
+<footer class="band"><div class="wrap">Guide updated on 18 December 2026 (translation of the Italian guide; if the two differ, the Italian version prevails). The features added in the last few days pass the tests but have not all been tried for real yet.</div></footer>
 
 <script>
 {

@@ -168,7 +168,7 @@ footer{color:var(--soft);font-size:14px}
     <li>Letture fuori dalla cartella solo con <code>/allow-outside</code>.</li>
    </ul>
    <h3>Dispositivi</h3>
-   <p>Il primo telefono con la password admin è quello principale. Gli altri sono ospiti: solo app, una cartella propria, niente file del PC finché non li approvi.</p>
+   <p>Il primo telefono con la password admin è quello principale. Gli altri sono ospiti: solo app, una cartella propria, niente file del PC finché non li approvi. Nel pannello 📱 i dispositivi sono divisi in «App Android» e «Web»: c'è un principale per ciascun canale.</p>
   </div>
  </div>
 </div></section>
@@ -182,6 +182,9 @@ footer{color:var(--soft);font-size:14px}
    <li><b>VOCE</b>: schermo grande, parli e ti risponde a voce (Piper: voci Paola o Riccardo in italiano, LJSpeech o Norman in inglese; «cambia voce»). Dopo la risposta ascolta ancora 7 secondi.</li>
    <li>Nell'app ADMIN risponde a voce solo se hai parlato; se scrivi, risponde per iscritto.</li>
    <li>«… e avvisami» o <code>/bg</code>: il lavoro gira in background (massimo 2) e ti arriva una notifica che apre il risultato.</li>
+   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); sotto la home ci sono le bandiere 🇮🇹/🇬🇧 per cambiarla. I modelli rispondono nella lingua scelta.</li>
+   <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «esci admin» vuole due tocchi, per non farti uscire per sbaglio.</li>
+   <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android non le supporta e nasconde il pulsante 🔔.</li>
    <li><b>App Android</b> (facoltativa): <b>📲 app telefono</b> nell'app web dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia (italiano o inglese). Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
   </ul>
  </div>
@@ -288,7 +291,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Guida aggiornata all'11 dicembre 2026. Le funzioni aggiunte negli ultimi giorni passano i test ma non sono ancora state provate tutte dal vero.</div></footer>
+<footer class="band"><div class="wrap">Guida aggiornata al 18 dicembre 2026. Le funzioni aggiunte negli ultimi giorni passano i test ma non sono ancora state provate tutte dal vero.</div></footer>
 
 <script>
 {
