@@ -172,6 +172,12 @@ def guess_kind(ua: str) -> str:
     return "telefono" if any(k in u for k in ("iphone", "android", "mobile")) else "computer"
 
 
+def channel(dev: dict[str, Any]) -> str:
+    """«app» = l'app Android (WebView: «; wv)» nello user-agent), «web» = qualsiasi browser/PWA. Serve a tenere UN principale per canale."""
+    u = str(dev.get("ua", "")).lower()
+    return "app" if ("; wv)" in u or "vabsapp" in u) else "web"
+
+
 def guess_name(ua: str) -> str:
     u = (ua or "").lower()
     for key, name in (("iphone", "iPhone"), ("ipad", "iPad"), ("android", "Android"), ("windows", "PC Windows"),
@@ -345,8 +351,9 @@ def make_primary(data: Path, did: str) -> bool:
     dev = d["devices"].get(did)
     if not dev or not dev.get("trusted"):
         return False
-    for v in d["devices"].values():
-        v["primary"] = False
+    for v in d["devices"].values():   # un principale PER CANALE (uno app, uno web): l'altro canale non cambia
+        if channel(v) == channel(dev):
+            v["primary"] = False
     dev["primary"] = True
     _save(data, d)
     return True
@@ -399,10 +406,10 @@ def parse_choice(ans: str, options: list[tuple[str, str]], pre: list[str]) -> li
 
 def public_list(data: Path, me: str = "") -> list[dict[str, Any]]:
     out = []
-    for k, v in sorted(all_devices(data).items(), key=lambda kv: (not kv[1].get("primary"), not kv[1].get("trusted"),
+    for k, v in sorted(all_devices(data).items(), key=lambda kv: (channel(kv[1]) != "app", not kv[1].get("primary"), not kv[1].get("trusted"),
                                                                   -kv[1].get("seen", 0))):
         out.append({"id": k, "name": v.get("name", ""), "kind": v.get("kind", ""), "trusted": bool(v.get("trusted")),
-                    "primary": bool(v.get("primary")), "seen": v.get("seen", 0), "me": k == me,
+                    "primary": bool(v.get("primary")), "seen": v.get("seen", 0), "me": k == me, "via": channel(v),
                     "blocked": bool(v.get("blocked"))})
     return out
 
@@ -410,7 +417,7 @@ def public_list(data: Path, me: str = "") -> list[dict[str, Any]]:
 def lines(data: Path) -> list[str]:
     rows = []
     for v in public_list(data):
-        tag = "★ principale" if v["primary"] else ("fidato" if v["trusted"] else "NON fidato")
+        tag = ("★ principale " + v["via"]) if v["primary"] else ("fidato" if v["trusted"] else "NON fidato")
         seen = time.strftime("%d/%m %H:%M", time.localtime(v["seen"])) if v["seen"] else "-"
         rows.append(f"{v['id'][:6]}  {v['name']:<20} {v['kind']:<9} {tag:<13} visto {seen}")
     return rows or ["(nessun dispositivo: apri l'app dal telefono)"]

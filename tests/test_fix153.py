@@ -98,8 +98,8 @@ def test_icona_web_e_la_v_dell_app():
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and webui.icon_png(192) is png      # in cache
     raw = zlib.decompress(b"".join(png[i + 8:i + 8 + struct.unpack(">I", png[i:i + 4])[0]] for i in range(8, len(png)) if png[i + 4:i + 8] == b"IDAT"))
     px = lambda x, y: tuple(raw[y * (192 * 3 + 1) + 1 + x * 3:][:3])
-    assert px(2, 2) == (10, 16, 28)                                   # sfondo scuro negli angoli
-    assert px(96, 130) == (79, 195, 247)                              # punta della V (azzurro come l'app)
+    assert px(2, 2) == (8, 13, 24)                                    # sfondo scuro negli angoli
+    assert px(96, 118) == (34, 211, 238)                              # punta della V (azzurro; fix165: V più piccola + «w» sotto)
     assert (webui._V_POLY[0], webui._V_POLY[-1]) == ((30, 32), (48, 82))
     xml = (ROOT / "android/res/drawable/ic_launcher.xml").read_text()
     assert "M30,32 L42,32 L54,68 L66,32 L78,32 L60,82 L48,82 Z" in xml

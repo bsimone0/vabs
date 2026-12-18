@@ -79,7 +79,7 @@ def csp_for(body: bytes) -> str:
     return ("default-src 'self'; script-src 'self' " + hashes + "; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; "
             "manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-WEB_SKIP = {"/voice", "/copy"}  # comandi del terminale che dal web non hanno senso
+WEB_SKIP = {"/voice", "/copy", "/cartella"}  # comandi del terminale che dal web non hanno senso
 
 
 def static_version() -> str:
@@ -94,6 +94,11 @@ def web_rows() -> list[tuple[str, str]]:
     core = [r for r in CORE_ROWS if r[0].split()[0] not in ("/ctx", "/allow-outside", "/quit")]
     bg = [("/bg [TESTO|N|stop N]", "lavori in background: elenco · avvia · risultato · ferma (oppure «… e avvisami»)"),
           ("/spegni [MINUTI|annulla|stato]", "spegne il PC in modo pulito (default tra 1 minuto, chiede conferma) · annulla = fermalo"),
+          ("/telefono", "app telefono: indirizzo, token e download dell'APK (solo admin)"),
+          ("/dispositivi", "dispositivi collegati: fidati, in attesa, blocca/rimuovi (solo admin)"),
+          ("/notifiche", "attiva o spegne le notifiche push di questo telefono"),
+          ("/consumi", "pannello dei consumi (token, quota Claude)"),
+          ("/esci-admin", "esci dalla modalità admin senza chiudere l'app"),
           ("/collega [ORE|off|stato]", "link + QR per collegare un telefono da fuori casa (link pubblico a tempo) · off = chiudilo")]
     return core + bg + [r for r in HELP_ROWS if r[0].split()[0] not in WEB_SKIP]
 
@@ -185,17 +190,37 @@ def _in_poly(x: float, y: float) -> bool:
     return inside
 
 
+_W_PTS = ((40, 77), (47, 91), (54, 80), (61, 91), (68, 77))   # «w» piccola sotto la V: distingue la PWA web dall'app Android
+
+
+def _v_web(x: float, y: float) -> bool:
+    """La V dell'app, rimpicciolita e alzata per far posto alla «w» (resta nella zona sicura maskable)."""
+    return _in_poly(54 + (x - 54) / 0.72, 57 + (y + 6 - 57) / 0.72)
+
+
+def _w_hit(x: float, y: float, r: float = 2.3) -> bool:
+    for (x1, y1), (x2, y2) in zip(_W_PTS, _W_PTS[1:]):
+        dx, dy = x2 - x1, y2 - y1
+        t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
+        if (x - x1 - t * dx) ** 2 + (y - y1 - t * dy) ** 2 <= r * r:
+            return True
+    return False
+
+
 @functools.lru_cache(maxsize=4)
 def icon_png(size: int) -> bytes:
-    """Icona PNG generata al volo (niente file binari nel repo): «V» azzurra su fondo scuro, come l'app Android
-    (la V sta nella zona sicura delle icone maskable)."""
+    """Icona PNG generata al volo (niente file binari nel repo): «V» azzurra con una «w» bianca sotto (= versione web),
+    su fondo scuro; l'app Android ha la V grande senza «w»."""
     k, rows = 108 / size, []
     for y in range(size):
         row = bytearray([0])
         for x in range(size):
-            hit = sum(_in_poly((x + dx) * k, (y + dy) * k) for dx in (0.25, 0.75) for dy in (0.25, 0.75))
-            t = hit / 4
-            row += bytes(int(bg + (fg - bg) * t) for bg, fg in zip((10, 16, 28), (79, 195, 247)))
+            pts = [((x + dx) * k, (y + dy) * k) for dx in (0.25, 0.75) for dy in (0.25, 0.75)]
+            tv = sum(_v_web(px, py) for px, py in pts) / 4
+            tw = sum(_w_hit(px, py) for px, py in pts) / 4
+            col = [bg + (fg - bg) * tv for bg, fg in zip((8, 13, 24), (34, 211, 238))]
+            col = [c + (255 - c) * tw for c in col]
+            row += bytes(int(c) for c in col)
         rows.append(bytes(row))
 
     def chunk(tag: bytes, body: bytes) -> bytes:
@@ -1280,6 +1305,8 @@ class WebServer:
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
         elif cmd == "/cartella":   # dal web la cartella è quella del servizio (mai la home)
             out = "dal web la cartella di lavoro non si cambia: è quella scelta sul PC con --web-setup --dir"
+        elif cmd in ("/telefono", "/dispositivi", "/notifiche", "/consumi", "/esci-admin"):
+            out = "questo comando apre un pannello dell'app: usa l'app (o il pulsante con lo stesso nome)"
         elif cmd == "/collega":   # nell'app lo gestisce la pagina (/api/pair); quello del PC non è per il web
             out = "/collega nell'app: scrivilo nella chat dell'app o usa 🔗 dal telefono principale (solo admin)"
         elif self.commands is not None:

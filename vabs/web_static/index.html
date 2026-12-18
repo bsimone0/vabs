@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#0a101c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="V.A.B.S">
+<meta name="apple-mobile-web-app-title" content="VABS Web">
 <link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-<link rel="icon" href="/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="icon" href="/icon-192.png?v=3">
 <title>V.A.B.S</title>
 <style>
 :root{--bg:#0a101c;--panel:#111a2b;--line:#1e2a40;--txt:#dbe6f5;--dim:#7d8ba3;--cy:#00e5ff;--ok:#3ddc84;--warn:#ffb020;--err:#ff5470;--me:#123247}
@@ -82,7 +82,7 @@ textarea:focus{border-color:var(--cy)}
 #usage .day{flex:1;display:flex;flex-direction:column-reverse;align-items:stretch;height:100%;font-size:10px;color:var(--dim);text-align:center}
 #usage .day b{display:block;min-height:0}#usage .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px}
 #devs .dev{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}#devs .dev b{flex:1;min-width:120px}
-#devs .dev small{color:var(--dim);width:100%}#devs .dev button{font-size:12px;padding:4px 9px}
+#devs .dgrp{margin:10px 2px 2px;font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.03em}#devs .dev small{color:var(--dim);width:100%}#devs .dev button{font-size:12px;padding:4px 9px}
 #notes .dev{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}#notes .dev small{color:var(--dim)}#notes .dev button{align-self:flex-end;font-size:12px;padding:4px 9px}
 #notes input,#notes textarea{background:#060b14;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
 #usage .leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
@@ -129,6 +129,65 @@ body.hudon{overflow:hidden}body.hudon>*:not(#hud):not(script){display:none!impor
 #hmsg{border-color:#ffb020!important;color:#ffd27a}
 .hfoot{display:flex;gap:10px;z-index:1}
 .hfoot button{background:rgba(0,229,255,.06);border:1px solid #0a5363;color:#9adbe6;font:12px ui-monospace,monospace;letter-spacing:2px;border-radius:20px;padding:7px 14px}
+/* aspetto più moderno — solo colori, raggi, ombre, transizioni (nessun cambio di layout; HUD e dimensioni intatti) */
+:root{--bg:#080d18;--panel:#0f1829;--line:#1b2840;--txt:#e4ecf8;--dim:#8493ad;--cy:#22d3ee;--cy2:#6366f1;--me:#15395a;--glass:rgba(15,24,41,.72)}
+html,body{background:radial-gradient(1200px 600px at 80% -10%,#10213f 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#161640 0%,transparent 55%),var(--bg);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.06)}
+h1{letter-spacing:4px;background:linear-gradient(90deg,var(--cy),var(--cy2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.reactor{border-width:2px;box-shadow:0 0 14px rgba(34,211,238,.55),inset 0 0 8px rgba(99,102,241,.5)}
+button{border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);transition:background .15s,border-color .15s,transform .1s,box-shadow .15s}
+button:hover{background:rgba(255,255,255,.09);border-color:rgba(34,211,238,.45)}
+button.pri{background:linear-gradient(135deg,var(--cy),var(--cy2));color:#fff;border-color:transparent;box-shadow:0 4px 16px rgba(34,211,238,.25)}
+button.pri:hover{filter:brightness(1.1);box-shadow:0 6px 20px rgba(99,102,241,.35)}
+button.ghost,button.ghost:hover{background:none;border:none;box-shadow:none}
+.msg{box-shadow:0 2px 10px rgba(0,0,0,.25);line-height:1.5}
+.me{background:linear-gradient(135deg,#17406a,#1d3a78);border:1px solid rgba(255,255,255,.08);border-bottom-right-radius:6px}
+.ai{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-bottom-left-radius:6px;backdrop-filter:blur(6px)}
+.ai pre,.ai code{background:#050a13;border-color:rgba(255,255,255,.07)}
+.tool{background:rgba(255,255,255,.03);border-left-color:var(--cy2);border-radius:8px}
+.card{background:linear-gradient(180deg,rgba(255,176,32,.09),rgba(255,176,32,.03));border-color:rgba(255,176,32,.45);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.chips button{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);border-radius:999px;padding:6px 12px}
+.chips button:hover{border-color:var(--cy)}
+footer{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.06)}
+textarea{background:rgba(255,255,255,.05);border-radius:16px;border-color:rgba(255,255,255,.1);transition:border-color .15s,box-shadow .15s}
+textarea:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+#mic{border-radius:14px}
+#sug{background:var(--glass);backdrop-filter:blur(12px)}
+#sug button:first-child{background:rgba(34,211,238,.1)}
+#devs .dev,#usage .dev,#notes .dev{border-radius:14px}
+.screen input{border-radius:12px}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* home nuova, schermate scorrevoli (niente più fondo tagliato), icone SVG */
+.screen{overflow-y:auto;justify-content:flex-start;padding:max(24px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.screen>:first-child{margin-top:auto}.screen>:last-child{margin-bottom:auto}
+svg.ic{width:1.15em;height:1.15em;vertical-align:-.2em;display:inline-block}
+button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
+#gate{background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/22px 22px,radial-gradient(700px 420px at 50% 0%,rgba(34,211,238,.16),transparent 70%),radial-gradient(600px 400px at 100% 100%,rgba(99,102,241,.18),transparent 70%),var(--bg)}
+#gate .hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px}
+#gate .hero .reactor{width:92px;height:92px;border-width:4px;box-shadow:0 0 0 10px rgba(34,211,238,.06),0 0 0 22px rgba(34,211,238,.035),0 0 34px rgba(34,211,238,.55),inset 0 0 18px rgba(99,102,241,.55);animation:pulse 3.2s ease-in-out infinite}
+#gate h1{font-size:30px;letter-spacing:8px;margin-top:14px}
+#gate .tag{margin:0;color:var(--dim);font-size:13.5px;letter-spacing:.06em}
+#gate .doors{display:flex;flex-direction:column;gap:12px;width:min(360px,100%)}
+#gate .door{width:100%;padding:16px 18px;border-radius:20px;display:grid;grid-template-columns:52px 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#gate .door .ic{grid-row:1/3;font-size:28px;width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(34,211,238,.25),rgba(99,102,241,.3))}
+#gate .door b{font-size:16px;letter-spacing:3px;align-self:end}
+#gate .door span:last-child{font-size:12.5px;color:var(--dim);align-self:start}
+#gate .door:hover{border-color:var(--cy);transform:translateY(-1px)}
+#apw{width:min(360px,100%)}#apw input{width:100%}
+#gate .door{padding:20px;background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(99,102,241,.26));border-color:rgba(34,211,238,.5);box-shadow:0 10px 36px rgba(34,211,238,.18)}
+#gate .door.main{background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(99,102,241,.26));border-color:rgba(34,211,238,.5);box-shadow:0 10px 36px rgba(34,211,238,.18)}
+#gate .door .ic,#gate .door.main .ic{background:linear-gradient(135deg,var(--cy),var(--cy2));box-shadow:0 0 22px rgba(34,211,238,.5)}
+
+#gate .try{width:min(360px,100%);margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+#gate .try h3{margin:0 0 8px;font-size:11.5px;letter-spacing:.14em;color:var(--dim);font-weight:600}
+#gate .try p{margin:6px 0;font-size:13.5px;color:var(--txt)}
+#gate .try p::before{content:"“";color:var(--cy)}#gate .try p::after{content:"”";color:var(--cy)}
+#gate .feat{width:min(360px,100%);margin-top:14px;display:flex;justify-content:space-between;gap:8px}
+#gate .feat div{flex:1;text-align:center;font-size:11.5px;color:var(--dim);padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.03)}
+#gate .feat div b{display:block;font-size:20px;margin-bottom:2px}
+#gate .door.main b{font-size:19px;color:#fff}
+#gate .stat{margin:2px 0 0;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
 </style>
 </head>
 <body>
@@ -136,51 +195,51 @@ body.hudon{overflow:hidden}body.hudon>*:not(#hud):not(script){display:none!impor
   <div class="reactor"></div>
   <div class="grow"><h1>V.A.B.S</h1><div id="sub">connessione…</div></div>
   <span class="dot" id="dot" title="collegamento"></span>
-  <button class="ghost" id="cHome" title="torna alla scelta voce/admin (senza uscire da admin)">🏠</button>
+  <button class="ghost" id="cHome" title="torna alla scelta voce/admin (senza uscire da admin)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
   <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
   <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
-  <button class="ghost" id="menu" title="altro">⋯</button>
+  <button class="ghost" id="menu" title="altro"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
 </header>
 <div id="log"></div>
-<div class="screen" id="usage"><div class="top"><h2>📊 CONSUMI</h2><button id="uRef">↻</button><button id="uClose">✕</button></div><div id="uBody">…</div></div>
+<div class="screen" id="usage"><div class="top"><h2>📊 CONSUMI</h2><button id="uRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="uClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="uBody">…</div></div>
 <div class="screen" id="devs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6">
-  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📱 DISPOSITIVI</h2><button id="dRef">↻</button><button id="dClose">✕</button></div>
+  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📱 DISPOSITIVI</h2><button id="dRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="dClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="dBody">…</div>
   <div class="dim" style="font-size:12px">Solo i dispositivi FIDATI accedono ai file di questo PC, ai modelli e ai comandi. Gli altri sono ospiti: chat e ricerche web.</div>
 </div>
 <div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
-  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📝 NOTE</h2><button id="nRef">↻</button><button id="nClose">✕</button></div>
+  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📝 NOTE</h2><button id="nRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="nClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div style="display:flex;gap:6px"><input id="nQ" placeholder="cerca nella memoria…" style="flex:1"><label class="dim" style="font-size:12px;align-self:center"><input type="checkbox" id="nAll"> tutti</label></div>
-  <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">salva</button></div>
+  <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">💾 salva</button></div>
   <div id="nBody">…</div>
 </div>
 <div class="chips" id="chips">
-  <button data-cmd="/status">stato</button><button data-cmd="/mode strict">sola lettura</button><button data-cmd="/mode auto">auto</button>
-  <button data-cmd="/mode normal">normale</button><button data-cmd="/clear">nuova chat</button><button data-cmd="/help">aiuto</button>
+  <button data-cmd="/status">🩺 stato</button><button data-cmd="/mode strict">👁 sola lettura</button><button data-cmd="/mode auto">⚡ auto</button>
+  <button data-cmd="/mode normal">✅ normale</button><button data-cmd="/clear">🆕 nuova chat</button><button data-cmd="/help">❓ aiuto</button>
   <button id="cVoice">🎙 voce normale</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
 </div>
 <div id="sug"></div>
 <footer>
-  <button id="mic" title="parla">🎤</button>
+  <button id="mic" title="parla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <textarea id="in" rows="1" placeholder="Chiedi a V.A.B.S…" enterkeyhint="send"></textarea>
-  <button class="pri" id="send">Invia</button>
+  <button class="pri" id="send">➤ Invia</button>
 </footer>
 
 <div class="screen" id="login">
   <div class="reactor"></div><h1>V.A.B.S</h1>
   <div style="color:var(--dim);max-width:360px">Inserisci il token di accesso (sul PC: <code>~/.local/share/vabs/web_token</code>, oppure apri il link mostrato da <code>--web-setup</code>).</div>
   <input id="tok" type="password" autocomplete="current-password" placeholder="token">
-  <button class="pri" id="dologin">Entra</button><div id="lerr" class="err"></div>
+  <button class="pri" id="dologin">🔑 Entra</button><div id="lerr" class="err"></div>
 </div>
 
 <div class="screen" id="gate">
-  <div class="reactor"></div><h1>V.A.B.S</h1>
+  <div class="hero"><div class="reactor"></div><h1>V.A.B.S</h1><p class="tag" id="greet">il tuo agente, sul tuo PC</p><p class="stat"><i class="dot on"></i> <span>collegato al tuo PC</span></p></div>
   <div class="doors">
-    <button class="door" id="gAdmin"><span class="ic">🛡</span><b>ADMIN</b>comandi, agenti, tutto</button>
-    <button class="door" id="gVoice"><span class="ic">🎙</span><b>VOCE</b><span id="gVoiceNote">solo voce</span></button>
+    <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">tocca e parla con V.A.B.S</span></button>
+    <button class="door" id="gAdmin"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><b>CONTROLLO</b><span>chat, comandi, dispositivi, spegnimento</span></button>
   </div>
-  <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
-    <button class="pri" id="doadmin">Entra come admin</button></div>
+    <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
+    <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
   <div id="gerr" class="err"></div>
 </div>
 
@@ -211,7 +270,7 @@ body.hudon{overflow:hidden}body.hudon>*:not(#hud):not(script){display:none!impor
     <div class="step"><b>3</b><div>Aspetta: questa pagina si collega da sola appena il PC risponde (di solito 1-2 minuti).</div></div>
   </div>
   <div id="otime" style="color:var(--dim)">riprovo…</div>
-  <button id="retry">Riprova ora</button>
+  <button id="retry">🔄 Riprova ora</button>
 </div>
 
 <script type="application/json" id="i18n">__VABS_I18N__</script>
@@ -282,7 +341,7 @@ function add(cls, html, raw) {
   el.className = cls; if (raw) el.textContent = html; else el.innerHTML = html;
   log.appendChild(el); if (s) log.scrollTop = log.scrollHeight; return el;
 }
-function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); $("#send").textContent = b ? "Stop" : "Invia"; if (hudOn && !speaking()) hudState(); }
+function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); $("#send").textContent = b ? T("⏹ Stop") : T("➤ Invia"); if (hudOn && !speaking()) hudState(); }
 function speaking() { return (ttsAudio && !ttsAudio.paused && !ttsAudio.ended) || (window.speechSynthesis && speechSynthesis.speaking); }
 let ttsAudio = null, ttsLocal = true, sayId = 0, replay = false, firstLoad = true;
 function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto qualche secondo per la replica
@@ -374,7 +433,8 @@ $("#hexit").onclick = () => { exitHud(); localStorage.vabsMode = ""; gate(); };
 async function loadRole() { const d = await api("/api/role"); if (d.status === 200) role = d; return role; }
 function gate() {
   $("#gVoice").disabled = !role.voice;
-  $("#gVoiceNote").textContent = role.voice ? "parla e ascolta" : "spento (lo accende l'admin)";
+  $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta (la accende il controllo)";
+  { const h = new Date().getHours(); $("#greet").textContent = (h < 6 ? "Buonanotte" : h < 13 ? "Buongiorno" : h < 19 ? "Buon pomeriggio" : "Buonasera") + " · il tuo agente, sul tuo PC"; }
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
   $("#apw").classList.remove("show"); $("#gate").classList.add("show");
 }
@@ -558,10 +618,11 @@ async function openUsage() {
   catch (e) { $("#uBody").textContent = "errore: " + e.message; }
 }
 function renderDevs(list) {
-  $("#dBody").innerHTML = list.map(v => `<section class="dev" data-id="${esc(v.id)}"><b>${v.kind === "telefono" ? "📱" : "💻"} ${esc(v.name)}${v.me ? " (questo)" : ""}</b>
-    <span>${v.primary ? "★ principale" : (v.trusted ? "✓ fidato" : "👤 ospite")}</span>
+  let lastVia = "";
+  $("#dBody").innerHTML = list.map(v => (v.via !== lastVia ? (lastVia = v.via, `<h4 class="dgrp">${v.via === "app" ? "📲 App Android" : "🌐 Web (browser / PWA)"}</h4>`) : "") + `<section class="dev" data-id="${esc(v.id)}"><b>${v.kind === "telefono" ? "📱" : "💻"} ${esc(v.name)}${v.me ? " (questo)" : ""}</b>
+    <span>${v.primary ? (v.via === "app" ? "★ principale app" : "★ principale web") : (v.trusted ? "✓ fidato" : "👤 ospite")}</span>
     <small>visto ${v.seen ? new Date(v.seen * 1000).toLocaleString() : "-"} · id ${esc(v.id.slice(0, 6))}</small>
-    <button data-a="rename">rinomina</button>${v.primary ? "" : (v.trusted ? `<button data-a="primary">rendi principale</button><button data-a="untrust">revoca</button>` : `<button class="pri" data-a="trust">fidati</button>`)}${v.primary ? "" : `<button data-a="remove">togli</button>`}</section>`).join("") || "nessun dispositivo";
+    <button data-a="rename">✏️ rinomina</button>${v.primary ? "" : (v.trusted ? `<button data-a="primary">⭐ rendi principale</button><button data-a="untrust">🚫 revoca</button>` : `<button class="pri" data-a="trust">✅ fidati</button>`)}${v.primary ? "" : `<button data-a="remove">🗑 togli</button>`}</section>`).join("") || "nessun dispositivo";
   if (!list.some(v => v.me && v.primary))   // chi non è principale gestisce solo sé stesso (il server lo impone)
     $("#dBody").querySelectorAll(".dev").forEach(sec => { const me = (list.find(v => v.id === sec.dataset.id) || {}).me;
       sec.querySelectorAll("button").forEach(b => { if (!me || b.dataset.a === "primary" || b.dataset.a === "trust") b.remove(); }); });
@@ -584,7 +645,7 @@ $("#cDev").onclick = openDevs; $("#dRef").onclick = openDevs; $("#dClose").oncli
 function renderNotes(d) {
   $("#nBody").innerHTML = (d.notes || []).map(n => `<section class="dev" data-id="${esc(n.id)}"><b>${esc(n.title)}</b>
     <small>${esc(n.project || "nota libera")}</small><div class="ntext" style="white-space:pre-wrap;font-size:13px">${esc(n.text)}</div>
-    <button data-a="edit">correggi</button></section>`).join("") || "nessuna nota" + ($("#nQ").value ? " trovata" : " (chiedi a V.A.B.S «ricorda che…»)");
+    <button data-a="edit">✏️ correggi</button></section>`).join("") || "nessuna nota" + ($("#nQ").value ? " trovata" : " (chiedi a V.A.B.S «ricorda che…»)");
   $("#nBody").querySelectorAll("button[data-a=edit]").forEach(b => b.onclick = async () => {
     const sec = b.closest("section"), old = sec.querySelector(".ntext").textContent;
     const t = prompt("Correggi la nota:", old); if (t === null || t === old) return;
@@ -603,7 +664,10 @@ $("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) re
   const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) alert(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
 $("#cUsage").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
 $("#cHome").onclick = () => { if (hudOn) exitHud(); localStorage.vabsMode = ""; gate(); };   // torna alla home SENZA uscire da admin
-$("#cExit").onclick = async () => { await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; gate(); };
+let exitArm = 0;   // due tocchi per uscire (niente confirm(): nella WebView dell'app non è affidabile)
+$("#cExit").onclick = async () => { const bt = $("#cExit");
+  if (!exitArm) { bt.textContent = T("⏏ tocca ancora per uscire"); exitArm = setTimeout(() => { exitArm = 0; bt.textContent = T("⏏ esci admin"); }, 4000); return; }
+  clearTimeout(exitArm); exitArm = 0; bt.textContent = T("⏏ esci admin"); await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; gate(); };
 
 function handle(e) {
   const s = stick();
@@ -621,7 +685,7 @@ function handle(e) {
         : e.what === "sms" ? "sms:" + num + (isIOS ? "&" : "?") + "body=" + enc(String(e.text || "").slice(0, 500))
         : "geo:0,0?q=" + enc(String(e.query || "").slice(0, 200));
       const c = add("card", `<h3>📲 ${esc(e.label || "")}</h3>${e.what === "sms" ? `<p>${esc(String(e.text || ""))}</p>` : ""}<p><small>${T("Non parte da sola: tocca il pulsante per aprirla sul telefono.")}</small></p>
-        <div style="display:flex;gap:6px"><button data-k="go">${e.what === "call" ? "📞" : e.what === "sms" ? "✉️" : "🗺"} ${T("Apri")}</button><button data-k="no">${T("Annulla")}</button></div>`);
+        <div style="display:flex;gap:6px"><button data-k="go">${e.what === "call" ? "📞" : e.what === "sms" ? "✉️" : "🗺"} ${T("Apri")}</button><button data-k="no">✖ ${T("Annulla")}</button></div>`);
       c.querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k === "go") location.href = uri; c.remove(); });
       break;
     }
@@ -643,7 +707,7 @@ function handle(e) {
       const t = tools.pop(); if (t) { t.classList.add(e.ok ? "done" : "ko"); t.innerHTML = `${e.ok ? "✓" : (e.refused ? "⊘" : "✗")} ${esc(e.name)} ${esc(e.summary || "")}`; }
       break; }
     case "confirm": {
-      const c = add("card", `<h3>⚠ ${esc(e.title)}</h3><pre>${esc(e.detail || "")}</pre><div class="row"><button data-ok="0">No</button><button class="pri" data-ok="1">Sì, procedi</button></div>`);
+      const c = add("card", `<h3>⚠ ${esc(e.title)}</h3><pre>${esc(e.detail || "")}</pre><div class="row"><button data-ok="0">✖ No</button><button class="pri" data-ok="1">✔ Sì, procedi</button></div>`);
       c.id = "c-" + e.id;
       c.querySelector(".row").scrollIntoView({block: "end"});   // P20: i pulsanti Sì/No sempre a vista
       c.querySelectorAll("button").forEach(b => b.onclick = async () => {
@@ -659,7 +723,7 @@ function handle(e) {
       if (navigator.vibrate) navigator.vibrate(200);
       break; }
     case "choose": {
-      const c = add("card", `<h3>☑ ${esc(e.title)}</h3>${(e.options || []).map(o => `<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" value="${esc(o.id)}"${o.on ? " checked" : ""}> ${esc(o.label)}</label>`).join("")}<div class="row"><button class="pri" data-ok="1">Conferma</button></div>`);
+      const c = add("card", `<h3>☑ ${esc(e.title)}</h3>${(e.options || []).map(o => `<label style="display:flex;gap:8px;align-items:center;padding:5px 0"><input type="checkbox" value="${esc(o.id)}"${o.on ? " checked" : ""}> ${esc(o.label)}</label>`).join("")}<div class="row"><button class="pri" data-ok="1">✔ Conferma</button></div>`);
       c.id = "c-" + e.id;
       c.querySelector("button").onclick = async () => {
         c.querySelectorAll("button,input").forEach(x => x.disabled = true);
@@ -745,6 +809,9 @@ $("#dologin").onclick = async () => {
 };
 $("#tok").onkeydown = e => { if (e.key === "Enter") $("#dologin").click(); };
 
+const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente Web Push, niente download file
+if (NATIVE) { const st = document.createElement("style"); st.textContent = "#cPush{display:none}"; document.head.appendChild(st); }
+const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
   text = (text ?? $("#in").value).trim(); if (!text) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
@@ -753,6 +820,9 @@ async function send(text, viaVoice = false) {
     .replace(/^(\/(?:spegni|collega)\s+)(cancel|status|close)\s*$/i, (m, a, b) => a + {cancel: "annulla", status: "stato", close: "chiudi"}[b.toLowerCase()]);
   const om = text.match(/^\/spegni(?:\s+(\d+(?:[.,]\d+)?|annulla|stop|stato))?\s*$/i);
   if (om) { $("#in").value = ""; grow(); paintSug(); return powerOff(om[1] ? om[1].replace(",", ".") : ""); }
+  const am = text.match(/^\/(telefono|dispositivi|notifiche|consumi|esci-admin)\s*$/i);   // comandi che aprono un pannello dell'app (come i pulsanti)
+  if (am) { $("#in").value = ""; grow(); paintSug(); const b = $("#" + APPCMD[am[1].toLowerCase()]); if (NATIVE && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 le notifiche push non funzionano nell'app Android (la WebView non le supporta): aprile dal browser Chrome del telefono con la versione installata come app (PWA)", true);
+  return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
   const d = await api("/api/send", {text});
@@ -864,7 +934,7 @@ function installHint(force) {
   if (!installEv && !isIOS && !force) return;
   const c = add("card", `<h3>📲 Installa V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
     : installEv ? T("Aggiungila alla schermata Home: si apre come un'app, a schermo intero.") : T("Dal menu ⋮ del browser scegli «Installa app» o «Aggiungi a schermata Home».")}</p>
-    <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">${T("Installa")}</button>` : ""}<button data-k="no">${T("Non ora")}</button></div>`);
+    <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">⬇ ${T("Installa")}</button>` : ""}<button data-k="no">⏳ ${T("Non ora")}</button></div>`);
   c.querySelectorAll("button").forEach(b => b.onclick = async () => {
     if (b.dataset.k === "inst" && installEv) { installEv.prompt(); try { await installEv.userChoice; } catch (x) {} installEv = null; }
     else localStorage.noInstall = "1";
@@ -885,7 +955,7 @@ if (isIOS) setTimeout(() => installHint(false), 6000);
 $("#cPhone").onclick = async () => {
   if (!role.admin) { add("sys err", "/telefono: solo l'admin dal telefono fidato", true); return; }
   const d = await api("/api/telefono"); 
-  const apk = d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
+  const apk = d.apk && NATIVE ? `<p>${T("Il download dell'APK non funziona dentro l'app: aprilo dal browser del telefono (stesso indirizzo → 📲 app telefono).")}</p>` : d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
     : `<p>${T("App Android (facoltativa): la compili tu sul PC con ./android/build.sh; poi qui compare il download.")}</p>`;
   add("card", `<h3>📲 App telefono</h3><p>${T("Qualsiasi telefono: apri questa pagina nel browser e installala come app (Android: Installa; iPhone: Condividi → Aggiungi a Home).")}</p>${apk}
     <p>${T("Indirizzo da scrivere nell'app Android alla prima apertura:")}<br><b id="phUrl">${esc(location.origin + "/")}</b> <button id="phCopy">${T("copia")}</button></p>

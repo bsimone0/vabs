@@ -54,6 +54,25 @@ def test_home_senza_logout():
     assert "admin/logout" not in html[i:i + 160]
 
 
+def test_comandi_pannello_app_e_cartella_tolta():
+    from vabs import webui
+    names = [c.split()[0] for c, _ in webui.web_rows()]
+    for c in ("/telefono", "/dispositivi", "/notifiche", "/consumi", "/esci-admin"):
+        assert c in names, c
+    assert "/cartella" not in names and "/copy" not in names
+    html = (ROOT / "vabs/web_static/index.html").read_text()
+    for b in ("cPhone", "cDev", "cPush", "cUsage", "cExit"):
+        assert f'id="{b}"' in html and b in html[html.index("const APPCMD"):][:200], b
+
+
+def test_app_android_senza_funzioni_impossibili():
+    html = (ROOT / "vabs/web_static/index.html").read_text()
+    assert "const NATIVE = !!window.VabsNative" in html
+    assert "#cPush{display:none}" in html          # niente Web Push nella WebView
+    assert "d.apk && NATIVE" in html               # niente download APK dentro l'app
+    assert 'NATIVE && am[1].toLowerCase() === "notifiche"' in html
+
+
 def main() -> int:
     ok = n = 0
     for k, f in list(globals().items()):
