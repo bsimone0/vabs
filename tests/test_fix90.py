@@ -16,7 +16,7 @@ from tests.test_fix20 import ahandle, make  # noqa: E402
 from vabs import devices, power, push, roles, webui  # noqa: E402
 
 
-def fake(can: str = "yes", active: bool = False, rc: int = 0):
+def fake(can: str = "yes", active: bool = False, rc: int = 0, arm: bool = True):
     log: list = []
 
     def run(cmd, **k):
@@ -24,7 +24,8 @@ def fake(can: str = "yes", active: bool = False, rc: int = 0):
         if "CanPowerOff" in cmd:
             return SimpleNamespace(returncode=0, stdout=f's "{can}"\n', stderr="")
         if cmd[:3] == ["systemctl", "--user", "is-active"]:
-            return SimpleNamespace(returncode=0, stdout="active\n" if active else "inactive\n", stderr="")
+            on = active or (arm and any(c[0] == "systemd-run" for c in log))
+            return SimpleNamespace(returncode=0, stdout="active\n" if on else "inactive\n", stderr="")
         if cmd[0] == "systemd-run":
             return SimpleNamespace(returncode=rc, stdout="", stderr="errore finto" if rc else "")
         return SimpleNamespace(returncode=0, stdout="", stderr="")

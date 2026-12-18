@@ -2,7 +2,7 @@
 <html lang="__VABS_LANG__">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0a101c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +14,7 @@
 <style>
 :root{--bg:#0a101c;--panel:#111a2b;--line:#1e2a40;--txt:#dbe6f5;--dim:#7d8ba3;--cy:#00e5ff;--ok:#3ddc84;--warn:#ffb020;--err:#ff5470;--me:#123247}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(#0d1626,#0a101c)}
 .reactor{width:26px;height:26px;border-radius:50%;border:3px solid var(--cy);box-shadow:0 0 12px var(--cy),inset 0 0 8px var(--cy);flex:none}
@@ -94,10 +94,12 @@ textarea:focus{border-color:var(--cy)}
 #apw{display:none;flex-direction:column;gap:10px;align-items:center}
 #apw.show{display:flex}
 /* ── HUD «Iron Man»: solo voce ── */
-#hud{position:fixed;inset:0;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;
+#hud{position:fixed;inset:0;width:100vw;height:100dvh;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;
   padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));color:#bff6ff;
   background:radial-gradient(circle at 50% 45%,#06263a 0,#030b14 55%,#01050a 100%);font-family:ui-monospace,Menlo,Consolas,monospace}
+#wake,#tts{display:none}   /* i due pulsanti in alto (💤 ascolto, 🔇 voce) tolti dalla vista su richiesta; gli elementi restano per il codice */
 #hud.show{display:flex}
+body.hudon{overflow:hidden}body.hudon>*:not(#hud):not(script){display:none!important}   /* con la voce aperta non resta visibile nient'altro (la chat a destra) */
 #hud::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
   background:linear-gradient(rgba(0,229,255,.25) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,rgba(0,229,255,.25) 1px,transparent 1px) 0 0/34px 100%;
   mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%)}
@@ -134,6 +136,7 @@ textarea:focus{border-color:var(--cy)}
   <div class="reactor"></div>
   <div class="grow"><h1>V.A.B.S</h1><div id="sub">connessione…</div></div>
   <span class="dot" id="dot" title="collegamento"></span>
+  <button class="ghost" id="cHome" title="torna alla scelta voce/admin (senza uscire da admin)">🏠</button>
   <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
   <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
   <button class="ghost" id="menu" title="altro">⋯</button>
@@ -342,7 +345,7 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
   if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " codice omesso ").replace(/[*`#|]/g, " ").slice(0, 1200));
   u.lang = LOC; speechSynthesis.cancel();
-  if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = () => { hudState(); wakeStart(); }; }   // non ascoltare sé stesso
+  if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = () => sayDone(); }   // non ascoltare sé stesso; poi il microfono si riapre per la replica
   speechSynthesis.speak(u);
 }
 
@@ -350,17 +353,18 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
 let hudOn = false, role = {admin: false, admin_set: false, voice: false};
 const plain = t => t.replace(/```[\s\S]*?```/g, " [codice] ").replace(/[*`#]/g, "").trim();
 function hudState(st) {
+  if (hudOn) scrollTo(0, 0);   // la pagina non deve restare scorsa di lato (striscia blu a destra)
   const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
   h.classList.remove("listen", "think", "speak"); if (st) h.classList.add(st);
   $("#hstate").textContent = {listen: "TI ASCOLTO", think: "ELABORO", speak: "RISPONDO"}[st] || (wakeOn || hudOn ? `«${wakePhrase.toUpperCase()}» O TOCCA` : "TOCCA PER PARLARE");
 }
 function hudMsg(t) { $("#hmsg").textContent = t || ""; }
 function enterHud() {
-  hudOn = true; localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
+  hudOn = true; document.body.classList.add("hudon"); document.documentElement.classList.add("hudon"); scrollTo(0, 0); localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
   $("#hme").textContent = $("#hans").textContent = ""; hudMsg(SR && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
   hudState(); wakeStart();
 }
-function exitHud() { hudOn = false; wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
+function exitHud() { hudOn = false; document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
 setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString(LOC); }, 1000);
 $("#core").onclick = () => { if (busy) return; stopTalk(); $("#mic").click(); };
 $("#hstop").onclick = () => { if (busy) api("/api/stop", {}); stopTalk(); hudState(); };
@@ -444,7 +448,7 @@ async function openJob() {   // #job-NOME (dalla notifica di un lavoro) → risu
 }
 window.addEventListener("hashchange", openJob);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
-function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; }
+function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; }
 $("#gAdmin").onclick = async () => { if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
   if (role.admin) { localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); paintAdmin(); return; }
   $("#apw").classList.add("show"); $("#apass").focus(); };
@@ -487,7 +491,7 @@ async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ �
   add(d.ok ? "sys" : "sys err", "⏻ " + (d.msg || d.error || "errore"), true);
 }
 $("#cOff").onclick = () => powerOff("");
-$("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice}); if (d.ok) role = d; paintAdmin();
+$("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice_on}); if (d.ok) role = d; paintAdmin();
   add("sys", role.voice ? "🎙 ingresso VOCE acceso: chi ha l'app può parlare con V.A.B.S (niente comandi, niente azioni da autorizzare)" : "🎙 ingresso VOCE spento", true); };
 // notifiche push (G2): Sì/No e risposte lente arrivano anche ad app chiusa (Android/desktop; iPhone: solo app installata)
 function b64bytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); const b = atob(s + "=".repeat((4 - s.length % 4) % 4));
@@ -598,6 +602,7 @@ $("#nClose").onclick = () => { $("#notes").style.display = "none"; };
 $("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) return;
   const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) alert(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
 $("#cUsage").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
+$("#cHome").onclick = () => { if (hudOn) exitHud(); localStorage.vabsMode = ""; gate(); };   // torna alla home SENZA uscire da admin
 $("#cExit").onclick = async () => { await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; gate(); };
 
 function handle(e) {
@@ -643,7 +648,13 @@ function handle(e) {
       c.querySelector(".row").scrollIntoView({block: "end"});   // P20: i pulsanti Sì/No sempre a vista
       c.querySelectorAll("button").forEach(b => b.onclick = async () => {
         c.querySelectorAll("button").forEach(x => x.disabled = true);
-        await api("/api/confirm", {id: e.id, ok: b.dataset.ok === "1"});
+        let r = null;   // se la risposta non arriva (rete mobile) o il server rifiuta, i pulsanti tornano attivi
+        try { r = await api("/api/confirm", {id: e.id, ok: b.dataset.ok === "1"}, 25000); } catch (err) {}
+        if (!r || !r.ok) {
+          if (r && r.status === 409) { c.classList.add("closed"); add("sys err", "Questa richiesta è già chiusa (scaduta o già risposta).", true); return; }
+          c.querySelectorAll("button").forEach(x => x.disabled = false);
+          add("sys err", "Risposta non arrivata (" + (r ? (r.error || r.status) : "rete") + "): riprova a toccare Sì/No.", true);
+        }
       });
       if (navigator.vibrate) navigator.vibrate(200);
       break; }

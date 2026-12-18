@@ -64,6 +64,8 @@ def schedule(minutes: float = DEFAULT_MIN, run: Any = subprocess.run, now: float
              "systemctl", "poweroff"], capture_output=True, text=True)
     if getattr(r, "returncode", 1) != 0:
         return False, "non riesco a programmare lo spegnimento: " + ((getattr(r, "stderr", "") or "").strip()[:200] or "errore")
+    if not pending(run):   # returncode 0 non basta, il timer deve risultare attivo (mai «si spegne» senza timer)
+        return False, "il timer di spegnimento non risulta attivo: il PC NON si spegne. Sul PC: systemctl poweroff"
     when = time.strftime("%H:%M:%S", time.localtime((time.time() if now is None else now) + minutes * 60))
     return True, f"il PC si spegne alle {when}. Per fermarlo: /spegni annulla"
 

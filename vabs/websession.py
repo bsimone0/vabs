@@ -37,6 +37,14 @@ def admin_hours() -> float:
     return roles.ADMIN_HOURS
 
 
+def _log(what: str, **kw: Any) -> None:
+    """traccia (solo nel journal, mai segreti: tipo, dispositivo corto, chi ha chiamato) di chi crea/cancella sessioni."""
+    import sys
+    import traceback
+    who = " < ".join(f.name for f in traceback.extract_stack(limit=6)[:-1][::-1][:4])
+    print(f"[sessioni] {what} " + " ".join(f"{k}={v}" for k, v in kw.items()) + f" · {who}", file=sys.stderr, flush=True)
+
+
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -135,6 +143,7 @@ def _save(data: Path, d: dict[str, dict[str, Any]]) -> None:
 
 def _prune(d: dict[str, dict[str, Any]], now: float) -> None:
     for k in [k for k, v in d.items() if not isinstance(v, dict) or v.get("exp", 0) < now]:
+        _log("scaduta", kind=(d[k] or {}).get("kind") if isinstance(d[k], dict) else "?")
         del d[k]
     if len(d) > MAX_SESSIONS:   # le più vecchie lasciano il posto
         for k in sorted(d, key=lambda k: d[k].get("created", 0))[: len(d) - MAX_SESSIONS]:
@@ -152,6 +161,7 @@ def create(data: Path, token: str, kind: str, did: str, trusted: bool = False, n
     sid = secrets.token_urlsafe(32)
     d = _load(data)
     _prune(d, now)
+    _log("crea", kind=kind, did=did[:6])
     d[_h(sid)] = {"kind": kind, "did": did, "tk": token_mark(token), "created": int(now),
                   "exp": int(now + ttl(kind, trusted))}
     _save(data, d)
@@ -185,8 +195,10 @@ def bind(data: Path, sid: str, did: str) -> None:
 
 def revoke(data: Path, sid: str) -> bool:
     d = _load(data)
-    if d.pop(_h(sid), None) is None:
+    gone = d.pop(_h(sid), None)
+    if gone is None:
         return False
+    _log("revoca", kind=gone.get("kind"), did=str(gone.get("did", ""))[:6])
     _save(data, d)
     return True
 
@@ -197,6 +209,7 @@ def revoke_device(data: Path, did: str, kind: str | None = None) -> int:
     for k in gone:
         del d[k]
     if gone:
+        _log("revoca_dispositivo", n=len(gone), did=did[:6], kind=kind)
         _save(data, d)
     return len(gone)
 
@@ -207,12 +220,14 @@ def revoke_kind(data: Path, kind: str) -> int:
     for k in gone:
         del d[k]
     if gone:
+        _log("revoca_tipo", n=len(gone), kind=kind)
         _save(data, d)
     return len(gone)
 
 
 def revoke_all(data: Path) -> int:
     n = len(_load(data))
+    _log("revoca_tutte", n=n)
     _save(data, {})
     return n
 

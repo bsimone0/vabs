@@ -15,6 +15,8 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -45,6 +47,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private WebView web;
     private SpeechRecognizer rec;
+    private String dbg = "";   // ultimo errore visto dalla pagina (diagnosi senza cavo)
     private String origin = "";   // schema://host:porta della sola origine fidata
     private boolean pendingVoice = false;
 
@@ -134,9 +137,24 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri q = r.getUrl();
                 String sc = q.getScheme() == null ? "" : q.getScheme();
-                if ((sc.equals("https") || sc.equals("http")) && !origin.equals(originOf(q)))
+                if ((sc.equals("https") || sc.equals("http")) && !origin.equals(originOf(q))) {
+                    dbg = "bloccata " + originOf(q) + " (attesa " + origin + ")";
                     return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new java.io.ByteArrayInputStream(new byte[0]));
+                }
                 return null;
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse rr) {
+                dbg = "HTTP " + rr.getStatusCode() + " " + r.getUrl().getPath();
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {   // pagina vuota dopo 5 s → mostra l'ultimo errore sullo schermo
+                v.postDelayed(() -> v.evaluateJavascript("document.body?document.body.innerText.length:-1", r -> {
+                    if (r != null && (r.equals("0") || r.equals("-1")))
+                        Toast.makeText(MainActivity.this, "Pagina vuota. " + (dbg.isEmpty() ? "nessun errore visto" : dbg), Toast.LENGTH_LONG).show();
+                }), 5000);
             }
 
             @Override
@@ -145,6 +163,12 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) dbg = "JS: " + m.message();
+                return true;
+            }
+
             @Override
             public void onPermissionRequest(PermissionRequest req) {   // microfono solo per l'indirizzo configurato
                 if (origin.equals(originOf(req.getOrigin())) && isAudioOnly(req.getResources()))
@@ -253,6 +277,12 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {   // salva subito i cookie (sessione) su disco, cosi non si perdono chiudendo l app
+        CookieManager.getInstance().flush();
+        super.onPause();
     }
 
     @Override

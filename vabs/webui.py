@@ -23,6 +23,7 @@ import secrets
 import shutil
 import socket
 import struct
+import sys
 import subprocess
 import time
 import zlib
@@ -666,7 +667,8 @@ class WebServer:
         d = self.data
         dev = devices.get(d, req.device) if d is not None else None
         return {"admin": self.is_admin(req), "admin_set": d is None or roles.has_password(d),
-                "voice": d is not None and (roles.voice_enabled(d) or self.is_admin(req)), "trusted": self.trusted(req),
+                "voice": d is not None and (roles.voice_enabled(d) or self.is_admin(req)),
+                "voice_on": d is not None and roles.voice_enabled(d), "trusted": self.trusted(req),
                 "guest": self.is_guest(req), "logged": self.logged(req), "pending": self.pending(req),
                 "device": {"id": req.device, "name": dev.get("name", ""), "primary": bool(dev.get("primary"))} if dev else None}
 
@@ -997,7 +999,7 @@ class WebServer:
             return await self._push(req, p, admin)
         if p == "/api/tts" and req.method == "POST":   # voce che risponde (Piper locale); niente = voce del browser
             from . import tts
-            if not (admin or self.is_guest(req)):
+            if not (admin or self.trusted(req) or self.is_guest(req)):   # anche il ruolo «voce» (dispositivo fidato non admin)
                 return self._json({"error": "non autorizzato"}, "403 Forbidden")
             body = req.json()
             wav = await asyncio.to_thread(tts.synth, str(body.get("text", "")), str(body.get("voice") or "") or None) \
@@ -1237,6 +1239,7 @@ class WebServer:
 
     async def _run(self, text: str) -> None:
         t0 = time.monotonic()
+        print(f"[turno] inizio ({len(text)} car.)", file=sys.stderr, flush=True)   # traccia nel journal (turno appeso = «elaboro» senza fine)
         try:
             if text.startswith("/"):
                 await self._command(text)
@@ -1250,6 +1253,7 @@ class WebServer:
             hint = " — bloccato dal FreeGuard (vedi /free dal PC)" if name == "FreeGuardLocked" else hint
             self.hub.push("error", text=f"{name}: {self.redact(str(e))}{hint}")
         finally:
+            print(f"[turno] fine dopo {time.monotonic() - t0:.1f}s", file=sys.stderr, flush=True)
             self.ui.deny_confirms = False
             self.hub.push("idle")
             reply = (getattr(self.agent, "last_reply", "") or "").strip()
