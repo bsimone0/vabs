@@ -15,7 +15,7 @@
 :root{--bg:#0a101c;--panel:#111a2b;--line:#1e2a40;--txt:#dbe6f5;--dim:#7d8ba3;--cy:#00e5ff;--ok:#3ddc84;--warn:#ffb020;--err:#ff5470;--me:#123247}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body{display:flex;flex-direction:column;height:var(--ah,100dvh);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(#0d1626,#0a101c)}
 .reactor{width:26px;height:26px;border-radius:50%;border:3px solid var(--cy);box-shadow:0 0 12px var(--cy),inset 0 0 8px var(--cy);flex:none}
 .busy .reactor{animation:pulse 1.1s ease-in-out infinite}
@@ -48,7 +48,7 @@ button.ghost{background:none;border:none;padding:6px;font-size:18px}
 .card pre{max-height:min(240px,30vh);overflow:auto;background:#060b14;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap}
 .card .row{display:flex;gap:8px;margin-top:8px}.card .row button{flex:1}
 .card.closed{opacity:.5;border-color:var(--line)}
-#sug{display:none;flex-direction:column;max-height:30dvh;overflow-y:auto;border-top:1px solid var(--line);background:#0c1322}
+#sug{display:none;flex-direction:column;max-height:min(22dvh,170px);overflow-y:auto;border-top:1px solid var(--line);background:#0c1322}
 #sug.show{display:flex}
 #sug button{all:unset;cursor:pointer;padding:7px 12px;font-size:13.5px;border-bottom:1px solid #16213a}
 #sug button b{color:#4dd0e1;font-family:ui-monospace,monospace;font-weight:600;margin-right:8px}
@@ -435,6 +435,9 @@ $("#hexit").onclick = () => { exitHud(); localStorage.vabsMode = ""; gate(); };
 
 // ── ingresso ──
 async function loadRole() { const d = await api("/api/role"); if (d.status === 200) role = d; return role; }
+// altezza = area VISIBILE (visualViewport): in alcune WebView 100dvh include barre di sistema/tastiera e la chat finiva sotto
+function setAH() { const h = (window.visualViewport && visualViewport.height) || innerHeight; document.documentElement.style.setProperty("--ah", Math.round(h) + "px"); }
+setAH(); addEventListener("resize", setAH); if (window.visualViewport) visualViewport.addEventListener("resize", setAH);
 document.querySelectorAll("#langs button").forEach(b => {
   if (b.dataset.l === LANG) b.classList.add("on");
   b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
