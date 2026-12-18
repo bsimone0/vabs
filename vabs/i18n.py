@@ -41,8 +41,23 @@ DEFAULT_LANG = "en"
 
 
 def _from_locale() -> str:
-    """Nome storico: oggi restituisce sempre la lingua predefinita (inglese), qualunque sia la lingua del sistema."""
+    """Lingua del SISTEMA (LC_ALL, LC_MESSAGES, LANGUAGE, LANG): «it…» = italiano, ogni altra = inglese; senza nulla, DEFAULT_LANG."""
+    for var in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        v = os.environ.get(var, "").strip().lower()
+        if v and v not in ("c", "posix") and not v.startswith(("c.", "posix.")):
+            return "it" if v.startswith("it") else "en"
     return DEFAULT_LANG
+
+
+def from_accept(header: str) -> str:
+    """Lingua del browser/telefono (Accept-Language): la prima lingua nota; vuota se assente."""
+    for part in (header or "").split(","):
+        code = part.split(";")[0].strip().lower()[:2]
+        if code in LANGS:
+            return code
+        if code:
+            return "en"
+    return ""
 
 
 def lang() -> str:

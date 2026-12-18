@@ -49,7 +49,7 @@ def test_choice_of_language() -> None:
         os.environ.pop("VABS_LANG", None)
         i18n._override = None
         with mock.patch.dict(os.environ, {"LC_ALL": "", "LC_MESSAGES": "", "LANG": "it_IT.UTF-8"}):
-            assert i18n.lang() == "en", "predefinita INGLESE anche su un sistema italiano (decisione utente)"
+            assert i18n.lang() == "it", "predefinita = lingua del SISTEMA (decisione utente 2026-12-18, fix169)"
         with mock.patch.dict(os.environ, {"LC_ALL": "", "LC_MESSAGES": "", "LANG": "en_US.UTF-8"}):
             assert i18n.lang() == "en"
             assert i18n.set_lang("it") == "it" and i18n.lang() == "it"   # scelta salvata > predefinita

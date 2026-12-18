@@ -84,7 +84,8 @@ def test_inglese_vince_su_regole_che_chiedono_italiano():
 def test_predefinito_coerente_con_i18n_lang():
     """Senza VABS_LANG né scelta salvata vale la lingua predefinita del progetto (DEFAULT_LANG = inglese, fix124b)."""
     assert i18n.DEFAULT_LANG == "en"
-    with mock.patch.object(i18n, "_saved_file", return_value=Path("/nonexistent/vabs-lang")):
+    with mock.patch.object(i18n, "_saved_file", return_value=Path("/nonexistent/vabs-lang")), \
+            mock.patch.object(i18n, "_from_locale", return_value=i18n.DEFAULT_LANG):
         s = _system_sent(None)
     assert s.count(EN) == 1 and IT not in s, s[-300:]
 

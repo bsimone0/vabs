@@ -891,7 +891,7 @@ class WebServer:
     async def handle(self, req: Request) -> tuple[str, dict[str, str], bytes]:
         p = req.path
         self.last = time.monotonic()
-        i18n.use(req.cookie("vabs_lang"))   # lingua scelta in questo browser (home); senza cookie vale quella di sistema
+        i18n.use(req.cookie("vabs_lang") or i18n.from_accept(req.headers.get("accept-language", "")))   # scelta nella home; senza: lingua del telefono/browser; poi quella del PC
         if self.data is not None and funnel.from_internet(req.headers) and not funnel.is_on(self.data):
             return "403 Forbidden", {"Content-Type": "text/plain; charset=utf-8"}, \
                 "link pubblico spento o scaduto: usa l'app con Tailscale".encode()

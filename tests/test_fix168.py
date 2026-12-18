@@ -27,9 +27,23 @@ def test_lingua_per_richiesta():
     assert contextvars.copy_context().run(run, "xx") == i18n.lang()   # non valido: ignorato, nessun effetto globale
 
 
+def test_lingua_di_sistema():
+    keep = {k: os.environ.pop(k, None) for k in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG")}
+    try:
+        assert i18n._from_locale() == i18n.DEFAULT_LANG
+        os.environ["LANG"] = "it_IT.UTF-8"; assert i18n._from_locale() == "it"
+        os.environ["LANG"] = "de_DE.UTF-8"; assert i18n._from_locale() == "en"
+        os.environ["LANG"] = "C.UTF-8"; assert i18n._from_locale() == i18n.DEFAULT_LANG
+    finally:
+        for k, v in keep.items():
+            if v is not None:
+                os.environ[k] = v
+    assert i18n.from_accept("it-IT,it;q=0.9,en;q=0.8") == "it" and i18n.from_accept("fr-FR") == "en" and i18n.from_accept("") == ""
+
+
 def test_webui_legge_il_cookie():
     src = (ROOT / "vabs/webui.py").read_text(encoding="utf-8")
-    assert 'i18n.use(req.cookie("vabs_lang"))' in src
+    assert 'i18n.use(req.cookie("vabs_lang") or i18n.from_accept(' in src
 
 
 def test_scelta_lingua_con_bandiere():
