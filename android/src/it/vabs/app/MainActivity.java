@@ -129,6 +129,12 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "VabsNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { seenUrl = String.valueOf(url); }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView v, String url, boolean isReload) { seenUrl = String.valueOf(url); }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return route(r.getUrl());
             }
@@ -151,7 +157,8 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageFinished(WebView v, String url) {   // pagina vuota dopo 5 s → mostra l'ultimo errore sullo schermo
+            public void onPageFinished(WebView v, String url) {
+                seenUrl = String.valueOf(url);   // pagina vuota dopo 5 s → mostra l'ultimo errore sullo schermo
                 v.postDelayed(() -> v.evaluateJavascript("document.body?document.body.innerText.length:-1", r -> {
                     if (r != null && (r.equals("0") || r.equals("-1")))
                         Toast.makeText(MainActivity.this, "Pagina vuota. " + (dbg.isEmpty() ? "nessun errore visto" : dbg), Toast.LENGTH_LONG).show();
@@ -243,8 +250,13 @@ public class MainActivity extends Activity {
     }
 
     /** Il ponte risponde solo se la pagina corrente ha la nostra origine. */
+    private volatile String seenUrl = "";   // ultimo indirizzo visto sul thread dell'interfaccia (i metodi del ponte girano su un altro thread)
+
     private boolean trusted() {
-        return web != null && origin.equals(originOf(Uri.parse(String.valueOf(web.getUrl()))));
+        if (web == null) return false;
+        // WebView.getUrl() si può chiamare solo dal thread dell'interfaccia: il ponte (JavaBridge) usa l'ultimo indirizzo visto
+        String u = android.os.Looper.myLooper() == android.os.Looper.getMainLooper() ? String.valueOf(web.getUrl()) : seenUrl;
+        return origin.equals(originOf(Uri.parse(u)));
     }
 
     /** true = gestita qui. Solo la stessa origine nella WebView; tel/sms/geo → app di sistema; https esterni → browser; il resto bloccato. */

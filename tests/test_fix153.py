@@ -104,6 +104,18 @@ def test_icona_web_e_la_v_dell_app():
     xml = (ROOT / "android/res/drawable/ic_launcher.xml").read_text()
     assert "M30,32 L42,32 L54,68 L66,32 L78,32 L60,82 L48,82 Z" in xml
 
+def test_ponte_non_chiama_webview_dal_thread_del_ponte():
+    """Il ponte (saveBegin/saveChunk/saveEnd) gira sul thread JavaBridge: WebView.getUrl() lì lancia un'eccezione e il download falliva.
+    trusted() deve usare l'ultimo indirizzo visto quando NON è sul thread dell'interfaccia."""
+    src = next(Path(__file__).resolve().parent.parent.glob("android/src/**/MainActivity.java")).read_text()
+    i = src.index("private boolean trusted()")
+    body = src[i:i + 600]
+    assert "getMainLooper" in body and "seenUrl" in body, body
+    for hook in ("onPageStarted", "doUpdateVisitedHistory", "onPageFinished"):
+        assert hook in src
+    assert src.count("seenUrl = ") >= 3
+
+
 if __name__ == "__main__":
     ts = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     ok = 0
