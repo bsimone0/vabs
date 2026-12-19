@@ -70,8 +70,8 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         "modello gratuito con visione e restituisce la risposta in testo. Usalo quando l'utente ti indica un'immagine o "
         "ti serve vedere uno screenshot; read_file non legge le immagini.",
         {"path": _S, "question": {**_S, "description": "cosa vuoi sapere dell'immagine (es. «che errore mostra?»)"}}, ["path"]),
-    _fn("export_file", "Copia un file della cartella di lavoro (es. un allegato in allegati/…) in una cartella del PC dell'utente: Scrivania, "
-        "Documenti, Scaricati, Immagini, Video, Musica o una loro sottocartella (anche nuova). Chiede SEMPRE il Sì/No all'utente; mai "
+    _fn("export_file", "Copia un file della cartella di lavoro (es. un allegato in allegati/…) in una cartella del PC dell'utente: "
+        "Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music o una loro sottocartella (anche nuova). Chiede SEMPRE il Sì/No all'utente; mai "
         "sovrascrive. Serve perché i comandi di shell non vedono quelle cartelle.",
         {"path": {**_S, "description": "file di partenza nella cartella di lavoro, es. allegati/ID/ciao.png"},
          "dest": {**_S, "description": "cartella di arrivo, es. Documenti oppure Documenti/Scuola"}}, ["path", "dest"]),
@@ -79,12 +79,16 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         "Usalo per «tra 15 secondi mandami una notifica con scritto ciao», «avvisami quando…» con un ritardo. Solo admin: da voce viene negato. "
         "NON è un promemoria ricorrente (per quello schedule_job).",
         {"text": {**_S, "description": "testo della notifica (max 200 caratteri)"}, "seconds": {**_I, "description": "ritardo in secondi, 0-3600 (default 0)"}}, ["text"]),
-    _fn("offer_file", "Cerca un file del PC per NOME (cartelle Scrivania, Documenti, Scaricati, Immagini, Video, Musica) e lo propone "
+    _fn("offer_file", "Cerca un file del PC per NOME (cartelle Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music: stessi nomi su Windows e Mac) e lo propone "
         "all'utente per scaricarlo sul dispositivo da cui scrive (compare un pulsante «Scarica»: lo tocca lui). Usalo per «mandami il file…», "
-        "«ho un png in Documenti che si chiama tipo ciao». Con query cerca; con path (es. «Documenti/ciao.png») propone quel file. "
-        "Se i risultati sono più d'uno, elencali e chiedi quale. Più file o uno oltre 50 MB (fino a 500 MB) vanno in uno ZIP.",
+        "«ho un png in Documenti che si chiama tipo ciao». Con query cerca; con path (es. «Documenti/ciao.png», accetta anche il percorso assoluto) propone quel file; "
+        "con folder + newest propone i N file più recenti di una cartella («l'ultimo file di Scaricati»: folder=Scaricati, newest=1; «gli ultimi 3»: newest=3). "
+        "È l'UNICO strumento per MANDARE un file sul telefono (copiare sul PC è export_file). Se i risultati sono più d'uno, elencali e chiedi quale. "
+        "Più file o uno oltre 50 MB (fino a 500 MB) vanno in uno ZIP.",
         {"query": {**_S, "description": "parole del nome (es. «ciao png»)"}, "path": {**_S, "description": "percorso esatto dai risultati, es. Documenti/ciao.png"},
-         "paths": {"type": "array", "items": {"type": "string"}, "description": "più file (max 20) o uno grande: diventano uno ZIP (max 200 MB compresso)"}}, []),
+         "paths": {"type": "array", "items": {"type": "string"}, "description": "più file (max 20) o uno grande: diventano uno ZIP (max 200 MB compresso)"},
+         "folder": {**_S, "description": "cartella utente per i file recenti, es. Scaricati (vuoto = tutte)"},
+         "newest": {**_I, "description": "quanti file più recenti mandare (1 = l'ultimo; max 20)"}}, []),
     _fn("phone_action", "Prepara un'azione sul TELEFONO dell'utente (l'app web aperta sul telefono): chiamata, SMS o mappa. Sul telefono compare un "
         "pulsante; è l'utente a toccarlo (conferma sua): V.A.B.S non chiama né invia nulla da solo. Usalo solo se l'utente lo chiede "
         "(«chiama Marco», «scrivi un SMS a…», «portami a…»). Servono numeri veri: non inventarli e non cercarli nelle note senza dirlo.",
@@ -273,22 +277,39 @@ class ExtTools:
         src = self.guard.require(path, "read")   # type: ignore[attr-defined]
         d = attachments.dest_dir(dest)
         if d is None:
-            return ToolResult("ERRORE: destinazione non ammessa: solo Scrivania, Documenti, Scaricati, Immagini, Video, Musica (e sottocartelle).", False)
+            return ToolResult("ERRORE: destinazione non ammessa: solo Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music (e sottocartelle).", False)
         # in modalità auto niente Sì/No (regola dell'utente), MA l'ingresso voce resta negato (deny_confirms dell'interfaccia)
+        try:   # la cartella può stare fuori dalla home (Windows: Documenti su un altro disco)
+            shown = "~/" + d.relative_to(Path.home().resolve()).as_posix()
+        except ValueError:
+            shown = str(d)
         voice_denied = bool(getattr(getattr(self.confirm, "__self__", None), "deny_confirms", False))   # type: ignore[attr-defined]
-        if (self.mode != "auto" or voice_denied) and not await self.confirm(f"Copiare {src.name} in ~/{d.relative_to(Path.home().resolve()).as_posix()}", f"da: {path}\na: ~/{d.relative_to(Path.home().resolve()).as_posix()}/{src.name}"):   # type: ignore[attr-defined]
+        if (self.mode != "auto" or voice_denied) and not await self.confirm(f"Copiare {src.name} in {shown}", f"da: {path}\na: {shown}/{src.name}"):   # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO la copia (o non può darla da questo ingresso). Non ripetere.", False, refused=True, summary="rifiutato")
         ok, res = await asyncio.to_thread(attachments.export_copy, src, dest)
         return ToolResult(f"OK: copiato in ~/{res}" if ok else f"ERRORE: {res}", ok, summary=res)
 
-    async def _t_offer_file(self, query: str = "", path: str = "", paths: Any = None) -> ToolResult:
+    async def _t_offer_file(self, query: str = "", path: str = "", paths: Any = None, folder: str = "", newest: Any = 0) -> ToolResult:
         """ricerca per nome nelle cartelle dell'utente; il file parte solo dal tocco sul dispositivo (evento `download`).
         Più file, o uno oltre 50 MB, vanno in uno ZIP."""
-        wanted = [str(x) for x in (paths if isinstance(paths, list) else []) if x] or ([path] if path else [])
+        wanted = [attachments.normalize_rel(str(x)) for x in (paths if isinstance(paths, list) else []) if x] or ([attachments.normalize_rel(path)] if path else [])
+        if not wanted and (folder or newest):   # «gli ultimi 3 file di Scaricati», «l'ultimo file che ho»
+            try:
+                n = int(float(newest or 1))
+            except (TypeError, ValueError):
+                return ToolResult("ERRORE: «newest» deve essere un numero (quanti file recenti).", False)
+            got = await asyncio.to_thread(attachments.newest, folder, n)
+            if got is None:
+                return ToolResult("ERRORE: cartella non ammessa: solo Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music.", False)
+            if not got:
+                return ToolResult("Nessun file in quella cartella.", summary="vuota")
+            wanted = got
         if not wanted:
             found = await asyncio.to_thread(attachments.find_files, query)
             if not found:
-                return ToolResult("Nessun file con quel nome in Scrivania/Documenti/Scaricati/Immagini/Video/Musica.", summary="nessun risultato")
+                return ToolResult("Nessun file con quel nome nelle cartelle dell'utente (Scrivania/Documenti/Scaricati/Immagini/Video/Musica o Desktop/Documents/Downloads/Pictures/Videos/Music; non cerco nella cartella di "
+                                  "lavoro: un allegato di una chat si copia in una di queste cartelle con export_file). Per «gli ultimi N» usa folder + newest.",
+                                  summary="nessun risultato")
             if len(found) > 1:
                 return ToolResult("Trovati:\n" + "\n".join(f"- {x}" for x in found) + "\nChiedi all'utente quale (o se li vuole tutti: in quel caso "
                                   "richiama con paths = elenco, diventano uno ZIP), poi richiama.", summary=f"{len(found)} file")

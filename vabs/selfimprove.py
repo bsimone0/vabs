@@ -208,6 +208,28 @@ def _models_of(router: Any, provider: str) -> list[str]:
     return next((list(ms) for spec, ms in router.active_providers() if spec.name == provider), [])
 
 
+def local_hint(router: Any) -> list[str]:
+    """modelli LOCALI (Ollama): quello in uso e le alternative con strumenti che stanno nel budget di RAM di questo PC.
+    Solo informazione: non scarica nulla (il download chiede sempre Sì/No; si fa dicendo a V.A.B.S «scarica X e provalo»)."""
+    try:
+        from . import local_models
+        hw = local_models.hardware()
+        in_use = list(_models_of(router, "ollama"))
+        cat = {c["model"]: c for c in local_models.candidates(hw)}
+        cur = max((cat[m]["ram_gb"] for m in in_use if m in cat), default=0.0)
+        better = sorted((c for c in cat.values() if c["fits"] and c["tools"] and c["model"] not in in_use and c["ram_gb"] > cur
+                         and "codice" not in c["note"]), key=lambda c: -c["ram_gb"])[:3]   # i più grandi che ci stanno, non solo-codice
+        out = [f"Locale (Ollama): in uso {', '.join(in_use) or 'nessuno'} · budget di RAM di questo PC {local_models.budget(hw)} GB"]
+        if better:
+            out.append("  alternative con strumenti nel budget: " + " · ".join(f"{c['model']} ~{c['ram_gb']} GB ({c['note']})" for c in better))
+            out.append(f"  per provarne una: chiedi a V.A.B.S «scarica {better[0]['model']} e provalo» (chiede Sì/No, misura velocità e RAM)")
+        else:
+            out.append("  nessuna alternativa con strumenti più grande nel budget")
+        return out
+    except Exception:  # noqa: BLE001 - informazione accessoria: non deve mai rompere il controllo dei modelli
+        return []
+
+
 async def maintain(router: Any, free: Any, apply: bool = False, data: Path | None = None) -> list[str]:
     """Controlla ogni modello configurato (catalogo + ping). Con apply=True sostituisce quelli rotti con il primo candidato
     gratuito che risponde; ogni modifica è verificata dal FreeGuard e ripristinata se non va."""
@@ -223,7 +245,7 @@ async def maintain(router: Any, free: Any, apply: bool = False, data: Path | Non
     broken = [c for c in checks if c.broken]
     lines += await discover(router, free, data, apply=apply)
     if not broken:
-        return lines + ["Tutti i modelli configurati funzionano."]
+        return lines + ["Tutti i modelli configurati funzionano."] + local_hint(router)
     for c in broken:
         spec = router.providers[c.provider]
         cur = _models_of(router, c.provider)
@@ -243,7 +265,7 @@ async def maintain(router: Any, free: Any, apply: bool = False, data: Path | Non
             lines.append(f"  ✗ {cand} non risponde, ripristinato")
     if not apply:
         lines.append("Per applicare le sostituzioni: /maintain apply (o  --maintain --apply)")
-    return lines
+    return lines + local_hint(router)
 
 
 # ---------------------------------------------------------------------- modelli spariti dal catalogo

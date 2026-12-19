@@ -101,6 +101,74 @@ def test_ospiti_non_hanno_lo_strumento():
     assert "notify_me" not in GUEST_TOOLS
 
 
+def test_chiamata_scritta_come_testo_dai_modelli_piccoli():
+    """fix176: {"name": "notify_me", "arguments": {...}} scritto come TESTO (Ollama 1.5b) diventa una chiamata vera, non graffe in chat."""
+    from vabs.agent import text_tool_call
+    ok = {"notify_me", "read_file"}
+    c = text_tool_call('{"name": "notify_me", "arguments": {"seconds": 5, "text": "ciao"}}', ok)
+    assert c and c["name"] == "notify_me" and c["arguments"] == {"seconds": 5, "text": "ciao"}
+    assert text_tool_call('```json\n{"name": "notify_me", "arguments": {"text": "x"}}\n```', ok)
+    assert text_tool_call('{"name": "notify_me", "parameters": {"text": "x"}}', ok)
+    assert text_tool_call('{"name": "run_bash", "arguments": {"command": "ls"}}', ok) is None      # strumento non disponibile
+    assert text_tool_call('Ecco: {"name": "notify_me", "arguments": {}}', ok) is None               # testo normale + JSON: no
+    assert text_tool_call('{"name": "notify_me", "arguments": {}, "extra": 1}', ok) is None
+    assert text_tool_call('{"name": "notify_me", "arguments": "non json"}', ok) is None
+    assert text_tool_call("", ok) is None and text_tool_call("ciao", ok) is None
+
+
+def test_una_sola_chiamata_testuale_per_turno():
+    """fix176b: dopo l'esecuzione il modello piccolo riscriveva la stessa chiamata → 10 notifiche in coda (loop)."""
+    src = Path("vabs/agent.py").read_text()
+    assert "text_call_done = False" in src and "if text_call_done:" in src and "text_call_done = True" in src
+
+
+def _home(home):
+    old = Path.home
+    Path.home = classmethod(lambda cls: home)
+    return old
+
+
+def test_offer_file_percorsi_e_ultimi_file():
+    """fix177: percorso assoluto/alias accettati; folder+newest = i N file più recenti; cartelle non ammesse rifiutate."""
+    import os
+    from vabs import attachments as A
+    with tempfile.TemporaryDirectory() as d:
+        home = Path(d).resolve(); (home / "Scaricati").mkdir(); (home / "Documenti").mkdir(); (home / ".ssh").mkdir()
+        for i, n in enumerate(("a.pdf", "b.jpg", "c.png", "d.txt")):
+            f = home / "Scaricati" / n; f.write_bytes(b"x" * (i + 1)); os.utime(f, (1000 + i, 1000 + i))
+        (home / "Scaricati" / ".nascosto").write_bytes(b"x")
+        old = _home(home)
+        try:
+            assert A.normalize_rel(str(home / "Scaricati" / "a.pdf")) == "Scaricati/a.pdf"
+            assert A.normalize_rel("~/Scaricati/a.pdf") == "Scaricati/a.pdf"
+            assert A.normalize_rel("downloads/a.pdf") == "Scaricati/a.pdf" and A.normalize_rel("scaricati/a.pdf") == "Scaricati/a.pdf"
+            assert A.normalize_rel("/etc/passwd") == "/etc/passwd"
+            assert A.newest("Scaricati", 1) == ["Scaricati/d.txt"]
+            assert A.newest("Scaricati", 3) == ["Scaricati/d.txt", "Scaricati/c.png", "Scaricati/b.jpg"]
+            assert A.newest(str(home / "Scaricati"), 1) == ["Scaricati/d.txt"]
+            assert A.newest(".ssh", 1) is None and A.newest("/etc", 1) is None and A.newest("..", 1) is None
+            offered = []
+            with tempfile.TemporaryDirectory() as w:
+                box = _box(w)
+                box.offer = lambda rels, name, size: (offered.append((list(rels), name)) or True)
+                r = asyncio.run(box.execute("offer_file", {"folder": "Scaricati", "newest": 3}))
+                assert r.ok and offered[-1][0] == ["Scaricati/d.txt", "Scaricati/c.png", "Scaricati/b.jpg"], (r.text, offered)
+                r = asyncio.run(box.execute("offer_file", {"path": str(home / "Scaricati" / "a.pdf")}))
+                assert r.ok and offered[-1][0] == ["Scaricati/a.pdf"], (r.text, offered)
+                r = asyncio.run(box.execute("offer_file", {"folder": "Scaricati"}))   # senza numero = l'ultimo
+                assert r.ok and offered[-1][0] == ["Scaricati/d.txt"]
+                assert not asyncio.run(box.execute("offer_file", {"folder": "/etc", "newest": 1})).ok
+                assert not asyncio.run(box.execute("offer_file", {"path": "/etc/passwd"})).ok
+        finally:
+            Path.home = old
+
+
+def test_spinta_se_dice_notifica_senza_chiamare_lo_strumento():
+    """fix177: il modello gratuito scriveva «notifica programmata» senza notify_me → una sola spinta (niente Claude da $0,08)."""
+    src = Path("vabs/agent.py").read_text()
+    assert "notify_nudge" in src and "ran_tools.add" in src and "NESSUNA notifica è stata" in src
+
+
 if __name__ == "__main__":
     fails = tot = 0
     for name, fn in list(globals().items()):

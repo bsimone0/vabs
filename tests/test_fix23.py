@@ -172,7 +172,7 @@ class FakeTeam:
     async def aggiungi_modello_locale(self, modello):
         return "ok"
 
-    async def offri_file(self, query="", path="", paths=None):   # fix174b
+    async def offri_file(self, query="", path="", paths=None, folder="", newest=0):   # fix174b
         return "ok"
 
     async def copia_file(self, path, dest):

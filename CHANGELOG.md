@@ -7,12 +7,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- **«Send me the latest file»**: `offer_file` now takes `folder` + `newest` («the last 3 files in Downloads») and accepts full paths (Linux, macOS and Windows style) and English names (`Downloads`, `Desktop`…).
+- **User folders on every system**: the Desktop/Documents/Downloads/Pictures/Videos/Music folders are now found where the system really keeps them: Linux in any language (`user-dirs`), macOS (`Movies`), Windows (known folders, OneDrive, folders moved to another drive). Windows reserved names (`CON`, `NUL`…), drive letters and alternate streams are refused; Windows/Mac launchers and shortcuts (`.lnk`, `.command`, `.dmg`…) are not accepted as attachments. **Windows and macOS are simulated in tests, not yet tried on real machines.**
+
+### Fixed
+- A small local model that wrote a tool call as plain text (`{"name": "notify_me", …}`) showed the braces instead of running it; it now runs once per turn. A model that claims «notification sent» without calling `notify_me` gets one nudge instead of falling back to Claude.
+- Model list refreshed (`--maintain`): a free model that answered 400 on every call was replaced.
+
 ## [0.5.0] — 2026-12-19
 
 ### Added
 - **Phone app, no store, no account.** The web app now offers to install itself (Android/iPhone), opens listening with `/?voce=1` (also a long-press shortcut on the icon), accepts «Share → V.A.B.S» on Android (the text only fills the box, it never sends), and shows `📲 phone app` (admin) with a download of the optional Android app. `phone_action` tool: the PC prepares a call / SMS / map and the phone shows a button; **you tap it** (nothing is called or sent by itself; guests and the voice entry cannot).
 - **Android app (optional, `android/`)**: a thin shell around the web app of your own PC (https only), you build it yourself (`./android/build.sh`, JDK + free Android SDK, no Gradle, no libraries, your own signing key kept out of the repository). Permissions: Internet and microphone only; assistant button/gesture; voice through Android's own recognizer. Privacy notice: browser/OS speech recognition may send audio to its maker.
-- **Attachments**: a «+» next to the chat (File · Photo · Camera · From the PC), drag and drop and paste in the web app, `/attach` in the terminal, file chooser and camera in the Android app. Files go to `allegati/<chat id>/` (admin only, 10 MB, secrets/keys/executables refused, never overwritten).
+- **Attachments**: a «+» next to the chat (File · Photo · Camera · From the PC), drag and drop and paste in the web app, `/attach` (`/allega`) in the terminal, file chooser and camera in the Android app. Files go to `allegati/<id chat>/` (admin only, 10 MB, secrets/keys/executables refused, never overwritten).
 - **Get a PC file on your phone**: ask for a file by name («the png in Documents called ciao»); a «⬇ Download» card appears and the file only moves when you tap. Several files, or one over 50 MB, become a ZIP; the Android app saves to Downloads in chunks. Admin only, never by voice.
 - **`export_file`**: copies a working-folder file to Desktop/Documents/Downloads/Pictures/Videos/Music (never overwrites). Asks yes/no; in auto mode it does not ask (voice is always refused).
 - **`notify_me`**: «in 15 seconds send me a notification saying ciao» now sends one for real (Web Push + a line in the chat, up to 1 hour ahead, max 10 waiting); also available to the Claude brain. Admin only.

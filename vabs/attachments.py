@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
 MAX_BYTES = 10 * 1024 * 1024
 DIR_NAME = "allegati"
 _DENY_NAMES = re.compile(r"^(\.env.*|id_(rsa|ed25519|ecdsa)|.*\.(pem|key|p12|pfx|kdbx)|authorized_keys|\.netrc|\.npmrc)$", re.I)
-_DENY_EXT = {".exe", ".bat", ".cmd", ".com", ".scr", ".msi", ".ps1", ".sh", ".dll", ".so", ".apk", ".jar", ".desktop"}
+_DENY_EXT = {".exe", ".bat", ".cmd", ".com", ".scr", ".msi", ".ps1", ".sh", ".dll", ".so", ".apk", ".jar", ".desktop",
+             ".lnk", ".reg", ".vbs", ".vbe", ".jse", ".wsf", ".hta", ".msc", ".command", ".pkg", ".dmg", ".app", ".scpt"}
+
+
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
 def safe_name(raw: str) -> str:
@@ -26,6 +31,8 @@ def safe_name(raw: str) -> str:
     if not dot:
         stem, ext = name, ""
     stem = stem[:70] or "file"
+    if stem.upper() in _WIN_RESERVED:   # su Windows «CON», «NUL»… sono dispositivi, non file
+        stem = "_" + stem
     return f"{stem}.{ext[:10]}" if ext else stem
 
 
@@ -51,27 +58,124 @@ def save(workdir: Path, raw_name: str, data: bytes, chat_id: str = "") -> tuple[
     target = d / name
     if target.exists():
         target = d / f"{target.stem}-{time.strftime('%H%M%S')}{target.suffix}"
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(data)
     return True, f"{rel}/{target.name}"
 
 
 # ── prendere il file dal PC (cartelle dell'utente) ──────────────────────────────────────────────────
-ROOT_NAMES = ("Scrivania", "Documenti", "Scaricati", "Immagini", "Video", "Musica")   # cartelle in italiano (mai Desktop/Documents)
+ROOT_NAMES = ("Scrivania", "Documenti", "Scaricati", "Immagini", "Video", "Musica")   # nomi CANONICI nei percorsi (stabili per app, API, test)
+_EN_NAMES = ("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music")        # gli stessi, in inglese (Mac/Windows/Linux inglese)
+_XDG_KEYS = ("DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "VIDEOS", "MUSIC")
+_KNOWN_FOLDER_IDS = ("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "374DE290-123F-4565-9164-39C4925E467B",
+                     "33E28130-4E1E-4676-835A-98395C3BC3BB", "18989B1D-99B5-455B-841C-AB7C74E4DDFC", "4BD8D571-6D19-48D3-BE97-422220080E43")
+_ALIAS = {**{n.lower(): ROOT_NAMES[i] for i, n in enumerate(_EN_NAMES)}, **{n.lower(): n for n in ROOT_NAMES}, "movies": "Video"}
+_JUNK = {"desktop.ini", "thumbs.db"}   # file di sistema di Windows: mai nei risultati (.DS_Store e simili iniziano già con «.»)
+
+
+def _os() -> str:
+    """«win» | «mac» | «linux» (le prove lo sostituiscono per simulare gli altri sistemi)."""
+    return "win" if os.name == "nt" else ("mac" if sys.platform == "darwin" else "linux")
+
+
+def canon_of(name: str) -> str | None:
+    """«Downloads» / «scaricati» / «Scaricati» → «Scaricati»; altro → None."""
+    return _ALIAS.get(str(name or "").strip().lower())
+
+
+def _xdg_dirs(home: Path) -> dict[int, Path]:
+    """Linux: le cartelle VERE scelte dal sistema (~/.config/user-dirs.dirs): funzionano in italiano, inglese e ogni altra lingua."""
+    cfg = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
+    out: dict[int, Path] = {}
+    try:
+        text = cfg.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+    for m in re.finditer(r'^XDG_([A-Z]+)_DIR="?([^"\n]*)"?\s*$', text, re.M):
+        if m.group(1) in _XDG_KEYS:
+            raw = m.group(2).replace("$HOME", str(home)).replace("${HOME}", str(home))
+            out[_XDG_KEYS.index(m.group(1))] = Path(raw)
+    return out
+
+
+def _known_folder(i: int) -> Path | None:
+    """Windows: la cartella VERA (anche se spostata su OneDrive o su un altro disco) da SHGetKnownFolderPath."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        import uuid
+        g = uuid.UUID(_KNOWN_FOLDER_IDS[i])
+        guid = (ctypes.c_byte * 16).from_buffer_copy(g.bytes_le)
+        out = ctypes.c_wchar_p()
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(out)) != 0:   # type: ignore[attr-defined]
+            return None
+        path = Path(out.value or "")
+        ctypes.windll.ole32.CoTaskMemFree(out)   # type: ignore[attr-defined]
+        return path
+    except Exception:  # noqa: BLE001 - nel dubbio si ripiega sui nomi standard
+        return None
+
+
+def real_dirs() -> dict[str, Path]:
+    """nome canonico → cartella VERA dell'utente su questo sistema (solo quelle che esistono, mai la home stessa né la radice)."""
+    home = Path.home()
+    osn = _os()
+    xdg = _xdg_dirs(home) if osn == "linux" else {}
+    out: dict[str, Path] = {}
+    for i, canon in enumerate(ROOT_NAMES):
+        cands: list[Path] = []
+        if osn == "linux" and i in xdg:
+            cands.append(xdg[i])
+        if osn == "win":
+            kf = _known_folder(i)
+            if kf is not None:
+                cands.append(kf)
+            for base in [home, *sorted(home.glob("OneDrive*"))]:
+                cands += [base / _EN_NAMES[i], base / canon]
+        else:
+            cands += [home / _EN_NAMES[i], home / canon] + ([home / "Movies"] if i == 4 else [])
+            if osn == "linux":
+                cands = [c for c in cands if c.name == canon] + [c for c in cands if c.name != canon]   # sul PC italiano vincono i nomi italiani
+        for c in cands:
+            try:
+                if c.is_dir() and c.resolve() != home.resolve() and c.resolve().parent != c.resolve():
+                    out[canon] = c
+                    break
+            except OSError:
+                continue
+    return out
 
 
 def roots() -> list[Path]:
-    return [p for p in (Path.home() / n for n in ROOT_NAMES) if p.is_dir()]
+    return list(real_dirs().values())
+
+
+def _label(canon: str) -> str:
+    """Nome mostrato nell'elenco: italiano o inglese, come l'interfaccia."""
+    try:
+        from . import i18n
+        if i18n.lang() == "en":
+            return _EN_NAMES[ROOT_NAMES.index(canon)]
+    except Exception:  # noqa: BLE001
+        pass
+    return canon
+
+
+def _clean(parts: list[str]) -> bool:
+    """Nessun pezzo nascosto, «..», con «:» (unità, flussi alternativi di Windows) o con caratteri di controllo."""
+    return all(not (x.startswith(".") or x == ".." or ":" in x or any(ord(c) < 32 for c in x)) for x in parts)
 
 
 def resolve_in_roots(rel: str) -> Path | None:
-    """«Scrivania/sotto/file.txt» → percorso VERO, solo dentro le cartelle dell'utente: niente «..», file/cartelle nascosti
-    (.ssh, .env…) né collegamenti che escono dalla cartella."""
+    """«Scrivania/sotto/file.txt» (o «Desktop/…») → percorso VERO, solo dentro le cartelle dell'utente: niente «..», file/cartelle
+    nascosti (.ssh, .env…), unità o flussi di Windows, né collegamenti che escono dalla cartella."""
     parts = [x for x in str(rel or "").replace("\\", "/").split("/") if x]
-    if not parts or parts[0] not in ROOT_NAMES or any(x.startswith(".") or x == ".." for x in parts):
+    canon = canon_of(parts[0]) if parts else None
+    root0 = real_dirs().get(canon or "")
+    if not parts or root0 is None or not _clean(parts):
         return None
-    root = (Path.home() / parts[0]).resolve()
+    root = root0.resolve()
     p = root.joinpath(*parts[1:]).resolve()
     return p if (p == root or root in p.parents) and p.exists() else None
 
@@ -79,13 +183,13 @@ def resolve_in_roots(rel: str) -> Path | None:
 def listing(rel: str = "") -> dict:
     """Elenco di una cartella (cartelle prima, max 300 voci, niente nascosti). rel vuoto = le cartelle dell'utente."""
     if not rel:
-        return {"path": "", "items": [{"name": r.name, "dir": True, "size": 0} for r in roots()]}
+        return {"path": "", "items": [{"name": _label(c), "dir": True, "size": 0} for c in real_dirs()]}
     d = resolve_in_roots(rel)
     if d is None or not d.is_dir():
         return {"error": "cartella non disponibile"}
     items = []
     for e in sorted(d.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
-        if e.name.startswith("."):
+        if e.name.startswith(".") or e.name.lower() in _JUNK:
             continue
         try:
             items.append({"name": e.name, "dir": e.is_dir(), "size": 0 if e.is_dir() else e.stat().st_size})
@@ -114,7 +218,7 @@ def recent(n: int = 12) -> list[Path]:
     for r in roots():
         try:
             for e in r.iterdir():
-                if e.is_file() and not e.name.startswith("."):
+                if e.is_file() and not e.name.startswith(".") and e.name.lower() not in _JUNK:
                     found.append((e.stat().st_mtime, e))
         except OSError:
             continue
@@ -132,7 +236,7 @@ def find_files(query: str, limit: int = 10) -> list[str]:
         return []
     out: list[tuple[float, str]] = []
     seen = 0
-    for r in roots():
+    for canon, r in real_dirs().items():
         stack = [(r, 0)]
         while stack and seen < 30000:
             d, depth = stack.pop()
@@ -142,17 +246,71 @@ def find_files(query: str, limit: int = 10) -> list[str]:
                 continue
             for e in entries:
                 seen += 1
-                if e.name.startswith("."):
+                if e.name.startswith(".") or e.name.lower() in _JUNK:
                     continue
                 try:
                     if e.is_dir() and not e.is_symlink():
                         if depth < 3:
                             stack.append((e, depth + 1))
                     elif e.is_file() and all(t in e.name.lower() for t in toks):
-                        out.append((e.stat().st_mtime, f"{r.name}/{e.relative_to(r).as_posix()}"))
+                        out.append((e.stat().st_mtime, f"{canon}/{e.relative_to(r).as_posix()}"))
                 except OSError:
                     continue
     return [p for _, p in sorted(out, reverse=True)[:limit]]
+
+
+_DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def normalize_rel(s: str) -> str:
+    """/178: i modelli passano anche «/home/utente/Scaricati/x.pdf», «/Users/utente/Downloads/x», «C:\\Users\\utente\\Downloads\\x»,
+    «~/Scaricati/x» o «downloads/x»: tutto → «Scaricati/x». Un percorso fuori dalle cartelle dell'utente resta com'è (poi lo
+    rifiuta resolve_in_roots)."""
+    s = str(s or "").strip().strip("\"'")
+    if s.startswith("~"):
+        s = str(Path.home()) + s[1:]
+    if s.startswith(("/", "\\")) or _DRIVE.match(s):
+        try:
+            full = Path(s).resolve() if (os.name == "nt" or s.startswith("/")) else None
+        except OSError:
+            full = None
+        if full is not None:
+            for canon, root in real_dirs().items():
+                try:
+                    parts = full.relative_to(root.resolve()).parts
+                except (ValueError, OSError):
+                    continue
+                return "/".join((canon, *parts))
+        return s
+    parts = [x for x in s.replace("\\", "/").split("/") if x]
+    if not parts:
+        return s
+    return "/".join([canon_of(parts[0]) or parts[0], *parts[1:]])
+
+
+def newest(folder: str = "", n: int = 1) -> list[str] | None:
+    """i N file PIÙ RECENTI (un livello) di una cartella dell'utente («Scaricati»/«Downloads»), o di tutte se folder è vuoto.
+    Percorsi «Cartella/file», dal più nuovo. None = cartella non ammessa. Mai file nascosti o di sistema."""
+    n = max(1, min(int(n or 1), MAX_FILES))
+    if not folder:
+        out = []
+        for p in recent(n):
+            for canon, r in real_dirs().items():
+                if p.parent == r:
+                    out.append(f"{canon}/{p.name}")
+        return out
+    rel = normalize_rel(folder).rstrip("/")
+    d = resolve_in_roots(rel)
+    if d is None or not d.is_dir():
+        return None
+    found: list[tuple[float, str]] = []
+    try:
+        for e in d.iterdir():
+            if e.is_file() and not e.name.startswith(".") and e.name.lower() not in _JUNK and not e.is_symlink():
+                found.append((e.stat().st_mtime, f"{rel}/{e.name}"))
+    except OSError:
+        return None
+    return [r for _, r in sorted(found, reverse=True)[:n]]
 
 
 def downloadable(rel: str, limit: int = MAX_DOWNLOAD) -> Path | None:
@@ -211,12 +369,14 @@ def build_download(rels: list[str]) -> tuple[bool, str, bytes]:
 
 
 def dest_dir(rel: str) -> Path | None:
-    """Cartella di destinazione per «copia fuori»: SOLO dentro le cartelle dell'utente (Documenti, Scrivania…), anche nuove
-    sottocartelle; mai «..», nascoste, collegamenti che escono."""
+    """Cartella di destinazione per «copia fuori»: SOLO dentro le cartelle dell'utente (Documenti/Documents, Scrivania/Desktop…),
+    anche nuove sottocartelle; mai «..», nascoste, unità, collegamenti che escono."""
     parts = [x for x in str(rel or "").replace("\\", "/").split("/") if x]
-    if not parts or parts[0] not in ROOT_NAMES or any(x.startswith(".") or x == ".." for x in parts):
+    canon = canon_of(parts[0]) if parts else None
+    root0 = real_dirs().get(canon or "")
+    if not parts or root0 is None or not _clean(parts) or any(x.upper().split(".")[0] in _WIN_RESERVED for x in parts[1:]):
         return None
-    root = (Path.home() / parts[0]).resolve()
+    root = root0.resolve()
     d = root.joinpath(*parts[1:])
     cur = root
     for x in parts[1:]:   # il pezzo che esiste già non deve uscire dalla cartella (collegamenti)
@@ -230,7 +390,7 @@ def export_copy(src: Path, dest_rel: str) -> tuple[bool, str]:
     """Copia src (già controllato dalla guardia) in una cartella dell'utente; mai sovrascrive. (ok, percorso|motivo)."""
     d = dest_dir(dest_rel)
     if d is None:
-        return False, "destinazione non ammessa: solo Scrivania, Documenti, Scaricati, Immagini, Video, Musica (e loro sottocartelle)"
+        return False, "destinazione non ammessa: solo Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music (e loro sottocartelle)"
     if not src.is_file() or src.stat().st_size > MAX_DOWNLOAD:
         return False, "file non valido o più grande di 50 MB"
     d.mkdir(parents=True, exist_ok=True)
@@ -239,4 +399,9 @@ def export_copy(src: Path, dest_rel: str) -> tuple[bool, str]:
         target = d / f"{src.stem}-{time.strftime('%H%M%S')}{src.suffix}"
     import shutil
     shutil.copyfile(src, target)
-    return True, f"{target.parent.relative_to(Path.home().resolve()).as_posix()}/{target.name}"
+    for canon, root in real_dirs().items():   # la cartella può stare fuori dalla home (Windows: spostata su un altro disco)
+        try:
+            return True, f"{canon}/{target.resolve().relative_to(root.resolve()).as_posix()}"
+        except (ValueError, OSError):
+            continue
+    return True, target.name

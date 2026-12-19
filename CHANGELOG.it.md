@@ -7,6 +7,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Aggiunto
+- **«Mandami l'ultimo file»**: `offer_file` ora accetta `folder` + `newest` («gli ultimi 3 file di Scaricati») e percorsi completi (stile Linux, macOS e Windows) e nomi inglesi (`Downloads`, `Desktop`…).
+- **Cartelle dell'utente su ogni sistema**: Scrivania/Documenti/Scaricati/Immagini/Video/Musica si trovano dove il sistema le tiene davvero: Linux in qualsiasi lingua (`user-dirs`), macOS (`Movies`), Windows (cartelle note, OneDrive, cartelle spostate su un altro disco). Nomi riservati di Windows (`CON`, `NUL`…), lettere di unità e flussi alternativi sono rifiutati; collegamenti e programmi di Windows/Mac (`.lnk`, `.command`, `.dmg`…) non si accettano come allegati. **Windows e macOS sono simulati nei test, non ancora provati su macchine vere.**
+
+### Corretto
+- Un piccolo modello locale che scriveva la chiamata allo strumento come testo (`{"name": "notify_me", …}`) mostrava le graffe invece di eseguirla; ora la esegue, una volta per turno. Un modello che dice «notifica mandata» senza chiamare `notify_me` riceve una spinta invece di passare a Claude.
+- Elenco modelli aggiornato (`--maintain`): un modello gratuito che rispondeva 400 a ogni chiamata è stato sostituito.
+
 ## [0.5.0] — 2026-12-19
 
 ### Aggiunto

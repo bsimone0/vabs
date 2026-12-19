@@ -78,11 +78,14 @@ TOOLS: list[dict[str, Any]] = [
     _tool("notifica", "Manda una NOTIFICA all'utente (telefono via Web Push + chat), subito o tra N secondi (max 3600). Es. «tra 15 secondi mandami una "
           "notifica con scritto ciao». Solo admin: da voce viene negato.",
           {"text": {"type": "string"}, "seconds": {"type": "integer"}}, ["text"]),
-    _tool("offri_file", "Cerca un file del PC per NOME (Scrivania, Documenti, Scaricati, Immagini, Video, Musica) e lo offre da SCARICARE sul "
+    _tool("offri_file", "Cerca un file del PC per NOME (Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music: stessi nomi su Windows e Mac) e lo offre da SCARICARE sul "
           "dispositivo da cui l'utente scrive (pulsante «Scarica», lo tocca lui). query = parole del nome; path = percorso esatto; paths = più file "
-          "(max 20) o uno oltre 50 MB: diventano uno ZIP. Con più risultati elencali e chiedi quale. Solo admin: da voce viene negato.",
-          {"query": {"type": "string"}, "path": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}}, []),
-    _tool("copia_file", "Copia un file della cartella di lavoro (es. allegati/ID/x.png) in Scrivania/Documenti/Scaricati/Immagini/Video/Musica o "
+          "(max 20) o uno oltre 50 MB: diventano uno ZIP; folder + newest = i N file più recenti di una cartella («l'ultimo file di Scaricati»: "
+          "folder=Scaricati, newest=1). È lo strumento per MANDARE un file sul telefono (copiare sul PC è copia_file). Con più risultati "
+          "elencali e chiedi quale. Solo admin: da voce viene negato.",
+          {"query": {"type": "string"}, "path": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}},
+           "folder": {"type": "string"}, "newest": {"type": "integer"}}, []),
+    _tool("copia_file", "Copia un file della cartella di lavoro (es. allegati/ID/x.png) in Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music o "
           "una loro sottocartella. Chiede SEMPRE Sì/No all'utente, mai sovrascrive. La shell non vede quelle cartelle: usa questo.",
           {"path": {"type": "string"}, "dest": {"type": "string"}}, ["path", "dest"]),
     _tool("permesso", "USO INTERNO di Claude Code (richieste di permesso). Non chiamarlo.",
@@ -295,8 +298,8 @@ class Team:
             return f"ERRORE: V.A.B.S non raggiungibile ({type(e).__name__})"
         return str(ans.get("message") or ("OK" if ans.get("ok") else "ERRORE"))
 
-    async def offri_file(self, query: str = "", path: str = "", paths: list[str] | None = None) -> str:
-        return await self._file_tool("offri_file", {"query": query, "path": path, "paths": paths or []})
+    async def offri_file(self, query: str = "", path: str = "", paths: list[str] | None = None, folder: str = "", newest: int = 0) -> str:
+        return await self._file_tool("offri_file", {"query": query, "path": path, "paths": paths or [], "folder": folder, "newest": newest})
 
     async def notifica(self, text: str, seconds: int = 0) -> str:
         return await self._file_tool("notifica", {"text": text, "seconds": seconds})

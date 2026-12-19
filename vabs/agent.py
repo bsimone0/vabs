@@ -199,6 +199,32 @@ def repeat_cut(text: str, win: int = 160, times: int = 3) -> int | None:
     return text.find(tail) + win
 
 
+def text_tool_call(text: str, allowed: set[str]) -> dict[str, Any] | None:
+    """i modelli piccoli (es. Ollama 1.5b) scrivono la chiamata come TESTO: {"name": "notify_me", "arguments": {...}}.
+    Se TUTTA la risposta è una sola chiamata a uno strumento noto, la si esegue davvero invece di mostrare le graffe."""
+    t = (text or "").strip()
+    m = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", t, re.S)
+    t = m.group(1) if m else t
+    if not (t.startswith("{") and t.endswith("}")) or len(t) > 4000:
+        return None
+    try:
+        d = json.loads(t)
+    except ValueError:
+        return None
+    if not isinstance(d, dict):
+        return None
+    name, args = d.get("name"), d.get("arguments", d.get("parameters", {}))
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            return None
+    if name not in allowed or not isinstance(args, dict) or set(d) - {"name", "arguments", "parameters"}:
+        return None
+    return {"id": "txt-" + str(abs(hash(t)) % 10**8), "name": name, "arguments": args,
+            "raw_arguments": json.dumps(args, ensure_ascii=False), "arguments_error": None}
+
+
 class Agent:
     def __init__(self, router: Any, toolbox: ToolBox, ui: UI | None = None, cwd: str | Path | None = None,
                  max_steps: int = 25, pivot_log: str | Path = "logs/agent_pivots.jsonl",
@@ -578,6 +604,9 @@ class Agent:
             self.turn_task = self.task
         continued, cont_text = 0, ""   # riprese dopo una risposta tagliata (finish_reason «length»)
         echo_retry = False   # una sola nuova prova se il modello ripete solo il contatore
+        notify_nudge = False   # una sola spinta se il modello dice «notifica programmata» senza chiamare notify_me
+        ran_tools: set[str] = set()
+        text_call_done = False   # UNA sola chiamata scritta come testo per turno (il modello piccolo la ripeteva in loop)
         retried_small = False   # un solo tentativo di compressione "per slot piccoli" per turno
         try:
             if self._core_on():
@@ -673,6 +702,14 @@ class Agent:
                     self.ctx.system_prompt = self._system_text(chat=True)
                     continue
                 parts = [strip_counter("".join(parts))]   # niente contatore finto in cronologia
+                if not calls and (tc := text_tool_call("".join(parts), {t["function"]["name"] for t in (tools or [])})):
+                    self.ui.reset()   # via il testo con le graffe già mostrato; la chiamata si esegue davvero
+                    if text_call_done:   # lo stesso modello la riscrive dopo il risultato → loop: non si riesegue
+                        self.ui.notice("il modello ha riscritto la chiamata allo strumento: non la rieseguo")
+                        parts = [""]
+                    else:
+                        text_call_done = True
+                        calls, parts = [tc], [""]
                 self.last_reply = (cont_text + "".join(parts)) if cont_text else ("".join(parts) or self.last_reply)
                 self.ctx.add(self.router.assistant_message("".join(parts), calls))
                 if not calls and finish == "length" and cut is None and continued < MAX_CONTINUE and "".join(parts).strip():
@@ -681,6 +718,13 @@ class Agent:
                     cont_text = self.last_reply
                     self.ui.notice(f"risposta tagliata dal limite di lunghezza del modello: continua ({continued}/{MAX_CONTINUE})")
                     self.ctx.add({"role": "user", "content": CONTINUE_NOTE})
+                    continue
+                if (not calls and not notify_nudge and "notify_me" not in ran_tools and "notify_me" in {t["function"]["name"] for t in (tools or [])}
+                        and re.search(r"(mand|invi|programm|fammi|facci|dammi)\w*\W+(\w+\W+){0,6}notific|notific\w*\W+(\w+\W+){0,4}(con scritto|tra|fra|dopo)", user_text, re.I) and not self.tools.guest):
+                    notify_nudge = True   # i modelli gratuiti dichiaravano di aver mandato la notifica SENZA lo strumento (e Claude interveniva: $0,08)
+                    self.ui.reset()
+                    self.ctx.add({"role": "user", "content": "NOTA DI SISTEMA: non hai chiamato lo strumento notify_me, quindi NESSUNA notifica è stata "
+                                  "mandata. Chiamalo ora con text e seconds (se l'utente non ha dato un ritardo, seconds=0); poi dì in una riga cosa hai fatto."})
                     continue
                 if not calls:
                     if self._review_q:
@@ -703,6 +747,7 @@ class Agent:
                         continue
                     self.ui.tool_start(c["name"], c["arguments"])
                     res = await self.tools.execute(c["name"], c["arguments"], c.get("arguments_error"))
+                    ran_tools.add(c["name"])
                     self.ui.tool_end(c["name"], res)
                     note, stop_now = self._track(c, res)
                     stop = stop or stop_now
