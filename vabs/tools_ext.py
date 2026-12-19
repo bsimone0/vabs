@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import binanalysis, phone_actions, scheduler, video, vision, watcher, webtools
+from . import attachments, binanalysis, phone_actions, scheduler, video, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -70,6 +70,21 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         "modello gratuito con visione e restituisce la risposta in testo. Usalo quando l'utente ti indica un'immagine o "
         "ti serve vedere uno screenshot; read_file non legge le immagini.",
         {"path": _S, "question": {**_S, "description": "cosa vuoi sapere dell'immagine (es. «che errore mostra?»)"}}, ["path"]),
+    _fn("export_file", "Copia un file della cartella di lavoro (es. un allegato in allegati/…) in una cartella del PC dell'utente: Scrivania, "
+        "Documenti, Scaricati, Immagini, Video, Musica o una loro sottocartella (anche nuova). Chiede SEMPRE il Sì/No all'utente; mai "
+        "sovrascrive. Serve perché i comandi di shell non vedono quelle cartelle.",
+        {"path": {**_S, "description": "file di partenza nella cartella di lavoro, es. allegati/ID/ciao.png"},
+         "dest": {**_S, "description": "cartella di arrivo, es. Documenti oppure Documenti/Scuola"}}, ["path", "dest"]),
+    _fn("notify_me", "Manda una NOTIFICA all'utente (telefono via Web Push, e avviso nella chat; sul PC senza app, notifica di sistema), subito o tra N secondi (max 3600). "
+        "Usalo per «tra 15 secondi mandami una notifica con scritto ciao», «avvisami quando…» con un ritardo. Solo admin: da voce viene negato. "
+        "NON è un promemoria ricorrente (per quello schedule_job).",
+        {"text": {**_S, "description": "testo della notifica (max 200 caratteri)"}, "seconds": {**_I, "description": "ritardo in secondi, 0-3600 (default 0)"}}, ["text"]),
+    _fn("offer_file", "Cerca un file del PC per NOME (cartelle Scrivania, Documenti, Scaricati, Immagini, Video, Musica) e lo propone "
+        "all'utente per scaricarlo sul dispositivo da cui scrive (compare un pulsante «Scarica»: lo tocca lui). Usalo per «mandami il file…», "
+        "«ho un png in Documenti che si chiama tipo ciao». Con query cerca; con path (es. «Documenti/ciao.png») propone quel file. "
+        "Se i risultati sono più d'uno, elencali e chiedi quale. Più file o uno oltre 50 MB (fino a 500 MB) vanno in uno ZIP.",
+        {"query": {**_S, "description": "parole del nome (es. «ciao png»)"}, "path": {**_S, "description": "percorso esatto dai risultati, es. Documenti/ciao.png"},
+         "paths": {"type": "array", "items": {"type": "string"}, "description": "più file (max 20) o uno grande: diventano uno ZIP (max 200 MB compresso)"}}, []),
     _fn("phone_action", "Prepara un'azione sul TELEFONO dell'utente (l'app web aperta sul telefono): chiamata, SMS o mappa. Sul telefono compare un "
         "pulsante; è l'utente a toccarlo (conferma sua): V.A.B.S non chiama né invia nulla da solo. Usalo solo se l'utente lo chiede "
         "(«chiama Marco», «scrivi un SMS a…», «portami a…»). Servono numeri veri: non inventarli e non cercarli nelle note senza dirlo.",
@@ -90,6 +105,9 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
 
 # i gratuiti rispondevano a una ricerca senza dire da dove veniva il dato.
 CITE_NOTE = "(Nella risposta cita la fonte: l'URL o il sito da cui viene ogni dato.)"
+
+
+_NOTIFY_BG: set[Any] = set()   # i task di notifica ritardata non vanno raccolti dal garbage collector
 
 
 class _Rollback(Exception):
@@ -249,6 +267,64 @@ class ExtTools:
         if san is not None:
             text = san.redact(text)
         return ToolResult(truncate_text(text, 4000), ok, summary=f"{mode or 'info'} {p.name}")
+
+    async def _t_export_file(self, path: str, dest: str) -> ToolResult:
+        """copia fuori dalla cartella di lavoro, solo verso le cartelle dell'utente con Sì/No (in modalità auto no; voce: sempre negato)."""
+        src = self.guard.require(path, "read")   # type: ignore[attr-defined]
+        d = attachments.dest_dir(dest)
+        if d is None:
+            return ToolResult("ERRORE: destinazione non ammessa: solo Scrivania, Documenti, Scaricati, Immagini, Video, Musica (e sottocartelle).", False)
+        # in modalità auto niente Sì/No (regola dell'utente), MA l'ingresso voce resta negato (deny_confirms dell'interfaccia)
+        voice_denied = bool(getattr(getattr(self.confirm, "__self__", None), "deny_confirms", False))   # type: ignore[attr-defined]
+        if (self.mode != "auto" or voice_denied) and not await self.confirm(f"Copiare {src.name} in ~/{d.relative_to(Path.home().resolve()).as_posix()}", f"da: {path}\na: ~/{d.relative_to(Path.home().resolve()).as_posix()}/{src.name}"):   # type: ignore[attr-defined]
+            return ToolResult("L'utente ha RIFIUTATO la copia (o non può darla da questo ingresso). Non ripetere.", False, refused=True, summary="rifiutato")
+        ok, res = await asyncio.to_thread(attachments.export_copy, src, dest)
+        return ToolResult(f"OK: copiato in ~/{res}" if ok else f"ERRORE: {res}", ok, summary=res)
+
+    async def _t_offer_file(self, query: str = "", path: str = "", paths: Any = None) -> ToolResult:
+        """ricerca per nome nelle cartelle dell'utente; il file parte solo dal tocco sul dispositivo (evento `download`).
+        Più file, o uno oltre 50 MB, vanno in uno ZIP."""
+        wanted = [str(x) for x in (paths if isinstance(paths, list) else []) if x] or ([path] if path else [])
+        if not wanted:
+            found = await asyncio.to_thread(attachments.find_files, query)
+            if not found:
+                return ToolResult("Nessun file con quel nome in Scrivania/Documenti/Scaricati/Immagini/Video/Musica.", summary="nessun risultato")
+            if len(found) > 1:
+                return ToolResult("Trovati:\n" + "\n".join(f"- {x}" for x in found) + "\nChiedi all'utente quale (o se li vuole tutti: in quel caso "
+                                  "richiama con paths = elenco, diventano uno ZIP), poi richiama.", summary=f"{len(found)} file")
+            wanted = found
+        ok, name, files = attachments.plan_download(wanted)
+        if not ok:
+            return ToolResult(f"ERRORE: {name}", False)
+        send = getattr(self, "offer", None)
+        if send is None or not send(wanted[:attachments.MAX_FILES], name, sum(f.stat().st_size for f in files)):
+            return ToolResult("ERRORE: questo ingresso non può mandare file (solo l'admin dall'app).", False)
+        return ToolResult(f"Pulsante «Scarica {name}» mostrato sul dispositivo. Aspetta il tocco dell'utente; non dire che è scaricato.", summary=name)
+
+    async def _t_notify_me(self, text: str, seconds: Any = 0) -> ToolResult:
+        """notifica all'utente, subito o dopo un ritardo. L'invio vero lo fa l'interfaccia (webui: Web Push + chat);
+        senza interfaccia (TUI/CLI) c'è la notifica di sistema del PC."""
+        msg = " ".join(str(text or "").split())[:200]
+        if not msg:
+            return ToolResult("ERRORE: testo della notifica vuoto.", False)
+        try:
+            delay = max(0, min(int(float(seconds or 0)), 3600))
+        except (TypeError, ValueError):
+            return ToolResult("ERRORE: «seconds» deve essere un numero tra 0 e 3600.", False)
+        send = getattr(self, "notify", None)
+        if send is None:
+            from . import osservice
+
+            async def _local() -> None:
+                await asyncio.sleep(delay)
+                await asyncio.to_thread(osservice.notify, "V.A.B.S", msg)
+            t = asyncio.get_running_loop().create_task(_local())
+            _NOTIFY_BG.add(t); t.add_done_callback(_NOTIFY_BG.discard)
+            return ToolResult(f"OK: notifica di sistema sul PC {'tra ' + str(delay) + ' s' if delay else 'ora'}: «{msg}». Dillo all'utente in una riga.", summary=msg[:60])
+        ok, why = send(msg, delay)
+        if not ok:
+            return ToolResult(f"ERRORE: {why}", False)
+        return ToolResult(f"OK: notifica {'tra ' + str(delay) + ' s' if delay else 'inviata'}: «{msg}». Dillo all'utente in una riga.", summary=msg[:60])
 
     async def _t_phone_action(self, kind: str, number: str = "", text: str = "", query: str = "") -> ToolResult:
         """l'azione parte SOLO dal tocco dell'utente sul telefono (pulsante nell'app web); qui si validano i dati."""

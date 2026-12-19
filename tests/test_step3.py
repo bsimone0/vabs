@@ -150,4 +150,4 @@ async def test_agent():
 if __name__ == "__main__":
     async def main():
         await test_tools(); await test_agent()
-    test_safety(); asyncio.run(main()); print("TUTTI I TEST STEP 3 OK")
+    test_safety(); asyncio.run(main()); print("test_step3: 3/3")

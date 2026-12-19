@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
+import android.webkit.ValueCallback;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -170,6 +171,30 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {   // allegati (selettore di sistema, nessun permesso extra)
+                if (!trusted()) { cb.onReceiveValue(null); return true; }
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try {
+                    if (params.isCaptureEnabled()) {   // «Scatta una foto»: la fotocamera di sistema scrive in una voce MediaStore nostra (nessun permesso)
+                        android.content.ContentValues cv = new android.content.ContentValues();
+                        cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "vabs-" + System.currentTimeMillis() + ".jpg");
+                        cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        camUri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        Intent cam = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        cam.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, camUri);
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(cam, REQ_FILE);
+                        return true;
+                    }
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                } catch (Exception e) {
+                    fileCb = null; cb.onReceiveValue(null);
+                }
+                return true;
+            }
+
+            @Override
             public void onPermissionRequest(PermissionRequest req) {   // microfono solo per l'indirizzo configurato
                 if (origin.equals(originOf(req.getOrigin())) && isAudioOnly(req.getResources()))
                     req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});   // solo microfono, mai camera/altro
@@ -179,6 +204,29 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl(pendingVoice ? url + "?voce=1" : url);
         pendingVoice = false;
+    }
+
+    private ValueCallback<Uri[]> fileCb;
+    private Uri camUri;
+    private Uri dlUri;
+    private java.io.OutputStream dlOut;
+    private String dlName = "";
+    private static final int REQ_FILE = 7301;
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_FILE && fileCb != null) {
+            Uri[] out = null;
+            if (camUri != null) {   // foto appena scattata
+                if (res == RESULT_OK) out = new Uri[]{camUri};
+                else try { getContentResolver().delete(camUri, null, null); } catch (Exception e) { /* voce vuota: pazienza */ }
+                camUri = null;
+            } else if (res == RESULT_OK) out = WebChromeClient.FileChooserParams.parseResult(res, data);
+            fileCb.onReceiveValue(out);
+            fileCb = null;
+            return;
+        }
+        super.onActivityResult(req, res, data);
     }
 
     /** Origine completa: schema + host + porta (443 se assente). Mai solo il nome host. */
@@ -228,6 +276,54 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void listen(String lang) {
             runOnUiThread(() -> { if (trusted()) startListening(lang); });
+        }
+
+        /** file scaricato dal PC → cartella Download del telefono, a pezzi (MediaStore: nessun permesso). Solo dalla nostra origine. */
+        @JavascriptInterface
+        public boolean saveBegin(String name, String mime) {
+            if (!trusted() || name == null) return false;
+            try {
+                saveEnd(false);   // un salvataggio per volta: l'eventuale precedente incompleto si toglie
+                String safe = name.replace("\\", "/");
+                safe = safe.substring(safe.lastIndexOf('/') + 1).replaceAll("[^\\w.\\- ()]", "_");
+                if (safe.isEmpty() || safe.startsWith(".")) safe = "vabs-" + safe;
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safe);
+                cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+                cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                dlUri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (dlUri == null) return false;
+                dlName = safe;
+                dlOut = getContentResolver().openOutputStream(dlUri);
+                return dlOut != null;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveChunk(String b64) {
+            if (!trusted() || dlOut == null || b64 == null) return false;
+            try {
+                dlOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveEnd(boolean ok) {
+            if (dlUri == null) return false;
+            boolean done = false;
+            try {
+                if (dlOut != null) dlOut.close();
+                done = ok;
+            } catch (Exception e) { /* chiusura fallita */ }
+            if (!done) { try { getContentResolver().delete(dlUri, null, null); } catch (Exception e) { /* voce parziale */ } }
+            else { final String shown = dlName; runOnUiThread(() -> Toast.makeText(MainActivity.this, "Salvato in Download: " + shown, Toast.LENGTH_LONG).show()); }
+            dlOut = null; dlUri = null;
+            return done;
         }
 
         @JavascriptInterface

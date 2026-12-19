@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import background, devices, funnel, i18n, power, push, roles, usage, websession
+from vabs import attachments, background, devices, funnel, i18n, power, push, roles, usage, websession
 from vabs.agent import UI
 from vabs.results import ToolResult
 
@@ -79,7 +79,10 @@ def csp_for(body: bytes) -> str:
     return ("default-src 'self'; script-src 'self' " + hashes + "; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; "
             "manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-WEB_SKIP = {"/voice", "/copy", "/cartella"}  # comandi del terminale che dal web non hanno senso
+VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, dove nessuno può dare Sì/No. Se per farla serve una conferma "
+              "(scrivere o modificare file, eseguire comandi, cancellare, spegnere, scaricare file…) NON provarci: rispondi in una frase "
+              "che a voce non puoi fare quel tipo di richieste. Le domande e le letture vanno bene.]")
+WEB_SKIP = {"/voice", "/copy", "/cartella", "/allega"}  # comandi del terminale che dal web non hanno senso
 
 
 def static_version() -> str:
@@ -292,6 +295,7 @@ class WebUI(UI):
         self.redact = redact or (lambda s: s)
         self.pending: dict[str, asyncio.Future[bool]] = {}
         self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
+        self._notify_tasks: set[Any] = set()   # notifiche ritardate in attesa
         self.deny_confirms = False       # turno chiesto dall'ingresso NORMALE (voce): nessuno può dire Sì
         self.push_data: Path | None = None   # data/ con push.json: notifiche al telefono anche ad app chiusa (G2)
 
@@ -328,7 +332,7 @@ class WebUI(UI):
 
     async def confirm(self, title: str, detail: str) -> bool:
         if self.deny_confirms:
-            self.hub.push("notice", text=f"⊘ «{title}» richiede l'admin: azione non eseguita (entra come admin per autorizzarla)")
+            self.hub.push("notice", text=f"⊘ «{title}»: a voce non posso fare questo tipo di richieste (richiede l'admin: azione non eseguita)")
             return False
         cid = secrets.token_hex(4)
         fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
@@ -343,6 +347,32 @@ class WebUI(UI):
         finally:
             self.pending.pop(cid, None)
             self.hub.push("confirm_done", id=cid)
+
+    def offer_file(self, rels: list[str], name: str, size: int) -> bool:
+        """il PC propone un file; sul dispositivo compare «⬇ Scarica» (il file parte solo dal tocco). Non dall'ingresso voce."""
+        if self.deny_confirms:
+            return False
+        self.hub.push("download", id=secrets.token_hex(4), paths=list(rels), name=name, size=size)
+        return True
+
+    def notify_me(self, text: str, seconds: int) -> tuple[bool, str]:
+        """notifica (Web Push + riga in chat) subito o tra `seconds` s. Non dall'ingresso voce; al massimo 10 in attesa."""
+        if self.deny_confirms:
+            return False, "questo ingresso (voce) non può mandare notifiche: solo l'admin."
+        live = [t for t in self._notify_tasks if not t.done()]
+        if len(live) >= 10:
+            return False, "troppe notifiche già in attesa (max 10)."
+        safe = self.redact(text)
+
+        async def _go() -> None:
+            if seconds:
+                await asyncio.sleep(seconds)
+            self.hub.push("notice", text=f"🔔 {safe}")
+            push.notify_bg(self.push_data, "V.A.B.S", safe, tag="avviso", urgency="high")
+        t = asyncio.get_running_loop().create_task(_go())
+        self._notify_tasks.add(t)
+        t.add_done_callback(self._notify_tasks.discard)
+        return True, ""
 
     def phone_action(self, act: dict[str, Any]) -> bool:
         """l'app sul telefono mostra un pulsante; l'utente lo tocca (nessuna esecuzione dal PC). Non dall'ingresso voce."""
@@ -635,7 +665,7 @@ class WebServer:
             if k:
                 headers[k.strip().lower()] = v.strip()
         n = int(headers.get("content-length", "0") or 0)
-        if n > MAX_BODY:
+        if n > (attachments.MAX_BYTES if parts[1].split("?")[0] == "/api/upload" else MAX_BODY):
             return None
         body = await reader.readexactly(n) if n else b""
         return Request(parts[0].upper(), parts[1], headers, body)
@@ -1070,6 +1100,36 @@ class WebServer:
                 if text.startswith("/"):
                     return self._json({"error": "i comandi «/» sono solo per l'admin"}, "403 Forbidden")
             return self._json(*self.send(text, admin))
+        if p == "/api/download":   # un file del PC (cartelle dell'utente) sul dispositivo che lo chiede; solo admin
+            if not admin:
+                return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
+            ok, name, data = await asyncio.to_thread(attachments.build_download, req.query.get("p") or [])
+            if not ok:
+                return self._json({"error": name}, "404 Not Found")
+            from urllib.parse import quote
+            return "200 OK", {"Content-Type": "application/zip" if name.endswith(".zip") else "application/octet-stream",
+                              "Cache-Control": "no-store", "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name)}, data
+        if p == "/api/pcfiles":   # sfoglia le cartelle dell'utente sul PC (solo admin, sola lettura)
+            if not admin:
+                return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
+            res = await asyncio.to_thread(attachments.listing, (req.query.get("p") or [""])[0])
+            return self._json(res, "404 Not Found" if res.get("error") else "200 OK")
+        if p == "/api/upload" and req.method == "POST":   # allegati, solo admin dal dispositivo fidato
+            if not admin or self.data is None:
+                return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
+            from urllib.parse import unquote
+            wd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
+            pc = unquote(req.headers.get("x-from-pc", ""))   # file scelto tra le cartelle del PC
+            if pc:
+                src = attachments.resolve_in_roots(pc)
+                if src is None:
+                    return self._json({"error": "file non disponibile"}, "404 Not Found")
+                ok, res = await asyncio.to_thread(attachments.copy_file, wd, src, self._chat_id())
+            else:
+                ok, res = await asyncio.to_thread(attachments.save, wd, unquote(req.headers.get("x-filename", "")), req.body, self._chat_id())
+            if not ok:
+                return self._json({"error": res}, "400 Bad Request")
+            return self._json({"ok": True, "path": res})
         if p == "/api/poweroff" and req.method == "POST":   # spegnere il PC dal telefono
             if not admin or self.data is None:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
@@ -1263,6 +1323,10 @@ class WebServer:
         job, why = bg.start(rest)
         return f"⏳ lavoro {job.id} avviato in background: {job.task[:80]}" if job else "✗ " + why
 
+    def _chat_id(self) -> str:
+        """Id della chat in corso (sottocartella degli allegati); /new e /resume lo cambiano da soli."""
+        return str(getattr(getattr(self.agent, "session", None), "id", "") or "")
+
     async def _run(self, text: str) -> None:
         t0 = time.monotonic()
         print(f"[turno] inizio ({len(text)} car.)", file=sys.stderr, flush=True)   # traccia nel journal (turno appeso = «elaboro» senza fine)
@@ -1270,6 +1334,8 @@ class WebServer:
             if text.startswith("/"):
                 await self._command(text)
             elif self.agent is not None:
+                if self.ui.deny_confirms:   # ingresso voce = nessun Sì/No possibile → l'agente lo dice e basta
+                    text += VOICE_NOTE
                 await self.agent.run_turn(text)
         except asyncio.CancelledError:
             self.hub.push("notice", text="■ interrotto")
@@ -1342,6 +1408,8 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     toolbox = ToolBox(workdir, guard, ui.confirm, mode=mode, router=router, free=free, ask_secret=ui.ask_secret, data=data)
     toolbox.choose = ui.choose
     toolbox.phone = ui.phone_action
+    toolbox.offer = ui.offer_file
+    toolbox.notify = ui.notify_me
     agent = Agent(router, toolbox, ui, workdir, pivot_log=pivot_log, free=free, store=store,
                   session=store.new(workdir, mode, "smart"), claude=claude, core=make_core(workdir, data))
     commands = Commands(agent, router, toolbox, free, store, data, workdir)

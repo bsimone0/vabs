@@ -75,6 +75,16 @@ TOOLS: list[dict[str, Any]] = [
     _tool("aggiungi_modello_locale",
           "Aggiunge un modello locale (provato) alla squadra gratuita (providers.json). Chiede SEMPRE Sì/No all'utente: "
           "usalo solo dopo avergli mostrato cosa, perché e il consumo misurato.", {"modello": {"type": "string"}}, ["modello"]),
+    _tool("notifica", "Manda una NOTIFICA all'utente (telefono via Web Push + chat), subito o tra N secondi (max 3600). Es. «tra 15 secondi mandami una "
+          "notifica con scritto ciao». Solo admin: da voce viene negato.",
+          {"text": {"type": "string"}, "seconds": {"type": "integer"}}, ["text"]),
+    _tool("offri_file", "Cerca un file del PC per NOME (Scrivania, Documenti, Scaricati, Immagini, Video, Musica) e lo offre da SCARICARE sul "
+          "dispositivo da cui l'utente scrive (pulsante «Scarica», lo tocca lui). query = parole del nome; path = percorso esatto; paths = più file "
+          "(max 20) o uno oltre 50 MB: diventano uno ZIP. Con più risultati elencali e chiedi quale. Solo admin: da voce viene negato.",
+          {"query": {"type": "string"}, "path": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}}, []),
+    _tool("copia_file", "Copia un file della cartella di lavoro (es. allegati/ID/x.png) in Scrivania/Documenti/Scaricati/Immagini/Video/Musica o "
+          "una loro sottocartella. Chiede SEMPRE Sì/No all'utente, mai sovrascrive. La shell non vede quelle cartelle: usa questo.",
+          {"path": {"type": "string"}, "dest": {"type": "string"}}, ["path", "dest"]),
     _tool("permesso", "USO INTERNO di Claude Code (richieste di permesso). Non chiamarlo.",
           {"tool_name": {"type": "string"}, "input": {"type": "object"}, "tool_use_id": {"type": "string"}}, ["tool_name"]),
 ]
@@ -271,6 +281,28 @@ class Team:
         n = self.router.reset_cooldowns()   # chiamato quando la delega fallisce: si riprova subito con tutti i provider
         rep = await watchdog.run(self.router, self.free, self.data, self.home)
         return self.redact(f"cooldown azzerati: {n}\n" + "\n".join(rep.lines()))
+
+    async def _file_tool(self, name: str, args: dict[str, Any]) -> str:
+        sock = os.getenv("VABS_CORE_SOCK", "")
+        if not sock:
+            return "ERRORE: V.A.B.S non collegato."
+        try:
+            from . import oscompat
+            ans = await oscompat.perm_request(sock, {"kind": "file_tool", "name": name, "args": args}, PERM_TIMEOUT, os.getenv(oscompat.TOKEN_ENV, ""))
+        except asyncio.TimeoutError:
+            return "ERRORE: nessuna risposta dall'utente in tempo."
+        except (OSError, ValueError) as e:
+            return f"ERRORE: V.A.B.S non raggiungibile ({type(e).__name__})"
+        return str(ans.get("message") or ("OK" if ans.get("ok") else "ERRORE"))
+
+    async def offri_file(self, query: str = "", path: str = "", paths: list[str] | None = None) -> str:
+        return await self._file_tool("offri_file", {"query": query, "path": path, "paths": paths or []})
+
+    async def notifica(self, text: str, seconds: int = 0) -> str:
+        return await self._file_tool("notifica", {"text": text, "seconds": seconds})
+
+    async def copia_file(self, path: str, dest: str) -> str:
+        return await self._file_tool("copia_file", {"path": path, "dest": dest})
 
     async def permesso(self, tool_name: str, input: dict[str, Any] | None = None, tool_use_id: str = "") -> str:  # noqa: A002
         inp = input or {}

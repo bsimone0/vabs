@@ -60,7 +60,7 @@ def key_howto(name: str) -> list[str]:
 
 HELP_ROWS = [
     ("/history [attive|chiuse|programmate]", "cronologia delle chat"), ("/resume [id|ultima]", "riprende una chat salvata"),
-    ("/new", "nuova chat (la precedente resta in cronologia)"), ("/cartella [percorso]", "cambia la cartella di lavoro senza riavviare (chat nuova)"), ("/voice [lingua]", "detta il prompt con il microfono"),
+    ("/new", "nuova chat (la precedente resta in cronologia)"), ("/cartella [percorso]", "cambia la cartella di lavoro senza riavviare (chat nuova)"), ("/allega [N|percorso]", "allega un file (copiato in allegati/): senza argomenti elenca i file recenti"), ("/voice [lingua]", "detta il prompt con il microfono"),
     ("/free [confirm X|all|recheck]", "stato 'solo gratuito' e conferme di gratuità"), ("/providers", "provider, modelli, stato"),
     ("/chiave [openrouter|gemini|groq|nvidia] [togli|come]", "aggiunge (o toglie) la chiave di un provider gratuito: la digiti solo tu, finisce in .env"),
     ("/tune [apply]", "riordina i provider in base ai risultati reali"), ("/maintain [apply]", "controlla i modelli e propone sostituti"),
@@ -359,6 +359,32 @@ class Commands:
         self.workdir = new
         return CmdResult([f"✓ cartella di lavoro: {new}", "  chat nuova (la precedente è in /history); .agentignore e "
                           "VABS.md sono quelli di questa cartella"])
+
+    async def _c_allega(self, rest: str = "", *_: Any) -> CmdResult:
+        """/allega → elenco numerato dei file recenti (Scrivania, Documenti, Scaricati…); /allega N o /allega PERCORSO
+        copia il file in allegati/ e mette «[allegato: …]» nel campo di input (poi aggiungi la domanda)."""
+        from vabs import attachments
+        arg = rest.strip().strip('"').strip("'")
+        if not arg:
+            self._att = attachments.recent()
+            if not self._att:
+                return CmdResult(["nessun file nelle cartelle Scrivania/Documenti/Scaricati…", "  /allega PERCORSO per indicarne uno"])
+            home = Path.home()
+            return CmdResult(["file recenti (/allega N per allegarlo):", *[f"  {i}. {p.relative_to(home)}" for i, p in enumerate(self._att, 1)],
+                              "  oppure: /allega PERCORSO (anche trascinando il file nel terminale)"])
+        if arg.isdigit():
+            lst = getattr(self, "_att", [])
+            if not 1 <= int(arg) <= len(lst):
+                return CmdResult(["✗ numero non valido: prima /allega per l'elenco"])
+            src = lst[int(arg) - 1]
+        else:
+            src = Path(os.path.expanduser(arg.replace("\\ ", " ")))
+            if not src.is_absolute():
+                src = self.workdir / src
+        ok, res = attachments.copy_file(self.workdir, src.resolve())
+        if not ok:
+            return CmdResult([f"✗ {res}"])
+        return CmdResult([f"✓ allegato: {res}  (scrivi la domanda e premi Invio)"], fill=f"[allegato: {res}] ")
 
     async def _c_new(self, *_: Any) -> CmdResult:
         self.agent.new_session()

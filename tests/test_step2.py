@@ -99,4 +99,4 @@ async def test_context():
 
 
 if __name__ == "__main__":
-    test_agentignore(); test_truncation_and_view(); asyncio.run(test_context()); print("TUTTI I TEST STEP 2 OK")
+    test_agentignore(); test_truncation_and_view(); asyncio.run(test_context()); print("test_step2: 3/3")

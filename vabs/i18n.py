@@ -308,7 +308,7 @@ def t(text: str, **kw: Any) -> str:
 # ------------------------------------------------------------------ comandi in inglese → nomi originali
 COMMANDS = {
     "/key": "/chiave", "/notes": "/note", "/diagnostics": "/diagnostica", "/repair": "/ripara", "/brain": "/cervello",
-    "/selftest": "/autocollaudo", "/undo": "/annulla", "/language": "/lingua", "/lang": "/lingua", "/shutdown": "/spegni", "/pair": "/collega", "/folder": "/cartella",
+    "/selftest": "/autocollaudo", "/undo": "/annulla", "/language": "/lingua", "/lang": "/lingua", "/shutdown": "/spegni", "/pair": "/collega", "/folder": "/cartella", "/attach": "/allega",
 }
 ARGS = {   # sottocomandi in inglese (solo come parola intera)
     "active": "attive", "closed": "chiuse", "scheduled": "programmate", "last": "ultima", "remove": "togli",

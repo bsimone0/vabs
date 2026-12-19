@@ -55,7 +55,7 @@ def test_non_admin_non_raggiunge_funzioni_di_amministrazione():
                   ("POST", "/api/devices/block", {"id": "x"}), ("POST", "/api/devices/trust", {"id": "x"}),
                   ("POST", "/api/devices/primary", {"id": "x"}), ("POST", "/api/admin/voice", {"on": True}),
                   ("GET", "/api/telefono", None), ("GET", "/api/telefono/apk", None),
-                  ("GET", "/api/telefono/token", None)]   # fix151, fix154
+                  ("GET", "/api/telefono/token", None), ("POST", "/api/upload", {}), ("GET", "/api/pcfiles", None), ("GET", "/api/download?p=Documenti/x", None)]   # fix151, fix154
 
     async def go():
         with tempfile.TemporaryDirectory() as d:

@@ -55,7 +55,7 @@ CORE_PROMPT = (
     "l'abbonamento Claude dell'utente. Ordine OBBLIGATORIO per ogni lavoro:\n"
     "1) `mcp__vabs__delega` per leggere/riassumere file GRANDI (>400 righe), log, molti file, ricerche, bozze di testo, modifiche semplici "
     "e circoscritte (permessi=lettura salvo modifiche; livello fast per cose banali, smart normale, long per contesti lunghi). "
-    "`mcp__vabs__cerca_web` per il web. Domande di cultura generale, ricette, consigli, traduzioni, ricerche: NON rispondere "
+    "`mcp__vabs__cerca_web` per il web. File del PC da mandare al dispositivo dell'utente: `mcp__vabs__offri_file`; copiare un file di lavoro in Documenti/Scrivania…: `mcp__vabs__copia_file` (Sì/No); notifica al telefono (anche con ritardo): `mcp__vabs__notifica`; la shell non vede quelle cartelle. Domande di cultura generale, ricette, consigli, traduzioni, ricerche: NON rispondere "
     "di tua conoscenza, DELEGA sempre (livello smart) e riporta la risposta. Dai compiti precisi e autosufficienti e VERIFICA il risultato (sono modelli più deboli). "
     "Deleghe A PEZZI: un file o una sezione per volta; per il codice chiedi ESTRATTI con numeri di riga "
     "(«file:riga: testo», solo le parti che servono) invece di file interi o riassunti vaghi; se la risposta dice TRONCATO "
@@ -519,6 +519,13 @@ class ClaudeCore:
         d = tempfile.mkdtemp(prefix="vabs-core-")   # 0700: solo l'utente può parlare con il socket
 
         async def handle(req: dict[str, Any]) -> dict[str, Any]:
+            if req.get("kind") == "file_tool":   # offri_file / copia_file del cervello Claude = gli stessi strumenti dell'agente gratuito
+                box = getattr(self.perms, "box", None)
+                name = {"offri_file": "offer_file", "copia_file": "export_file", "notifica": "notify_me"}.get(str(req.get("name") or ""))
+                if box is None or name is None:
+                    return {"ok": False, "message": "strumento non disponibile da questo ingresso"}
+                r = await box.execute(name, req.get("args") if isinstance(req.get("args"), dict) else {})
+                return {"ok": bool(r.ok), "message": str(r.text or "")[:2000]}
             ok, why, new = await decide_full(self.perms, str(req.get("tool_name") or ""), req.get("input") or {})
             ans: dict[str, Any] = {"ok": ok, "message": why}
             if new is not None:

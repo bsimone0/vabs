@@ -191,6 +191,18 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
 #gate .langs button{padding:8px 14px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--dim)}
 #gate .langs button.on{color:#fff;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)}
 #gate .stat{margin:2px 0 0;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
+#att{width:42px;height:42px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+footer{position:relative}
+textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
+#tray{display:none;gap:8px;overflow-x:auto;padding:8px 10px 0;background:var(--glass);scrollbar-width:none}#tray.show{display:flex}#tray::-webkit-scrollbar{display:none}
+.att{flex:none;display:flex;align-items:center;gap:8px;max-width:230px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:5px 6px 5px 5px}
+.att .th{width:40px;height:40px;border-radius:8px;object-fit:cover;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.att .nm{min-width:0;font-size:12.5px;line-height:1.25}.att .nm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.att .nm span{color:var(--dim);font-size:11.5px}
+.att .x{flex:none;width:24px;height:24px;border-radius:50%;padding:0;line-height:1;font-size:13px;background:rgba(255,255,255,.12);border:0}
+#attm{position:absolute;left:10px;bottom:calc(100% + 6px);background:#0f1a2e;border:1px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:2px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#attm[hidden]{display:none}
+#attm button{text-align:left;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
+#attm button:hover{background:rgba(255,255,255,.08)}
 </style>
 </head>
 <body>
@@ -222,12 +234,22 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
   <button id="cVoice">🎙 voce normale</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
 </div>
 <div id="sug"></div>
+<div id="tray" aria-label="allegati"></div>
 <footer>
+  <button id="att" title="allega" aria-label="allega" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div id="attm" hidden role="menu">
+    <button data-a="file">📁 File dal dispositivo</button>
+    <button data-a="img">🖼 Foto e immagini</button>
+    <button data-a="cam" id="attcam">📷 Scatta una foto</button>
+    <button data-a="pc">🖥 Dal PC (Scrivania, Documenti…)</button>
+  </div>
+  <input type="file" id="attf" hidden><input type="file" id="atti" accept="image/*,video/*" hidden><input type="file" id="attc" accept="image/*" capture="environment" hidden>
   <button id="mic" title="parla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <textarea id="in" rows="1" placeholder="Chiedi a V.A.B.S…" enterkeyhint="send"></textarea>
   <button class="pri" id="send">➤ Invia</button>
 </footer>
 
+<div class="screen" id="pcb" style="z-index:30"><h1 style="font-size:18px">🖥 Dal PC</h1><div class="dim" id="pcp" style="font-size:12px"></div><div id="pcl" style="width:100%;max-width:520px;overflow:auto;max-height:60dvh;text-align:left"></div><button id="pcx">✖ Chiudi</button></div>
 <div class="screen" id="login">
   <div class="reactor"></div><h1>V.A.B.S</h1>
   <div style="color:var(--dim);max-width:360px">Inserisci il token di accesso (sul PC: <code>~/.local/share/vabs/web_token</code>, oppure apri il link mostrato da <code>--web-setup</code>).</div>
@@ -690,6 +712,33 @@ function handle(e) {
     case "confirm": case "choose": hudMsg("⚠ azione da autorizzare: serve l'admin"); break;
   }
   switch (e.type) {
+    case "download": {   // il PC offre un file; parte solo dal tocco
+      if (replay) break;
+      const c = add("card", `<h3>⬇ ${esc(e.name || "")}</h3><p><small>${(e.paths || []).length > 1 ? (e.paths.length + " file · ") : ""}${fmtSize(+e.size || 0)}</small></p><div style="display:flex;gap:6px"><button data-k="go">⬇ ${T("Scarica")}</button><button data-k="no">✖ ${T("Annulla")}</button></div>`);
+      c.querySelectorAll("button").forEach(b => b.onclick = async () => {
+        if (b.dataset.k === "no") return c.remove();
+        b.disabled = true;
+        try {
+          const r = await fetch("/api/download?" + (e.paths || []).map(x => "p=" + encodeURIComponent(x)).join("&"), {credentials: "same-origin"});
+          if (!r.ok) throw new Error("http " + r.status);
+          const blob = await r.blob(), name = String(e.name || "file");
+          if (window.VabsNative && VabsNative.saveBegin) {   // app Android: salva in Download a pezzi (file grandi senza riempire la memoria)
+            if (!VabsNative.saveBegin(name, blob.type || "application/octet-stream")) throw new Error("save");
+            let okAll = true;
+            for (let off = 0; off < blob.size && okAll; off += 1572864) {
+              const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.onerror = ko; fr.readAsDataURL(blob.slice(off, off + 1572864)); });
+              okAll = VabsNative.saveChunk(b64);
+            }
+            if (!VabsNative.saveEnd(okAll) || !okAll) throw new Error("save");
+          } else {
+            const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          }
+          c.remove();
+        } catch (err) { b.disabled = false; add("sys err", T("download non riuscito"), true); }
+      });
+      break;
+    }
     case "phone_action": {   // il PC prepara, TU tocchi: tel:/sms:/geo: si aprono solo dal tocco (nessun permesso speciale)
       if (replay || !/^(call|sms|map)$/.test(e.what || "")) break;
       const num = String(e.number || "").replace(/[^0-9+]/g, ""), enc = encodeURIComponent;
@@ -701,7 +750,7 @@ function handle(e) {
       c.querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k === "go") location.href = uri; c.remove(); });
       break;
     }
-    case "user": aiEl = null; add("msg me", e.text, true); break;
+    case "user": aiEl = null; add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
     case "cleared": log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
     case "text":
@@ -825,7 +874,7 @@ const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente 
 if (NATIVE) { const st = document.createElement("style"); st.textContent = "#cPush{display:none}"; document.head.appendChild(st); }
 const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
-  text = (text ?? $("#in").value).trim(); if (!text) return;
+  text = (text ?? $("#in").value).trim(); if (!text && !tray.length) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
   if (voiceCommand(text)) { $("#in").value = ""; grow(); return; }
   text = text.replace(/^\/shutdown\b/i, "/spegni").replace(/^\/pair\b/i, "/collega")   // nomi inglesi dei comandi dell'app
@@ -837,10 +886,74 @@ async function send(text, viaVoice = false) {
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
+  if (tray.length && !text.startsWith("/")) {
+    const marks = await uploadTray(); if (marks === null) return;
+    text = (text || "Guarda gli allegati.") + "\n" + marks;
+  } else if (!text) return;
   const d = await api("/api/send", {text});
-  if (d.ok) { $("#in").value = ""; grow(); paintSug(); setBusy(true); }
+  if (d.ok) { clearTray(); $("#in").value = ""; grow(); paintSug(); setBusy(true); }
   else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
 }
+// allegati — menu «+» (file, foto, fotocamera, PC), trascina e incolla; tutto passa da /api/upload (admin)
+const attMenu = $("#attm");
+$("#att").onclick = e => { e.stopPropagation(); attMenu.hidden = !attMenu.hidden; };
+document.addEventListener("click", () => { attMenu.hidden = true; });
+attMenu.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+  if (a === "file") $("#attf").click(); else if (a === "img") $("#atti").click(); else if (a === "cam") $("#attc").click(); else pcOpen(""); };
+const tray = [];   // allegati in attesa: si caricano solo all'invio (la ✕ li toglie senza lasciare nulla sul PC)
+const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+function renderTray() {
+  const box = $("#tray"); box.textContent = ""; box.classList.toggle("show", tray.length > 0);
+  tray.forEach((it, i) => {
+    const el = document.createElement("div"); el.className = "att";
+    let th;
+    if (it.url) { th = document.createElement("img"); th.src = it.url; } else { th = document.createElement("div"); th.textContent = /\.(png|jpe?g|gif|webp|bmp)$/i.test(it.name) ? "🖼" : "📄"; }
+    th.className = "th";
+    const nm = document.createElement("div"); nm.className = "nm";
+    const b = document.createElement("b"); b.textContent = it.name; const sp = document.createElement("span"); sp.textContent = fmtSize(it.size);
+    nm.append(b, sp);
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "✕"; x.setAttribute("aria-label", "togli");
+    x.onclick = () => { if (it.url) URL.revokeObjectURL(it.url); tray.splice(i, 1); renderTray(); };
+    el.append(th, nm, x); box.appendChild(el);
+  });
+}
+function clearTray() { tray.forEach(it => it.url && URL.revokeObjectURL(it.url)); tray.length = 0; renderTray(); }
+function attach(f) {
+  if (!f) return;
+  if (f.size > 10 * 1024 * 1024) return add("sys err", "file troppo grande (massimo 10 MB)", true);
+  tray.push({file: f, name: f.name || "foto.jpg", size: f.size, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : ""}); renderTray();
+}
+async function uploadTray() {   // → righe «[allegato: …]» da mettere nel messaggio; null se un caricamento fallisce
+  for (const it of tray) {
+    if (it.path) continue;
+    try {
+      const r = await fetch("/api/upload", {method: "POST", credentials: "same-origin",
+        headers: it.pc ? {"X-Vabs": "1", "X-From-PC": encodeURIComponent(it.pc)} : {"X-Vabs": "1", "X-Filename": encodeURIComponent(it.name)}, body: it.pc ? undefined : it.file});
+      const d = await r.json();
+      if (!r.ok) { add("sys err", it.name + ": " + (d.error || "errore"), true); return null; }
+      it.path = d.path;
+    } catch (e) { add("sys err", "caricamento non riuscito", true); return null; }
+  }
+  return tray.map(it => "[allegato: " + it.path + "]").join("\n");
+}
+for (const id of ["attf", "atti", "attc"]) $("#" + id).onchange = () => { for (const f of $("#" + id).files) attach(f); $("#" + id).value = ""; };
+document.addEventListener("dragover", e => { if (e.dataTransfer && e.dataTransfer.types.includes("Files")) e.preventDefault(); });
+document.addEventListener("drop", e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { e.preventDefault(); attach(f); } });
+$("#in").addEventListener("paste", e => { const f = e.clipboardData && e.clipboardData.files[0]; if (f) { e.preventDefault(); attach(f); } });
+async function pcOpen(rel) {
+  $("#pcb").classList.add("show"); $("#pcp").textContent = rel || "cartelle del PC";
+  const r = await fetch("/api/pcfiles?p=" + encodeURIComponent(rel), {credentials: "same-origin"}); const d = await r.json();
+  const box = $("#pcl"); box.textContent = "";
+  if (!r.ok) { box.textContent = d.error || "errore"; return; }
+  if (rel) { const up = document.createElement("button"); up.textContent = "⬆ indietro"; up.onclick = () => pcOpen(rel.split("/").slice(0, -1).join("/")); box.appendChild(up); }
+  for (const it of d.items) { const b = document.createElement("button"); b.style.cssText = "display:block;width:100%;text-align:left";
+    b.textContent = (it.dir ? "📁 " : "📄 ") + it.name + (it.dir ? "" : "  · " + Math.max(1, Math.round(it.size / 1024)) + " KB");
+    b.onclick = () => { const path = rel ? rel + "/" + it.name : it.name;
+      if (it.dir) return pcOpen(path);
+      tray.push({pc: path, name: it.name, size: it.size, url: ""}); renderTray(); $("#pcb").classList.remove("show"); };
+    box.appendChild(b); }
+}
+$("#pcx").onclick = () => { $("#pcb").classList.remove("show"); };
 $("#send").onclick = () => busy ? api("/api/stop", {}) : send();
 const inp = $("#in");
 function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; }

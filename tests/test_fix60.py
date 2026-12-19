@@ -119,13 +119,15 @@ def test_commento_dentro_virgolette_resta_testo():
 
 if __name__ == "__main__":
     fails = 0
+    tot = 0
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
+            tot += 1
             try:
                 fn()
                 print("OK", name)
             except Exception as e:  # noqa: BLE001
                 fails += 1
                 print("KO", name, repr(e))
-    print(f"test_fix60: {'OK' if not fails else f'{fails} KO'}")
+    print(f"test_fix60: {tot - fails}/{tot}")
     sys.exit(1 if fails else 0)
