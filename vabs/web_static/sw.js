@@ -19,7 +19,7 @@ self.addEventListener("push", e => {
     // app aperta davanti: salta solo ciò che la chat mostra già (risposte, Sì/No); lavori e dispositivi si notificano sempre
     if ((d.tag === "reply" || d.tag === "confirm") && cs.some(c => c.visibilityState === "visible" && c.focused)) return;
     return self.registration.showNotification(d.title || "V.A.B.S", {body: d.body || "", tag: d.tag || "vabs", renotify: true,
-      icon: "/icon-192.png", badge: "/icon-192.png", data: {url: d.url || "/"}, requireInteraction: d.tag === "confirm" || d.tag === "device-new",
+      icon: "/icon-192.png", badge: "/badge-96.png", data: {url: d.url || "/"}, requireInteraction: d.tag === "confirm" || d.tag === "device-new",
       actions: d.tag === "device-new" ? [{action: "block", title: "⛔ Blocca"}, {action: "ok", title: "Lascia"}] : []});
   }));
 });

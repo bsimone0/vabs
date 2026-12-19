@@ -232,6 +232,24 @@ def icon_png(size: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
 
 
+def badge_png(size: int = 96) -> bytes:
+    """Icona per la barra di stato di Android: SOLO la «V» come trasparenza (RGBA). Android usa il canale alfa e ignora i colori:
+    un PNG pieno (come icon_png) diventa un quadrato/triangolo bianco."""
+    k, rows = 108 / size, []
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            pts = [((x + dx) * k, (y + dy) * k) for dx in (0.25, 0.75) for dy in (0.25, 0.75)]
+            a = sum(_in_poly(px, py) for px, py in pts) / 4
+            row += bytes((255, 255, 255, int(255 * a)))
+        rows.append(bytes(row))
+
+    def chunk(tag: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
+
+
 # ───────────────────────────── eventi ─────────────────────────────
 class Hub:
     """Coda di eventi numerati: ogni dispositivo collegato (telefono, PC ospite, …) li legge con long-poll."""
@@ -958,6 +976,8 @@ class WebServer:
         if req.method == "GET" and p in ("/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"):
             size = 512 if "512" in p else (180 if "apple" in p else 192)
             return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, icon_png(size)
+        if req.method == "GET" and p == "/badge-96.png":   # icona monocromatica trasparente per la barra di stato (notifiche)
+            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, badge_png(96)
         if p == "/api/ping":
             return self._json({"ok": True, "app": "vabs", "host": socket.gethostname()})
         if not p.startswith("/api/"):

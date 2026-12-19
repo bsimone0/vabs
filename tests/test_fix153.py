@@ -115,6 +115,21 @@ def test_ponte_non_chiama_webview_dal_thread_del_ponte():
         assert hook in src
     assert src.count("seenUrl = ") >= 3
 
+def test_badge_notifiche_e_trasparente():
+    """La barra di stato di Android usa solo il canale alfa: il badge deve essere RGBA con sfondo trasparente (non un quadrato pieno)."""
+    import struct
+    import zlib
+    from vabs import webui
+    b = webui.badge_png(96)
+    assert b[:8] == b"\x89PNG\r\n\x1a\n" and b[25] == 6, "serve colore RGBA (tipo 6)"
+    raw = zlib.decompress(b[b.index(b"IDAT") + 4:b.index(b"IEND") - 8])
+    st = 96 * 4 + 1
+    al = [raw[y * st + 1 + x * 4 + 3] for y in range(96) for x in range(96)]
+    assert al[0] == 0 and al[-1] == 0, "gli angoli devono essere trasparenti"
+    assert 0.03 < sum(a > 0 for a in al) / len(al) < 0.35, "la «V» occupa solo una parte"
+    sw = (Path(webui.__file__).parent / "web_static" / "sw.js").read_text()
+    assert 'badge: "/badge-96.png"' in sw and 'badge: "/icon-192.png"' not in sw
+
 
 if __name__ == "__main__":
     ts = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
