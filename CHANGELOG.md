@@ -7,12 +7,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-19
+
 ### Added
 - **Phone app, no store, no account.** The web app now offers to install itself (Android/iPhone), opens listening with `/?voce=1` (also a long-press shortcut on the icon), accepts «Share → V.A.B.S» on Android (the text only fills the box, it never sends), and shows `📲 phone app` (admin) with a download of the optional Android app. `phone_action` tool: the PC prepares a call / SMS / map and the phone shows a button; **you tap it** (nothing is called or sent by itself; guests and the voice entry cannot).
 - **Android app (optional, `android/`)**: a thin shell around the web app of your own PC (https only), you build it yourself (`./android/build.sh`, JDK + free Android SDK, no Gradle, no libraries, your own signing key kept out of the repository). Permissions: Internet and microphone only; assistant button/gesture; voice through Android's own recognizer. Privacy notice: browser/OS speech recognition may send audio to its maker.
+- **Attachments**: a «+» next to the chat (File · Photo · Camera · From the PC), drag and drop and paste in the web app, `/attach` in the terminal, file chooser and camera in the Android app. Files go to `allegati/<chat id>/` (admin only, 10 MB, secrets/keys/executables refused, never overwritten).
+- **Get a PC file on your phone**: ask for a file by name («the png in Documents called ciao»); a «⬇ Download» card appears and the file only moves when you tap. Several files, or one over 50 MB, become a ZIP; the Android app saves to Downloads in chunks. Admin only, never by voice.
+- **`export_file`**: copies a working-folder file to Desktop/Documents/Downloads/Pictures/Videos/Music (never overwrites). Asks yes/no; in auto mode it does not ask (voice is always refused).
+- **`notify_me`**: «in 15 seconds send me a notification saying ciao» now sends one for real (Web Push + a line in the chat, up to 1 hour ahead, max 10 waiting); also available to the Claude brain. Admin only.
+- **New home screen** (talk / control), language chosen from the system or the browser (cookie, `/lang`), panel commands in the app (`/telefono`, `/dispositivi`, `/notifiche`, `/consumi`), 🏠 button, icons on every button, one primary device per channel (app / web).
+- **Terminal chat**: select with the mouse, Ctrl+C copies (`/copy` and F3 removed).
+- Voice requests that would need a yes/no are declined with a clear message instead of hanging.
 
 ### Fixed
 - Guests: accepting the terms now only counts for the CURRENT version (notice text + allowed models); after a change they must accept again. Privacy notice: cookie lifetimes, what stays in the browser after removal, clickable provider terms. The privacy notice now describes the session cookie as it really behaves (30 days from issue).
+- Voice: the speech output was refused for trusted non-admin devices (403); the voice toggle turned itself off at every tap; yes/no buttons now come back when the answer fails; the admin cookie is flushed in the Android app.
+- Start-by-voice terminal no longer starves on CPU (`systemd-run`, normal priority).
+- Tests: four old tests now print X/Y like the rest.
+
+### Not yet tested on real devices
+- Android download and camera, notifications on iPhone, macOS and Windows.
 
 ## [0.4.0] — 2026-12-16
 

@@ -7,12 +7,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-19
+
 ### Aggiunto
 - **App sul telefono, senza store e senza account.** L'app web ora propone di installarsi (Android/iPhone), apre l'ascolto con `/?voce=1` (anche scorciatoia a pressione lunga sull'icona), accetta «Condividi → V.A.B.S» su Android (il testo riempie solo la casella, non invia) e mostra `📲 app telefono` (admin) con il download dell'app Android facoltativa. Strumento `phone_action`: il PC prepara una chiamata / SMS / mappa e il telefono mostra un pulsante; **lo tocchi tu** (niente parte da solo; ospiti e ingresso voce non possono).
 - **App Android (facoltativa, `android/`)**: guscio sottile sull'app web del TUO PC (solo https), la compili tu (`./android/build.sh`, JDK + Android SDK gratuito, niente Gradle né librerie, chiave di firma tua e fuori dal repository). Permessi: solo Internet e microfono; tasto/gesto assistente; voce col riconoscimento di Android. Informativa: il riconoscimento vocale del browser/sistema può mandare l'audio al suo produttore.
+- **Allegati**: un «+» accanto alla chat (File · Foto · Fotocamera · Dal PC), trascina e incolla nell'app web, `/allega` nel terminale, selettore file e fotocamera nell'app Android. I file vanno in `allegati/<id chat>/` (solo admin, 10 MB, segreti/chiavi/eseguibili rifiutati, mai sovrascritti).
+- **Un file del PC sul telefono**: chiedi un file per nome («il png in Documenti che si chiama ciao»); compare una scheda «⬇ Scarica» e il file parte solo al tocco. Più file, o uno oltre 50 MB, diventano uno ZIP; l'app Android salva in Download a pezzi. Solo admin, mai da voce.
+- **`export_file`**: copia un file della cartella di lavoro in Scrivania/Documenti/Scaricati/Immagini/Video/Musica (mai sovrascrive). Chiede Sì/No; in modalità auto non chiede (da voce è sempre rifiutato).
+- **`notify_me`**: «tra 15 secondi mandami una notifica con scritto ciao» ora la manda davvero (Web Push + riga in chat, fino a 1 ora, max 10 in attesa); disponibile anche al cervello Claude. Solo admin.
+- **Nuova home** (parla / controllo), lingua scelta dal sistema o dal browser (cookie, `/lingua`), comandi-pannello nell'app (`/telefono`, `/dispositivi`, `/notifiche`, `/consumi`), pulsante 🏠, icone su ogni pulsante, un dispositivo principale per canale (app / web).
+- **Chat nel terminale**: selezione col mouse, Ctrl+C copia (tolti `/copy` e F3).
+- Le richieste a voce che vorrebbero un Sì/No vengono rifiutate con un messaggio chiaro invece di restare appese.
 
 ### Corretto
 - Ospiti: l'accettazione delle condizioni vale solo per la versione ATTUALE (testo informativa + modelli ammessi); dopo un cambiamento devono riaccettare. Informativa: durata dei cookie, cosa resta nel browser dopo la rimozione, link alle condizioni dei provider. L'informativa descrive il cookie di sessione com'è davvero (30 giorni dall'emissione).
+- Voce: l'uscita vocale era rifiutata ai dispositivi fidati non admin (403); il pulsante «voce» si spegneva a ogni tocco; i pulsanti Sì/No si riattivano se la risposta fallisce; il cookie admin viene salvato nell'app Android.
+- Il terminale aperto a voce non resta più senza CPU (`systemd-run`, priorità normale).
+- Test: quattro vecchi test ora stampano X/Y come gli altri.
+
+### Non ancora provato su dispositivi veri
+- Download e fotocamera su Android, notifiche su iPhone, macOS e Windows.
 
 ## [0.4.0] — 2026-12-16
 
