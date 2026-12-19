@@ -747,32 +747,6 @@ def test_groq_output_is_capped_for_free_tpm():
         assert seen and seen[0] == ("groq", 1000), seen
 
 
-def test_copy_command_and_clipboard_fallback():
-    from vabs import clipboard
-    with env() as e:
-        e.free.attest("groq")
-        e.free.refresh()
-        ag, fr, store = _agent(e, [{"text": "risposta **uno**"}])
-        run(ag.run_turn("domanda"))
-        cmds = Commands(ag, e.router, ag.tools, e.free, store, e.data, e.work)
-        out = e.root / "clip.txt"
-        old = clipboard._candidates
-        try:
-            clipboard._candidates = lambda: [["sh", "-c", f"cat > {out}"]]
-            res = run(cmds.run("/copy", ""))
-            assert "copiato negli appunti" in res.text and out.read_text() == "risposta **uno**"
-            res = run(cmds.run("/copy", "chat"))
-            assert out.read_text().startswith("TU: domanda") and "V.A.B.S: risposta" in out.read_text()
-            clipboard._candidates = lambda: []                       # nessun programma per gli appunti: salva su file
-            res = run(cmds.run("/copy", ""))
-            files = list((e.data / "exports").glob("chat-*.txt"))
-            assert len(files) == 1 and files[0].read_text() == "risposta **uno**" and "xclip" in res.text
-            assert oct(files[0].stat().st_mode & 0o777) == "0o600"
-            assert "TUI" in run(cmds.run("/copy", "schermo")).text
-        finally:
-            clipboard._candidates = old
-
-
 def test_web_fetch_keeps_page_title():
     """Regressione: l'header era l'URL, che il modello scambiava per il titolo ('Example Domain' diventava 'https://example.com')."""
     from vabs import webtools

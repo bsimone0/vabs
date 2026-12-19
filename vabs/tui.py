@@ -2,8 +2,8 @@
 vabs/tui.py — Interfaccia Textual stile V.A.B.S. Avvio:  ./vabs.sh --tui
 
 Layout: [chat con Markdown renderizzato + streaming live + barra di attività + prompt]  |  [pannello di stato + log eventi]
-Tasti:  Invio invia · Esc / Ctrl+C interrompe il turno · F2 mostra/nasconde il pannello · F3 copia l'ultima risposta · F4 detta con il microfono · Ctrl+L pulisce · Ctrl+D esce
-Copia/incolla: /copy (ultima risposta) · /copy tutto (chat intera dall'inizio) · /copy schermo · oppure tieni premuto MAIUSC e trascina col mouse (selezione del terminale), poi Ctrl+Maiusc+C.
+Tasti:  Invio invia · Esc / Ctrl+C interrompe il turno · F2 mostra/nasconde il pannello · F4 detta con il microfono · Ctrl+L pulisce · Ctrl+D esce
+Copia: trascina col mouse sulla chat per selezionare, poi Ctrl+C copia il testo selezionato.
 Conferme (y/N) dei comandi pericolosi: finestra modale (y = sì; n / Invio / Esc = no).
 Comandi: /help /status /mode strict|normal|auto /ctx /clear /allow-outside /quit
 Nuovi:   /history /resume /new /voice /free /providers /tune /maintain /watch /jobs /memory   (vedi vabs/commands.py)
@@ -27,6 +27,9 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
+from rich.segment import Segment
+from rich.style import Style as RichStyle
+from textual.strip import Strip
 from textual.widgets import Button, Footer, Header, Input, ProgressBar, RichLog, SelectionList, Static
 
 from . import aimark, i18n
@@ -51,8 +54,8 @@ HELP_HEAD = """Comandi:
   /ctx                 riassunto della sessione   ·   /clear  azzera la conversazione
   /allow-outside       consenti LETTURE fuori dalla cartella di lavoro
   /quit                esci"""
-HELP_KEYS = """Tasti: Esc/Ctrl+C interrompe · F2 pannello · F3 copia ultima risposta · F4 voce · Ctrl+L pulisci chat · Ctrl+D esci
-Selezionare col mouse: tieni premuto MAIUSC mentre trascini (poi Ctrl+Maiusc+C per copiare, Ctrl+Maiusc+V per incollare)."""
+HELP_KEYS = """Tasti: Esc/Ctrl+C interrompe · F2 pannello · F4 voce · Ctrl+L pulisci chat · Ctrl+D esci
+Copiare: trascina col mouse sulla chat, poi Ctrl+C (Ctrl+Maiusc+V per incollare)."""
 
 
 def help_text() -> str:
@@ -312,6 +315,34 @@ class ChatLog(RichLog):
             self._items.clear()
         return super().clear()
 
+    # --- selezione col mouse (RichLog non la supporta: come textual.widgets.Log) ---
+    def get_selection(self, selection: Any) -> Any:
+        text = "\n".join(strip.text.rstrip() for strip in self.lines)
+        return selection.extract(text), "\n"
+
+    def selection_updated(self, selection: Any) -> None:
+        self._line_cache.clear()
+        self.refresh()
+
+    def render_line(self, y: int) -> Any:
+        strip = super().render_line(y)
+        scroll_x, scroll_y = self.scroll_offset
+        ly = scroll_y + y
+        sel = self.text_selection
+        if sel is not None and ly < len(self.lines):
+            span = sel.get_span(ly)
+            if span is not None:
+                start, end = span
+                total = strip.cell_length
+                end = total if end == -1 else min(end, total)
+                start = max(0, min(start, total))
+                if end > start:
+                    style = RichStyle(color="white", bgcolor="#1565c0")   # colori espliciti: lo stile di Textual lasciava il testo invisibile
+                    parts = strip.divide([start, end, total])
+                    mid = Strip(Segment.apply_style(parts[1]._segments, post_style=style), parts[1].cell_length)   # post_style = SOPRA lo stile esistente
+                    strip = Strip.join([parts[0], mid, *parts[2:]])
+        return strip.apply_offsets(scroll_x, ly)
+
     def on_resize(self, event: Any) -> None:
         w = self.size.width
         if w == self._last_width or not self._items:
@@ -393,8 +424,8 @@ class VabsApp(App[None]):
     """
     BINDINGS = [
         Binding("escape,ctrl+c", "interrupt", i18n.tr("Interrompi"), priority=True),
+        Binding("ctrl+a", "select_all_smart", i18n.tr("Seleziona tutto"), priority=True, show=False),
         Binding("f2", "toggle_sidebar", i18n.tr("Pannello")),
-        Binding("f3", "copy_last", i18n.tr("Copia")),
         Binding("f4", "voice", i18n.tr("Voce")),
         Binding("ctrl+l", "clear_log", i18n.tr("Pulisci")),
         Binding("ctrl+d", "quit", i18n.tr("Esci")),
@@ -445,6 +476,8 @@ class VabsApp(App[None]):
         self.w_input = self.query_one("#prompt", Input)
         self.w_status = self.query_one("#status", Static)
         self.w_events = self.query_one("#events", RichLog)
+        for w in (self.w_status, self.w_events, self.w_live, self.query_one("#suggest"), self.query_one(Header), self.query_one(Footer)):
+            w.ALLOW_SELECT = False   # si seleziona SOLO la chat (pannello slot/eventi, barra e prompt restano fuori)
         self.sub_title = str(self.workdir)
         self.w_chat.write(Text("V.A.B.S online. Scrivi un compito, oppure /help.", style="bold cyan"))
         self.jui.stamp("sistema avviato", "green")
@@ -567,8 +600,6 @@ class VabsApp(App[None]):
                 self.agent.clear()
                 w.clear()
                 w.write(Text("✓ nuova chat (la precedente è in /history)", style="green"))
-        elif cmd == "/copy" and rest.lower() in ("schermo", "screen"):
-            self.copy_screen()
         elif cmd == "/allow-outside":
             self.guard.allow_outside_read = True
             w.write(Text("letture fuori dalla cartella di lavoro abilitate (le regole .agentignore restano attive)", style="yellow"))
@@ -615,8 +646,28 @@ class VabsApp(App[None]):
         self.w_live.update(Text("🎤 " + bar(int(min(level, 4000)), 4000, 24) + i18n.tr("  ● registra" if verdict == "speech" else "  in ascolto"), style="cyan"))
 
     # ------------------------------------------------------------------ azioni (tasti)
+    def action_select_all_smart(self) -> None:
+        """Ctrl+A: se nel campo c'è già testo (sto scrivendo) seleziona quello, altrimenti tutta la chat."""
+        if isinstance(self.screen, (ConfirmScreen, SecretScreen, ChooseScreen)):
+            return
+        if self.w_input.value:
+            self.screen.clear_selection()
+            self.w_input.focus()
+            self.w_input.select_all()
+        else:
+            self.w_chat.text_select_all()
+
     def action_interrupt(self) -> None:
-        if isinstance(self.screen, ConfirmScreen):
+        if not isinstance(self.screen, (ConfirmScreen, SecretScreen, ChooseScreen)) and self.w_input.selected_text:
+            self.copy_to_clipboard(self.w_input.selected_text)   # Ctrl+C con testo selezionato nel campo: copia
+            self.notify("Testo copiato.")
+            return
+        sel = self.screen.get_selected_text() if not isinstance(self.screen, (ConfirmScreen, SecretScreen, ChooseScreen)) else None
+        if sel:   # testo selezionato col mouse: Ctrl+C lo copia (come nei terminali), non interrompe
+            self.copy_to_clipboard(sel)
+            self.screen.clear_selection()
+            self.notify("Testo copiato.")
+        elif isinstance(self.screen, ConfirmScreen):
             self.screen.dismiss(False)
         elif isinstance(self.screen, (SecretScreen, ChooseScreen)):
             self.screen.dismiss(None)
@@ -632,28 +683,6 @@ class VabsApp(App[None]):
             self.notify("Voce non disponibile ora.")
         elif self.cmd_worker is None or self.cmd_worker.is_finished:
             self.cmd_worker = self.run_worker(self._run_command("/voice", ""), name="cmd", exclusive=True)
-
-    def copy_screen(self) -> None:
-        """Copia il testo semplice di tutto ciò che si vede nella chat (comprese risposte, comandi ed errori)."""
-        from . import clipboard
-        text = "\n".join(strip.text.rstrip() for strip in self.w_chat.lines).strip()
-        if not text:
-            self.w_chat.write(Text("Niente da copiare.", style="yellow"))
-            return
-        method, msg = clipboard.copy_or_save(text, self.toolbox.data)
-        if method is None:
-            try:
-                self.copy_to_clipboard(text)   # ultima spiaggia: sequenza OSC 52 del terminale (non tutti i terminali la accettano)
-                msg += "  (provato anche tramite il terminale)"
-            except Exception:  # noqa: BLE001
-                pass
-        self.w_chat.write(Text(msg, style="green"))
-
-    def action_copy_last(self) -> None:
-        if self.commands is None or self.is_busy:
-            self.notify("Copia non disponibile ora.")
-        else:
-            self.cmd_worker = self.run_worker(self._run_command("/copy", ""), name="cmd", exclusive=True)
 
     def action_toggle_sidebar(self) -> None:
         side = self.query_one("#side")

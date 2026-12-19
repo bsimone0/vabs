@@ -76,7 +76,6 @@ HELP_ROWS = [
     ("/annulla [lista]", "annulla l'ultima modifica ai file (istantanea automatica, chiede Sì/No) · lista = istantanee recenti"),
     ("/collega [ORE|stato|annulla]", "collega un telefono all'app web: link + QR usa-e-getta (24 h, come --web-setup) · stato = dispositivi e sessioni · annulla = invalida i link non ancora usati"),
     ("/lingua [it|en]", "lingua dell'interfaccia (it = italiano, en = inglese), ricordata per i prossimi avvii"),
-    ("/copy [tutto|schermo]", "copia l'ultima risposta · tutto = l'intera chat dall'inizio · schermo = ciò che vedi"),
 ]
 
 SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys", "/usr",
@@ -315,30 +314,6 @@ class Commands:
         return CmdResult(lines)
 
     _c_token = _c_quota
-
-    # ------------------------------------------------------------------ appunti
-    async def _c_copy(self, rest: str, *_: Any) -> CmdResult:
-        from . import clipboard
-        what = rest.strip().lower()
-        msgs = [m for m in self.agent.ctx.messages if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"].strip()]
-        if what in ("", "ultima", "last"):
-            last = [m for m in msgs if m["role"] == "assistant"]
-            if not last:
-                return CmdResult(["Non c'è ancora nessuna risposta da copiare (prova /copy schermo per copiare ciò che vedi)."])
-            text = last[-1]["content"].strip()
-        elif what in ("chat", "tutto", "tutta", "all", "inizio"):   # dall'INIZIO: trascrizione completa, non la memoria riassunta
-            full = list(getattr(self.agent, "transcript", []) or [])
-            if not full:
-                full = [(m["role"], m["content"]) for m in msgs]
-            if not full:
-                return CmdResult(["La chat è vuota."])
-            text = "\n\n".join(("TU: " if r == "user" else "V.A.B.S: ") + t.strip() for r, t in full)
-        elif what in ("schermo", "screen"):
-            return CmdResult(["/copy schermo funziona solo nella TUI (./vabs.sh --tui). In modalità classica seleziona il testo con il mouse."])
-        else:
-            return CmdResult(["uso: /copy [ultima|tutto|schermo]  (tutto = l'intera chat dall'inizio)"])
-        _, msg = clipboard.copy_or_save(text, self.data)
-        return CmdResult([msg])
 
     # ------------------------------------------------------------------ cronologia
     async def _c_history(self, rest: str, *_: Any) -> CmdResult:

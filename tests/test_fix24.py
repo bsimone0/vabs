@@ -201,14 +201,10 @@ def test_empty_bash_command_is_never_safe():
     run(go())
 
 
-def test_copy_tutto_has_whole_chat_even_after_context_trim_and_resume():
+def test_transcript_has_whole_chat_even_after_context_trim_and_resume():
     async def go():
         with env() as e:
-            from vabs import clipboard
-            got: list[str] = []
-            orig = clipboard.copy_or_save
-            clipboard.copy_or_save = lambda text, data: (got.append(text) or ("x", "copiato"))
-            try:
+            if True:
                 fc = FakeCore(core.Outcome(True, "r1"))
                 ag, fr, tb = _agent(e, fc)
                 ag.auto = False
@@ -217,9 +213,7 @@ def test_copy_tutto_has_whole_chat_even_after_context_trim_and_resume():
                 fc.outcome = core.Outcome(True, "r2")
                 await ag.run_turn("domanda due")
                 ag.ctx.messages[:] = ag.ctx.messages[-1:]          # la memoria di lavoro viene accorciata/riassunta
-                cmds = Commands(ag, fr, tb, e.free, store, e.data, e.work)
-                await cmds.run("copy", "tutto")
-                assert got[-1] == "TU: domanda uno\n\nV.A.B.S: r1\n\nTU: domanda due\n\nV.A.B.S: r2"
+                assert ag.transcript == [("user", "domanda uno"), ("assistant", "r1"), ("user", "domanda due"), ("assistant", "r2")]
                 sid = ag.session.id
                 ag2, _, _ = _agent(e, FakeCore(core.Outcome(True, "x")))
                 ag2.restore(*store.load(sid))
@@ -227,8 +221,6 @@ def test_copy_tutto_has_whole_chat_even_after_context_trim_and_resume():
                 ag.new_session()
                 assert ag.transcript == []
                 assert store.delete(sid) and not (store.dir / f"{sid}.transcript.jsonl").exists()
-            finally:
-                clipboard.copy_or_save = orig
     run(go())
 
 
