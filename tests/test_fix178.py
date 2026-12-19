@@ -139,7 +139,8 @@ def test_etichette_in_inglese():
 def test_maintain_mostra_il_modello_locale_e_le_alternative():
     """fix179: --maintain dice anche quale modello locale è in uso e quali alternative con strumenti stanno nel budget (senza scaricare nulla)."""
     from vabs import local_models, selfimprove
-    oh, om = local_models.hardware, selfimprove._models_of
+    oh, om, oi = local_models.hardware, selfimprove._models_of, local_models.installed_models
+    local_models.installed_models = lambda *a, **k: ({"qwen2.5:1.5b": 0.9}, True)   # niente Ollama vero: il test non dipende dal PC
     local_models.hardware = lambda *a, **k: {"ram_total": 7.6, "ram_free": 5.3, "vram": 6.0, "cores": 12, "load": 0.1}
     selfimprove._models_of = lambda router, prov: ["qwen2.5:1.5b"] if prov == "ollama" else []
     try:
@@ -152,7 +153,7 @@ def test_maintain_mostra_il_modello_locale_e_le_alternative():
         selfimprove._models_of = lambda router, prov: (_ for _ in ()).throw(RuntimeError("x"))
         assert selfimprove.local_hint(object()) == []   # informazione accessoria: mai un'eccezione
     finally:
-        local_models.hardware, selfimprove._models_of = oh, om
+        local_models.hardware, selfimprove._models_of, local_models.installed_models = oh, om, oi
 
 
 if __name__ == "__main__":

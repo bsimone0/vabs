@@ -214,7 +214,7 @@ def local_hint(router: Any) -> list[str]:
     try:
         from . import local_models
         in_use = list(_models_of(router, "ollama"))
-        pl = local_models.plan(in_use)
+        pl = local_models.plan(in_use, hw_fn=local_models.hardware)   # hardware cercato adesso (non fissato alla definizione)
         hw = pl["hw"]
         out = [f"Locale (Ollama): RAM {hw['ram_total']} GB, {'GPU ' + str(hw['vram']) + ' GB' if hw.get('vram') else 'senza GPU NVIDIA'} → budget {pl['budget']} GB"
                + ("" if pl["server"] else " · Ollama spento (elenco letto dall'archivio)")]
