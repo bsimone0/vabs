@@ -144,10 +144,11 @@ def test_maintain_mostra_il_modello_locale_e_le_alternative():
     selfimprove._models_of = lambda router, prov: ["qwen2.5:1.5b"] if prov == "ollama" else []
     try:
         out = selfimprove.local_hint(object())
-        assert out and "in uso qwen2.5:1.5b" in out[0], out
-        assert any("qwen3:4b" in l or "llama3.2:3b" in l for l in out[1:]), out
+        assert out and "budget" in out[0], out
+        assert any("qwen3:4b-instruct" in l or "llama3.2:3b" in l for l in out[1:]), out
+        assert not any("da installare" in l and "qwen3:4b " in l for l in out), "il qwen3:4b che ragiona non si propone"
         assert not any("qwen2.5:7b" in l for l in out), "oltre il budget: non si propone"
-        assert any("scarica" in l and "chiedi a V.A.B.S" in l for l in out)
+        assert any("scarica" in l for l in out)
         selfimprove._models_of = lambda router, prov: (_ for _ in ()).throw(RuntimeError("x"))
         assert selfimprove.local_hint(object()) == []   # informazione accessoria: mai un'eccezione
     finally:

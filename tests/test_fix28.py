@@ -79,7 +79,7 @@ def test_apply_adds_local_provider_and_router_needs_no_key():
         assert "già" in lm.apply(e.home, "gemma2:2b")
         provs, _, errors = load_providers(e.home)
         p = provs["ollama"]
-        assert not errors and p.base_url.startswith("http://127.0.0.1:11434") and list(p.default_models) == ["qwen2.5:1.5b", "gemma2:2b"]
+        assert not errors and p.base_url.startswith("http://127.0.0.1:11434") and list(p.default_models) == ["gemma2:2b", "qwen2.5:1.5b"]   # fix179: il più capace davanti
         e.router.reload()
         assert any(s.model == "qwen2.5:1.5b" for s in e.router.slots)     # attivo senza chiave (localhost)
         assert "locale-senza-chiave" in e.router._keys(p)

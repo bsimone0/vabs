@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -48,20 +49,30 @@ CATALOG: list[tuple[str, float, float, str]] = [
     ("qwen2.5:3b", 3.1, 2.4, "strumenti sì, buon rapporto qualità/RAM (non più predefinito)"),
     ("qwen2.5-coder:3b", 3.1, 2.4, "codice"),
     ("phi3.5:3.8b", 3.8, 2.9, "ragionamento, italiano medio"),
-    ("qwen3:4b", 4.0, 3.0, "strumenti sì, ragiona (più lento)"),
+    ("qwen3:4b", 4.0, 3.0, "solo ragionamento (è qwen3:4b-thinking): lento, con pochi token resta senza risposta → meglio qwen3:4b-instruct"),
+    ("qwen3:4b-instruct", 4.0, 3.0, "strumenti sì, risponde subito (senza ragionamento)"),
     ("gemma3:4b", 4.3, 3.4, "buon italiano"),
     ("qwen2.5:7b", 7.6, 5.4, "strumenti sì, ottimo generalista"),
     ("qwen2.5-coder:7b", 7.6, 5.4, "codice, strumenti sì"),
     ("llama3.1:8b", 8.0, 5.8, "strumenti sì, generalista"),
-    ("qwen3:8b", 8.2, 6.0, "strumenti sì, ragiona"),
+    ("qwen3:8b", 8.2, 6.0, "strumenti sì, ragiona (lento)"),
     ("gemma3:12b", 12.0, 9.0, "ottimo italiano, niente strumenti"),
     ("qwen2.5:14b", 14.8, 10.0, "strumenti sì, molto bravo"),
     ("qwen2.5-coder:14b", 14.8, 10.0, "codice, strumenti sì"),
-    ("qwen3:14b", 14.8, 10.5, "strumenti sì, ragiona"),
+    ("qwen3:14b", 14.8, 10.5, "strumenti sì, ragiona (lento)"),
     ("gemma3:27b", 27.0, 18.5, "italiano eccellente, niente strumenti"),
     ("qwen2.5-coder:32b", 32.8, 21.5, "codice di alto livello, strumenti sì"),
 ]
 NO_TOOLS = {"gemma2:2b", "gemma3:4b", "phi3.5:3.8b", "gemma3:12b", "gemma3:27b"}
+
+
+def is_thinking(model: str) -> bool:
+    """modelli che RAGIONANO prima di rispondere (qwen3 senza «instruct», «thinking», deepseek-r1, qwq…): con pochi token
+    restano senza risposta e sono lenti. Vale anche per i modelli che l'utente ha scaricato da sé (nome, non catalogo)."""
+    m = model.lower().rsplit("/", 1)[-1]   # «utente/qwen3-x:q4» vale come «qwen3-x:q4»
+    if "instruct" in m:
+        return False
+    return any(k in m for k in ("thinking", "deepseek-r1", "qwq", "-r1")) or m.startswith(("qwen3:", "qwen3-"))
 
 
 def _http(method: str, path: str, body: dict[str, Any] | None = None, timeout: float = 10) -> dict[str, Any]:
@@ -142,7 +153,7 @@ def runtime(http: Callable[..., dict[str, Any]] = _http) -> dict[str, Any]:
 
 def candidates(hw: dict[str, float]) -> list[dict[str, Any]]:
     b = budget(hw)
-    return [{"model": n, "params_b": p, "ram_gb": r, "note": note, "fits": r <= b, "tools": n not in NO_TOOLS}
+    return [{"model": n, "params_b": p, "ram_gb": r, "note": note, "fits": r <= b, "tools": n not in NO_TOOLS, "thinking": is_thinking(n)}
             for n, p, r, note in CATALOG]
 
 
@@ -178,6 +189,30 @@ async def benchmark(model: str, http: Callable[..., dict[str, Any]] = _http,
         why.append(f"lento: {toks:.1f} token/s (minimo {MIN_TOKS})")
     if after["ram_free"] < MIN_FREE_AFTER:
         why.append(f"durante la prova restavano solo {after['ram_free']} GB liberi")
+    # la prova guarda anche COSA risponde: risposta vuota, ragionamento, chiamata agli strumenti
+    try:
+        chk = await asyncio.to_thread(http, "POST", "/api/chat", {
+            "model": model, "stream": False, "keep_alive": "30s", "options": {"num_ctx": 4096, "num_thread": threads, "num_predict": 300},
+            "messages": [{"role": "user", "content": "Manda una notifica tra 5 secondi con scritto ciao"}],
+            "tools": [{"type": "function", "function": {"name": "notify_me", "description": "Manda una notifica all'utente, subito o tra N secondi",
+                                                        "parameters": {"type": "object", "properties": {"text": {"type": "string"}, "seconds": {"type": "integer"}},
+                                                                       "required": ["text"]}}}]}, 300)
+        msg = chk.get("message")
+        if msg is None:   # il server non ha risposto a /api/chat: la prova sugli strumenti non c'è, non è una bocciatura
+            raise ValueError("nessuna risposta chat")
+        res["tools_ok"] = bool(msg.get("tool_calls"))
+        res["thinks"] = bool(msg.get("thinking")) or str(msg.get("content") or "").lstrip().startswith(("<think>", "Okay, the user", "Okay, let"))
+        res["empty"] = not str(msg.get("content") or "").strip() and not msg.get("tool_calls")
+    except (OSError, ValueError, urllib.error.URLError):
+        res["tools_ok"], res["thinks"], res["empty"] = None, False, False
+    if not str(res["sample"]).strip():
+        why.append("risposta vuota (con 120 token non finisce di ragionare)")
+    if res["thinks"] or (is_thinking(model) and not why):
+        why.append("ragiona prima di rispondere: lento e a volte senza risposta (meglio una versione «instruct»)")
+    if res["empty"]:
+        why.append("senza risposta né chiamata agli strumenti (300 token)")
+    if model not in NO_TOOLS and res["tools_ok"] is False and not res["empty"]:
+        why.append("non chiama gli strumenti (scrive la chiamata come testo o la ignora)")
     res["verdict"] = "ok" if not why else "; ".join(why)
     return res
 
@@ -432,6 +467,48 @@ def systemd_limits(hw: dict[str, float]) -> str:
             "(avvio solo su richiesta: sudo systemctl disable --now ollama, poi `sudo systemctl start ollama` quando serve)") % cpu
 
 
+def is_better(model: str, team: list[str]) -> bool:
+    """Il modello è più capace (più grande nel catalogo) di tutti i locali già in squadra? Fuori catalogo: sì solo se la squadra è vuota."""
+    known = {c[0]: c[2] for c in CATALOG}
+    mine = known.get(model)
+    cur = [known[m] for m in team if m in known]
+    return True if not cur else (mine is not None and mine > max(cur))
+
+
+def installed_models(http: Callable[..., dict[str, Any]] = _http) -> tuple[dict[str, float | None], bool]:
+    """(nome → GB su disco | None, server acceso?). A server spento si legge l'archivio dell'utente (nessuna rete)."""
+    rt = runtime(http)
+    if rt["server"]:
+        return dict(rt["installed"]), True
+    try:
+        return {m: None for m in store_models(user_models_dir())}, False
+    except OSError:
+        return {}, False
+
+
+def plan(team: list[str], http: Callable[..., dict[str, Any]] = _http, hw_fn: Callable[[], dict[str, float]] = hardware) -> dict[str, Any]:
+    """per QUESTO pc — modelli locali installati (in squadra? stanno nel budget? sanno usare gli strumenti? ragionano?) e
+    modelli da installare (nel budget, con strumenti, senza ragionamento, i più grandi prima). Solo informazione: non scarica nulla."""
+    hw = hw_fn()
+    b = budget(hw)
+    inst, server = installed_models(http)
+    cat = {c["model"]: c for c in candidates(hw)}
+    installed = []
+    for name, gb in inst.items():
+        base = name[:-7] if name.endswith(":latest") else name
+        c = cat.get(base)
+        ram = c["ram_gb"] if c else (round(gb * 1.15, 1) if gb else None)   # fuori catalogo: RAM ≈ peso su disco + 15%
+        installed.append({"model": base, "gb": gb, "ram_gb": ram, "in_team": base in team or name in team,
+                          "fits": (ram <= b) if ram is not None else None, "tools": (c["tools"] if c else None),
+                          "thinking": is_thinking(base), "catalog": c is not None})
+    have = {i["model"] for i in installed}
+    cur = max((i["ram_gb"] or 0 for i in installed if i["in_team"] and not i["thinking"]), default=0.0)
+    to_install = sorted((c for c in cat.values() if c["fits"] and c["tools"] and not c["thinking"] and c["model"] not in have
+                         and "codice" not in c["note"] and c["model"] not in RESEARCH_ONLY and c["ram_gb"] > cur),
+                        key=lambda c: -c["ram_gb"])[:3]
+    return {"budget": b, "hw": hw, "server": server, "installed": installed, "to_install": to_install}
+
+
 def report(http: Callable[..., dict[str, Any]] = _http, hw_fn: Callable[[], dict[str, float]] = hardware) -> list[str]:
     hw, rt = hw_fn(), runtime(http)
     out = [f"PC: RAM {hw['ram_total']} GB (libera {hw['ram_free']} GB), {int(hw['cores'])} core, carico {hw['load']}"
@@ -449,9 +526,68 @@ def report(http: Callable[..., dict[str, Any]] = _http, hw_fn: Callable[[], dict
                    + ("" if c["fits"] else " (oltre il budget)") + (" · scaricato" if c["model"] in rt["installed"] else "")
                    + (" · predefinito" if c["model"] == DEFAULT_MODEL else "")
                    + (f" · {LICENSE_NOTE}" if c["model"] in RESEARCH_ONLY else ""))
+    pl = plan([m for m in rt["installed"]], http, hw_fn)   # cosa c'è già e cosa conviene installare, per QUESTO pc
+    if pl["to_install"]:
+        out.append("Da installare per questo PC (nel budget, strumenti, senza ragionamento): " + ", ".join(c["model"] for c in pl["to_install"]))
     out.append("Procedura: scarica_modello_locale (chiede Sì/No) → prova_modello_locale → proposta all'utente → "
                "aggiungi_modello_locale (chiede Sì/No). Limiti consigliati: " + systemd_limits(hw))
     return out
+
+
+REGISTRY = "https://registry.ollama.ai/v2/library"
+
+
+def pull_direct(model: str, store: Path | None = None, opener: Callable[..., Any] | None = None) -> str:
+    """ripiego quando `ollama pull` fallisce (su alcuni PC dà «EOF»/HTTP 500 solo per certi modelli, es. qwen3, per lo
+    scaricamento a pezzi in parallelo). Scarica gli STESSI file dal registro ufficiale (modelli della libreria, nessun login),
+    riprende dai parziali e VERIFICA lo sha256 di ogni pezzo prima di renderlo visibile a Ollama. Ritorna '' se tutto ok, sennò l'errore."""
+    import hashlib
+    import json as _json
+    name, _, tag = model.partition(":")
+    tag = tag or "latest"
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", name) or not re.fullmatch(r"[A-Za-z0-9._-]+", tag):
+        return "nome non valido per il download diretto"
+    store = store or user_models_dir()
+    op = opener or urllib.request.urlopen
+    try:
+        req = urllib.request.Request(f"{REGISTRY}/{name}/manifests/{tag}", headers={"Accept": "application/vnd.docker.distribution.manifest.v2+json"})
+        with op(req, timeout=30) as r:
+            raw = r.read()
+        man = _json.loads(raw)
+        blobs = (store / "blobs")
+        blobs.mkdir(parents=True, exist_ok=True)
+        for layer in [man["config"], *man["layers"]]:
+            digest, size = str(layer["digest"]), int(layer["size"])
+            if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                return "manifest con digest non valido"
+            final = blobs / digest.replace(":", "-")
+            if final.is_file() and final.stat().st_size == size:
+                continue
+            part = blobs / (final.name + ".direct")
+            while not part.is_file() or part.stat().st_size < size:
+                have = part.stat().st_size if part.is_file() else 0
+                rq = urllib.request.Request(f"{REGISTRY}/{name}/blobs/{digest}", headers={"Range": f"bytes={have}-"} if have else {})
+                with op(rq, timeout=60) as r, open(part, "ab") as f:
+                    got = 0
+                    while chunk := r.read(1 << 20):
+                        f.write(chunk)
+                        got += len(chunk)
+                    if got == 0:
+                        break
+            h = hashlib.sha256()
+            with open(part, "rb") as f:
+                while chunk := f.read(1 << 20):
+                    h.update(chunk)
+            if part.stat().st_size != size or "sha256:" + h.hexdigest() != digest:
+                part.unlink(missing_ok=True)
+                return f"file scaricato non corrisponde al registro ({digest[:19]}): scartato"
+            part.replace(final)
+        mf = store / "manifests" / "registry.ollama.ai" / "library" / name / tag
+        mf.parent.mkdir(parents=True, exist_ok=True)
+        mf.write_bytes(raw)
+        return ""
+    except (OSError, ValueError, KeyError, urllib.error.URLError) as e:
+        return f"{type(e).__name__}: {str(e)[:150]}"
 
 
 def pull(model: str, http: Callable[..., dict[str, Any]] = _http, hw_fn: Callable[[], dict[str, float]] = hardware) -> str:
@@ -472,9 +608,16 @@ def pull(model: str, http: Callable[..., dict[str, Any]] = _http, hw_fn: Callabl
     try:
         r = http("POST", "/api/pull", {"model": model, "stream": False}, timeout=1800)
     except (OSError, ValueError, urllib.error.URLError) as e:
-        return f"ERRORE: download di {model} non riuscito: {e}"
+        r = {"error": f"{type(e).__name__}: {e}"}
     if r.get("error"):
-        return f"ERRORE: Ollama: {r['error']}"
+        # «EOF»/500 di `ollama pull` → ripiego diretto sul registro (stessi file, sha256 verificato)
+        err = pull_direct(model) if "/" not in model else "modello non della libreria ufficiale"
+        if err:
+            return f"ERRORE: download di {model} non riuscito: {r['error']} (anche il ripiego diretto: {err})"
+        try:
+            http("GET", "/api/tags", None, 5)
+        except (OSError, ValueError, urllib.error.URLError):
+            pass
     size = runtime(http)["installed"].get(model) or runtime(http)["installed"].get(f"{model}:latest")
     return f"✓ {model} scaricato" + (f" ({size} GB su disco)" if size else "") + ": ora provalo con prova_modello_locale." + (
         "" if est is not None else " (non è nel catalogo: RAM non stimata, controlla la prova)") + (
@@ -495,7 +638,10 @@ def apply(home: str | Path, model: str) -> str:
     elif model in cur.get("models", []):
         return f"{model} è già nel provider locale"
     else:
-        cur["models"] = [*cur.get("models", []), model]
+        known = {c[0]: c[2] for c in CATALOG}
+        best = max((known.get(m, 0.0) for m in cur.get("models", [])), default=0.0)
+        # il modello più grande (= più capace) va PRIMA: il router prova prima quello, e il piccolo resta di scorta
+        cur["models"] = [model, *cur.get("models", [])] if known.get(model, 0.0) > best else [*cur.get("models", []), model]
         validate_new_provider(cur)
     save_config(home, cfg)
     return f"✓ {model} aggiunto al provider locale «{PROVIDER}» (providers.json): usato quando i modelli cloud gratuiti non bastano"

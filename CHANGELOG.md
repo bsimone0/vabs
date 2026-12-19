@@ -7,14 +7,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
-### Added
-- **«Send me the latest file»**: `offer_file` now takes `folder` + `newest` («the last 3 files in Downloads») and accepts full paths (Linux, macOS and Windows style) and English names (`Downloads`, `Desktop`…).
-- **User folders on every system**: the Desktop/Documents/Downloads/Pictures/Videos/Music folders are now found where the system really keeps them: Linux in any language (`user-dirs`), macOS (`Movies`), Windows (known folders, OneDrive, folders moved to another drive). Windows reserved names (`CON`, `NUL`…), drive letters and alternate streams are refused; Windows/Mac launchers and shortcuts (`.lnk`, `.command`, `.dmg`…) are not accepted as attachments. **Windows and macOS are simulated in tests, not yet tried on real machines.**
-
-### Fixed
-- A small local model that wrote a tool call as plain text (`{"name": "notify_me", …}`) showed the braces instead of running it; it now runs once per turn. A model that claims «notification sent» without calling `notify_me` gets one nudge instead of falling back to Claude.
-- Model list refreshed (`--maintain`): a free model that answered 400 on every call was replaced.
-
 ## [0.5.0] — 2026-12-19
 
 ### Added
@@ -33,6 +25,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Voice: the speech output was refused for trusted non-admin devices (403); the voice toggle turned itself off at every tap; yes/no buttons now come back when the answer fails; the admin cookie is flushed in the Android app.
 - Start-by-voice terminal no longer starves on CPU (`systemd-run`, normal priority).
 - Tests: four old tests now print X/Y like the rest.
+- «Send me the latest file» did not work: `offer_file` could not find attachments, refused full paths and did not know «the last 3 files». It now takes `folder` + `newest`, full paths (Linux, macOS and Windows style) and English folder names (`Downloads`, `Desktop`…).
+- User folders on macOS and Windows: attachments, `offer_file` and `export_file` looked for Italian folder names only and found nothing there. The Desktop/Documents/Downloads/Pictures/Videos/Music folders are now found where the system really keeps them (Linux in any language, macOS `Movies`, Windows known folders and OneDrive). Windows reserved names, drive letters and shortcuts/launchers are refused. **Windows and macOS are simulated in tests, not yet tried on real machines.**
+- Local models (Ollama) on any PC: `--maintain` now checks the local models you have installed (in the team? within this PC's RAM budget? can they use tools?) and lists which ones are worth installing, sized to this PC. The test run now also checks tool calls and reasoning: a model that reasons first (such as `qwen3:4b`) stays silent with a short token budget and is no longer proposed or added (`qwen3:4b-instruct` instead). V.A.B.S decides whether to add a model from the test's advice, and the most capable one goes first. If `ollama pull` fails with `EOF`/HTTP 500 (it does for some models on some PCs), the files are fetched directly from the official registry with a sha256 check.
+- A small local model that wrote a tool call as plain text (`{"name": "notify_me", …}`) showed the braces instead of running it; it now runs once per turn. A model that claims «notification sent» without calling `notify_me` gets one nudge instead of falling back to Claude.
+- Model list refreshed (`--maintain`): a free model that answered 400 on every call was replaced.
 
 ### Not yet tested on real devices
 - Android download and camera, notifications on iPhone, macOS and Windows.

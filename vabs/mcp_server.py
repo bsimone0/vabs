@@ -71,7 +71,7 @@ TOOLS: list[dict[str, Any]] = [
           "modello che sta nel budget di RAM.", {"modello": {"type": "string"}}, ["modello"]),
     _tool("prova_modello_locale",
           "Prova REALE di un modello locale già scaricato in Ollama: token/s, RAM occupata, RAM libera durante la prova, verdetto. "
-          "Prima di proporlo all'utente.", {"modello": {"type": "string"}}, ["modello"]),
+          "Il risultato include «consiglio» (AGGIUNGI / NON aggiungere + motivo): provata anche la chiamata agli strumenti e il ragionamento.", {"modello": {"type": "string"}}, ["modello"]),
     _tool("aggiungi_modello_locale",
           "Aggiunge un modello locale (provato) alla squadra gratuita (providers.json). Chiede SEMPRE Sì/No all'utente: "
           "usalo solo dopo avergli mostrato cosa, perché e il consumo misurato.", {"modello": {"type": "string"}}, ["modello"]),
@@ -261,6 +261,13 @@ class Team:
             return (f"ERRORE: {modello} non è scaricato. Scaricalo con scarica_modello_locale"
                     + (f" (~{est} GB di RAM in uso)" if est else "") + " poi riprova.")
         r = await local_models.benchmark(modello)
+        if r.get("ok"):   # la decisione è di V.A.B.S, ma con il parere della prova (non più a sensazione)
+            from .selfimprove import _models_of
+            team = _models_of(self.router, "ollama") if self.router is not None else []
+            better = local_models.is_better(modello, team)
+            r["consiglio"] = ("AGGIUNGI con aggiungi_modello_locale (prova ok, usa gli strumenti, più capace di quelli in squadra)"
+                              if r.get("verdict") == "ok" and r.get("tools_ok") is not False and better else
+                              "NON aggiungere: " + (r.get("verdict") if r.get("verdict") != "ok" else "non è più capace di quelli già in squadra"))
         self._log("prova_modello_locale", bool(r.get("ok")), float(r.get("wall_s") or 0), model=modello, verdict=r.get("verdict"))
         return json.dumps(r, ensure_ascii=False)
 

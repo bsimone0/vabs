@@ -209,22 +209,34 @@ def _models_of(router: Any, provider: str) -> list[str]:
 
 
 def local_hint(router: Any) -> list[str]:
-    """modelli LOCALI (Ollama): quello in uso e le alternative con strumenti che stanno nel budget di RAM di questo PC.
+    """modelli LOCALI (Ollama) di QUESTO pc: installati (in squadra? nel budget? strumenti? ragionano?) e da installare.
     Solo informazione: non scarica nulla (il download chiede sempre Sì/No; si fa dicendo a V.A.B.S «scarica X e provalo»)."""
     try:
         from . import local_models
-        hw = local_models.hardware()
         in_use = list(_models_of(router, "ollama"))
-        cat = {c["model"]: c for c in local_models.candidates(hw)}
-        cur = max((cat[m]["ram_gb"] for m in in_use if m in cat), default=0.0)
-        better = sorted((c for c in cat.values() if c["fits"] and c["tools"] and c["model"] not in in_use and c["ram_gb"] > cur
-                         and "codice" not in c["note"]), key=lambda c: -c["ram_gb"])[:3]   # i più grandi che ci stanno, non solo-codice
-        out = [f"Locale (Ollama): in uso {', '.join(in_use) or 'nessuno'} · budget di RAM di questo PC {local_models.budget(hw)} GB"]
-        if better:
-            out.append("  alternative con strumenti nel budget: " + " · ".join(f"{c['model']} ~{c['ram_gb']} GB ({c['note']})" for c in better))
-            out.append(f"  per provarne una: chiedi a V.A.B.S «scarica {better[0]['model']} e provalo» (chiede Sì/No, misura velocità e RAM)")
+        pl = local_models.plan(in_use)
+        hw = pl["hw"]
+        out = [f"Locale (Ollama): RAM {hw['ram_total']} GB, {'GPU ' + str(hw['vram']) + ' GB' if hw.get('vram') else 'senza GPU NVIDIA'} → budget {pl['budget']} GB"
+               + ("" if pl["server"] else " · Ollama spento (elenco letto dall'archivio)")]
+        for m in pl["installed"]:
+            flags = ["in squadra" if m["in_team"] else "NON in squadra"]
+            if m["fits"] is False:
+                flags.append("oltre il budget: troppo pesante per questo PC")
+            if m["tools"] is False:
+                flags.append("senza strumenti")
+            if m["thinking"]:
+                flags.append("ragiona: lento, con pochi token resta muto")
+            out.append(f"  installato: {m['model']}" + (f" ({m['gb']} GB)" if m["gb"] else "") + " · " + ", ".join(flags))
+        for m in in_use:
+            if m not in {i["model"] for i in pl["installed"]}:
+                out.append(f"  in squadra ma NON installato: {m} (la squadra lo prova e fallisce: va scaricato o tolto)")
+        if pl["to_install"]:
+            out.append("  da installare (nel budget, con strumenti, senza ragionamento): "
+                       + " · ".join(f"{c['model']} ~{c['ram_gb']} GB" for c in pl["to_install"]))
+            out.append(f"  per provarne uno: «scarica {pl['to_install'][0]['model']} e provalo» (Sì/No; la prova misura velocità, RAM, strumenti e ragionamento, "
+                       "e V.A.B.S lo aggiunge da sé solo se la prova è ok)")
         else:
-            out.append("  nessuna alternativa con strumenti più grande nel budget")
+            out.append("  nessun modello migliore da installare per questo PC")
         return out
     except Exception:  # noqa: BLE001 - informazione accessoria: non deve mai rompere il controllo dei modelli
         return []

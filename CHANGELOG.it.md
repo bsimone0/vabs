@@ -7,14 +7,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
-### Aggiunto
-- **«Mandami l'ultimo file»**: `offer_file` ora accetta `folder` + `newest` («gli ultimi 3 file di Scaricati») e percorsi completi (stile Linux, macOS e Windows) e nomi inglesi (`Downloads`, `Desktop`…).
-- **Cartelle dell'utente su ogni sistema**: Scrivania/Documenti/Scaricati/Immagini/Video/Musica si trovano dove il sistema le tiene davvero: Linux in qualsiasi lingua (`user-dirs`), macOS (`Movies`), Windows (cartelle note, OneDrive, cartelle spostate su un altro disco). Nomi riservati di Windows (`CON`, `NUL`…), lettere di unità e flussi alternativi sono rifiutati; collegamenti e programmi di Windows/Mac (`.lnk`, `.command`, `.dmg`…) non si accettano come allegati. **Windows e macOS sono simulati nei test, non ancora provati su macchine vere.**
-
-### Corretto
-- Un piccolo modello locale che scriveva la chiamata allo strumento come testo (`{"name": "notify_me", …}`) mostrava le graffe invece di eseguirla; ora la esegue, una volta per turno. Un modello che dice «notifica mandata» senza chiamare `notify_me` riceve una spinta invece di passare a Claude.
-- Elenco modelli aggiornato (`--maintain`): un modello gratuito che rispondeva 400 a ogni chiamata è stato sostituito.
-
 ## [0.5.0] — 2026-12-19
 
 ### Aggiunto
@@ -33,6 +25,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Voce: l'uscita vocale era rifiutata ai dispositivi fidati non admin (403); il pulsante «voce» si spegneva a ogni tocco; i pulsanti Sì/No si riattivano se la risposta fallisce; il cookie admin viene salvato nell'app Android.
 - Il terminale aperto a voce non resta più senza CPU (`systemd-run`, priorità normale).
 - Test: quattro vecchi test ora stampano X/Y come gli altri.
+- «Mandami l'ultimo file» non funzionava: `offer_file` non trovava gli allegati, rifiutava i percorsi completi e non conosceva «gli ultimi 3 file». Ora accetta `folder` + `newest`, percorsi completi (stile Linux, macOS e Windows) e nomi inglesi delle cartelle (`Downloads`, `Desktop`…).
+- Cartelle dell'utente su macOS e Windows: allegati, `offer_file` e `export_file` cercavano solo i nomi italiani e lì non trovavano nulla. Scrivania/Documenti/Scaricati/Immagini/Video/Musica si trovano ora dove il sistema le tiene davvero (Linux in qualsiasi lingua, macOS `Movies`, Windows cartelle note e OneDrive). Nomi riservati di Windows, lettere di unità e collegamenti/avviatori sono rifiutati. **Windows e macOS sono simulati nei test, non ancora provati su macchine vere.**
+- Modelli locali (Ollama) su qualsiasi PC: `--maintain` ora controlla i modelli locali installati (in squadra? dentro il budget di RAM di questo PC? sanno usare gli strumenti?) ed elenca quelli che conviene installare, dimensionati sul PC. La prova ora verifica anche le chiamate agli strumenti e il ragionamento: un modello che ragiona prima (come `qwen3:4b`) resta muto con pochi token e non viene più proposto né aggiunto (al suo posto `qwen3:4b-instruct`). V.A.B.S decide se aggiungere un modello in base al parere della prova, e il più capace va davanti. Se `ollama pull` fallisce con `EOF`/HTTP 500 (succede per alcuni modelli su alcuni PC), i file si scaricano direttamente dal registro ufficiale con controllo sha256.
+- Un piccolo modello locale che scriveva la chiamata allo strumento come testo (`{"name": "notify_me", …}`) mostrava le graffe invece di eseguirla; ora la esegue, una volta per turno. Un modello che dice «notifica mandata» senza chiamare `notify_me` riceve una spinta invece di passare a Claude.
+- Elenco modelli aggiornato (`--maintain`): un modello gratuito che rispondeva 400 a ogni chiamata è stato sostituito.
 
 ### Non ancora provato su dispositivi veri
 - Download e fotocamera su Android, notifiche su iPhone, macOS e Windows.

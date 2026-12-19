@@ -40,7 +40,7 @@ def test_providers_json_usa_il_predefinito():
     cfg = json.loads((ROOT / "providers.json").read_text(encoding="utf-8"))
     oll = [p for p in cfg.get("providers", []) if p.get("name") == lm.PROVIDER]
     if oll:   # nella copia pubblica non c'è un provider locale preconfigurato
-        assert oll[0]["models"][0] == lm.DEFAULT_MODEL and "qwen2.5:3b" not in oll[0]["models"]
+        assert lm.DEFAULT_MODEL in oll[0]["models"] and "qwen2.5:3b" not in oll[0]["models"]   # fix179: il più capace può stare davanti
 
 
 def test_nessun_riferimento_al_vecchio_predefinito():
