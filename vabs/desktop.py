@@ -891,7 +891,7 @@ def _signal_path(data: Path) -> Path:
     return Path(data) / "desktop.signal"
 
 
-def single_instance(data: Path, wake: bool = False) -> bool:
+def single_instance(data: Path, wake: bool = False, warn: Any = None) -> bool:
     """True = questa è l'unica app aperta (blocco `desktop.lock`, rilasciato dal sistema se il processo muore).
     False = ce n'è già una: le si lascia un biglietto (`desktop.signal`: in primo piano; con wake=True anche «ascolta») e questa esce.
     Niente segnali Unix: WebKit usa SIGUSR1 per i suoi thread e un SIGUSR1 nostro lo manda in crash."""
@@ -902,7 +902,9 @@ def single_instance(data: Path, wake: bool = False) -> bool:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
-    except OSError:
+    except OSError as e:
+        if warn:   # non si può garantire «una sola finestra»: lo si dice, l'app parte lo stesso
+            warn(f"blocco «una sola finestra» non disponibile ({type(e).__name__}): possono aprirsi più finestre")
         return True
     if not _try_lock(fd):
         try:
@@ -923,12 +925,42 @@ def single_instance(data: Path, wake: bool = False) -> bool:
     return True
 
 
+WAKE_FRESH_JS = ("(function(){var b=document.body,g=document.getElementById('gVoice');if(g&&!g.disabled&&b&&!b.classList.contains('hudon'))g.click();"
+                 "setTimeout(function(){var m=document.getElementById('mic'),c=document.getElementById('core');"
+                 "if(b.classList.contains('hudon')&&m&&!m.classList.contains('rec')&&c)c.click()},900)})()")
 WAKE_JS = ("(function(){var b=document.body;if(b&&b.classList.contains('hudon')){var m=document.getElementById('mic'),c=document.getElementById('core');"
            "if(m&&!m.classList.contains('rec')&&c)c.click();}})()")
 
 
+def _poll_signal(data: Path, root: Path, on_raise: Any, on_wake: Any) -> None:
+    """Legge il biglietto lasciato da un secondo avvio (desktop.signal): in primo piano e, con la parola di sveglia, ascolta."""
+    sig = _signal_path(data)
+    while True:
+        time.sleep(0.4)
+        try:
+            kind = sig.read_text().strip()
+            sig.unlink()
+        except OSError:
+            continue
+        _log_app(root, "secondo avvio: porto la finestra in primo piano" + (" e ascolto" if kind == "wake" else ""))
+        try:
+            on_raise()
+            if kind == "wake":
+                time.sleep(0.4)
+                on_wake()
+        except Exception as e:  # noqa: BLE001 — il controllo della finestra non deve fermare il ciclo
+            _log_app(root, f"in primo piano non riuscito: {type(e).__name__}: {e}")
+
+
+def _wake_start(win: Any) -> None:
+    """Aperta dalla parola di sveglia (VABS_WAKE=1 da autostart.launch): entra in PARLA e si mette in ascolto, come su richiesta a voce."""
+    if os.environ.pop("VABS_WAKE", "") == "1":
+        time.sleep(2.5)   # la pagina deve aver caricato e la sessione essere pronta
+        _eval_js(win, WAKE_FRESH_JS)
+
+
 def _watch_signals(win: Any, data: Path, root: Path) -> None:
-    """Thread della finestra nativa: un secondo avvio la porta in primo piano e, con la parola di sveglia, avvia l'ascolto."""
+    """Finestra nativa: in primo piano con il toolkit; «ascolta» = clic sul cerchio del modo PARLA (se aperto)."""
     def present() -> None:
         try:
             from gi.repository import GLib
@@ -941,19 +973,25 @@ def _watch_signals(win: Any, data: Path, root: Path) -> None:
                     getattr(win, fn)()
                 except Exception:  # noqa: BLE001
                     pass
-    sig = _signal_path(data)
-    while True:
-        time.sleep(0.4)
-        try:
-            kind = sig.read_text().strip()
-            sig.unlink()
-        except OSError:
-            continue
-        _log_app(root, "secondo avvio: porto la finestra in primo piano" + (" e ascolto" if kind == "wake" else ""))
-        present()
-        if kind == "wake":
-            time.sleep(0.4)
-            _eval_js(win, WAKE_JS)
+    _poll_signal(data, root, present, lambda: _eval_js(win, WAKE_JS))
+
+
+def raise_external_window(browser: str | None = None) -> bool:
+    """Chromium in modalità app (non lo controlliamo come la finestra nativa): porta in primo piano la finestra come può.
+    Linux: xdotool/wmctrl sulla classe «vabs»; Mac: osascript sul browser; Windows: nessun metodo senza dipendenze (False)."""
+    try:
+        if PLATFORM.startswith("linux"):
+            if shutil.which("xdotool"):
+                r = subprocess.run(["xdotool", "search", "--class", "vabs", "windowactivate", "%@"], capture_output=True, timeout=5, check=False)
+                return r.returncode == 0
+            if shutil.which("wmctrl"):
+                return subprocess.run(["wmctrl", "-x", "-a", "vabs"], capture_output=True, timeout=5, check=False).returncode == 0
+        elif PLATFORM == "darwin" and browser and ".app/" in browser:
+            name = browser.split(".app/")[0].rsplit("/", 1)[-1]
+            return subprocess.run(["osascript", "-e", f'tell application "{name}" to activate'], capture_output=True, timeout=5, check=False).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return False
 
 
 def _set_app_identity(root: Path) -> None:
@@ -1003,6 +1041,7 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
                 time.sleep(0.6)   # l'ultimo messaggio della schermata deve arrivare prima della navigazione
                 win.load_url(res)
                 _check_voice(win, root)
+                _wake_start(win)
                 return
             base_api.retry_ev.clear()
             base_api.retry_ev.wait()
@@ -1063,6 +1102,7 @@ def _run_host_fallback(root: Path, data: Path, workdir: Path, lang: str, port: i
                     holder[0].terminate()
             st = Starter(sess, lang, on_quit=_quit)
             st.start()
+            threading.Thread(target=_poll_signal, args=(data, root, lambda: raise_external_window(browser), lambda: None), daemon=True).start()
             try:
                 t0 = time.monotonic()
                 rc = _run_chromium(browser, st.url(), data, holder=holder)
@@ -1101,7 +1141,7 @@ def cli(root: Path, data: Path, workdir: Path, change: bool = False, client: boo
     change=True: client → riscegli l'indirizzo; host → torna a questo PC (cancella un vecchio collegamento a un altro PC)."""
     from . import i18n
     root, data = Path(root), Path(data)
-    if not single_instance(data, wake=os.environ.get("VABS_WAKE") == "1"):
+    if not single_instance(data, wake=os.environ.get("VABS_WAKE") == "1", warn=lambda m: _log_app(root, m)):
         out("V.A.B.S è già aperta: la porto in primo piano.")
         return 0
     port = int(os.environ.get(ENV_PORT, DEFAULT_PORT) or DEFAULT_PORT)
@@ -1177,7 +1217,8 @@ def install_launcher(root: Path, data: Path, home: Path | None = None, client: b
             '<plist version="1.0"><dict><key>CFBundleName</key><string>V.A.B.S</string><key>CFBundleDisplayName</key><string>V.A.B.S</string>'
             '<key>CFBundleIdentifier</key><string>it.vabs.desktop</string><key>CFBundleExecutable</key><string>vabs</string>'
             '<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string>'
-            '<key>LSMinimumSystemVersion</key><string>11.0</string></dict></plist>\n', encoding="utf-8")
+            '<key>LSMinimumSystemVersion</key><string>11.0</string>'
+            '<key>NSMicrophoneUsageDescription</key><string>V.A.B.S usa il microfono per i comandi vocali (riconoscimento locale sul tuo Mac).</string></dict></plist>\n', encoding="utf-8")
         exe = app / "Contents" / "MacOS" / "vabs"
         q = lambda s: "'" + str(s).replace("'", "'\\''") + "'"   # noqa: E731
         exe.write_text(f"#!/bin/bash\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\nexec {q(py)} {q(root / 'main.py')} {flag}\n", encoding="utf-8")

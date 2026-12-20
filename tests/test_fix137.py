@@ -130,7 +130,8 @@ def test_avvio_accesso_collegamento_e_lancio():
             d.mkdir()
         rec, spawned = Rec(), []
         with mock.patch.object(osservice, "current", lambda: "mac"), mock.patch("subprocess.run", rec), \
-                mock.patch.object(osservice, "detached", lambda argv, wd=None: spawned.append(argv) or 1):
+                mock.patch.object(osservice, "detached", lambda argv, wd=None, env=None: spawned.append(argv) or 1), \
+                mock.patch("vabs.desktop.wanted", return_value=False):
             out = autostart.enable(home, wd, data)
             assert out[0].startswith("✓"), out
             pl = plistlib.loads((Path(t) / "LaunchAgents" / "com.vabs.autostart.plist").read_bytes())
@@ -143,7 +144,8 @@ def test_avvio_accesso_collegamento_e_lancio():
             assert (Path(t) / "Desktop" / "V.A.B.S.command").is_file(), sc
             assert autostart.launch(home, wd, data) and spawned[-1][:3] == ["open", "-a", "Terminal"]
         with mock.patch.object(osservice, "current", lambda: "win"), mock.patch("subprocess.run", Rec()), \
-                mock.patch.object(osservice, "detached", lambda argv, wd=None: spawned.append(argv) or 1):
+                mock.patch.object(osservice, "detached", lambda argv, wd=None, env=None: spawned.append(argv) or 1), \
+                mock.patch("vabs.desktop.wanted", return_value=False):
             assert autostart.enable(home, wd, data)[0].startswith("✓")
             cmd = (Path(t) / "Startup" / "vabs-autostart.cmd").read_text()
             assert "cmd /k" in cmd and "autostart.cmd" in cmd
@@ -154,6 +156,24 @@ def test_avvio_accesso_collegamento_e_lancio():
             autostart.shortcut(home, wd, data)
             assert (Path(t) / "Desktop" / "V.A.B.S.cmd").is_file()
             assert autostart.launch(home, wd, data) and spawned[-1][:2] == ["cmd", "/c"]
+
+
+def test_sveglia_apre_l_app_su_mac_e_windows():
+    """fix195: con uno schermo la parola di sveglia apre l'APP (non il terminale) anche su Mac/Windows, con VABS_WAKE=1."""
+    from vabs import autostart
+    with tempfile.TemporaryDirectory() as t:
+        home, wd, data = Path(t) / "vabs", Path(t) / "progetti", Path(t) / "data"
+        for d in (home, wd, data):
+            d.mkdir()
+        got = []
+        for name in ("mac", "win"):
+            with mock.patch.object(osservice, "current", lambda n=name: n), \
+                    mock.patch.object(osservice, "detached", lambda argv, wd=None, env=None: got.append((argv, env)) or 1), \
+                    mock.patch("vabs.desktop.wanted", return_value=True):
+                assert autostart.launch(home, wd, data)
+        (mac_argv, mac_env), (win_argv, win_env) = got
+        assert mac_argv[0] == str(home / "vabs.sh") and "--app" in mac_argv and mac_env == {"VABS_WAKE": "1"}
+        assert win_argv[1] == str(home / "main.py") and "--app" in win_argv and win_env == {"VABS_WAKE": "1"}
 
 
 def test_avvio_vocale_e_microfono():
@@ -263,7 +283,7 @@ def main() -> int:
              test_lavori_programmati_mac_e_windows, test_avvio_accesso_collegamento_e_lancio, test_avvio_vocale_e_microfono,
              test_notifiche_senza_iniezione, test_spegnimento_e_link_pubblico_senza_systemd, test_app_web_servizio_e_tailscale,
              test_solo_due_opzioni_restano_linux_e_si_spiega, test_pythonw_senza_stdout_scrive_nel_log,
-             test_file_cmd_senza_espansione_di_variabili]
+             test_file_cmd_senza_espansione_di_variabili, test_sveglia_apre_l_app_su_mac_e_windows]
     ok = 0
     for t in tests:
         try:

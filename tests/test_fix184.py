@@ -6,6 +6,7 @@ Esegui: python -m tests.test_fix184
 from __future__ import annotations
 
 import json
+import types
 import os
 import time
 import re
@@ -707,6 +708,37 @@ def test_blocco_windows_simulato():
             else:
                 sys.modules[k] = v
         desktop._LOCK_FD, desktop._LOCK_PATH = old_fd, old_path
+
+
+def test_mac_microfono_wake_fresco_e_fail_open_avvisa():
+    import tempfile as tf
+    old = desktop.PLATFORM
+    try:
+        desktop.PLATFORM = "darwin"
+        with tf.TemporaryDirectory() as t:
+            desktop.install_launcher(ROOT, Path(t), home=Path(t))
+            plist = (Path(t) / "Applications" / "V.A.B.S.app" / "Contents" / "Info.plist").read_text()
+            assert "NSMicrophoneUsageDescription" in plist      # senza, macOS chiude l'app alla richiesta del microfono
+    finally:
+        desktop.PLATFORM = old
+    assert "VABS_WAKE" in (ROOT / "vabs" / "desktop.py").read_text() and "WAKE_FRESH_JS" in (ROOT / "vabs" / "desktop.py").read_text()
+    warns = []
+    with tf.TemporaryDirectory() as t:
+        blocker = Path(t) / "dati"
+        blocker.write_text("file, non cartella")                # la cartella dati non si può creare → fail-open DICHIARATO
+        assert desktop.single_instance(blocker / "sub", warn=warns.append) is True and warns and "più finestre" in warns[0]
+    # un secondo avvio con Chromium: porta in primo piano come può (xdotool/wmctrl/osascript), mai un crash
+    seen = []
+    old_run, old_which, old_pl = desktop.subprocess.run, desktop.shutil.which, desktop.PLATFORM
+    try:
+        desktop.PLATFORM = "linux"
+        desktop.shutil.which = lambda n: "/usr/bin/xdotool" if n == "xdotool" else None
+        desktop.subprocess.run = lambda argv, **k: seen.append(argv) or types.SimpleNamespace(returncode=0)
+        assert desktop.raise_external_window() is True and seen[0][:3] == ["xdotool", "search", "--class"]
+        desktop.PLATFORM = "win32"
+        assert desktop.raise_external_window() is False
+    finally:
+        desktop.subprocess.run, desktop.shutil.which, desktop.PLATFORM = old_run, old_which, old_pl
 
 
 def test_nessun_endpoint_nuovo():

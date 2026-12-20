@@ -17,6 +17,7 @@ import shlex
 import shutil
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 # (comando, argomento che precede il programma da eseguire)
@@ -244,29 +245,43 @@ def shortcut(home: Path, workdir: Path, data: Path) -> list[str]:
     return [f"✓ collegamento sul desktop: {df}", f"  apre V.A.B.S (TUI) in {workdir}"]
 
 
+def _app_cmd(home: Path, workdir: Path, os_name: str) -> list[str]:
+    """Comando che apre l'APP: Linux/Mac con vabs.sh (venv), Windows con pythonw.exe del venv in uso (nessuna finestra nera)."""
+    if os_name == "win":
+        py = Path(sys.executable)
+        py = py.with_name("pythonw.exe") if py.with_name("pythonw.exe").exists() else py
+        return [str(py), str(home / "main.py"), "--app", "--dir", str(workdir)]
+    return [str(home / "vabs.sh"), "--app", "--dir", str(workdir)]
+
+
 def launch(home: Path, workdir: Path, data: Path) -> bool:
-    """Apre V.A.B.S in un terminale, staccato dal processo chiamante. False se manca il terminale."""
-    if os_name := _other():   # Terminale su Mac, finestra cmd su Windows
-        from . import osservice
+    """Apre V.A.B.S staccato dal processo chiamante: con uno schermo l'APP (finestra; se è già aperta la porta in primo piano e, in PARLA,
+    la mette in ascolto: VABS_WAKE=1); altrimenti (VABS_UI=tui, niente schermo) un terminale. False se manca anche quello."""
+    from . import desktop, osservice
+    os_name = _other()
+    if desktop.wanted([]):   # l'app al posto del terminale, su ogni sistema
+        env_extra = {"VABS_WAKE": "1"}
+        if os_name:
+            osservice.detached(_app_cmd(home, workdir, os_name), workdir, env=env_extra)
+            return True
+        cmd = _app_cmd(home, workdir, "linux")
+    elif os_name:   # Terminale su Mac, finestra cmd su Windows
         argv = osservice.terminal_argv(osservice.write_launcher(home, workdir, data, "launcher", os_name), os_name)
         if not argv:
             return False
         osservice.detached(argv)
         return True
-    from . import desktop
-    if desktop.wanted([]):   # con uno schermo si apre l'APP (finestra), non più il terminale; VABS_UI=tui lo riporta com'era
-        cmd = [str(home / "vabs.sh"), "--app", "--dir", str(workdir)]
-        os.environ["VABS_WAKE"] = "1"   # se l'app è già aperta: in primo piano e ascolta
     else:
         term = find_terminal()
         if term is None:
             return False
         cmd = [term[0], term[1], str(_launcher(home, workdir, data))]
+        env_extra = {}
     if os.environ.get("INVOCATION_ID") and (sd := shutil.which("systemd-run")):
         # lanciato dal servizio vabs-wake (Nice=15, CPUQuota=15%) il terminale ereditava i limiti e la
         # scrittura andava a scatti: unità transitoria separata, priorità normale, senza tetto di CPU.
-        env = [f"--setenv={k}={os.environ[k]}" for k in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "VABS_WAKE") if os.environ.get(k)]
+        env = [f"--setenv={k}={v}" for k, v in {**{k: os.environ[k] for k in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY") if os.environ.get(k)}, **env_extra}.items()]
         cmd = [sd, "--user", "--collect", "--quiet", "-p", "Nice=0", *env, *cmd]
-    subprocess.Popen(cmd, start_new_session=True,
+    subprocess.Popen(cmd, start_new_session=True, env={**os.environ, **env_extra},
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return True

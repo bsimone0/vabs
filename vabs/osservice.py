@@ -315,10 +315,12 @@ def start_now(name: str, argv: list[str], workdir: Path | str | None, os_name: s
         detached(argv, workdir)
 
 
-def detached(argv: list[str], workdir: Path | str | None = None) -> int:
+def detached(argv: list[str], workdir: Path | str | None = None, env: dict[str, str] | None = None) -> int:
     """Processo staccato da V.A.B.S (sopravvive alla sua chiusura). Restituisce il pid."""
     kw: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
                           "cwd": str(workdir) if workdir else None}
+    if env:
+        kw["env"] = {**os.environ, **env}
     if current() == "win":
         kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
     else:
