@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import oscompat, scheduler, selfimprove, watcher
+from . import oscompat, progress, scheduler, selfimprove, watcher
 from .agent import Agent, UI
 from .agentignore import AgentIgnore
 from .commands import history_lines
@@ -213,7 +213,7 @@ async def run_admin(args: argparse.Namespace, router: Any, free: FreeGuard, san:
         print("\n".join(scheduler.uninstall(args.job_remove)) if ok else "lavoro non trovato")
         return 0 if ok else 2
     if args.maintain:
-        print("\n".join(await selfimprove.maintain(router, free, apply=args.apply, data=data)))
+        print("\n".join(await progress.with_status(progress.notice("maintain") or "", selfimprove.maintain(router, free, apply=args.apply, data=data))))
         return 0
     if args.tune:
         ev = selfimprove.read_events(router.log_path)
@@ -243,7 +243,7 @@ async def run_admin(args: argparse.Namespace, router: Any, free: FreeGuard, san:
         elif action == "list":
             print("\n".join(cfg.paths) or "nessuna cartella sorvegliata")
         elif action in ("check", "summary"):
-            rep = await watcher.acheck(cfg, commit=True)
+            rep = await progress.with_status(progress.notice("watch", action) or "", watcher.acheck(cfg, commit=True))
             print(await watcher.summarize(router, rep.text) if action == "summary" and rep.interesting else rep.text)
             if args.notify and rep.interesting:
                 notify("V.A.B.S: cambiamenti", san.redact(rep.text))

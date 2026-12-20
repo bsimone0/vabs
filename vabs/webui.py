@@ -82,7 +82,7 @@ def csp_for(body: bytes) -> str:
 VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, dove nessuno può dare Sì/No. Se per farla serve una conferma "
               "(scrivere o modificare file, eseguire comandi, cancellare, spegnere, scaricare file…) NON provarci: rispondi in una frase "
               "che a voce non puoi fare quel tipo di richieste. Le domande e le letture vanno bene.]")
-WEB_SKIP = {"/voice", "/copy", "/cartella", "/allega"}  # comandi del terminale che dal web non hanno senso
+WEB_SKIP = {"/voice", "/copy", "/cartella", "/allega", "/schermo"}  # comandi del terminale che dal web non hanno senso
 
 
 def static_version() -> str:
@@ -1390,6 +1390,8 @@ class WebServer:
             out = "\n".join(f"**{r['slot']}**\n  {r['state']} · fallimenti {r['fails']}" for r in self.router.status())
         elif cmd in ("/voice", "/quit", "/exit", "/q"):
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
+        elif cmd == "/schermo":   # lo schermo del PC si accende solo dal PC
+            out = "il controllo dello schermo si accende solo dal PC (/schermo on): dall'app web non si può"
         elif cmd == "/cartella":   # dal web la cartella è quella del servizio (mai la home)
             out = "dal web la cartella di lavoro non si cambia: è quella scelta sul PC con --web-setup --dir"
         elif cmd in ("/telefono", "/dispositivi", "/notifiche", "/consumi", "/esci-admin"):
@@ -1397,6 +1399,10 @@ class WebServer:
         elif cmd == "/collega":   # nell'app lo gestisce la pagina (/api/pair); quello del PC non è per il web
             out = "/collega nell'app: scrivilo nella chat dell'app o usa 🔗 dal telefono principale (solo admin)"
         elif self.commands is not None:
+            from . import progress
+            _msg = progress.notice(cmd, rest)
+            if _msg:   # «in elaborazione» subito, il risultato arriva dopo
+                self.hub.push("command", text=_msg)
             res = await self.commands.run(cmd, rest)
             if res is None:
                 out = "comando sconosciuto — /help"

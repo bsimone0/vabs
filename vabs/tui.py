@@ -615,6 +615,10 @@ class VabsApp(App[None]):
         w = self.w_chat
         if cmd == "/voice":
             w.write(Text("🎤 parla… (si ferma da solo dopo ~1,4 s di silenzio · Esc annulla)", style="cyan"))
+        from . import progress
+        _msg = progress.notice(cmd, rest)
+        if _msg:   # i comandi lunghi dicono subito che stanno lavorando
+            w.write(Text(i18n.tr(_msg), style="yellow"))
         try:
             res = await self.commands.run(cmd, rest, on_level=self._on_level if cmd == "/voice" else None)  # type: ignore[union-attr]
         except asyncio.CancelledError:

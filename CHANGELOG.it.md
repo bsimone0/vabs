@@ -7,6 +7,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-20
+
+### Aggiunto
+- **Controllo dello schermo (facoltativo, spento di serie)**: lo strumento `screen_control` permette a V.A.B.S di guardare lo schermo e usare
+  mouse e tastiera (screenshot, clic, doppio clic, clic destro, sposta, scrivi, tasto, scorri, apri un URL pubblico). Si accende dal PC con
+  `/schermo on` (o `VABS_SCREEN=on`); dall'app web non si può accendere. **Ogni azione chiede Sì/No, anche in modalità auto**, mostrando il testo
+  esatto e la finestra attiva; l'ingresso voce e gli ospiti sono sempre negati. Le finestre con titolo da password, portachiavi o pagamenti
+  sono rifiutate (dove il titolo si legge: X11). Lista di azioni fissa, niente shell (solo argomenti; su Windows il testo passa da variabili
+  d'ambiente), coordinate in frazioni 0–1 (valgono con HiDPI/Retina). Lo screenshot va a UN modello con visione (il Sì/No nomina i provider),
+  è salvato in una cartella privata e cancellato subito. Linux X11 (`xdotool` + `scrot`) è provato su una macchina vera; Wayland (`grim` +
+  `ydotool`), macOS (`screencapture` + `cliclick`) e Windows (PowerShell) sono scritti dalla documentazione e **non ancora provati**.
+  I programmi mancanti non li installa V.A.B.S: stampa il comando. SECURITY spiega perché è lo strumento più rischioso.
+- I comandi lunghi (`--maintain`, `--diagnostica --live`, `--watch check`, e `/maintain`, `/diagnostica live`, `/watch check` nel terminale
+  e nell'app web) ora dicono subito «in elaborazione» e la riga di comando stampa un segno di vita ogni 10 secondi.
+
+### Corretto
+- `./vabs.sh --maintain` restava muto per minuti (sembrava bloccato): ora l'avviso compare per primo, su stderr.
+
 ## [0.5.0] — 2026-12-19
 
 ### Aggiunto

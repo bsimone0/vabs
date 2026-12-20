@@ -66,6 +66,10 @@ dell'autore non copre la colpa grave.
   `sandbox-exec` solo se una prova vera all'avvio riesce. Nessuno dei due è ancora provato su una macchina vera.
 - `view_image` manda l'immagine intera a un provider gratuito: un'immagine non si può oscurare come il testo, quindi
   non mostrargli screenshot con chiavi o dati personali. Vale `.agentignore`; senza internet usa solo i modelli locali.
+- `screen_control` (spento di serie, `/schermo on` solo dal PC) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o
+  una finestra può contenere testo che cerca di guidare il modello (prompt injection). Ogni azione chiede Sì/No (anche in auto) e l'ingresso
+  voce e gli ospiti sono negati, ma il Sì/No è la tua protezione: leggi cosa viene scritto. Lo screenshot è un'immagine dell'intero schermo, non
+  oscurabile, e va a un modello con visione. Tienilo spento se sono visibili password, home banking o chat private. macOS/Windows/Wayland: non ancora provati.
 - Senza `systemd-run --user --scope` funzionante non ci sono limiti di memoria/processi, solo il tempo massimo.
 - Provato su un solo PC Linux x86_64 (Debian, kernel 6.12) con bubblewrap, passt e systemd veri; altre distribuzioni,
   politiche AppArmor/SELinux e kernel possono comportarsi diversamente. Non è un audit indipendente.

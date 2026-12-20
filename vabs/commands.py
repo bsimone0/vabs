@@ -76,6 +76,7 @@ HELP_ROWS = [
     ("/annulla [lista]", "annulla l'ultima modifica ai file (istantanea automatica, chiede Sì/No) · lista = istantanee recenti"),
     ("/collega [ORE|stato|annulla]", "collega un telefono all'app web: link + QR usa-e-getta (24 h, come --web-setup) · stato = dispositivi e sessioni · annulla = invalida i link non ancora usati"),
     ("/lingua [it|en]", "lingua dell'interfaccia (it = italiano, en = inglese), ricordata per i prossimi avvii"),
+    ("/schermo [on|off]", "controllo di schermo, mouse e tastiera per V.A.B.S (spento di serie, ogni azione chiede Sì/No; solo dal PC)"),
 ]
 
 SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys", "/usr",
@@ -593,6 +594,22 @@ class Commands:
             return CmdResult([i18n.tr("✗ Lingua sconosciuta: {0} (scegli it oppure en)").format(rest.strip())])
         lines = [i18n.tr("✓ Lingua dell'interfaccia: {0}").format(code)]
         lines += await asyncio.to_thread(switch_voice_language, code, getattr(self, "data", None))
+        return CmdResult(lines)
+
+    async def _c_schermo(self, rest: str = "", *_: Any) -> CmdResult:
+        """accende/spegne lo strumento screen_control (opt-in; ogni azione chiede comunque Sì/No)."""
+        from . import screen
+        word = rest.strip().lower()
+        if word in ("on", "acceso", "attiva", "off", "spento", "disattiva"):
+            if os.getenv("VABS_SCREEN", "").strip():
+                return CmdResult(["La variabile VABS_SCREEN ha la precedenza: toglila dall'ambiente per usare /schermo."])
+            screen.set_enabled(self.data, word in ("on", "acceso", "attiva"))
+        on = screen.enabled(self.data)
+        be, why = screen.backend()
+        lines = [i18n.tr("Controllo dello schermo: {0}").format(i18n.tr("ACCESO (ogni azione chiede Sì/No)") if on else i18n.tr("spento (di serie)"))]
+        lines.append(i18n.tr("Sistema: {0}").format(be) if be else "! " + why)
+        if on:
+            lines.append(i18n.tr("Non usarlo con password, pagamenti o dati bancari; spegnilo con /schermo off."))
         return CmdResult(lines)
 
     async def _c_memory(self, *_: Any) -> CmdResult:

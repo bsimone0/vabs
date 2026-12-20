@@ -7,6 +7,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-20
+
+### Added
+- **Screen control (optional, off by default)**: the `screen_control` tool lets V.A.B.S look at the screen and use the mouse and keyboard
+  (screenshot, click, double click, right click, move, type, key, scroll, open a public URL). Turn it on from the PC with `/schermo on`
+  (or `VABS_SCREEN=on`); it can never be turned on from the web app. **Every action asks Yes/No, also in auto mode**, showing the exact text
+  and the active window; the voice entrance and guests are always denied. Windows titled like passwords, keyrings or payments are
+  refused (where the title can be read: X11). Fixed action list, no shell (arguments only; on Windows the text goes through environment
+  variables), coordinates as fractions 0–1 so HiDPI/Retina work. A screenshot goes to ONE vision model (the Yes/No names the providers),
+  is saved in a private folder and deleted right after. Linux X11 (`xdotool` + `scrot`) is tested on a real machine; Wayland
+  (`grim` + `ydotool`), macOS (`screencapture` + `cliclick`) and Windows (PowerShell) are written from the documentation and **not yet tested**.
+  Missing programs are never installed by V.A.B.S: it prints the command. SECURITY explains why this is the riskiest tool.
+- Long commands (`--maintain`, `--diagnostica --live`, `--watch check`, and `/maintain`, `/diagnostica live`, `/watch check` in the
+  terminal and in the web app) now say «working…» immediately and the command line prints a sign of life every 10 seconds.
+
+### Fixed
+- `./vabs.sh --maintain` printed nothing for minutes (it looked frozen): the notice now appears first, on stderr.
+
 ## [0.5.0] — 2026-12-19
 
 ### Added

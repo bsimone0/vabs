@@ -65,6 +65,10 @@ negligence.
   `sandbox-exec` only if a real self-test at startup passes. Neither is tested on a real machine yet.
 - `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
   screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
+- `screen_control` (off by default, `/schermo on` from the PC only) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
+  window can contain text that tries to steer the model (prompt injection). Every action asks Yes/No (even in auto mode) and the
+  voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. A screenshot is a whole-screen image that cannot be
+  redacted and goes to a vision model. Keep it off when passwords, banking or private chats are visible. macOS/Windows/Wayland: not yet tested.
 - Without a working `systemd-run --user --scope` there are no memory/process limits, only the timeout.
 - Tested on one Linux x86_64 PC (Debian, kernel 6.12) with real bubblewrap, passt and systemd; other distributions,
   AppArmor/SELinux policies and kernels may behave differently. This is not an independent audit.

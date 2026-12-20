@@ -266,7 +266,9 @@ async def amain(args: argparse.Namespace) -> int:
         return 0
     if args.diagnostica:   # prima del controllo sulle chiavi: deve funzionare anche (soprattutto) quando qualcosa manca
         from vabs import diagnostics
-        checks = await diagnostics.run_all(router, free, data, live=args.live)
+        from vabs import progress
+        _run = diagnostics.run_all(router, free, data, live=args.live)
+        checks = await (progress.with_status(progress.notice("diagnostica", "live") or "", _run) if args.live else _run)
         print("\n".join(diagnostics.report(checks, args.live)))
         return diagnostics.exit_code(checks)
     if args.migra:   # dal nome vecchio JARVIS: servizi, dati, collegamenti
@@ -497,6 +499,10 @@ async def amain(args: argparse.Namespace) -> int:
                 guard.allow_outside_read = True
                 console.print("[yellow]letture fuori dalla cartella di lavoro abilitate (le regole .agentignore restano attive)")
             else:
+                from vabs import progress as _progress
+                _msg = _progress.notice(cmd, rest)
+                if _msg:
+                    console.print(f"[yellow]{_msg}")
                 res = await commands.run(cmd, rest)
                 if res is None:
                     console.print("[red]comando sconosciuto[/] — /help")
