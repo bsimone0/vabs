@@ -35,6 +35,9 @@ All the package licenses are compatible with GPL-3.0.
 | MIT-0 | cffi 2.1.1 |
 | BSD-3-Clause | httpcore 1.0.9, httpx 0.29.0, idna 3.20, protobuf 7.36.2, psutil 7.2.2, pycparser 3.11 / 3.12, python-dotenv 1.2.4 |
 | BSD-2-Clause | pygments 2.21.0 |
+| BSD-3-Clause | pywebview 6.2.1 (native window of the desktop app, optional: `requirements-app.lock`) |
+| LGPL-2.1-or-later | PyGObject 3.58.2 (Linux only, optional, installed from PyPI; pycairo 1.29.2: LGPL-2.1-only OR MPL-1.1) |
+| MIT (app window, optional) | bottle 0.13.5, proxy-tools 0.1.0; on Windows pythonnet 3.1.0 / 3.2.1 and clr-loader 0.3.1; on macOS pyobjc-core and pyobjc-framework-* 12.2.2 / 13.1 |
 | BSD (variant not stated) | colorama 0.4.6, mpmath 1.3.0, pyreadline3 3.5.6, sympy 1.14.0 |
 | Apache-2.0 | distro 1.9.0, flatbuffers 25.12.19, openai 2.54.0 |
 | Apache-2.0 OR BSD-3-Clause | cryptography 48.0.1 / 51.0.0 |
@@ -63,6 +66,7 @@ Packages in addition to the base program (the common ones are in the table above
 - **Python 3.10 and Intel macOS**: onnxruntime 1.23.2 with coloredlogs, humanfriendly, mpmath and sympy.
 - **Intel macOS only**: cryptography 48.0.1 (51.0.0 elsewhere).
 - **Voice, not on macOS**: vosk, charset-normalizer, requests, urllib3, srt, websockets.
+- **Desktop app window (optional, `requirements-app.lock`)**: pywebview, bottle, proxy-tools everywhere; PyGObject and pycairo on Linux only (they use the system WebKitGTK); pythonnet and clr-loader on Windows only (WebView2); pyobjc on macOS only. V.A.B.S does not convey them: each user installs them from PyPI with verified hashes; LGPL-2.1 libraries are used as separate, replaceable packages (dynamic linking).
 - The double versions (for example av 18.1.1 / 19.0.2, numpy 2.4.6 / 2.5.5) depend on the Python version.
 
 ## Entries removed or never installed

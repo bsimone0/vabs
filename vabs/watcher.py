@@ -30,7 +30,7 @@ from .config import atomic_write
 __all__ = ["WatchConfig", "WatchReport", "scan", "diff_snapshots", "health_alerts", "check", "summarize"]
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".cache", ".mypy_cache", ".pytest_cache", ".ruff_cache",
-             ".vabs", ".jarvis", "dist", "build", ".tox", ".idea", ".vscode"}
+             ".vabs", "dist", "build", ".tox", ".idea", ".vscode"}
 MAX_FILES = 50_000
 
 

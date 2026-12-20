@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup.sh — installazione per Debian 13 (Trixie). Idempotente. Uso: ./setup.sh [--no-apt]
+# setup.sh — installazione per Debian 13 (Trixie). Idempotente. Uso: ./setup.sh [--no-apt] [--client]
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -9,10 +9,12 @@ warn() { echo "${Y}[!]${N} $*"; }
 die()  { echo "${R}[x]${N} $*" >&2; exit 1; }
 
 SKIP_APT=0
+CLIENT_APP=""   # --client: questo PC non ospita V.A.B.S, l'icona apre l'app collegata a un altro PC
 for a in "$@"; do
   case "$a" in
     --no-apt) SKIP_APT=1 ;;
-    -h|--help) echo "Uso: ./setup.sh [--no-apt]"; exit 0 ;;
+    --client) CLIENT_APP="--client" ;;
+    -h|--help) echo "Uso: ./setup.sh [--no-apt] [--client]"; exit 0 ;;
     *) die "Opzione sconosciuta: $a" ;;
   esac
 done
@@ -65,6 +67,18 @@ pip install --require-hashes --no-deps -r requirements-pip.lock || die "aggiorna
 [[ -f requirements.lock ]] || die "Manca requirements.lock: senza hash verificati non installo niente (rigeneralo con ./aggiorna_lock.sh)."
 pip install --require-hashes --no-deps -r requirements.lock || die "requirements.lock non si installa qui. Non installo versioni senza hash: usa Python 3.10-3.13 (Linux x86_64/aarch64) oppure rigenera il lock con ./aggiorna_lock.sh."
 info "Dipendenze installate alle versioni provate, hash SHA-256 verificati (requirements.lock)."
+# Finestra nativa dell'app (pywebview): OPZIONALE. Se non si installa, l'app si apre in Chrome/Chromium/Edge/Brave (modalità app) o nel browser.
+if [[ -f requirements-app.lock ]]; then
+  if [[ -z "${MAC:-}" && ${SKIP_APT} -eq 0 ]]; then
+    ${SUDO:-} apt-get install -y --no-install-recommends gcc pkg-config python3-dev libcairo2-dev libgirepository-2.0-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 >/dev/null 2>&1 \
+      || warn "pacchetti di sistema per la finestra nativa non installati (gcc pkg-config python3-dev libcairo2-dev libgirepository-2.0-dev gir1.2-webkit2-4.1)."
+  fi
+  if pip install -q --require-hashes --no-deps -r requirements-app.lock >/dev/null 2>&1 && python -c "import webview" 2>/dev/null; then
+    info "finestra nativa dell'app pronta (pywebview, hash verificati: requirements-app.lock)."
+  else
+    warn "finestra nativa non installata: l'app userà Chrome/Chromium in modalità app (o il browser). Riprova: pip install --require-hashes --no-deps -r requirements-app.lock"
+  fi
+fi
 python -c 'import sys; sys.exit(sys.version_info < (3, 11))' || warn "Python 3.10: il programma base funziona; la voce (./setup_voice.sh) richiede Python 3.11 o più recente."
 
 mkdir -p logs
@@ -79,8 +93,15 @@ info "RAM disponibile: $(free -m | awk '/^Mem:/ {print $7 " MB liberi su " $2 " 
 info "Self-test sanitizer..."
 python -m vabs.sanitizer
 
+# l'app desktop è l'ingresso predefinito: icona nel menu (Mac: .app creata qui, quindi senza avvisi di Gatekeeper)
+if [[ "$(uname)" == "Darwin" ]]; then
+  python main.py --app-installa ${CLIENT_APP} || warn "icona dell'app non creata: riprova con  python main.py --app-installa ${CLIENT_APP}"
+elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" && -x ./setup_desktop.sh ]]; then
+  ./setup_desktop.sh || warn "icona dell'app non creata: riprova con  ./setup_desktop.sh"
+fi
+
 echo
-info "Setup completato. Prossimi passi:"
+info "Setup completato. Apri l'app «V.A.B.S» dal menu (oppure ./vabs.sh): sceglie questo PC o un altro. Prossimi passi:"
 echo "   1) nano .env                        # incolla le API key (vedi README.it.md, sezione «Chiavi gratuite»; README.md, «Free API keys»)"
 echo "   2) source .venv/bin/activate"
 echo "   3) python -m vabs.llm_router --status"

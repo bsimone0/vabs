@@ -9,7 +9,7 @@ File names, paths, variables and identifiers are **never translated** (for examp
 Commands and options have an English name next to the Italian one, and both work: `/undo` = `/annulla`, `/key` =
 `/chiave`, `/notes` = `/note`, `/diagnostics` = `/diagnostica`, `/repair` = `/ripara`, `/brain` = `/cervello`,
 `/selftest` = `/autocollaudo`, `/language` = `/lingua`; `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`,
-`--selftest` = `--autocollaudo`, `--migrate` = `--migra`, `--devices` = `--dispositivi`, `--web-public` =
+`--selftest` = `--autocollaudo`, `--devices` = `--dispositivi`, `--web-public` =
 `--web-pubblico`, `--web-new-token` = `--web-token-nuovo`, `--ollama-permission` = `--ollama-permesso`.
 / Nomi di file, percorsi, variabili e identificatori **non si traducono mai**; comandi e opzioni hanno anche il nome
 inglese (tutti e due funzionano).

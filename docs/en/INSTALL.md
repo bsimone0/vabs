@@ -17,6 +17,7 @@ cd vabs
 `setup.sh`:
 1. installs the system packages with `apt`: `python3`, `python3-venv`, `python3-pip`, `git`, `ripgrep`, `curl`,
    `ca-certificates`, `bubblewrap` and `passt` (command sandbox and its network);
+   plus, for the optional native window of the desktop app, `gir1.2-webkit2-4.1`, `gir1.2-gtk-3.0` and (to build PyGObject) `gcc`, `pkg-config`, `python3-dev`, `libcairo2-dev`, `libgirepository-2.0-dev`; if any of this fails the app simply uses Chrome/Chromium in app mode. The Python part is a separate step with hashes (`requirements-app.lock`); Windows needs WebView2 (already in Windows 10/11), macOS nothing;
 2. creates `.venv`, brings pip to the pinned version (with its SHA-256) and installs the dependencies from
    `requirements.lock` with `pip --require-hashes` (tested versions, verified SHA-256 hashes). **No fallback without
    hashes**: if the lock cannot be installed (for example Python outside 3.10–3.13) it stops and says what to do: use

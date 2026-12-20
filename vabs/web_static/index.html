@@ -653,8 +653,8 @@ async function openUsage() {
 }
 function renderDevs(list) {
   let lastVia = "";
-  $("#dBody").innerHTML = list.map(v => (v.via !== lastVia ? (lastVia = v.via, `<h4 class="dgrp">${v.via === "app" ? "📲 App Android" : "🌐 Web (browser / PWA)"}</h4>`) : "") + `<section class="dev" data-id="${esc(v.id)}"><b>${v.kind === "telefono" ? "📱" : "💻"} ${esc(v.name)}${v.me ? " (questo)" : ""}</b>
-    <span>${v.primary ? (v.via === "app" ? "★ principale app" : "★ principale web") : (v.trusted ? "✓ fidato" : "👤 ospite")}</span>
+  $("#dBody").innerHTML = list.map(v => (v.via !== lastVia ? (lastVia = v.via, `<h4 class="dgrp">${v.via === "app" ? "📲 App Android" : v.via === "pc" ? "🖥 App PC" : "🌐 Web (browser / PWA)"}</h4>`) : "") + `<section class="dev" data-id="${esc(v.id)}"><b>${v.kind === "telefono" ? "📱" : "💻"} ${esc(v.name)}${v.me ? " (questo)" : ""}</b>
+    <span>${v.primary ? (v.via === "app" ? "★ principale app" : v.via === "pc" ? "★ principale PC" : "★ principale web") : (v.trusted ? "✓ fidato" : "👤 ospite")}</span>
     <small>visto ${v.seen ? new Date(v.seen * 1000).toLocaleString() : "-"} · id ${esc(v.id.slice(0, 6))}</small>
     <button data-a="rename">✏️ rinomina</button>${v.primary ? "" : (v.trusted ? `<button data-a="primary">⭐ rendi principale</button><button data-a="untrust">🚫 revoca</button>` : `<button class="pri" data-a="trust">✅ fidati</button>`)}${v.primary ? "" : `<button data-a="remove">🗑 togli</button>`}</section>`).join("") || "nessun dispositivo";
   if (!list.some(v => v.me && v.primary))   // chi non è principale gestisce solo sé stesso (il server lo impone)

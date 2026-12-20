@@ -106,8 +106,10 @@ annulla le ultime modifiche ai file, `/language` passa da inglese a italiano.
   L'app web resta accesa dall'accesso con pochi consumi (su Linux è una porta in attesa che avvia V.A.B.S solo quando ti colleghi).
 - Voce: `install.ps1 -Voice` (stessi pacchetti con hash di Linux, ffmpeg da winget). Altro microfono: `VABS_MIC_DEVICE`.
 - Spegnimento dal telefono: `shutdown /s`; notifiche: fumetto nell'area di notifica.
-- `--migrate` e `--ollama-permission` esistono solo su Linux: spiegano perché qui non servono.
+- `--ollama-permission` esiste solo su Linux: spiega perché qui non serve.
 - **Non ancora provato.** `uninstall.ps1` toglie i file di Esecuzione automatica e i lavori `VABS`.
+
+- App desktop: `install.ps1` mette «V.A.B.S» nel menu Start; la finestra è Edge/Chrome in modalità app (finestra nativa pywebview + WebView2 come ripiego opzionale, con hash). All'avvio controlla integrità e diagnostica e li mostra nella finestra. **Non ancora provata su un vero PC Windows.**
 
 ## 7. Dove stanno le cose
 
@@ -146,7 +148,7 @@ I messaggi dell'installatore sono in italiano; V.A.B.S segue la lingua dell'inte
 | `serve Python 3.10-3.13 x64` | installa Python 3.10–3.13 a 64 bit da python.org, apri un PowerShell nuovo |
 | errori di hash o di «requirements.lock» da pip | probabilmente sei su Python 3.14 o a 32 bit: usa 3.10–3.13 a 64 bit |
 | `Git Bash non trovato` | installa Git for Windows; il `bash.exe` di WSL non viene mai usato |
-| `non serve su Windows` | `--migrate` / `--ollama-permission` esistono solo su Linux (sezione 6) |
+| `non serve su Windows` | `--ollama-permission` esiste solo su Linux (sezione 6) |
 | la disinstallazione non toglie `.venv` | V.A.B.S è ancora aperto: chiudilo e rilancia la disinstallazione |
 | PowerShell rifiuta lo script | usa esattamente il comando `powershell -ExecutionPolicy Bypass -File ...` qui sopra |
 

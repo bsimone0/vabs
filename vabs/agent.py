@@ -301,8 +301,6 @@ class Agent:
     def _memory_text(self, limit: int = 6000) -> str:
         """VABS.md (note + riassunti automatici delle chat, G6): condiviso da gratuiti e cervello Claude."""
         mem = self.cwd / MEMORY_FILE
-        if not mem.is_file() and (self.cwd / "JARVIS.md").is_file():   # nome di prima
-            mem = self.cwd / "JARVIS.md"
         try:
             if mem.is_file() and mem.stat().st_size <= 20_000:
                 return mem.read_text(encoding="utf-8").strip()[:limit]

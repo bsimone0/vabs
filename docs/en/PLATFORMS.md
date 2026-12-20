@@ -18,7 +18,7 @@
 | Voice wake-up (`--wake`), autostart, desktop launcher | yes | yes (launchd, Terminal) | yes (Startup folder, cmd window) |
 | Desktop notifications, power off from the phone | yes | yes (Notification Center, System Events) | yes (balloon, `shutdown /s`) |
 | Start at login | only if you ask (`--autostart on`) | same | only if you ask (`--autostart on` or `install.ps1 -Autostart`) |
-| Linux-only, not needed elsewhere | — | `--migrate`, `--ollama-permission` explain why | same |
+| Linux-only, not needed elsewhere | — | `--ollama-permission` explains why | same |
 
 macOS and Windows: **not yet tested**.
 
@@ -46,7 +46,7 @@ not pretend: on Windows it **fails closed**.
 - The permission bridge between Claude (MCP server) and V.A.B.S uses TCP on 127.0.0.1 only, with a random secret for
   each session (on Linux: a Unix socket in a 0700 folder).
 - Services, scheduled jobs, wake word, autostart and the desktop launcher use the Task Scheduler and the Startup
-  folder instead of systemd. Only `--migrate` and `--ollama-permission` are Linux-only (they are not needed elsewhere).
+  folder instead of systemd. Only `--ollama-permission` is Linux-only (it is not needed elsewhere).
 
 ## How it was verified
 

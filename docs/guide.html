@@ -217,6 +217,7 @@ footer{color:var(--soft);font-size:14px}
   <p><b>Windows 10/11 x64</b> (not yet tested): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> updates, <code>-Autostart</code> only if you want it), then <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> removes it. No WSL and no administrator rights; the shell tool needs Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (not yet tested): with Homebrew, <code>./setup.sh</code> then <code>./vabs.sh</code>, as on Linux; voice with <code>./setup_voice.sh</code>. Step by step: MACOS.md.</p>
   <p><b>Android</b> (tested on a Samsung): the web app opens in Chrome and installs as "V.A.B.S Web"; there is also the optional app (see "Phone and voice"), which you build on the PC with <code>./android/build.sh</code>.</p>
+  <p><b>Desktop app</b> (Linux tested, Mac and Windows not yet): after installing, <code>vabs</code> with no arguments opens the app in a window (Chrome/Chromium/Edge in app mode; otherwise the native pywebview window). On the computer with V.A.B.S it runs integrity checks and diagnostics at launch and shows them in the window; on another computer install it with <code>--app-client</code> and it asks for that computer's address.</p>
   <p><b>iPhone</b> (not yet tested): the web app only, from Safari with Share → "Add to Home Screen". No native app and no system assistant (Apple ties both to a paid account).</p>
   <p class="note">Windows has <b>no sandbox</b>, so V.A.B.S fails closed: every shell command asks Yes/No (also in auto mode), Claude's Bash tool is off, and services, scheduled jobs, voice wake-up and autostart use the Task Scheduler and the Startup folder (macOS: launchd). Not yet tested. Details: PLATFORMS.md.</p>
  </div>
@@ -284,7 +285,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 127 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 129 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, autostart, other PCs: they need your hands</li>
   </ul>

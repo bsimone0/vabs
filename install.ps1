@@ -8,7 +8,7 @@
 # -ExecutionPolicy Bypass vale solo per questo processo: la politica del sistema non cambia.
 # Installa solo pacchetti con hash SHA-256 verificati (requirements-pip.lock, requirements.lock): mai senza hash.
 [CmdletBinding()]
-param([switch]$Update, [switch]$Autostart, [switch]$Voice)
+param([switch]$Update, [switch]$Autostart, [switch]$Voice, [switch]$Client)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -74,6 +74,13 @@ Info "dipendenze (hash SHA-256 verificati)..."
 & $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements.lock
 if ($LASTEXITCODE -ne 0) { Die "requirements.lock non si installa: usa Python 3.10-3.13 x64." }
 
+# Finestra nativa dell'app (pywebview + WebView2, gia' in Windows 10/11): OPZIONALE, mai bloccante. Senza, l'app usa Edge/Chrome in modalita' app.
+if (Test-Path (Join-Path $Root "requirements-app.lock")) {
+    & $venvPy -m pip install --disable-pip-version-check --quiet --require-hashes --no-deps -r requirements-app.lock
+    if ($LASTEXITCODE -eq 0) { Info "finestra nativa dell'app pronta (pywebview, hash verificati)." }
+    else { Warn "finestra nativa non installata: l'app usera' Edge/Chrome in modalita' app." }
+}
+
 $envFile = Join-Path $Root ".env"
 if (-not (Test-Path $envFile)) {
     Copy-Item (Join-Path $Root ".env.example") $envFile
@@ -115,6 +122,9 @@ if ($Voice) {   # voce anche su Windows (stessi pacchetti e hash di Linux/macOS)
     Info "voce pronta. Microfono diverso dal primo trovato: variabile VABS_MIC_DEVICE (nome come in ffmpeg -list_devices)."
 }
 
+Info "icona dell'app nel menu Start..."
+if ($Client) { & $venvPy (Join-Path $Root "main.py") --app-installa --client } else { & $venvPy (Join-Path $Root "main.py") --app-installa }
+
 Info "controllo finale..."
 & $venvPy (Join-Path $Root "main.py") --diagnostica
-Info "fatto. Avvia con:  .\vabs.cmd   (interfaccia a schede: .\vabs.cmd --tui)"
+Info "fatto. Apri l'app «V.A.B.S» dal menu Start (oppure .\vabs.cmd). Terminale: .\vabs.cmd --tui"

@@ -286,13 +286,14 @@ macOS and Windows: **not yet tested**.
 | Command sandbox | bubblewrap + passt + seccomp | `sandbox-exec`, only if the startup self-test passes | low integrity + Yes/No for every command |
 | Scheduled jobs (`--job-add`) | systemd timers | launchd agents | Task Scheduler, no admin |
 | Start at login, desktop launcher | yes | yes (Terminal) | yes (Startup folder) |
+| Desktop app window | Chromium app mode (native pywebview window as fallback) | native (WKWebView), not yet tested | native (WebView2), not yet tested |
 | Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew) | `install.ps1 -Voice` (ffmpeg from winget) |
 | Web app service (`--web-setup`) | dormant port, 0% CPU until you connect | on at login, low priority | on at login |
 | Public link for a few hours, power off from the phone, notifications | yes | yes | yes |
 | Free models look at images, `/cartella` to change folder | yes | yes | yes |
 | Binary analysis helpers (suggested, never installed) | `apt` | `brew` | MSYS2, GitHub releases, `cargo` |
 
-Only on Linux: `cal:<…>` schedules, `--migrate`, `--ollama-permission` (they are not needed elsewhere).
+Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed elsewhere).
 
 ## Known limitations
 

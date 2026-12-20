@@ -18,7 +18,7 @@
 | Avvio vocale (`--wake`), avvio automatico, collegamento sul desktop | sì | sì (launchd, Terminale) | sì (Esecuzione automatica, finestra cmd) |
 | Notifiche sul desktop, spegnimento dal telefono | sì | sì (Centro notifiche, System Events) | sì (fumetto, `shutdown /s`) |
 | Avvio all'accesso | solo se lo chiedi (`--autostart on`) | uguale | solo se lo chiedi (`--autostart on` o `install.ps1 -Autostart`) |
-| Solo Linux, altrove non servono | — | `--migrate`, `--ollama-permission` spiegano perché | uguale |
+| Solo Linux, altrove non servono | — | `--ollama-permission` spiega perché | uguale |
 
 macOS e Windows: **non ancora provati**.
 
@@ -49,8 +49,8 @@ finge: su Windows **chiude** (fail-closed).
 - Il ponte dei permessi tra Claude (server MCP) e V.A.B.S usa TCP solo su 127.0.0.1, con un segreto casuale per ogni
   sessione (su Linux: un socket Unix in una cartella 0700).
 - Servizi, lavori programmati, avvio vocale, avvio automatico e collegamento sul desktop usano l'Utilità di
-  pianificazione e la cartella Esecuzione automatica al posto di systemd. Solo `--migrate` e `--ollama-permission`
-  esistono solo su Linux (altrove non servono).
+  pianificazione e la cartella Esecuzione automatica al posto di systemd. Solo `--ollama-permission`
+  esiste solo su Linux (altrove non servono).
 
 ## Come è stato verificato
 

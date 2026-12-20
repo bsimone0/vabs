@@ -97,12 +97,11 @@ def test_processi_e_cartelle_su_windows_simulato():
 
 
 def test_opzioni_solo_linux_rifiutate_su_windows():
-    # fix135b: parità → web-public, wake, jobs, autostart ora valgono anche su Windows/macOS; restano solo le due
-    # opzioni che altrove non servono (con il perché)
-    ns = argparse.Namespace(wake=None, web_pubblico="", autostart=None, migra=False, ollama_permesso=False)
+    # fix135b: parità → web-public, wake, jobs, autostart ora valgono anche su Windows/macOS; resta solo
+    # l'opzione che altrove non serve (con il perché)
+    ns = argparse.Namespace(wake=None, web_pubblico="", autostart=None, ollama_permesso=False)
     assert oscompat.linux_only(ns) == ""
     assert oscompat.linux_only(argparse.Namespace(wake=["on"], jobs=True)) == ""
-    assert oscompat.linux_only(argparse.Namespace(migra=True)) == "--migrate"
     assert oscompat.linux_only(argparse.Namespace(ollama_permesso="")) == "--ollama-permission"   # senza valore = chiesta
     assert set(oscompat.NOT_NEEDED) == set(oscompat.LINUX_ONLY.values())
     src = (ROOT / "main.py").read_text()
@@ -222,8 +221,8 @@ def test_vault_dpapi_senza_password():
 def test_script_windows_e_linux():
     ps = (ROOT / "install.ps1").read_text()
     code = re.sub(r"(?m)^\s*#.*$", "", ps)
-    # fix135b: la terza installazione con hash è la voce (-Voice, requirements-voice.lock), mai senza hash
-    assert code.count("--require-hashes") == 3 and "-r requirements-voice.lock" in code and "Set-ExecutionPolicy" not in code and "wsl" not in code.lower()
+    # fix135b: la quarta installazione con hash è la voce (la terza: finestra nativa, opzionale) (-Voice, requirements-voice.lock), mai senza hash
+    assert code.count("--require-hashes") == 4 and "-r requirements-voice.lock" in code and "-r requirements-app.lock" in code and "Set-ExecutionPolicy" not in code and "wsl" not in code.lower()
     assert "icacls" in ps and "--ff-only" in ps and "[switch]$Autostart" in ps
     un = (ROOT / "uninstall.ps1").read_text()
     assert ".env" not in re.sub(r"#.*", "", un).replace("Restano il codice e .env", "")   # .env mai cancellato

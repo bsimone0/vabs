@@ -144,66 +144,6 @@ def test_wake_phrase_on_phone():
 
 
 
-def test_old_env_names_still_work():
-    import os
-    from vabs import compat_env
-    os.environ.pop("VABS_PROVA_X", None)
-    os.environ["JARVIS_PROVA_X"] = "1"
-    compat_env()
-    assert os.environ["VABS_PROVA_X"] == "1"
-    os.environ["JARVIS_PROVA_X"] = "2"
-    compat_env()   # il nome nuovo, se c'è, vince
-    assert os.environ["VABS_PROVA_X"] == "1"
-
-
-def test_data_dir_moves_from_old_name():
-    import os
-    import tempfile
-    from unittest import mock
-    from vabs import config
-    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_DATA_HOME": d}):
-        (Path(d) / "jarvis" / "sessions").mkdir(parents=True)
-        (Path(d) / "jarvis" / "web_token").write_text("t")
-        nd = config.data_dir()
-        assert nd == Path(d) / "vabs" and (nd / "web_token").read_text() == "t" and (Path(d) / "jarvis").is_symlink()
-        assert config.data_dir() == nd   # seconda volta: niente da fare
-
-
-def test_migrate_old_units():
-    import os
-    import tempfile
-    from types import SimpleNamespace
-    from unittest import mock
-    from vabs import autostart, migrate, scheduler, wakeword
-    with tempfile.TemporaryDirectory() as d:
-        cfg, data, home = Path(d) / "cfg", Path(d) / "data", Path(d) / "home"
-        ud, ad = cfg / "systemd" / "user", cfg / "autostart"
-        ud.mkdir(parents=True); ad.mkdir(parents=True); data.mkdir(); home.mkdir()
-        (ud / "jarvis-web.service").write_text("ExecStart=py main.py --web --web-port 9999 --web-idle 30 --dir /casa\n")
-        (ud / "jarvis-web.socket").write_text("x")
-        (ud / "jarvis-job-notte.timer").write_text("x")
-        scheduler.JobStore(data).add(scheduler.Job(name="boot", schedule="boot", prompt="x"))   # senza timer: deve restare spento
-        (ad / "jarvis-wake.desktop").write_text("x")
-        wakeword.save_conf(data, {"phrase": "jarvis avvia"})
-        calls = []
-
-        def run(cmd, **k):
-            calls.append(cmd)
-            return SimpleNamespace(returncode=0, stdout="enabled\n" if "is-enabled" in cmd else "", stderr="")
-        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg), "VABS_DESKTOP_DIR": str(Path(d) / "desk")}), \
-             mock.patch.object(scheduler, "install", return_value=["ok"]) as inst:
-            out: list[str] = []
-            rc = migrate.migrate(home, data, Path("/w"), run=run, out=out.append)
-        assert rc == 0, out
-        assert not list(ud.glob("jarvis-*")) and not (ad / "jarvis-wake.desktop").exists()
-        assert ["systemctl", "--user", "disable", "--now", "jarvis-web.socket"] in calls
-        assert "--web-port 9999" in (ud / "vabs-web.service").read_text() and "--dir /casa" in (ud / "vabs-web.service").read_text()
-        assert ["systemctl", "--user", "enable", "--now", "vabs-web.socket"] in calls
-        assert wakeword.load_conf(data)["phrase"] == "agente svegliati"
-        assert not (ud / "vabs-wake.service").exists()   # l'avvio vocale non era acceso (manca il suo servizio): resta spento
-        assert inst.call_count == 0   # «boot» non aveva un timer e «notte» non è nello store: niente si riaccende
-
-
 def main() -> int:
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f) and f.__module__ == __name__]
     fails = 0

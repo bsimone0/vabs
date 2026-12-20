@@ -352,7 +352,7 @@ def cmd_label(label: str) -> str:
     return head + (" " + rest if rest else "")
 
 
-IT_OPTIONS = {"--diagnostica", "--controlli", "--autocollaudo", "--migra", "--web-token-nuovo", "--web-pubblico",
+IT_OPTIONS = {"--diagnostica", "--controlli", "--autocollaudo", "--web-token-nuovo", "--web-pubblico",
               "--dispositivi", "--ollama-permesso"}   # hanno un alias inglese in main.py
 METAVARS = {"TESTO": "TEXT", "STATO": "STATE", "PORTA": "PORT", "AZIONE": "ACTION", "NOME": "NAME",
             "ORE|off|stato": "HOURS|off|status", "completo|rapido|parallelo|ripristina": "full|quick|parallel|restore",

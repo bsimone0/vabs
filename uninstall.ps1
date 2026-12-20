@@ -9,6 +9,8 @@ param([switch]$PurgeData)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
+$lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\V.A.B.S.lnk"
+if (Test-Path $lnk) { Remove-Item $lnk; Write-Host "tolta l'app dal menu Start" }
 $startup = Join-Path ([Environment]::GetFolderPath("Startup")) "V.A.B.S.cmd"
 if (Test-Path $startup) { Remove-Item $startup; Write-Host "tolto l'avvio all'accesso" }
 # avvio all'accesso, avvio vocale e app web (vabs-*.cmd) + lavori programmati (cartella VABS di schtasks)

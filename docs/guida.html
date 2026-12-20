@@ -216,6 +216,7 @@ footer{color:var(--soft);font-size:14px}
   <p><b>Windows 10/11 x64</b> (non ancora provato): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (non ancora provato): con Homebrew, <code>./setup.sh</code> poi <code>./vabs.sh</code>, come su Linux; voce con <code>./setup_voice.sh</code>. Passo per passo: MACOS.md.</p>
   <p><b>Android</b> (provato su un Samsung): la web app si apre da Chrome e si installa come «V.A.B.S Web»; in più c'è l'app facoltativa (vedi «Telefono e voce»), che compili sul PC con <code>./android/build.sh</code>.</p>
+  <p><b>App desktop</b> (Linux provata, Mac e Windows non ancora): dopo l'installazione, <code>vabs</code> senza argomenti apre l'app in una finestra (Chrome/Chromium/Edge in modalità app; senza, la finestra nativa pywebview). Sul PC con V.A.B.S controlla integrità e diagnostica all'avvio e li mostra nella finestra; su un altro PC si installa con <code>--app-client</code> e chiede l'indirizzo del PC.</p>
   <p><b>iPhone</b> (non ancora provato): solo la web app, da Safari con Condividi → «Aggiungi alla schermata Home». Niente app nativa né assistente di sistema (Apple li lega a un account a pagamento).</p>
   <p class="note">Windows <b>non ha la gabbia</b>, quindi V.A.B.S chiude: ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di Claude è spento, e servizi, lavori programmati, avvio vocale e avvio automatico usano l'Utilità di pianificazione e la cartella Esecuzione automatica (macOS: launchd). Non ancora provati. Dettagli: PIATTAFORME.md.</p>
  </div>
@@ -283,7 +284,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 127 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 129 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, autoavvio, altri PC: servono le tue mani</li>
   </ul>

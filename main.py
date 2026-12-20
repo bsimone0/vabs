@@ -271,9 +271,6 @@ async def amain(args: argparse.Namespace) -> int:
         checks = await (progress.with_status(progress.notice("diagnostica", "live") or "", _run) if args.live else _run)
         print("\n".join(diagnostics.report(checks, args.live)))
         return diagnostics.exit_code(checks)
-    if args.migra:   # dal nome vecchio JARVIS: servizi, dati, collegamenti
-        from vabs import migrate
-        return migrate.migrate(HERE, data, workdir if args.dir != "." else Path.home())
     if args.desktop or args.wake:   # collegamento sul desktop / avvio vocale (non servono chiavi né LLM)
         from vabs import autostart, wakeword
         wd = workdir if args.dir != "." else Path.home()
@@ -542,6 +539,12 @@ def autotest_agent(root: Path, router: Any, free: Any, data: Path) -> Any:
                  pivot_log=root / "logs" / "agent_pivots.jsonl")
 
 
+def desktop_default(argv: list[str]) -> bool:
+    """`vabs` senza argomenti apre l'app desktop se c'è uno schermo e un browser Chromium (VABS_UI=tui/cli per non farlo)."""
+    from vabs import desktop
+    return desktop.wanted(argv)
+
+
 def main() -> None:
     from vabs import osservice
     osservice.ensure_streams("background")   # pythonw.exe su Windows (lavori, app web) non ha stdout/stderr
@@ -552,6 +555,12 @@ def main() -> None:
     ap.add_argument("--dir", default=".", help="cartella di lavoro (default: corrente)")
     ap.add_argument("--mode", choices=["normal", "strict", "auto"], default="normal")
     ap.add_argument("--tui", action="store_true", default=os.getenv("VABS_UI", "") == "tui", help="interfaccia Textual (o VABS_UI=tui)")
+    ap.add_argument("--app", "--finestra", action="store_true", help="app desktop (finestra): è l'ingresso predefinito se c'è uno schermo")
+    ap.add_argument("--app-cambia", "--app-change", action="store_true", help="app desktop: sul PC con V.A.B.S torna a questo PC; su un altro PC riscegli l'indirizzo")
+    ap.add_argument("--app-client", action="store_true", help="app desktop su un ALTRO PC: si collega al V.A.B.S di un PC remoto (indirizzo o link di /collega)")
+    ap.add_argument("--client", action="store_true", help="con --app-installa: l'icona apre l'app in modalità client (altro PC)")
+    ap.add_argument("--app-installa", "--app-install", action="store_true", help="crea l'icona dell'app (menu Start / Applicazioni)")
+    ap.add_argument("--classica", "--classic", action="store_true", help="interfaccia a riga di comando classica (senza app né pannelli)")
     ap.add_argument("--allow-outside", action="store_true", help="consenti letture fuori dalla cartella di lavoro")
     ap.add_argument("--resume", nargs="?", const="", default=None, metavar="ID", help="riprende una chat salvata (senza ID: l'ultima)")
     ap.add_argument("--history", nargs="?", const="", default=None, metavar="STATO", help="elenco chat (attive|chiuse|programmate)")
@@ -567,7 +576,6 @@ def main() -> None:
     ap.add_argument("--live", action="store_true", help="con --diagnostica: fa anche un ping reale ai provider")
     ap.add_argument("--web", action="store_true", help="server web per usare V.A.B.S da telefono/browser (via Tailscale)")
     ap.add_argument("--web-idle", type=float, default=0, metavar="MIN", help="con --web: si spegne dopo MIN minuti senza richieste")
-    ap.add_argument("--migra", "--migrate", action="store_true", help="sposta un'installazione col nome vecchio JARVIS (servizi, dati) su V.A.B.S")
     ap.add_argument("--desktop", action="store_true", help="crea il collegamento a V.A.B.S sul desktop")
     ap.add_argument("--wake", nargs="+", metavar="AZIONE", help="avvio vocale: on | off | status | prova | frase PAROLE… | soglia N")
     ap.add_argument("--web-port", type=int, default=8765, metavar="PORTA", help="porta locale del server web (default 8765)")
@@ -657,6 +665,16 @@ def main() -> None:
         from vabs import autostart
         from vabs.config import data_dir
         sys.exit(autostart.cli(args.autostart, HERE, Path(args.dir), data_dir()))
+    if args.app_installa:   # icona dell'app (Mac: .app locale, Windows: menu Start, Linux: setup_desktop.sh)
+        from vabs import desktop
+        from vabs.config import data_dir
+        print("\n".join(desktop.install_launcher(HERE, data_dir(), client=args.client)))
+        sys.exit(0)
+    if args.app or args.app_cambia or args.app_client or (not args.classica and not args.tui and desktop_default(sys.argv[1:])):
+        from vabs import desktop, webui
+        from vabs.config import data_dir
+        sys.exit(desktop.cli(HERE, data_dir(), webui.default_workdir() if args.dir == "." else Path(args.dir).expanduser(),
+                             change=args.app_cambia, client=args.app_client))
     try:
         sys.exit(asyncio.run(amain(args)))
     except KeyboardInterrupt:

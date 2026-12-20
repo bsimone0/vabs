@@ -16,6 +16,7 @@ cd vabs
 `setup.sh`:
 1. installa con `apt` i pacchetti di sistema: `python3`, `python3-venv`, `python3-pip`, `git`, `ripgrep`, `curl`,
    `ca-certificates`, `bubblewrap` e `passt` (gabbia dei comandi e sua rete);
+   in più, per la finestra nativa facoltativa dell'app desktop, `gir1.2-webkit2-4.1`, `gir1.2-gtk-3.0` e (per compilare PyGObject) `gcc`, `pkg-config`, `python3-dev`, `libcairo2-dev`, `libgirepository-2.0-dev`; se qualcosa non si installa l'app usa semplicemente Chrome/Chromium in modalità app. La parte Python è un passo a parte con hash (`requirements-app.lock`); su Windows serve WebView2 (già in Windows 10/11), su macOS niente;
 2. crea `.venv`, porta pip alla versione fissata (con il suo SHA-256) e installa le dipendenze da `requirements.lock`
    con `pip --require-hashes` (versioni provate, hash SHA-256 verificati). **Nessun ripiego senza hash**: se il lock
    non si installa (per esempio Python fuori 3.10–3.13) si ferma e dice cosa fare: usare Python 3.10–3.13 oppure

@@ -39,7 +39,6 @@ from typing import Any, AsyncIterator
 import httpx
 from dotenv import load_dotenv
 
-from vabs import compat_env
 from openai import (
     APIConnectionError,
     APIStatusError,
@@ -174,7 +173,6 @@ class LLMRouter:
     ) -> None:
         self.env_path = Path(env_path or Path.cwd() / ".env")
         load_dotenv(self.env_path, override=False)
-        compat_env()
         self.home = Path(home) if home else vabs_home()
         self.san = sanitizer or Sanitizer()
         self.san.refresh_env()
@@ -198,7 +196,6 @@ class LLMRouter:
     def reload(self) -> None:
         """Rilegge .env e providers.json e ricostruisce gli slot (dopo add_provider / maintenance)."""
         load_dotenv(self.env_path, override=True)
-        compat_env()
         self.san.refresh_env()
         self.slots, self._by_provider = [], {}
         self._build_slots()

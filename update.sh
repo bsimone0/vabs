@@ -13,4 +13,7 @@ git pull --ff-only || { echo "✗ git pull non riuscito: niente è stato cambiat
 if [[ -f requirements-voice.lock ]] && .venv/bin/python -c "import faster_whisper" 2>/dev/null; then   # voce già installata
   .venv/bin/python -m pip install -q --disable-pip-version-check --require-hashes --no-deps -r requirements-voice.lock
 fi
+if [[ -f requirements-app.lock ]] && .venv/bin/python -c "import webview" 2>/dev/null; then   # finestra nativa già installata
+  .venv/bin/python -m pip install -q --disable-pip-version-check --require-hashes --no-deps -r requirements-app.lock || echo "! finestra nativa non aggiornata (resta la versione attuale)"
+fi
 .venv/bin/python main.py --diagnostica

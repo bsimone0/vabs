@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # setup_desktop.sh — icona sul desktop + voce nel menu applicazioni (+ scorciatoia da tastiera opzionale).
 #
-#   ./setup_desktop.sh                     crea il lanciatore (interfaccia a pannelli)
-#   ./setup_desktop.sh --classic           il lanciatore apre la modalità classica invece della TUI
+#   ./setup_desktop.sh                     crea il lanciatore dell'APP (finestra): è l'ingresso predefinito
+#   ./setup_desktop.sh --client            l'icona apre l'app in modalità CLIENT (altro PC: si collega al V.A.B.S di un altro computer)
+#   ./setup_desktop.sh --terminal          il lanciatore apre invece l'interfaccia a pannelli in un terminale (come prima)
+#   ./setup_desktop.sh --classic           il lanciatore apre la modalità classica in un terminale
 #   ./setup_desktop.sh --shortcut          aggiunge anche la scorciatoia globale Ctrl+Alt+J (XFCE)
 #   ./setup_desktop.sh --remove            toglie tutto
 #
-# Il lanciatore apre un terminale (xfce4-terminal, altrimenti il terminale predefinito) che esegue vabs-desktop.sh.
-# Clic destro sull'icona: "Riprendi l'ultima chat" · "Modalità classica".
+# L'app si apre in una finestra nativa (pywebview; ripiego Chrome/Chromium/Edge/Brave in modalità app), senza terminale. Sul PC con
+# V.A.B.S apre sempre questo PC. Clic destro sull'icona: "Terminale (pannelli)" · "Modalità classica" (e, col client, "Cambia PC"). Con --terminal/--classic il lanciatore apre un terminale
+# (xfce4-terminal, altrimenti il predefinito) che esegue vabs-desktop.sh.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,11 +19,13 @@ APPS="$DATA/applications"
 ICON_DIR="$DATA/icons/hicolor/scalable/apps"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"; DESKTOP_DIR="${DESKTOP_DIR:-$HOME/Desktop}"
 NAME="vabs.desktop"
-MODE="--tui"; SHORTCUT=0; REMOVE=0
+MODE="--tui"; APP=1; SHORTCUT=0; REMOVE=0; CLIENT=0
 
 for a in "$@"; do
   case "$a" in
-    --classic)  MODE="" ;;
+    --classic)  MODE=""; APP=0 ;;
+    --terminal) APP=0 ;;
+    --client)   CLIENT=1 ;;
     --shortcut) SHORTCUT=1 ;;
     --remove)   REMOVE=1 ;;
     -h|--help)  sed -n '2,10p' "$0"; exit 0 ;;
@@ -39,15 +44,24 @@ fi
 chmod +x "$HERE/vabs-desktop.sh"
 
 # terminale: il comando da eseguire è l'ultimo argomento, senza virgolette annidate (-x/--/-e a seconda del terminale)
+# (con l'app serve solo per le voci «Terminale» e «Classica» del clic destro: se manca, quelle voci non funzionano)
 if command -v xfce4-terminal >/dev/null;     then TERM_CMD='xfce4-terminal --title=V.A.B.S -x'
 elif command -v gnome-terminal >/dev/null;   then TERM_CMD='gnome-terminal --title=V.A.B.S --'
 elif command -v konsole >/dev/null;          then TERM_CMD='konsole -e'
 elif command -v x-terminal-emulator >/dev/null; then TERM_CMD='x-terminal-emulator -e'
+elif [ "$APP" -eq 1 ]; then TERM_CMD="x-terminal-emulator -e"
 else echo "Nessun emulatore di terminale trovato (installa xfce4-terminal)." >&2; exit 1; fi
 
 mkdir -p "$APPS" "$ICON_DIR"
 cp "$HERE/assets/vabs.svg" "$ICON_DIR/vabs.svg"
 LAUNCH="$TERM_CMD \"$HERE/vabs-desktop.sh\""
+TERM_LAUNCH="$LAUNCH"
+if [ "$APP" -eq 1 ]; then LAUNCH="$HERE/vabs.sh"; MODE="--app"; [ "$CLIENT" -eq 1 ] && MODE="--app-client"; fi
+CHANGE_ACTION=""; CHANGE_BLOCK=""
+if [ "$CLIENT" -eq 1 ]; then CHANGE_ACTION="change;"; CHANGE_BLOCK="[Desktop Action change]
+Name=Cambia il PC a cui collegarsi
+Exec=$HERE/vabs.sh --app-cambia
+"; fi
 
 write_entry() {
   cat > "$1" <<DESK
@@ -55,23 +69,24 @@ write_entry() {
 Type=Application
 Version=1.0
 Name=V.A.B.S
-GenericName=Agente AI da terminale
-Comment=Agente di coding su API gratuite (solo gratuito, con cronologia e lavori programmati)
+GenericName=Assistente AI
+Comment=Agente su API gratuite: app con finestra, voce, cronologia e lavori programmati
 Exec=$LAUNCH $MODE
 Icon=vabs
 Terminal=false
 Categories=Development;Utility;
 Keywords=ai;agent;assistente;coding;
 StartupNotify=true
-Actions=resume;classic;
+Actions=${CHANGE_ACTION}resume;classic;
 
+${CHANGE_BLOCK}
 [Desktop Action resume]
-Name=Riprendi l'ultima chat
-Exec=$LAUNCH $MODE --resume
+Name=Terminale: riprendi l'ultima chat
+Exec=$TERM_LAUNCH --tui --resume
 
 [Desktop Action classic]
-Name=Modalità classica (senza pannelli)
-Exec=$LAUNCH
+Name=Terminale: modalità classica
+Exec=$TERM_LAUNCH
 DESK
   chmod +x "$1"
 }

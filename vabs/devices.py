@@ -172,9 +172,15 @@ def guess_kind(ua: str) -> str:
     return "telefono" if any(k in u for k in ("iphone", "android", "mobile")) else "computer"
 
 
+CHANNEL_ORDER = {"app": 0, "pc": 1, "web": 2}
+
+
 def channel(dev: dict[str, Any]) -> str:
-    """«app» = l'app Android (WebView: «; wv)» nello user-agent), «web» = qualsiasi browser/PWA. Serve a tenere UN principale per canale."""
+    """«app» = l'app Android (WebView: «; wv)» nello user-agent), «pc» = l'app desktop («VabsDesktop» nello user-agent),
+    «web» = qualsiasi browser/PWA. Serve a tenere UN principale per canale."""
     u = str(dev.get("ua", "")).lower()
+    if "vabsdesktop" in u:
+        return "pc"
     return "app" if ("; wv)" in u or "vabsapp" in u) else "web"
 
 
@@ -406,7 +412,7 @@ def parse_choice(ans: str, options: list[tuple[str, str]], pre: list[str]) -> li
 
 def public_list(data: Path, me: str = "") -> list[dict[str, Any]]:
     out = []
-    for k, v in sorted(all_devices(data).items(), key=lambda kv: (channel(kv[1]) != "app", not kv[1].get("primary"), not kv[1].get("trusted"),
+    for k, v in sorted(all_devices(data).items(), key=lambda kv: (CHANNEL_ORDER.get(channel(kv[1]), 9), not kv[1].get("primary"), not kv[1].get("trusted"),
                                                                   -kv[1].get("seen", 0))):
         out.append({"id": k, "name": v.get("name", ""), "kind": v.get("kind", ""), "trusted": bool(v.get("trusted")),
                     "primary": bool(v.get("primary")), "seen": v.get("seen", 0), "me": k == me, "via": channel(v),

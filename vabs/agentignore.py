@@ -36,7 +36,7 @@ DEFAULT_DENY: tuple[str, ...] = (
     ".netrc", ".git-credentials", ".password-store/", ".mozilla/", ".thunderbird/",
     ".bash_history", ".zsh_history", ".python_history", ".psql_history",
     "/etc/shadow", "/etc/gshadow", "/etc/sudoers", "/etc/sudoers.d/",
-    ".local/share/vabs/", ".local/share/jarvis/",   # sessioni (in chiaro), attestazioni "solo gratuito", snapshot, lavori programmati
+    ".local/share/vabs/",   # sessioni (in chiaro), attestazioni "solo gratuito", snapshot, lavori programmati
 )
 
 _SHELL_OPERATORS = {"|", "||", "&&", ";", "&", ">", ">>", "<", "<<", "2>", "2>>", "&>", "(", ")"}

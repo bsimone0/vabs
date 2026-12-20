@@ -90,9 +90,8 @@ def kill_tree(pid: int, hard: bool = False, run: Callable[..., Any] = subprocess
 # parità. Lavori programmati, avvio all'accesso, voce, app web, link pubblico, spegnimento e autocollaudo
 # funzionano anche su macOS (launchd) e Windows (Utilità di pianificazione), vedi vabs/osservice.py. Restano solo
 # due opzioni che riguardano cose che esistono SOLO su Linux (e altrove non servono): si spiega perché.
-LINUX_ONLY = {"migra": "--migrate", "ollama_permesso": "--ollama-permission"}
-NOT_NEEDED = {"--migrate": "serve solo a chi aveva la vecchia installazione JARVIS su Linux",
-              "--ollama-permission": "su Linux dà il permesso polkit al servizio di sistema di Ollama; su macOS e "
+LINUX_ONLY = {"ollama_permesso": "--ollama-permission"}
+NOT_NEEDED = {"--ollama-permission": "su Linux dà il permesso polkit al servizio di sistema di Ollama; su macOS e "
                                      "Windows Ollama è un'app dell'utente e non serve alcun permesso"}
 
 

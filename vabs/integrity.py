@@ -9,7 +9,7 @@ Senza LLM e senza rete (~1 s). Bloccano l'avvio (errore):
   regole      CLAUDE.md leggibili (le regole di Claude Code valgono anche per V.A.B.S)
   + diagnostica (solo-gratis, strumenti, archivio chat, lavori, errori interni)
 Solo avviso (non bloccano): chiavi/slot (c'è già il controllo sulle chiavi), RAM, modello locale spento.
-`./vabs.sh --controlli` stampa il resoconto completo; --diagnostica, --migra e i comandi admin non passano da qui
+`./vabs.sh --controlli` stampa il resoconto completo; --diagnostica e i comandi admin non passano da qui
 (servono proprio quando qualcosa è rotto).
 """
 from __future__ import annotations

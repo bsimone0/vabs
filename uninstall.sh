@@ -30,6 +30,7 @@ if [[ "$(uname -s)" == "Darwin" ]]; then   # agenti launchd (lavori, avvio all'a
     launchctl bootout "gui/$(id -u)/$(basename "$f" .plist)" >/dev/null 2>&1 || true
     rm -f -- "$f" && echo "tolto $f"
   done
+  [[ -d "$HOME/Applications/V.A.B.S.app" ]] && rm -rf -- "$HOME/Applications/V.A.B.S.app" && echo "tolta l'app V.A.B.S"
   [[ -e "$HOME/Desktop/V.A.B.S.command" ]] && rm -f -- "$HOME/Desktop/V.A.B.S.command" && echo "tolto il collegamento sul desktop"
 fi
 for d in "$ROOT/.venv" "$ROOT/logs"; do

@@ -58,6 +58,8 @@ modelli. `vabs/invarianti.py` controlla queste impostazioni all'avvio; se una vi
 **Non esporre l'app a internet in modo permanente e non indebolire queste impostazioni**: la clausola «così com'è»
 dell'autore non copre la colpa grave.
 
+**App desktop.** Sul PC che ospita V.A.B.S l'app avvia il server su `127.0.0.1` e entra con un codice di collegamento usa-e-getta di 5 minuti (mai il token principale nell'indirizzo). Entra senza la password admin solo perché la lancia lo stesso utente del sistema che può già leggere `data/web_token`: stessa fiducia, nessun endpoint web nuovo. Su un altro PC l'app si collega solo a un indirizzo https (niente credenziali, niente IP numerici) e conta come un canale di dispositivi separato («App PC») con il suo principale. Il codice di collegamento non compare mai nella riga di comando del browser (paginetta locale 0600, cancellata dopo 25 s). La finestra nativa di ripiego concede il microfono solo all'origine di V.A.B.S e mai la fotocamera.
+
 ## Limiti noti
 
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre

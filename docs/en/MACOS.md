@@ -56,8 +56,10 @@ Paste at least one free key into `.env` (README, section "Free API keys"), then:
 Scheduled jobs, web app service, voice wake word and autostart are launchd agents in `~/Library/LaunchAgents`
 (`com.vabs.*`, no sudo); the desktop launcher is `~/Desktop/V.A.B.S.command`. A job missed while the Mac sleeps runs
 at wake-up. Voice: `./setup_voice.sh` (installs ffmpeg with Homebrew; macOS asks for microphone access the first time).
-The web app stays on at login with low priority (on Linux it is a dormant port). `cal:<…>` schedules, `--migrate`
-and `--ollama-permission` are Linux-only. **Not yet tested.**
+The web app stays on at login with low priority (on Linux it is a dormant port). `cal:<…>` schedules and
+`--ollama-permission` are Linux-only. **Not yet tested.**
+
+Desktop app: `python main.py --app-installa` creates `~/Applications/V.A.B.S.app` locally (nothing downloaded, so no Gatekeeper warning); the window is Chrome/Edge in app mode (native pywebview/WKWebView window as an optional fallback, with hashes). **Not yet tested on a real Mac.**
 
 ## 6. Update
 

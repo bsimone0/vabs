@@ -38,7 +38,10 @@ def admin_hours() -> float:
 
 
 def _log(what: str, **kw: Any) -> None:
-    """traccia (solo nel journal, mai segreti: tipo, dispositivo corto, chi ha chiamato) di chi crea/cancella sessioni."""
+    """traccia (solo nel journal, mai segreti: tipo, dispositivo corto, chi ha chiamato) di chi crea/cancella sessioni.
+    SPENTA di serie (rumore nei log e nei test); si accende con VABS_TRACE_SESSIONS=1 quando serve capire chi chiude una sessione."""
+    if not os.environ.get("VABS_TRACE_SESSIONS"):
+        return
     import sys
     import traceback
     who = " < ".join(f.name for f in traceback.extract_stack(limit=6)[:-1][::-1][:4])

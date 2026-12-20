@@ -32,7 +32,7 @@ __all__ = ["ToolBox", "ToolResult", "TOOL_SCHEMAS", "GUEST_TOOLS"]  # ToolResult
 
 ConfirmFn = Callable[[str, str], Awaitable[bool]]
 
-JUNK_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".vabs", ".jarvis", ".idea", ".vscode", "dist", "build", ".tox"}
+JUNK_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".vabs", ".idea", ".vscode", "dist", "build", ".tox"}
 MAX_READ_BYTES = 5_000_000
 MAX_GREP_FILE_BYTES = 1_500_000
 _SENSITIVE_ENV = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL|PRIVATE)", re.I)

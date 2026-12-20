@@ -177,7 +177,7 @@ def test_real_sandbox_home_private():
 def test_tui_cli_jobs_unchanged():
     src = (ROOT / "main.py").read_text(encoding="utf-8")
     assert 'ap.add_argument("--dir", default=".",' in src   # TUI/CLI: cartella corrente come prima
-    assert src.count("default_workdir") == 1                # usata SOLO da --web-setup
+    assert src.count("default_workdir") == 2                # usata SOLO da --web-setup e dall'app desktop (fix183: avvia il server web in ~/progetti)
     for f in ("vabs/cli_admin.py", "vabs/tui.py", "vabs/scheduler.py"):
         p = ROOT / f
         if p.exists():

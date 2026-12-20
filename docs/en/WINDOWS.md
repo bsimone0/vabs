@@ -104,8 +104,10 @@ is not WSL). Without Git Bash it stays off and V.A.B.S says so.
   The web app stays on at login with low use (on Linux it is a dormant port that starts V.A.B.S only when you connect).
 - Voice: `install.ps1 -Voice` (same hashed packages as Linux, ffmpeg from winget). Other microphone: `VABS_MIC_DEVICE`.
 - Power off from the phone: `shutdown /s`; notifications: a balloon in the notification area.
-- `--migrate` and `--ollama-permission` are Linux-only: they explain why they are not needed.
+- `--ollama-permission` is Linux-only: it explains why it is not needed.
 - **Not yet tested.** `uninstall.ps1` removes the Startup files and the `VABS` tasks.
+
+- Desktop app: `install.ps1` puts «V.A.B.S» in the Start menu; the window is Edge/Chrome in app mode (native pywebview + WebView2 window as an optional fallback, with hashes). It checks integrity and diagnostics at launch and shows them in the window. **Not yet tested on a real Windows PC.**
 
 ## 7. Where things are
 
@@ -143,7 +145,7 @@ The installer's own messages are in Italian; V.A.B.S itself follows your interfa
 | `serve Python 3.10-3.13 x64` | install 64-bit Python 3.10–3.13 from python.org, open a new PowerShell |
 | hash or "requirements.lock" errors from pip | you are probably on Python 3.14 or 32-bit Python: use 3.10–3.13 64-bit |
 | `Git Bash non trovato` | install Git for Windows; the WSL `bash.exe` is never used |
-| `not needed on Windows` | `--migrate` / `--ollama-permission` exist only on Linux (section 6) |
+| `not needed on Windows` | `--ollama-permission` exists only on Linux (section 6) |
 | uninstall cannot remove `.venv` | V.A.B.S is still open: close it and run the uninstaller again |
 | PowerShell refuses to run the script | use the exact `powershell -ExecutionPolicy Bypass -File ...` command shown above |
 
