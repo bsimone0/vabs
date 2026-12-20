@@ -7,6 +7,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Cambiato
+- `/schermo` ora dice chiaramente, su macOS, Windows e Wayland, che il blocco per finestre di password e pagamenti lì non funziona (solo X11 legge il titolo): prima di dire Sì devi controllare tu lo schermo.
+
 ## [0.6.0] — 2026-12-20
 
 ### Aggiunto

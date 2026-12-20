@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- `/schermo` now says plainly, on macOS, Windows and Wayland, that the window-title block for passwords and payments does not work there (only X11 can read the title), so you must check the screen yourself before saying Yes.
+
 ## [0.6.0] — 2026-12-20
 
 ### Added

@@ -608,6 +608,8 @@ class Commands:
         be, why = screen.backend()
         lines = [i18n.tr("Controllo dello schermo: {0}").format(i18n.tr("ACCESO (ogni azione chiede Sì/No)") if on else i18n.tr("spento (di serie)"))]
         lines.append(i18n.tr("Sistema: {0}").format(be) if be else "! " + why)
+        if be and be != "x11":   # il blocco per finestre di password/pagamenti si basa sul titolo, che si legge solo su X11
+            lines.append(i18n.tr("! Su questo sistema il titolo della finestra non si legge: il blocco automatico per password e pagamenti NON funziona, guarda tu cosa c'è sullo schermo prima di dire Sì."))
         if on:
             lines.append(i18n.tr("Non usarlo con password, pagamenti o dati bancari; spegnilo con /schermo off."))
         return CmdResult(lines)

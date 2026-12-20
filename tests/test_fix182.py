@@ -334,6 +334,10 @@ def test_comando_schermo_e_web():
         assert "spento" in asyncio.run(c.run("/schermo", "off")).text and not screen.enabled(Path(d))
         with env(VABS_SCREEN="on"):
             assert "precedenza" in asyncio.run(c.run("/schermo", "off")).text
+        with Sim("darwin", ("screencapture", "cliclick")):   # fuori da X11 il limite si dice chiaro
+            assert "NON funziona" in asyncio.run(c.run("/schermo", "")).text
+        with Sim():
+            assert "NON funziona" not in asyncio.run(c.run("/schermo", "")).text
     from vabs import webui
     assert "/schermo" in webui.WEB_SKIP   # dal web non si accende
 

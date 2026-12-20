@@ -569,6 +569,7 @@ EN = {
     "ACCESO (ogni azione chiede Sì/No)": "ON (every action asks Yes/No)",
     "spento (di serie)": "off (default)",
     "Sistema: {0}": "System: {0}",
+    "! Su questo sistema il titolo della finestra non si legge: il blocco automatico per password e pagamenti NON funziona, guarda tu cosa c'è sullo schermo prima di dire Sì.": "! On this system the window title cannot be read: the automatic block for passwords and payments does NOT work, check what is on the screen yourself before saying Yes.",
     "Non usarlo con password, pagamenti o dati bancari; spegnilo con /schermo off.": "Do not use it with passwords, payments or bank data; turn it off with /screen off.",
     "⏳ In elaborazione: provo tutti i modelli configurati e cerco quelli nuovi (da 30 secondi a qualche minuto)…": "⏳ Working: testing every configured model and looking for new ones (30 seconds to a few minutes)…",
     "⏳ In elaborazione: ping ai provider (alcuni secondi)…": "⏳ Working: pinging the providers (a few seconds)…",
