@@ -232,6 +232,51 @@ def test_pywebview_nei_lock_e_nelle_licenze():
         assert "pywebview" in t and "PyGObject" in t and "LGPL" in t, f
 
 
+def _exec_argv(line: str) -> list[str]:
+    """Il valore di Exec= come lo legge la specifica freedesktop: 1) nel file «\\\\» è «\\»; 2) tra virgolette «\\"», «\\`», «\\$», «\\\\» sono il carattere
+    seguente; 3) «%%» è «%»."""
+    BS = chr(92)
+    v = line.split("=", 1)[1].replace(BS + BS, BS)
+    out, cur, q, i, has = [], "", False, 0, False
+    while i < len(v):
+        c = v[i]
+        if q and c == BS and i + 1 < len(v) and v[i + 1] in ('"', "`", "$", BS):
+            cur += v[i + 1]; i += 2; continue
+        if c == '"':
+            q = not q; has = True
+        elif c == " " and not q:
+            if has or cur:
+                out.append(cur); cur, has = "", False
+        else:
+            cur += c; has = True
+        i += 1
+    if has or cur:
+        out.append(cur)
+    return [a.replace("%%", "%") for a in out]
+
+
+def test_lanciatore_linux_con_cartella_difficile():
+    import shutil, subprocess as sp
+    with tempfile.TemporaryDirectory() as t:
+        proj = Path(t) / 'Mia cartella $HOME "x" `y` 100%'
+        (proj / "assets").mkdir(parents=True)
+        for f in ("setup_desktop.sh", "vabs.sh", "vabs-desktop.sh"):
+            shutil.copy(ROOT / f, proj / f)
+        shutil.copy(ROOT / "assets" / "vabs.svg", proj / "assets" / "vabs.svg")
+        (proj / "vabs.sh").chmod(0o755)
+        home = Path(t) / "home"
+        home.mkdir()
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "XDG_DATA_HOME": str(home / "share"), "XDG_DESKTOP_DIR": str(home / "Scrivania")}
+        r = sp.run(["bash", str(proj / "setup_desktop.sh"), "--client"], capture_output=True, text=True, env=env)
+        assert r.returncode == 0, r.stderr
+        entry = (home / "share" / "applications" / "vabs.desktop").read_text()
+        execs = [l for l in entry.splitlines() if l.startswith("Exec=")]
+        main = _exec_argv(execs[0])
+        assert main == [str(proj / "vabs.sh"), "--app-client"], main
+        assert any(_exec_argv(l)[:2] == [str(proj / "vabs.sh"), "--app-cambia"] for l in execs[1:]), execs
+        assert any(str(proj / "vabs-desktop.sh") in _exec_argv(l) for l in execs[1:])
+
+
 def test_codice_non_nella_riga_di_comando_del_browser():
     with tempfile.TemporaryDirectory() as t:
         argv_seen = []
@@ -312,6 +357,32 @@ def test_nessun_riferimento_al_vecchio_nome_nel_codice():
         if "jarvis" in f.read_text(encoding="utf-8", errors="ignore").lower():
             bad.append(f.name)
     assert not bad, bad
+
+
+def test_origine_esatta_per_il_microfono():
+    o = "http://127.0.0.1:8765"
+    assert desktop.same_origin("http://127.0.0.1:8765/?t=1", o) and desktop.same_origin("https://vabs.x/a", "https://vabs.x:443")
+    for bad in ("http://127.0.0.1:87650/", "http://127.0.0.1.evil.com:8765/", "https://127.0.0.1:8765/", "http://u:p" + chr(64) + "127.0.0.1:8765/", "", "javascript:1"):
+        assert not desktop.same_origin(bad, o), bad
+    assert not desktop.same_origin("https://vabs.example.attacker.com/", "https://vabs.example")
+
+
+def test_riprova_non_avvia_un_secondo_server():
+    started = []
+    old = (desktop.start_backend, desktop.wait_ready, desktop.backend_ready, desktop.port_in_use)
+    class Pr:
+        def poll(self): return None
+    try:
+        desktop.backend_ready = lambda port, timeout=3.0: False
+        desktop.port_in_use = lambda port: False
+        desktop.start_backend = lambda *a, **k: started.append(1) or Pr()
+        desktop.wait_ready = lambda port, proc, timeout=0: False
+        with tempfile.TemporaryDirectory() as t:
+            sess = desktop.Session(Path(t), Path(t), Path(t), 8765)
+            assert sess.ensure_local()[0] is False and sess.ensure_local()[0] is False and sess.ensure_local()[0] is False
+            assert started == [1]                          # un solo processo, anche dopo più «Riprova»
+    finally:
+        desktop.start_backend, desktop.wait_ready, desktop.backend_ready, desktop.port_in_use = old
 
 
 def test_nessun_endpoint_nuovo():

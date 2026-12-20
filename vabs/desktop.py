@@ -271,6 +271,10 @@ class Session:
                 if wait_ready(self.port, None, 20.0):   # es. servizio systemd «dormiente»: si sveglia alla prima richiesta
                     return True, ""
                 return False, f"la porta {self.port} è occupata da un altro programma (cambia con {ENV_PORT}=PORTA)"
+            if self.proc is not None and self.proc.poll() is None:   # «Riprova» dopo un timeout: stesso processo, mai un secondo sulla stessa porta
+                if wait_ready(self.port, self.proc):
+                    return True, ""
+                return False, "il server di V.A.B.S è avviato ma non risponde: vedi logs/desktop-backend.log"
             self.proc = start_backend(self.root, self.port, self.workdir, idle_min)
             if wait_ready(self.port, self.proc):
                 return True, ""
@@ -423,6 +427,18 @@ def _log_app(root: Path, text: str) -> None:
         pass
 
 
+def same_origin(uri: str, origin: str) -> bool:
+    """Stessa origine ESATTA (schema, nome host, porta; niente credenziali): `startswith` accetterebbe https://vabs.x.attacker.com."""
+    try:
+        a, b = urlsplit(uri or ""), urlsplit(origin or "")
+        if not a.scheme or a.scheme != b.scheme or a.username or a.password:
+            return False
+        default = {"http": 80, "https": 443}.get(a.scheme)
+        return a.hostname is not None and a.hostname == b.hostname and (a.port or default) == (b.port or default)
+    except ValueError:
+        return False
+
+
 def _native_view(win: Any, wait: float = 20.0) -> Any:
     """La WebKitWebView di GTK, appena la finestra esiste (None se non è GTK o non compare)."""
     try:
@@ -443,7 +459,7 @@ def _native_view(win: Any, wait: float = 20.0) -> Any:
     return None
 
 
-def _allow_microphone(win: Any, origin: str, root: Path) -> None:
+def _allow_microphone(win: Any, allowed: Any, root: Path) -> None:
     """WebKitGTK nega di serie il microfono: lo concede SOLO all'origine di V.A.B.S e SOLO per l'audio (mai la fotocamera)."""
     if not PLATFORM.startswith("linux"):
         return
@@ -458,7 +474,7 @@ def _allow_microphone(win: Any, origin: str, root: Path) -> None:
 
         def on_perm(v: Any, req: Any) -> bool:
             uri = v.get_uri() or ""
-            if isinstance(req, WebKit2.UserMediaPermissionRequest) and uri.startswith(origin) \
+            if isinstance(req, WebKit2.UserMediaPermissionRequest) and allowed(uri) \
                     and WebKit2.user_media_permission_is_for_audio_device(req) and not WebKit2.user_media_permission_is_for_video_device(req):
                 req.allow()
             else:
@@ -545,7 +561,7 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
             pass
 
     def worker() -> None:
-        _allow_microphone(win, origin, root)
+        _allow_microphone(win, lambda uri: same_origin(uri, origin) or same_origin(uri, load_config(data).get("remote", "")), root)
         if not host:
             _check_voice(win, root)
             return

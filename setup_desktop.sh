@@ -52,15 +52,26 @@ elif command -v x-terminal-emulator >/dev/null; then TERM_CMD='x-terminal-emulat
 elif [ "$APP" -eq 1 ]; then TERM_CMD="x-terminal-emulator -e"
 else echo "Nessun emulatore di terminale trovato (installa xfce4-terminal)." >&2; exit 1; fi
 
+# Exec= secondo la specifica freedesktop: l'eseguibile va tra virgolette e dentro le virgolette `"`, «$», «`» e «\» si proteggono con «\»,
+# poi ogni «\» si raddoppia nel file; «%» diventa «%%». Così funziona anche una cartella con spazi o caratteri strani.
+dq() {
+  local s="$1"
+  s="${s//%/%%}"
+  s="${s//\\/\\\\\\\\}"
+  s="${s//\"/\\\\\"}"
+  s="${s//\$/\\\\\$}"
+  s="${s//\`/\\\\\`}"
+  printf '"%s"' "$s"
+}
 mkdir -p "$APPS" "$ICON_DIR"
 cp "$HERE/assets/vabs.svg" "$ICON_DIR/vabs.svg"
-LAUNCH="$TERM_CMD \"$HERE/vabs-desktop.sh\""
+LAUNCH="$TERM_CMD $(dq "$HERE/vabs-desktop.sh")"
 TERM_LAUNCH="$LAUNCH"
-if [ "$APP" -eq 1 ]; then LAUNCH="$HERE/vabs.sh"; MODE="--app"; [ "$CLIENT" -eq 1 ] && MODE="--app-client"; fi
+if [ "$APP" -eq 1 ]; then LAUNCH="$(dq "$HERE/vabs.sh")"; MODE="--app"; [ "$CLIENT" -eq 1 ] && MODE="--app-client"; fi
 CHANGE_ACTION=""; CHANGE_BLOCK=""
 if [ "$CLIENT" -eq 1 ]; then CHANGE_ACTION="change;"; CHANGE_BLOCK="[Desktop Action change]
 Name=Cambia il PC a cui collegarsi
-Exec=$HERE/vabs.sh --app-cambia
+Exec=$(dq "$HERE/vabs.sh") --app-cambia
 "; fi
 
 write_entry() {
