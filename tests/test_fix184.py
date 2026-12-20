@@ -144,7 +144,7 @@ def test_schermata_senza_iniezioni():
     assert "</script><i>" not in sp.split("window.vabsStart.update(")[-1] and "Retry" in sp
     init = re.search(r"window\.vabsStart\.update\((\{.*\})\);", sp).group(1)
     assert json.loads(init.replace("<\\/", "</"))["msg"] == "</script><i>"
-    assert "pywebview.api.retry" in sp and "pywebview.api.quit" in sp
+    assert "pywebview.api[a]" in sp and "vabsAct(\"retry\")" in sp and "vabsAct(\"quit\")" in sp
     api = ds.Api()
     api.retry()
     assert api.retry_ev.is_set() and not api.quit_ev.is_set()
@@ -326,22 +326,108 @@ def test_browser_predefinito_non_ferma_il_server_subito():
             setattr(desktop, n, v)
 
 
-def test_chromium_errore_bloccante_apre_la_pagina_con_il_motivo():
+def test_starter_chromium_controlli_riprova_e_consegna_unica():
+    """La finestra Chromium si apre subito sulla schermata di avvio (server locale con percorso segreto): errore → Riprova → entra; l'indirizzo con il codice esce UNA volta."""
+    import http.client, time
+    calls = []
+    old = desktop.bring_up
+    quits = []
+    try:
+        def fake(sess, lang, report, idle_min=0):
+            calls.append(1)
+            if len(calls) == 1:
+                report({"phase": "error", "title": "V.A.B.S non può partire", "lines": [["err", "sicurezza: .env leggibile da altri"]], "note": "x", "retry": True})
+                return False, "KO"
+            report({"phase": "open", "title": "V.A.B.S", "msg": "Apro V.A.B.S…", "lines": [], "note": "", "retry": False})
+            return True, "http://127.0.0.1:8765/?t=CODICE123"
+        desktop.bring_up = fake
+        with tempfile.TemporaryDirectory() as t:
+            st = desktop.Starter(desktop.Session(Path(t), Path(t), Path(t), 8765), "it", on_quit=lambda: quits.append(1))
+            st.start()
+            try:
+                def req(method, path, host=None, origin=None):
+                    c = http.client.HTTPConnection("127.0.0.1", st.port, timeout=5)
+                    c.request(method, path, None, {"Host": host or f"127.0.0.1:{st.port}", **({"Origin": origin} if origin else {})})
+                    r = c.getresponse()
+                    return r.status, r.read().decode()
+                def wait_state(pred):
+                    for _ in range(100):
+                        code, body = req("GET", f"/{st.token}/state")
+                        j = json.loads(body)
+                        if pred(j):
+                            return j
+                        time.sleep(0.05)
+                    raise AssertionError("stato non raggiunto")
+                assert req("GET", "/")[0] == 404 and req("GET", "/sbagliato/state")[0] == 404
+                assert req("GET", f"/{st.token}", host="evil.example")[0] == 404 and req("GET", f"/{st.token}/state", origin="https://evil.example")[0] == 404
+                code, page = req("GET", f"/{st.token}")
+                assert code == 200 and f'"{st.token}"' in page and "/state" in page
+                err = wait_state(lambda j: j["phase"] == "error")
+                assert err["retry"] and "chmod" not in json.dumps(err) and ".env leggibile" in json.dumps(err, ensure_ascii=False)
+                assert req("POST", f"/{st.token}/retry", origin="https://evil.example")[0] == 404
+                assert req("POST", f"/{st.token}/retry")[0] == 200
+                ok = wait_state(lambda j: "url" in j)
+                assert ok["url"] == "http://127.0.0.1:8765/?t=CODICE123" and len(calls) == 2
+                assert "url" not in json.loads(req("GET", f"/{st.token}/state")[1])      # consegna unica
+                assert req("POST", f"/{st.token}/quit")[0] == 200 and quits == [1] and st.quit_ev.is_set()
+            finally:
+                st.close()
+    finally:
+        desktop.bring_up = old
+
+
+def test_chromium_dedicato_usa_la_schermata_e_non_ha_il_codice_in_argv():
     seen = {}
-    old = {n: getattr(desktop, n) for n in ("bring_up", "find_browser", "_run_chromium")}
+    old = {n: getattr(desktop, n) for n in ("find_browser", "_run_chromium", "Starter")}
     try:
         desktop.find_browser = lambda: "/usr/bin/chromium"
+        class FakeStarter:
+            worker = type("W", (), {"join": lambda s, t=None: None})(); state = {}
+            def __init__(self, sess, lang, on_quit=None): seen["lang"] = lang
+            def start(self): seen["started"] = True
+            def url(self): return "http://127.0.0.1:50000/segreto"
+            def close(self): seen["closed"] = True
+        desktop.Starter = FakeStarter
+        desktop._run_chromium = lambda browser, url, data, wait=True, holder=None: seen.update(url=url) or 0
+        with tempfile.TemporaryDirectory() as t:
+            assert desktop._run_host_fallback(ROOT, Path(t), Path(t), "it", 8765, "chromium", print) == 0
+        assert seen["started"] and seen["closed"] and seen["url"] == "http://127.0.0.1:50000/segreto"
+    finally:
+        for n, v in old.items():
+            setattr(desktop, n, v)
+    with tempfile.TemporaryDirectory() as t:                       # percorso segreto locale → paginetta, non riga di comando
+        argv_seen = []
+        old_p = desktop.subprocess.Popen
+        class P:
+            def __init__(self, argv, **k): argv_seen.append(argv)
+            def wait(self): return 0
+        desktop.subprocess.Popen = P
+        try:
+            desktop._run_chromium("/usr/bin/chromium", "http://127.0.0.1:50000/SEGRETISSIMO", Path(t))
+        finally:
+            desktop.subprocess.Popen = old_p
+        assert "SEGRETISSIMO" not in " ".join(argv_seen[0])
+
+
+def test_browser_predefinito_errore_apre_la_pagina_con_il_motivo():
+    seen = {}
+    import webbrowser as wb
+    old = {n: getattr(desktop, n) for n in ("bring_up", "find_browser")}
+    old_open = wb.open
+    try:
+        desktop.find_browser = lambda: None
         def fake(sess, lang, report, idle_min=0):
-            report({"phase": "error", "title": "V.A.B.S non può partire", "lines": [["err", "sicurezza: .env leggibile da altri"]], "note": "x", "retry": True})
+            report({"phase": "error", "title": "T", "lines": [["err", "sicurezza: .env leggibile da altri"]], "note": "x", "retry": True})
             return False, "KO"
         desktop.bring_up = fake
-        desktop._run_chromium = lambda browser, url, data, wait=True: seen.update(url=url) or 0
+        wb.open = lambda u: seen.setdefault("url", u)
         with tempfile.TemporaryDirectory() as t:
             out = []
-            desktop._run_host_fallback(ROOT, Path(t), Path(t), "it", 8765, "chromium", out.append)
+            assert desktop._run_host_fallback(ROOT, Path(t), Path(t), "it", 8765, "browser", out.append) == 1
             page = Path(seen["url"][len("file://"):])
             assert page.name == "avvio-errore.html" and ".env leggibile" in page.read_text() and any(".env" in o for o in out)
     finally:
+        wb.open = old_open
         for n, v in old.items():
             setattr(desktop, n, v)
 
@@ -362,9 +448,10 @@ def test_nessun_riferimento_al_vecchio_nome_nel_codice():
 def test_origine_esatta_per_il_microfono():
     o = "http://127.0.0.1:8765"
     assert desktop.same_origin("http://127.0.0.1:8765/?t=1", o) and desktop.same_origin("https://vabs.x/a", "https://vabs.x:443")
-    for bad in ("http://127.0.0.1:87650/", "http://127.0.0.1.evil.com:8765/", "https://127.0.0.1:8765/", "http://u:p" + chr(64) + "127.0.0.1:8765/", "", "javascript:1"):
+    for bad in ("http://127.0.0.1:87650/", "http://127.0.0.1.evil.com:8765/", "https://127.0.0.1:8765/", "http://127.0.0.1:0/", "http://u:p" + chr(64) + "127.0.0.1:8765/", "", "javascript:1"):
         assert not desktop.same_origin(bad, o), bad
     assert not desktop.same_origin("https://vabs.example.attacker.com/", "https://vabs.example")
+    assert not desktop.same_origin("http://h.x:0/", "http://h.x") and not desktop.same_origin("http://h.x/", "http://h.x:0")
 
 
 def test_riprova_non_avvia_un_secondo_server():

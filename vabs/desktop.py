@@ -347,9 +347,7 @@ class Chooser:
                 pass
 
             def _host_ok(self) -> bool:
-                h = (self.headers.get("Host") or "").split(":")[0]
-                o = self.headers.get("Origin")
-                return h in ("127.0.0.1", "localhost") and (o is None or urlsplit(o).hostname in ("127.0.0.1", "localhost"))
+                return _local_request_ok(self.headers)
 
             def _send(self, code: int, body: bytes, ctype: str = "application/json") -> None:
                 self.send_response(code)
@@ -403,6 +401,108 @@ class Chooser:
         return {"url": origin + (f"/?t={code}" if code else "/")}
 
 
+def _local_request_ok(headers: Any) -> bool:
+    """Host e Origin devono essere 127.0.0.1/localhost (anti DNS rebinding e pagine di altri siti)."""
+    h = (headers.get("Host") or "").split(":")[0]
+    o = headers.get("Origin")
+    return h in ("127.0.0.1", "localhost") and (o is None or urlsplit(o).hostname in ("127.0.0.1", "localhost"))
+
+
+class Starter:
+    """Schermata di avvio per la finestra Chromium: mini server su 127.0.0.1 (percorso segreto) che mostra i controlli e la diagnostica,
+    avvia il servizio e poi porta la finestra nell'app. Come la finestra nativa, ma per il browser: Riprova / Chiudi via HTTP.
+    L'indirizzo con il codice di collegamento esce UNA volta sola, quando tutto è pronto."""
+
+    def __init__(self, sess: Session, lang: str, on_quit: Any = None) -> None:
+        from . import desktop_start as ds
+        self.sess, self.lang, self.on_quit = sess, "en" if lang == "en" else "it", on_quit
+        t = ds.texts(self.lang)
+        self.token = secrets.token_urlsafe(16)
+        self.state: dict[str, Any] = {"phase": "check", "title": t["title"], "msg": t["check"], "lines": [], "note": "", "retry": False}
+        self.lock = threading.Lock()
+        self.retry_ev, self.quit_ev = threading.Event(), threading.Event()
+        owner = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a: Any) -> None:
+                pass
+
+            def _send(self, code: int, body: bytes, ctype: str = "application/json") -> None:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype + "; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self) -> None:   # noqa: N802
+                if not _local_request_ok(self.headers):
+                    return self._send(404, b"{}")
+                if self.path.rstrip("/") == "/" + owner.token:
+                    from . import desktop_start as ds2
+                    return self._send(200, ds2.splash_html(owner.lang, "", owner.token).encode(), "text/html")
+                if self.path == f"/{owner.token}/state":
+                    return self._send(200, json.dumps(owner.take_state()).encode())
+                self._send(404, b"{}")
+
+            def do_POST(self) -> None:   # noqa: N802
+                if not _local_request_ok(self.headers):
+                    return self._send(404, b"{}")
+                if self.path == f"/{owner.token}/retry":
+                    owner.retry_ev.set()
+                    return self._send(200, b"{}")
+                if self.path == f"/{owner.token}/quit":
+                    owner.quit_ev.set()
+                    owner.retry_ev.set()
+                    if owner.on_quit:
+                        owner.on_quit()
+                    return self._send(200, b"{}")
+                self._send(404, b"{}")
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.worker = threading.Thread(target=self._work, daemon=True)
+
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/{self.token}"
+
+    def report(self, st: dict[str, Any]) -> None:
+        with self.lock:
+            self.state = dict(st)
+
+    def take_state(self) -> dict[str, Any]:
+        """Stato per la schermata; l'indirizzo d'ingresso (con il codice) si consegna una volta sola."""
+        with self.lock:
+            st = dict(self.state)
+            if "url" in self.state:
+                self.state.pop("url")
+                self.state["msg"] = st.get("msg", "")
+            return st
+
+    def _work(self) -> None:
+        while not self.quit_ev.is_set():
+            ok, res = bring_up(self.sess, self.lang, self.report)
+            if ok:
+                with self.lock:
+                    self.state = {**self.state, "phase": "open", "url": res}
+                return
+            self.retry_ev.clear()
+            self.retry_ev.wait()
+
+    def start(self) -> None:
+        self.thread.start()
+        self.worker.start()
+
+    def close(self) -> None:
+        self.quit_ev.set()
+        self.retry_ev.set()
+        if self.thread.is_alive():
+            self.httpd.shutdown()
+        self.httpd.server_close()
+
+
 # ---------------------------------------------------------------------- finestra: pywebview → Chromium (modalità app) → browser
 def engine() -> str:
     """Motore della finestra. Di serie: Chrome/Chromium/Edge/Brave in modalità app (ha il riconoscimento vocale; su Windows Edge c'è sempre),
@@ -434,7 +534,9 @@ def same_origin(uri: str, origin: str) -> bool:
         if not a.scheme or a.scheme != b.scheme or a.username or a.password:
             return False
         default = {"http": 80, "https": 443}.get(a.scheme)
-        return a.hostname is not None and a.hostname == b.hostname and (a.port or default) == (b.port or default)
+        pa = a.port if a.port is not None else default   # la porta 0 NON è «quella predefinita»
+        pb = b.port if b.port is not None else default
+        return a.hostname is not None and a.hostname == b.hostname and pa == pb
     except ValueError:
         return False
 
@@ -539,6 +641,7 @@ def bring_up(sess: Session, lang: str, report: Any, idle_min: float = 0) -> tupl
 
 
 WARN_PAUSE = 4.0
+STARTER_GRACE = 120.0   # secondi: quanto aspettare l'avvio se la finestra è stata aperta da un'istanza già in esecuzione
 
 
 def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, start_url: str = "", port: int = DEFAULT_PORT,
@@ -601,37 +704,58 @@ def _handoff_page(url: str, data: Path) -> str:
     return page.as_uri()
 
 
-def _run_chromium(browser: str | None, url: str, data: Path, wait: bool = True) -> int:
+def _run_chromium(browser: str | None, url: str, data: Path, wait: bool = True, holder: list[Any] | None = None) -> int:
     if browser is None:
         webbrowser.open(url)
         return -1
-    if "?t=" in url:
+    if "?t=" in url or url.startswith("http://127.0.0.1:"):   # codici e percorsi segreti non vanno nella riga di comando (visibile con `ps`)
         url = _handoff_page(url, data)
     proc = subprocess.Popen(browser_argv(browser, url, profile_dir(data), desktop_ua()), stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if holder is not None:
+        holder.append(proc)
     return proc.wait() if wait else 0
 
 
 def _run_host_fallback(root: Path, data: Path, workdir: Path, lang: str, port: int, eng: str, out: Any) -> int:
-    """Chromium in modalità app o browser: i controlli si fanno prima; se falliscono si apre una pagina con il motivo."""
+    """Chromium in modalità app: la finestra si apre SUBITO sulla schermata di avvio (controlli, diagnostica, motivo degli errori, Riprova).
+    Browser predefinito (nessuna finestra dedicata): i controlli si fanno prima; se falliscono si apre una pagina con il motivo."""
     from . import desktop_start as ds
     sess = Session(root, data, workdir, port)
-    states: list[dict[str, Any]] = []
-    dedicated = eng == "chromium" and find_browser() is not None
+    browser = find_browser() if eng == "chromium" else None
     try:
+        if browser is not None:
+            holder: list[Any] = []
+
+            def _quit() -> None:
+                if holder and holder[0].poll() is None:
+                    holder[0].terminate()
+            st = Starter(sess, lang, on_quit=_quit)
+            st.start()
+            try:
+                t0 = time.monotonic()
+                rc = _run_chromium(browser, st.url(), data, holder=holder)
+                if time.monotonic() - t0 < 5:
+                    # l'app era già aperta: Chromium ha passato la richiesta alla finestra esistente e è uscito subito. La nuova finestra
+                    # ha ancora bisogno della schermata di avvio: si aspetta che finisca e che l'indirizzo sia consegnato.
+                    st.worker.join(STARTER_GRACE)
+                    deadline = time.monotonic() + STARTER_GRACE
+                    while time.monotonic() < deadline and "url" in st.state:
+                        time.sleep(0.3)
+                    sess.proc = None   # il server resta acceso per la finestra che lo usa
+                return rc
+            finally:
+                st.close()
         # browser predefinito: nessuna finestra da aspettare → il server si spegne da solo dopo 30 minuti senza richieste
-        ok, res = bring_up(sess, lang, states.append, idle_min=0 if dedicated else 30)
+        states: list[dict[str, Any]] = []
+        ok, res = bring_up(sess, lang, states.append, idle_min=30)
         if not ok:
             page = profile_dir(data) / "avvio-errore.html"
             page.write_text(ds.error_page(states[-1], lang), encoding="utf-8")
             for ln in states[-1]["lines"]:
                 out(f"  {ln[1]}")
-            if dedicated:
-                return _run_chromium(find_browser(), page.as_uri(), data)
             webbrowser.open(page.as_uri())
             return 1
-        if dedicated:
-            return _run_chromium(find_browser(), res, data)
         webbrowser.open(res)
         sess.proc = None   # il server resta acceso (--web-idle 30): non va fermato subito
         return 0

@@ -139,16 +139,25 @@ window.vabsStart={{update(st){{
  $("#note").textContent=st.note||"";
  $("#retry").classList.toggle("hide",!st.retry);$("#quit").classList.toggle("hide",st.phase!=="error");
 }}}};
-$("#retry").onclick=()=>window.pywebview&&pywebview.api.retry();$("#quit").onclick=()=>window.pywebview&&pywebview.api.quit();
+@@EXTRA@@
+$("#retry").onclick=()=>window.vabsAct("retry");$("#quit").onclick=()=>window.vabsAct("quit");
 window.vabsStart.update({init});
 </script></html>"""
 
 
-def splash_html(lang: str, msg: str = "") -> str:
+_EXTRA_WEBVIEW = "window.vabsAct=a=>window.pywebview&&pywebview.api[a]();"
+_EXTRA_HTTP = """const T="@@TOK@@";window.vabsAct=a=>fetch("/"+T+"/"+a,{method:"POST"}).catch(()=>{});
+(async function poll(){try{const r=await fetch("/"+T+"/state",{cache:"no-store"});const st=await r.json();window.vabsStart.update(st);
+ if(st.url){location.replace(st.url);return}}catch(e){}setTimeout(poll,400)})();"""
+
+
+def splash_html(lang: str, msg: str = "", token: str = "") -> str:
+    """Schermata di avvio. token="" → finestra pywebview (azioni via js_api); token → servita da Starter (azioni e stato via HTTP su 127.0.0.1)."""
     t = texts(lang)
     init = json.dumps({"phase": "check", "title": t["title"], "msg": msg or t["check"], "lines": [], "note": "", "retry": False})
-    return _PAGE.format(lang="en" if lang == "en" else "it", retry=html.escape(t["retry"]), quit=html.escape(t["quit"]),
+    page = _PAGE.format(lang="en" if lang == "en" else "it", retry=html.escape(t["retry"]), quit=html.escape(t["quit"]),
                         init=init.replace("</", "<\\/"))
+    return page.replace("@@EXTRA@@", _EXTRA_HTTP.replace("@@TOK@@", token) if token else _EXTRA_WEBVIEW)
 
 
 def error_page(state: dict[str, Any], lang: str) -> str:

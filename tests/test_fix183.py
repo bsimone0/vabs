@@ -253,13 +253,20 @@ def test_finestra_di_scelta_remoto():
 def test_cli_host_sempre_locale_client_con_scelta():
     """Host: SEMPRE questo PC, mai il selettore. Client (altro PC o --app-client): indirizzo remoto salvato o finestra di scelta."""
     windows = []
-    names = ("engine", "find_browser", "_run_chromium", "bring_up", "check_remote_reachable", "is_host")
+    names = ("engine", "find_browser", "_run_chromium", "bring_up", "check_remote_reachable", "is_host", "Starter")
     old = {n: getattr(desktop, n) for n in names}
     old_start, old_close = desktop.Chooser.start, desktop.Chooser.close
     try:
         desktop.engine = lambda: "chromium"
         desktop.find_browser = lambda: "/usr/bin/chromium"
-        desktop._run_chromium = lambda browser, url, data, wait=True: windows.append((browser, url)) or 0
+        desktop._run_chromium = lambda browser, url, data, wait=True, holder=None: windows.append((browser, url)) or 0
+        class FakeStarter:   # fix184: la finestra si apre sulla schermata di avvio, che poi porta all'app locale
+            worker = type("W", (), {"join": lambda s, t=None: None})(); state = {}
+            def __init__(self, sess, lang, on_quit=None): self.port = sess.port
+            def start(self): pass
+            def close(self): pass
+            def url(self): return f"http://127.0.0.1:{self.port}/?t=abc123"
+        desktop.Starter = FakeStarter
         desktop.bring_up = lambda sess, lang, report, idle_min=0: (True, f"http://127.0.0.1:{sess.port}/?t=abc123")
         desktop.Chooser.start = lambda self: None
         with tempfile.TemporaryDirectory() as d, env(VABS_DESKTOP_PORT="8765"):
