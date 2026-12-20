@@ -2201,6 +2201,7 @@ WEB = {
     "🔔 notifiche: ACCESE": "🔔 notifications: ON",
     "🔔 notifiche: spente": "🔔 notifications: off",
     "🔔 permesso negato: abilitalo nelle impostazioni del browser": "🔔 permission denied: enable it in browser settings",
+    "🔔 nell'app PC non ci sono le notifiche push (la finestra non le supporta): le notifiche arrivano sul telefono, dalla versione web installata come app (PWA) 🔔 notifiche": "🔔 the PC app has no push notifications (the window does not support them): notifications arrive on your phone, from the web version installed as an app (PWA) 🔔 notifications",
     "🔔 questo browser non supporta le notifiche push (su iPhone: installa l'app sulla Home)": "🔔 this browser doesn't support push notifications (on iPhone: install the app to Home)",
     "🔗 Collega un nuovo telefono": "🔗 Connect a new phone",
     "🔗 accendo il link pubblico…": "🔗 enabling public link…",

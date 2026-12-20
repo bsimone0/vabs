@@ -872,8 +872,9 @@ $("#dologin").onclick = async () => {
 };
 $("#tok").onkeydown = e => { if (e.key === "Enter") $("#dologin").click(); };
 
+const DESKTOP_APP = /VabsDesktop/.test(navigator.userAgent);   // app PC: finestra nativa/Chromium senza Web Push (le notifiche arrivano sul telefono)
 const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente Web Push, niente download file
-if (NATIVE) { const st = document.createElement("style"); st.textContent = "#cPush{display:none}"; document.head.appendChild(st); }
+if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#cPush{display:none}"; document.head.appendChild(st); }
 const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
   text = (text ?? $("#in").value).trim(); if (!text && !tray.length) return;
@@ -884,7 +885,8 @@ async function send(text, viaVoice = false) {
   const om = text.match(/^\/spegni(?:\s+(\d+(?:[.,]\d+)?|annulla|stop|stato))?\s*$/i);
   if (om) { $("#in").value = ""; grow(); paintSug(); return powerOff(om[1] ? om[1].replace(",", ".") : ""); }
   const am = text.match(/^\/(telefono|dispositivi|notifiche|consumi|esci-admin)\s*$/i);   // comandi che aprono un pannello dell'app (come i pulsanti)
-  if (am) { $("#in").value = ""; grow(); paintSug(); const b = $("#" + APPCMD[am[1].toLowerCase()]); if (NATIVE && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 le notifiche push non funzionano nell'app Android (la WebView non le supporta): aprile dal browser Chrome del telefono con la versione installata come app (PWA)", true);
+  if (am) { $("#in").value = ""; grow(); paintSug(); const b = $("#" + APPCMD[am[1].toLowerCase()]); if (DESKTOP_APP && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 nell'app PC non ci sono le notifiche push (la finestra non le supporta): le notifiche arrivano sul telefono, dalla versione web installata come app (PWA) 🔔 notifiche", true);
+  if (NATIVE && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 le notifiche push non funzionano nell'app Android (la WebView non le supporta): aprile dal browser Chrome del telefono con la versione installata come app (PWA)", true);
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }

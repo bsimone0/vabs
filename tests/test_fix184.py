@@ -766,6 +766,13 @@ def test_sveglia_a_freddo_con_chromium_via_frammento():
         desktop.bring_up = old
 
 
+def test_app_pc_senza_pulsante_notifiche_push():
+    html = (ROOT / "vabs" / "web_static" / "index.html").read_text()
+    assert "const DESKTOP_APP = /VabsDesktop/.test(navigator.userAgent)" in html
+    assert "NATIVE || DESKTOP_APP" in html and "#cPush{display:none}" in html
+    assert "nell'app PC non ci sono le notifiche push" in html
+
+
 def test_nessun_endpoint_nuovo():
     src = (ROOT / "vabs" / "webui.py").read_text()
     assert "desktop" not in src.lower().replace("desktop,", "")
