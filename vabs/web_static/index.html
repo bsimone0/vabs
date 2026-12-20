@@ -1071,6 +1071,13 @@ function installHint(force) {
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; setTimeout(() => installHint(false), 4000); });
 window.addEventListener("appinstalled", () => { installEv = null; });
 if (isIOS) setTimeout(() => installHint(false), 6000);
+(() => {   // «#ascolta» (app aperta dalla parola di sveglia, ripiego Chromium): entra in PARLA e si mette in ascolto
+  if (location.hash !== "#ascolta") return;
+  history.replaceState(null, "", location.pathname + location.search);
+  let n = 0; const t = setInterval(() => { if (online || ++n > 60) { clearInterval(t); if (!online) return;
+    const g = $("#gVoice"); if (g && !g.disabled && !hudOn) g.click();
+    setTimeout(() => { if (hudOn && !rec && !busy) $("#core").click(); }, 900); } }, 250);
+})();
 (() => {   // «Condividi → V.A.B.S» riempie la casella (NON invia da solo); ?voce=1 apre il microfono
   const q = new URLSearchParams(location.search);
   const shared = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n").slice(0, 4000);

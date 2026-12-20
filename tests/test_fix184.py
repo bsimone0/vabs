@@ -741,6 +741,31 @@ def test_mac_microfono_wake_fresco_e_fail_open_avvisa():
         desktop.subprocess.run, desktop.shutil.which, desktop.PLATFORM = old_run, old_which, old_pl
 
 
+def test_sveglia_a_freddo_con_chromium_via_frammento():
+    html = (ROOT / "vabs" / "web_static" / "index.html").read_text()
+    assert 'location.hash !== "#ascolta"' in html and '$("#gVoice")' in html and "history.replaceState" in html
+    seen = []
+    old = desktop.bring_up
+    try:
+        desktop.bring_up = lambda sess, lang, report, idle_min=0: (True, "http://127.0.0.1:8765/?t=ABCDEF")
+        os.environ["VABS_WAKE"] = "1"
+        with tempfile.TemporaryDirectory() as t:
+            st = desktop.Starter(desktop.Session(Path(t), Path(t), Path(t), 8765), "it")
+            st.worker.start()
+            st.worker.join(5)
+            assert st.state["url"].endswith("?t=ABCDEF#ascolta") and "VABS_WAKE" not in os.environ
+            st.httpd.server_close()
+        with tempfile.TemporaryDirectory() as t:
+            st = desktop.Starter(desktop.Session(Path(t), Path(t), Path(t), 8765), "it")
+            st.worker.start()
+            st.worker.join(5)
+            assert st.state["url"].endswith("?t=ABCDEF")            # senza sveglia: nessun ascolto automatico
+            st.httpd.server_close()
+    finally:
+        os.environ.pop("VABS_WAKE", None)
+        desktop.bring_up = old
+
+
 def test_nessun_endpoint_nuovo():
     src = (ROOT / "vabs" / "webui.py").read_text()
     assert "desktop" not in src.lower().replace("desktop,", "")

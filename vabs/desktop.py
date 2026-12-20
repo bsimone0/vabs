@@ -503,6 +503,8 @@ class Starter:
             self.retry_ev.clear()   # PRIMA del tentativo: un «Riprova» premuto appena compare l'errore (prima dell'attesa) non va perso
             ok, res = bring_up(self.sess, self.lang, self.report)
             if ok:
+                if os.environ.pop("VABS_WAKE", "") == "1":
+                    res += "#ascolta"   # aperta dalla parola di sveglia: la pagina entra in PARLA e ascolta (il frammento sopravvive al reindirizzamento)
                 with self.lock:
                     self.state = {**self.state, "phase": "open", "url": res}
                 return
@@ -1046,6 +1048,8 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
             base_api.retry_ev.clear()
             base_api.retry_ev.wait()
 
+    import logging
+    logging.getLogger("pywebview").setLevel(logging.CRITICAL)   # il suo eval() interno è vietato dalla CSP della web app: errore innocuo, rumoroso nel terminale
     _set_app_identity(root)
     threading.Thread(target=_watch_signals, args=(win, data, root), daemon=True).start()
     try:
