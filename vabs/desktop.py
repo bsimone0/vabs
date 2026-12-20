@@ -615,6 +615,79 @@ def _allow_microphone(win: Any, allowed: Any, root: Path) -> None:
         _log_app(root, f"microfono non abilitato: {type(e).__name__}: {e}")
 
 
+# Voce nella finestra nativa senza riconoscimento del browser (WebKitGTK): stesso ponte dell'app Android (window.VabsNative.listen/stop
+# → window.vabsNative.onresult/onerror/onend), ma il riconoscimento è quello LOCALE di V.A.B.S (voce.py: registrazione + Whisper sul PC).
+SHIM_JS = ("(function(){if(window.VabsNative||window.SpeechRecognition||window.webkitSpeechRecognition||!window.pywebview||!pywebview.api)return;"
+           "window.VabsNative={listen:function(l){pywebview.api.listen(l||'it')},stop:function(){pywebview.api.stop()}};})()")
+
+
+def _eval_js(win: Any, js: str) -> None:
+    """Esegue JS nella pagina SENZA passare da eval() (la CSP della pagina lo vieta): API nativa su Linux, evaluate_js altrove."""
+    if PLATFORM.startswith("linux"):
+        try:
+            from gi.repository import GLib
+            view = _native_view(win, 0.1)
+            if view is not None:
+                GLib.idle_add(lambda: view.evaluate_javascript(js, -1, None, None, None, None, None) or False)
+                return
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        win.evaluate_js(js)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+class VoiceApi:
+    """Comandi vocali della finestra nativa (si aggiungono a Riprova/Chiudi). Ascolta una frase, la trascrive in locale e la rimanda alla pagina."""
+
+    def __init__(self, base: Any, lang: str = "it") -> None:
+        self._base, self.window, self.lang = base, None, lang
+        self._stop: Any = (None, None)
+        self._busy = threading.Lock()
+
+    def retry(self) -> None:
+        self._base.retry()
+
+    def quit(self) -> None:
+        self._base.quit()
+
+    def stop(self) -> None:
+        ev, loop = self._stop
+        if loop is not None and ev is not None:
+            loop.call_soon_threadsafe(ev.set)
+
+    def listen(self, lang: str = "it") -> None:
+        lang = "en" if str(lang).lower().startswith("en") else "it"
+        if not self._busy.acquire(blocking=False):
+            return
+        threading.Thread(target=self._run, args=(lang,), daemon=True).start()
+
+    def _call(self, fn: str, arg: Any = None) -> None:
+        a = "" if arg is None else json.dumps(arg).replace("</", "<\\/")
+        _eval_js(self.window, f"window.vabsNative&&window.vabsNative.{fn}&&window.vabsNative.{fn}({a})")
+
+    def _run(self, lang: str) -> None:
+        import asyncio
+        from . import voice
+        try:
+            async def go() -> str:
+                ev = asyncio.Event()
+                self._stop = (ev, asyncio.get_running_loop())
+                return await voice.listen(lang, ev)
+            text = asyncio.run(go())
+            if text.strip():
+                self._call("onresult", text.strip())
+            else:
+                self._call("onerror", "no-speech")
+        except Exception as e:  # noqa: BLE001 — manca il trascrittore/il microfono: messaggio chiaro invece di silenzio
+            self._call("onerror", f"{type(e).__name__}: {e}"[:200])
+        finally:
+            self._stop = (None, None)
+            self._call("onend")
+            self._busy.release()
+
+
 def _check_voice(win: Any, root: Path) -> None:
     """Annota nel registro se il motore della finestra sa riconoscere la voce (WebKitGTK spesso no → VABS_APP_ENGINE=chromium).
     Si valuta dall'API nativa: evaluate_js passerebbe da eval(), vietato dalla CSP della pagina."""
@@ -625,16 +698,16 @@ def _check_voice(win: Any, root: Path) -> None:
         view = _native_view(win)
         if view is None:
             return
-        time.sleep(3)
+        time.sleep(5)
 
         def done(v: Any, res: Any, _d: Any = None) -> None:
             try:
-                ok = v.evaluate_javascript_finish(res).to_boolean()
-                _log_app(root, f"riconoscimento vocale del motore: {'sì' if ok else 'NO (per la voce: VABS_APP_ENGINE=chromium)'}")
+                ok = int(v.evaluate_javascript_finish(res).to_double())
+                _log_app(root, "riconoscimento vocale: " + {1: "del motore", 2: "locale di V.A.B.S (ponte nativo, Whisper sul PC)"}.get(ok, "ASSENTE (per la voce: VABS_APP_ENGINE=chromium)"))
             except Exception as e:  # noqa: BLE001
                 _log_app(root, f"controllo voce non riuscito: {type(e).__name__}")
 
-        GLib.idle_add(lambda: view.evaluate_javascript("!!(window.SpeechRecognition||window.webkitSpeechRecognition)", -1, None, None, None, done, None) or False)
+        GLib.idle_add(lambda: view.evaluate_javascript("(window.SpeechRecognition||window.webkitSpeechRecognition)?1:(window.VabsNative?2:0)", -1, None, None, None, done, None) or False)
     except Exception as e:  # noqa: BLE001
         _log_app(root, f"controllo voce non riuscito: {type(e).__name__}: {e}")
 
@@ -673,33 +746,32 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
     import webview
     from . import desktop_start as ds
     root, data = Path(root), Path(data)
-    api = ds.Api()
+    base_api = ds.Api()
+    api = VoiceApi(base_api, lang)
     sess = Session(root, data, workdir, port)
     origin = f"http://127.0.0.1:{port}" if host else (urlsplit(start_url).scheme + "://" + (urlsplit(start_url).netloc or ""))
     win = webview.create_window("V.A.B.S", **({"html": ds.splash_html(lang)} if host else {"url": start_url}), js_api=api,
                                 width=1100, height=820, min_size=(420, 560), background_color="#0a101c", text_select=True)
-    api.window = win
+    api.window = base_api.window = win
+    win.events.loaded += lambda: _eval_js(win, SHIM_JS)
 
     def push(st: dict[str, Any]) -> None:
-        try:
-            win.evaluate_js("window.vabsStart&&window.vabsStart.update(" + json.dumps(st).replace("</", "<\\/") + ")")
-        except Exception:  # noqa: BLE001 — finestra già chiusa
-            pass
+        _eval_js(win, "window.vabsStart&&window.vabsStart.update(" + json.dumps(st).replace("</", "<\\/") + ")")   # senza eval(): niente errori di CSP dopo la navigazione
 
     def worker() -> None:
         _allow_microphone(win, lambda uri: same_origin(uri, origin) or same_origin(uri, load_config(data).get("remote", "")), root)
         if not host:
             _check_voice(win, root)
             return
-        while not api.quit_ev.is_set():
+        while not base_api.quit_ev.is_set():
             ok, res = bring_up(sess, lang, push)
             if ok:
                 time.sleep(0.6)   # l'ultimo messaggio della schermata deve arrivare prima della navigazione
                 win.load_url(res)
                 _check_voice(win, root)
                 return
-            api.retry_ev.clear()
-            api.retry_ev.wait()
+            base_api.retry_ev.clear()
+            base_api.retry_ev.wait()
 
     try:
         webview.start(worker, user_agent=desktop_ua(), private_mode=False, storage_path=str(profile_dir(data) / "webview"))

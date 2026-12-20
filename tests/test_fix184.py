@@ -6,6 +6,7 @@ Esegui: python -m tests.test_fix184
 from __future__ import annotations
 
 import json
+import time
 import re
 import sys
 import tempfile
@@ -563,6 +564,51 @@ def test_riprova_premuto_subito_dopo_l_errore_non_si_perde():
             st.httpd.server_close()
     finally:
         desktop.bring_up = old
+
+
+def test_voce_locale_nella_finestra_nativa():
+    """WebKitGTK non ha SpeechRecognition: la finestra espone listen/stop (ponte come l'app Android) e la trascrizione è locale."""
+    import types, asyncio
+    calls = []
+    old = (desktop._eval_js,)
+    from vabs import voice
+    old_listen = voice.listen
+    try:
+        desktop._eval_js = lambda win, js: calls.append(js)
+        class B:
+            def retry(self): pass
+            def quit(self): pass
+        api = desktop.VoiceApi(B(), "it")
+        api.window = object()
+        async def fake(lang, ev=None, on_level=None):
+            assert lang == "en"
+            return " ciao mondo "
+        voice.listen = fake
+        api.listen("en-US")
+        for _ in range(100):
+            if any("onend" in c for c in calls):
+                break
+            time.sleep(0.05)
+        joined = " ".join(calls)
+        assert 'onresult&&window.vabsNative.onresult("ciao mondo")' in joined and calls[-1].count("onend") == 2
+        calls.clear()
+        async def boom(lang, ev=None, on_level=None):
+            raise voice.VoiceError("nessun trascrittore")
+        voice.listen = boom
+        api.listen("it")
+        for _ in range(100):
+            if any("onend" in c for c in calls):
+                break
+            time.sleep(0.05)
+        assert any("onerror" in c and "nessun trascrittore" in c for c in calls)
+        assert api._busy.acquire(blocking=False)       # il blocco si rilascia sempre
+        api._busy.release()
+    finally:
+        desktop._eval_js = old[0]
+        voice.listen = old_listen
+    assert "VabsNative" in desktop.SHIM_JS and "SpeechRecognition" in desktop.SHIM_JS   # il ponte si crea solo se il motore non ha la voce
+    pub = {n for n in dir(desktop.VoiceApi) if not n.startswith("_")}
+    assert pub == {"listen", "stop", "retry", "quit"}, pub     # solo questi comandi sono esposti alla pagina
 
 
 def test_nessun_endpoint_nuovo():
