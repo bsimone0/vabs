@@ -543,6 +543,28 @@ def test_avvio_lento_o_finestra_gia_aperta_non_lascia_server_orfano():
             setattr(desktop, n, v)
 
 
+def test_riprova_premuto_subito_dopo_l_errore_non_si_perde():
+    calls = []
+    old = desktop.bring_up
+    try:
+        def fake(sess, lang, report, idle_min=0):
+            calls.append(1)
+            if len(calls) == 1:
+                report({"phase": "error", "title": "T", "lines": [["err", "x"]], "note": "", "retry": True})
+                st.retry_ev.set()           # «Riprova» premuto PRIMA che il worker arrivi ad aspettare
+                return False, "KO"
+            return True, "http://127.0.0.1:1/?t=a"
+        desktop.bring_up = fake
+        with tempfile.TemporaryDirectory() as t:
+            st = desktop.Starter(desktop.Session(Path(t), Path(t), Path(t), 8765), "it")
+            st.worker.start()
+            st.worker.join(5)
+            assert not st.worker.is_alive() and len(calls) == 2 and "url" in st.state
+            st.httpd.server_close()
+    finally:
+        desktop.bring_up = old
+
+
 def test_nessun_endpoint_nuovo():
     src = (ROOT / "vabs" / "webui.py").read_text()
     assert "desktop" not in src.lower().replace("desktop,", "")

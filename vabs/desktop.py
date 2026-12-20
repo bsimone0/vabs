@@ -500,12 +500,12 @@ class Starter:
 
     def _work(self) -> None:
         while not self.quit_ev.is_set():
+            self.retry_ev.clear()   # PRIMA del tentativo: un «Riprova» premuto appena compare l'errore (prima dell'attesa) non va perso
             ok, res = bring_up(self.sess, self.lang, self.report)
             if ok:
                 with self.lock:
                     self.state = {**self.state, "phase": "open", "url": res}
                 return
-            self.retry_ev.clear()
             self.retry_ev.wait()
 
     def start(self) -> None:
