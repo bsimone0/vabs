@@ -286,7 +286,7 @@ macOS e Windows: **non ancora provati**.
 | Gabbia per i comandi | bubblewrap + passt + seccomp | `sandbox-exec`, solo se la prova all'avvio riesce | integrità bassa + Sì/No per ogni comando |
 | Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione, senza admin |
 | Avvio all'accesso, collegamento sul desktop | sì | sì (Terminale) | sì (Esecuzione automatica) |
-| Finestra dell'app desktop | Chromium in modalità app (finestra nativa pywebview come ripiego) | nativa (WKWebView), non ancora provata | nativa (WebView2), non ancora provata |
+| Finestra dell'app desktop | finestra nativa pywebview (Chromium in modalità app come ripiego) | nativa (WKWebView), non ancora provata | nativa (WebView2), non ancora provata |
 | Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew) | `install.ps1 -Voice` (ffmpeg da winget) |
 | Servizio dell'app web (`--web-setup`) | porta in attesa, 0% CPU finché non ti colleghi | acceso dall'accesso, bassa priorità | acceso dall'accesso |
 | Link pubblico per qualche ora, spegnimento dal telefono, notifiche | sì | sì | sì |

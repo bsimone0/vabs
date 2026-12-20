@@ -152,25 +152,26 @@ def test_schermata_senza_iniezioni():
 
 
 def test_webview_e_motore_con_ripiego():
-    """fix184b: di serie Chromium (voce del browser); pywebview solo senza browser o se lo chiedi."""
+    """fix190: di serie la finestra NATIVA (app vera, voce col ponte locale); Chromium se non c'è o se lo chiedi."""
     import os
     old = (desktop._webview_installed, desktop.find_browser)
     try:
         os.environ.pop("VABS_APP_ENGINE", None)
         desktop._webview_installed = lambda: True
         desktop.find_browser = lambda: "/usr/bin/chromium"
-        assert desktop.engine() == "chromium"                       # c'è un browser Chromium → voce ok
+        assert desktop.engine() == "webview"                        # app vera di serie
+        os.environ["VABS_APP_ENGINE"] = "chromium"
+        assert desktop.engine() == "chromium"
         os.environ["VABS_APP_ENGINE"] = "webview"
-        assert desktop.engine() == "webview"
         desktop._webview_installed = lambda: False
-        assert desktop.engine() == "chromium"                       # forzato ma non installato → ripiego
+        assert desktop.engine() == "chromium"                       # non installata → ripiego su Chromium
         os.environ["VABS_APP_ENGINE"] = "browser"
         assert desktop.engine() == "browser"
         os.environ.pop("VABS_APP_ENGINE")
         desktop.find_browser = lambda: None
         assert desktop.engine() == "browser"
         desktop._webview_installed = lambda: True
-        assert desktop.engine() == "webview"                        # senza Chromium resta la finestra nativa
+        assert desktop.engine() == "webview"
     finally:
         os.environ.pop("VABS_APP_ENGINE", None)
         desktop._webview_installed, desktop.find_browser = old

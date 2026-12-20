@@ -527,16 +527,16 @@ class Starter:
 
 # ---------------------------------------------------------------------- finestra: pywebview → Chromium (modalità app) → browser
 def engine() -> str:
-    """Motore della finestra. Di serie: Chrome/Chromium/Edge/Brave in modalità app (ha il riconoscimento vocale; su Windows Edge c'è sempre),
-    poi la finestra nativa pywebview (WebKitGTK/WKWebView non hanno la voce del browser), poi il browser predefinito."""
+    """Motore della finestra. Di serie la finestra NATIVA pywebview (un'app vera, come quella del telefono: voce di V.A.B.S tramite il ponte
+    locale se il motore non ha la sua); se non è installata, Chrome/Chromium/Edge/Brave in modalità app; poi il browser predefinito."""
     forced = os.environ.get("VABS_APP_ENGINE", "").strip().lower()
     if forced == "browser":
         return "browser"
-    if forced == "webview":
-        return "webview" if _webview_installed() else ("chromium" if find_browser() else "browser")
-    if forced != "webview" and find_browser():
-        return "chromium"
-    return "webview" if _webview_installed() else "browser"
+    if forced == "chromium":
+        return "chromium" if find_browser() else ("webview" if _webview_installed() else "browser")
+    if _webview_installed():
+        return "webview"
+    return "chromium" if find_browser() else "browser"
 
 
 def _log_app(root: Path, text: str) -> None:

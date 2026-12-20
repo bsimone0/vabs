@@ -446,7 +446,7 @@ function hudState(st) {
 function hudMsg(t) { $("#hmsg").textContent = t || ""; }
 function enterHud() {
   hudOn = true; document.body.classList.add("hudon"); document.documentElement.classList.add("hudon"); scrollTo(0, 0); localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
-  $("#hme").textContent = $("#hans").textContent = ""; hudMsg(SR && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
+  $("#hme").textContent = $("#hans").textContent = ""; hudMsg((SR || window.VabsNative) && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
   hudState(); wakeStart();
 }
 function exitHud() { hudOn = false; document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
