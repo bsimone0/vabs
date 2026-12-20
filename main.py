@@ -402,7 +402,7 @@ async def amain(args: argparse.Namespace) -> int:
         except asyncio.CancelledError:
             ui.close()
             console.print(Text("■ interrotto", style="yellow"))
-        except FreeGuardLocked as e:
+        except FreeGuardLocked:
             ui.close()
             print_free_lock(free)
         except AllProvidersFailed as e:

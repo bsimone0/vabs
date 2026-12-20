@@ -6,6 +6,7 @@ Esegui: python -m tests.test_fix184
 from __future__ import annotations
 
 import json
+import os
 import time
 import re
 import sys
@@ -607,9 +608,105 @@ def test_voce_locale_nella_finestra_nativa():
     finally:
         desktop._eval_js = old[0]
         voice.listen = old_listen
-    assert "VabsNative" in desktop.SHIM_JS and "SpeechRecognition" in desktop.SHIM_JS   # il ponte si crea solo se il motore non ha la voce
+    assert "VabsNative" in desktop.SHIM_JS and "SpeechRecognition" in desktop.SHIM_JS and "messageHandlers.vabs" in desktop.SHIM_JS   # Linux: ponte WebKit (js_api di pywebview usa eval(), vietato dalla CSP)   # il ponte si crea solo se il motore non ha la voce
     pub = {n for n in dir(desktop.VoiceApi) if not n.startswith("_")}
     assert pub == {"listen", "stop", "retry", "quit"}, pub     # solo questi comandi sono esposti alla pagina
+
+
+def test_una_sola_app_aperta_e_biglietto_per_la_sveglia():
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t)
+        import subprocess as sp
+        assert desktop.single_instance(d) is True
+        code = "import sys;from pathlib import Path;from vabs import desktop;print(desktop.single_instance(Path(sys.argv[1]), wake=sys.argv[2]=='1'))"
+        env = {**os.environ, "PYTHONPATH": str(ROOT)}
+        r = sp.run([sys.executable, "-c", code, str(d), "0"], capture_output=True, text=True, env=env)
+        assert r.stdout.strip() == "False" and (d / "desktop.signal").read_text() == "raise"
+        r = sp.run([sys.executable, "-c", code, str(d), "1"], capture_output=True, text=True, env=env)
+        assert r.stdout.strip() == "False" and (d / "desktop.signal").read_text() == "wake"
+        assert "signal.signal(signal.SIGUSR" not in (ROOT / "vabs" / "desktop.py").read_text()   # WebKit usa SIGUSR1: segnali nostri = crash
+
+
+def test_voce_streaming_vosk_con_registratore_finto():
+    """Il ponte nativo usa Vosk in streaming (testo mentre parli) e termina sul silenzio; senza modello ripiega su Whisper."""
+    import math, struct
+    pcm = bytearray(b"\0\0" * 16000) + bytearray(b"".join(struct.pack("<h", int(6000 * math.sin(i * 0.12))) for i in range(16000 * 2))) + bytearray(b"\0\0" * 16000 * 4)
+    with tempfile.TemporaryDirectory() as t:
+        raw = Path(t) / "x.raw"
+        raw.write_bytes(bytes(pcm))
+        os.environ["VABS_REC_CMD"] = f"sh -c 'cat {raw}; sleep 5'"
+        calls = []
+        old = desktop._eval_js
+        desktop._eval_js = lambda w, js: calls.append(js)
+        try:
+            class B:
+                def retry(self): pass
+                def quit(self): pass
+            data = Path.home() / ".local" / "share" / "vabs"
+            api = desktop.VoiceApi(B(), "it", data)
+            api.window = object()
+            fake = {"n": 0}
+            class Rec:
+                def __init__(self, *a): pass
+                def AcceptWaveform(self, f):
+                    fake["n"] += 1
+                    return fake["n"] % 20 == 0
+                def Result(self): return json.dumps({"text": "apri i documenti"})
+                def PartialResult(self): return json.dumps({"partial": "apri"})
+                def FinalResult(self): return json.dumps({"text": "apri i documenti"})
+            import types
+            vosk = types.SimpleNamespace(KaldiRecognizer=Rec)
+            sys.modules["vosk"] = vosk
+            desktop._VOSK_MODELS["it"] = object()
+            api.listen("it")
+            for _ in range(200):
+                if any("onend" in c for c in calls):
+                    break
+                time.sleep(0.05)
+            joined = " ".join(calls)
+            assert '.onresult("apri")' in joined and '.onresult("apri i documenti")' in joined and joined.rstrip().endswith("onend&&window.vabsNative.onend()")
+        finally:
+            desktop._eval_js = old
+            desktop._VOSK_MODELS.pop("it", None)
+            sys.modules.pop("vosk", None)
+            os.environ.pop("VABS_REC_CMD", None)
+
+
+def test_ponte_gtk_non_usa_js_api_con_eval():
+    src = (ROOT / "vabs" / "desktop.py").read_text()
+    assert "register_script_message_handler(\"vabs\")" in src and "_install_bridge(win, api" in src
+    assert 'msg.get("a") == "listen"' in src and 'msg.get("a") == "stop"' in src     # solo questi due comandi
+    assert "win.evaluate_js(" not in src.replace("        win.evaluate_js(js)", "")   # niente evaluate_js (eval) fuori dal ripiego non-Linux
+
+
+def test_blocco_windows_simulato():
+    """Su Windows non c'è fcntl: si usa msvcrt.locking (simulato: il primo blocco riesce, i successivi no)."""
+    import types
+    held = {"n": 0}
+    fake = types.SimpleNamespace(LK_NBLCK=2)
+    def locking(fd, mode, n):
+        held["n"] += 1
+        if held["n"] > 1:
+            raise OSError("bloccato")
+    fake.locking = locking
+    saved = {k: sys.modules.get(k) for k in ("fcntl", "msvcrt")}
+    sys.modules["fcntl"] = None          # import fcntl → ImportError, come su Windows
+    sys.modules["msvcrt"] = fake
+    old_fd, old_path = desktop._LOCK_FD, desktop._LOCK_PATH
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            desktop._LOCK_FD = desktop._LOCK_PATH = None
+            assert desktop.single_instance(Path(t)) is True
+            desktop._LOCK_FD = desktop._LOCK_PATH = None            # un altro processo non conosce il nostro blocco
+            assert desktop.single_instance(Path(t), wake=True) is False
+            assert (Path(t) / "desktop.signal").read_text() == "wake"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+        desktop._LOCK_FD, desktop._LOCK_PATH = old_fd, old_path
 
 
 def test_nessun_endpoint_nuovo():

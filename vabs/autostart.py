@@ -253,14 +253,19 @@ def launch(home: Path, workdir: Path, data: Path) -> bool:
             return False
         osservice.detached(argv)
         return True
-    term = find_terminal()
-    if term is None:
-        return False
-    cmd = [term[0], term[1], str(_launcher(home, workdir, data))]
+    from . import desktop
+    if desktop.wanted([]):   # con uno schermo si apre l'APP (finestra), non più il terminale; VABS_UI=tui lo riporta com'era
+        cmd = [str(home / "vabs.sh"), "--app", "--dir", str(workdir)]
+        os.environ["VABS_WAKE"] = "1"   # se l'app è già aperta: in primo piano e ascolta
+    else:
+        term = find_terminal()
+        if term is None:
+            return False
+        cmd = [term[0], term[1], str(_launcher(home, workdir, data))]
     if os.environ.get("INVOCATION_ID") and (sd := shutil.which("systemd-run")):
         # lanciato dal servizio vabs-wake (Nice=15, CPUQuota=15%) il terminale ereditava i limiti e la
         # scrittura andava a scatti: unità transitoria separata, priorità normale, senza tetto di CPU.
-        env = [f"--setenv={k}={os.environ[k]}" for k in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY") if os.environ.get(k)]
+        env = [f"--setenv={k}={os.environ[k]}" for k in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "VABS_WAKE") if os.environ.get(k)]
         cmd = [sd, "--user", "--collect", "--quiet", "-p", "Nice=0", *env, *cmd]
     subprocess.Popen(cmd, start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

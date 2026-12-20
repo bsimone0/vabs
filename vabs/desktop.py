@@ -617,8 +617,10 @@ def _allow_microphone(win: Any, allowed: Any, root: Path) -> None:
 
 # Voce nella finestra nativa senza riconoscimento del browser (WebKitGTK): stesso ponte dell'app Android (window.VabsNative.listen/stop
 # → window.vabsNative.onresult/onerror/onend), ma il riconoscimento è quello LOCALE di V.A.B.S (voce.py: registrazione + Whisper sul PC).
-SHIM_JS = ("(function(){if(window.VabsNative||window.SpeechRecognition||window.webkitSpeechRecognition||!window.pywebview||!pywebview.api)return;"
-           "window.VabsNative={listen:function(l){pywebview.api.listen(l||'it')},stop:function(){pywebview.api.stop()}};})()")
+SHIM_JS = ("(function(){if(window.VabsNative||window.SpeechRecognition||window.webkitSpeechRecognition)return;var P=null;"
+           "if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.vabs){var h=webkit.messageHandlers.vabs;P=function(o){h.postMessage(JSON.stringify(o))};}"
+           "else if(window.pywebview&&pywebview.api&&pywebview.api.listen){P=function(o){if(o.a==='listen')pywebview.api.listen(o.l);else pywebview.api.stop()};}"
+           "if(!P)return;window.VabsNative={listen:function(l){P({a:'listen',l:l||'it'})},stop:function(){P({a:'stop'})}};})()")
 
 
 def _eval_js(win: Any, js: str) -> None:
@@ -638,12 +640,36 @@ def _eval_js(win: Any, js: str) -> None:
         pass
 
 
-class VoiceApi:
-    """Comandi vocali della finestra nativa (si aggiungono a Riprova/Chiudi). Ascolta una frase, la trascrive in locale e la rimanda alla pagina."""
+_VOSK_MODELS: dict[str, Any] = {}
 
-    def __init__(self, base: Any, lang: str = "it") -> None:
-        self._base, self.window, self.lang = base, None, lang
+
+def _vosk_model(data: Path, lang: str) -> Any:
+    """Modello Vosk piccolo (lo stesso della parola di sveglia), caricato UNA volta per processo; None se non c'è/vosk manca."""
+    if lang in _VOSK_MODELS:
+        return _VOSK_MODELS[lang]
+    m = None
+    try:
+        import vosk
+        from . import wakeword
+        d = Path(data) / "vosk" / wakeword.MODELS[lang][0]
+        if d.is_dir():
+            vosk.SetLogLevel(-1)
+            m = vosk.Model(str(d))
+    except Exception:  # noqa: BLE001
+        m = None
+    _VOSK_MODELS[lang] = m
+    return m
+
+
+class VoiceApi:
+    """Comandi vocali della finestra nativa (si aggiungono a Riprova/Chiudi). Ascolto LOCALE: Vosk in streaming (il testo compare mentre
+    parli, come nel browser); se manca il modello, registra una frase e la trascrive con Whisper."""
+
+    def __init__(self, base: Any, lang: str = "it", data: Any = None, root: Any = None) -> None:
+        self._base, self.window, self.lang, self._data = base, None, lang, Path(data) if data else None
+        self._root = Path(root) if root else None
         self._stop: Any = (None, None)
+        self._stopped = threading.Event()
         self._busy = threading.Lock()
 
     def retry(self) -> None:
@@ -653,39 +679,130 @@ class VoiceApi:
         self._base.quit()
 
     def stop(self) -> None:
+        self._stopped.set()
         ev, loop = self._stop
         if loop is not None and ev is not None:
             loop.call_soon_threadsafe(ev.set)
 
     def listen(self, lang: str = "it") -> None:
         lang = "en" if str(lang).lower().startswith("en") else "it"
+        self._log(f"richiesta di ascolto ({lang})")
         if not self._busy.acquire(blocking=False):
+            self._log("già in ascolto")
             return
+        self._stopped.clear()
         threading.Thread(target=self._run, args=(lang,), daemon=True).start()
+
+    def _log(self, msg: str) -> None:
+        if self._root is not None:
+            _log_app(self._root, "voce: " + msg)
 
     def _call(self, fn: str, arg: Any = None) -> None:
         a = "" if arg is None else json.dumps(arg).replace("</", "<\\/")
         _eval_js(self.window, f"window.vabsNative&&window.vabsNative.{fn}&&window.vabsNative.{fn}({a})")
 
+    def _stream(self, model: Any, lang: str) -> str:
+        """Registra e riconosce in streaming; chiama onresult con il testo parziale. Fine frase = silenzio (Vad) o stop a mano."""
+        import vosk
+        from . import voice
+        rec = vosk.KaldiRecognizer(model, voice.RATE)
+        proc = subprocess.Popen(voice.recorder_cmd(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        vad, done, last = voice.Vad(), "", ""
+        maxl, verdict = 0.0, "stop-manuale"
+        try:
+            assert proc.stdout is not None
+            while not self._stopped.is_set():
+                frame = proc.stdout.read(voice.FRAME)
+                if len(frame) < voice.FRAME:
+                    raise voice.VoiceError("il microfono non produce audio (controlla il dispositivo di ingresso)")
+                if rec.AcceptWaveform(frame):
+                    done = (done + " " + json.loads(rec.Result()).get("text", "")).strip()
+                    shown = done
+                else:
+                    shown = (done + " " + json.loads(rec.PartialResult()).get("partial", "")).strip()
+                if shown and shown != last:
+                    last = shown
+                    self._call("onresult", shown)
+                lvl = voice.rms(frame)
+                maxl = max(maxl, lvl)
+                verdict = vad.feed(lvl)
+                if verdict in ("stop", "nospeech"):
+                    break
+        finally:
+            proc.kill()
+            try:
+                proc.wait(2)
+            except Exception:  # noqa: BLE001
+                pass
+        self._log(f"livello max {maxl:.0f} (soglia {vad.thr:.0f}), fine: {verdict}")
+        done = (done + " " + json.loads(rec.FinalResult()).get("text", "")).strip()
+        if done and done != last:
+            self._call("onresult", done)
+        return done
+
     def _run(self, lang: str) -> None:
         import asyncio
         from . import voice
         try:
-            async def go() -> str:
-                ev = asyncio.Event()
-                self._stop = (ev, asyncio.get_running_loop())
-                return await voice.listen(lang, ev)
-            text = asyncio.run(go())
-            if text.strip():
-                self._call("onresult", text.strip())
+            model = _vosk_model(self._data, lang) if self._data else None
+            self._log(f"ascolto {lang}, motore {'Vosk streaming' if model is not None else 'Whisper (modello Vosk assente)'}")
+            if model is not None:
+                text = self._stream(model, lang)
+                self._log(f"fine ascolto: {text!r}")
+                if not text:
+                    self._call("onerror", "no-speech")
             else:
-                self._call("onerror", "no-speech")
+                async def go() -> str:
+                    ev = asyncio.Event()
+                    self._stop = (ev, asyncio.get_running_loop())
+                    return await voice.listen(lang, ev)
+                text = asyncio.run(go())
+                if text.strip():
+                    self._call("onresult", text.strip())
+                else:
+                    self._call("onerror", "no-speech")
         except Exception as e:  # noqa: BLE001 — manca il trascrittore/il microfono: messaggio chiaro invece di silenzio
-            self._call("onerror", f"{type(e).__name__}: {e}"[:200])
+            msg = str(e)
+            self._log(f"ERRORE {type(e).__name__}: {msg}"[:300])
+            self._call("onerror", "no-speech" if "nessun parlato" in msg or "vuota" in msg else f"{type(e).__name__}: {msg}"[:200])
         finally:
             self._stop = (None, None)
             self._call("onend")
             self._busy.release()
+
+
+def _install_bridge(win: Any, api: Any, reload_page: bool = False) -> None:
+    """Linux/GTK: pywebview crea js_api con eval(), che la CSP della web app vieta → api vuota. Ponte nostro: un gestore di messaggi di WebKit
+    («vabs»), chiamabile solo dalle pagine di questa finestra, con soli due comandi (listen/stop)."""
+    if not PLATFORM.startswith("linux"):
+        return
+    try:
+        from gi.repository import GLib
+        view = _native_view(win)
+        if view is None:
+            return
+
+        def on_msg(_m: Any, result: Any) -> None:
+            try:
+                raw = result.to_string() if hasattr(result, "to_string") else result.get_js_value().to_string()
+                msg = json.loads(raw)
+                if msg.get("a") == "listen":
+                    api.listen(str(msg.get("l", "it"))[:8])
+                elif msg.get("a") == "stop":
+                    api.stop()
+            except Exception:  # noqa: BLE001 — messaggio malformato: ignorato
+                pass
+
+        def setup() -> bool:
+            ucm = view.get_user_content_manager()
+            ucm.connect("script-message-received::vabs", on_msg)
+            ucm.register_script_message_handler("vabs")
+            if reload_page:
+                view.reload()
+            return False
+        GLib.idle_add(setup)
+    except Exception as e:  # noqa: BLE001
+        _log_app(Path("."), f"ponte vocale non installato: {type(e).__name__}: {e}")
 
 
 def _check_voice(win: Any, root: Path) -> None:
@@ -707,6 +824,13 @@ def _check_voice(win: Any, root: Path) -> None:
             except Exception as e:  # noqa: BLE001
                 _log_app(root, f"controllo voce non riuscito: {type(e).__name__}")
 
+        def done2(v: Any, res: Any, _d: Any = None) -> None:
+            try:
+                _log_app(root, "funzioni esposte alla pagina: " + v.evaluate_javascript_finish(res).to_string())
+            except Exception as e:  # noqa: BLE001
+                _log_app(root, f"funzioni non leggibili: {type(e).__name__}")
+
+        GLib.idle_add(lambda: view.evaluate_javascript("(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.vabs?'ponte-nativo ':'')+Object.keys((window.pywebview&&pywebview.api)||{}).join(',')", -1, None, None, None, done2, None) or False)
         GLib.idle_add(lambda: view.evaluate_javascript("(window.SpeechRecognition||window.webkitSpeechRecognition)?1:(window.VabsNative?2:0)", -1, None, None, None, done, None) or False)
     except Exception as e:  # noqa: BLE001
         _log_app(root, f"controllo voce non riuscito: {type(e).__name__}: {e}")
@@ -740,6 +864,115 @@ STARTER_CLOSE_WAIT = 20.0   # secondi: quanto aspettare il lavoro di avvio quand
 STARTER_GRACE = 120.0   # secondi: quanto aspettare l'avvio se la finestra è stata aperta da un'istanza già in esecuzione
 
 
+# ---------------------------------------------------------------------- una sola app aperta
+_LOCK_FD: Any = None
+_LOCK_PATH: Path | None = None
+
+
+def _try_lock(fd: int) -> bool:
+    try:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except ImportError:
+        pass
+    except OSError:
+        return False
+    try:   # Windows
+        import msvcrt
+        os.lseek(fd, 0, 0)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        return True
+    except (ImportError, OSError):
+        return False
+
+
+def _signal_path(data: Path) -> Path:
+    return Path(data) / "desktop.signal"
+
+
+def single_instance(data: Path, wake: bool = False) -> bool:
+    """True = questa è l'unica app aperta (blocco `desktop.lock`, rilasciato dal sistema se il processo muore).
+    False = ce n'è già una: le si lascia un biglietto (`desktop.signal`: in primo piano; con wake=True anche «ascolta») e questa esce.
+    Niente segnali Unix: WebKit usa SIGUSR1 per i suoi thread e un SIGUSR1 nostro lo manda in crash."""
+    global _LOCK_FD, _LOCK_PATH
+    path = Path(data) / "desktop.lock"
+    if _LOCK_FD is not None and _LOCK_PATH == path:
+        return True   # già nostra (stesso processo)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        return True
+    if not _try_lock(fd):
+        try:
+            tmp = _signal_path(data).with_suffix(".tmp")
+            tmp.write_text("wake" if wake else "raise")
+            os.replace(tmp, _signal_path(data))
+        except OSError:
+            pass
+        os.close(fd)
+        return False
+    if _LOCK_FD is not None:
+        os.close(_LOCK_FD)   # il blocco precedente era di un'altra cartella dati
+    _LOCK_FD, _LOCK_PATH = fd, path
+    try:
+        _signal_path(data).unlink()   # biglietti vecchi di un'app chiusa: non valgono
+    except OSError:
+        pass
+    return True
+
+
+WAKE_JS = ("(function(){var b=document.body;if(b&&b.classList.contains('hudon')){var m=document.getElementById('mic'),c=document.getElementById('core');"
+           "if(m&&!m.classList.contains('rec')&&c)c.click();}})()")
+
+
+def _watch_signals(win: Any, data: Path, root: Path) -> None:
+    """Thread della finestra nativa: un secondo avvio la porta in primo piano e, con la parola di sveglia, avvia l'ascolto."""
+    def present() -> None:
+        try:
+            from gi.repository import GLib
+            from webview.platforms.gtk import BrowserView
+            w = BrowserView.instances.get(win.uid).window
+            GLib.idle_add(lambda: (w.deiconify(), w.present()) and False)
+        except Exception:  # noqa: BLE001 — Mac/Windows: ripiego del toolkit
+            for fn in ("restore", "show"):
+                try:
+                    getattr(win, fn)()
+                except Exception:  # noqa: BLE001
+                    pass
+    sig = _signal_path(data)
+    while True:
+        time.sleep(0.4)
+        try:
+            kind = sig.read_text().strip()
+            sig.unlink()
+        except OSError:
+            continue
+        _log_app(root, "secondo avvio: porto la finestra in primo piano" + (" e ascolto" if kind == "wake" else ""))
+        present()
+        if kind == "wake":
+            time.sleep(0.4)
+            _eval_js(win, WAKE_JS)
+
+
+def _set_app_identity(root: Path) -> None:
+    """Nome e icona dell'app nella barra/dock: senza, la finestra si chiama «main.py» e non ha icona (Linux/GTK)."""
+    if not PLATFORM.startswith("linux"):
+        return
+    try:
+        from gi.repository import Gdk, GLib, Gtk
+        Gdk.set_program_class("vabs")   # WM_CLASS = vabs/vabs: la barra raggruppa la finestra sotto l'icona V.A.B.S (StartupWMClass=vabs)
+        GLib.set_prgname("vabs")
+        GLib.set_application_name("V.A.B.S")
+        Gtk.Window.set_default_icon_name("vabs")
+        svg = Path(root) / "assets" / "vabs.svg"
+        if svg.is_file():
+            Gtk.Window.set_default_icon_from_file(str(svg))
+    except Exception:  # noqa: BLE001 — niente icona, ma l'app parte lo stesso
+        pass
+
+
 def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, start_url: str = "", port: int = DEFAULT_PORT,
                 chooser_cfg: Any = None) -> int:
     """Una finestra nativa. host=True: schermata di avvio + controlli, poi l'app locale. host=False: direttamente l'URL dato."""
@@ -747,7 +980,7 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
     from . import desktop_start as ds
     root, data = Path(root), Path(data)
     base_api = ds.Api()
-    api = VoiceApi(base_api, lang)
+    api = VoiceApi(base_api, lang, data, root)
     sess = Session(root, data, workdir, port)
     origin = f"http://127.0.0.1:{port}" if host else (urlsplit(start_url).scheme + "://" + (urlsplit(start_url).netloc or ""))
     win = webview.create_window("V.A.B.S", **({"html": ds.splash_html(lang)} if host else {"url": start_url}), js_api=api,
@@ -759,6 +992,7 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
         _eval_js(win, "window.vabsStart&&window.vabsStart.update(" + json.dumps(st).replace("</", "<\\/") + ")")   # senza eval(): niente errori di CSP dopo la navigazione
 
     def worker() -> None:
+        _install_bridge(win, api, reload_page=not host)
         _allow_microphone(win, lambda uri: same_origin(uri, origin) or same_origin(uri, load_config(data).get("remote", "")), root)
         if not host:
             _check_voice(win, root)
@@ -773,6 +1007,8 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
             base_api.retry_ev.clear()
             base_api.retry_ev.wait()
 
+    _set_app_identity(root)
+    threading.Thread(target=_watch_signals, args=(win, data, root), daemon=True).start()
     try:
         webview.start(worker, user_agent=desktop_ua(), private_mode=False, storage_path=str(profile_dir(data) / "webview"))
     finally:
@@ -865,6 +1101,9 @@ def cli(root: Path, data: Path, workdir: Path, change: bool = False, client: boo
     change=True: client → riscegli l'indirizzo; host → torna a questo PC (cancella un vecchio collegamento a un altro PC)."""
     from . import i18n
     root, data = Path(root), Path(data)
+    if not single_instance(data, wake=os.environ.get("VABS_WAKE") == "1"):
+        out("V.A.B.S è già aperta: la porto in primo piano.")
+        return 0
     port = int(os.environ.get(ENV_PORT, DEFAULT_PORT) or DEFAULT_PORT)
     lang = i18n.lang()
     eng = engine()

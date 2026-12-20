@@ -1671,7 +1671,7 @@ def setup(home: Path, data: Path, workdir: Path, port: int = DEFAULT_PORT,
           out: Any = print, run: Any = subprocess.run) -> int:
     """Configura tutto quello che si può senza sudo e spiega con precisione il resto. 0 = pronto, 1 = manca qualcosa."""
     todo: list[str] = []
-    token = ensure_token(data)
+    ensure_token(data)
     out(f"✓ token di accesso: {token_path(data)} (permessi 0600)")
     # 1. servizio systemd utente
     r = install_units(home, workdir, port, run)

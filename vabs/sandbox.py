@@ -27,7 +27,6 @@ VABS_SANDBOX=off lo spegne (sconsigliato).
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 import shlex

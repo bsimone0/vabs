@@ -88,6 +88,7 @@ Terminal=false
 Categories=Development;Utility;
 Keywords=ai;agent;assistente;coding;
 StartupNotify=true
+StartupWMClass=vabs
 Actions=${CHANGE_ACTION}resume;classic;
 
 ${CHANGE_BLOCK}

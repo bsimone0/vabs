@@ -72,7 +72,7 @@ def test_webui_legge_il_cookie():
 
 
 def test_scelta_lingua_con_bandiere():
-    assert 'id="langs"' in HTML and "🇬🇧" in HTML and "🇮🇹" in HTML
+    assert 'id="langs"' in HTML and 'data-l="en"' in HTML and 'data-l="it"' in HTML and "🇬🇧" not in HTML   # bandiere SVG: le emoji-bandiera non esistono in molti font Linux
     assert "vabs_lang=" in HTML and "SameSite=Lax" in HTML
 
 
