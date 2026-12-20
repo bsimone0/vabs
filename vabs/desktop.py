@@ -262,9 +262,12 @@ class Session:
         self.root, self.data, self.workdir, self.port = Path(root), Path(data), Path(workdir), port
         self.proc: subprocess.Popen[bytes] | None = None
         self.lock = threading.Lock()
+        self.stopped = False   # chiusura richiesta: nessun avvio (nuovo o in corso) deve sopravvivere
 
     def ensure_local(self, idle_min: float = 0) -> tuple[bool, str]:
         with self.lock:
+            if self.stopped:
+                return False, "chiuso"
             if backend_ready(self.port):
                 return True, ""
             if port_in_use(self.port) and self.proc is None:
@@ -277,10 +280,14 @@ class Session:
                 return False, "il server di V.A.B.S è avviato ma non risponde: vedi logs/desktop-backend.log"
             self.proc = start_backend(self.root, self.port, self.workdir, idle_min)
             if wait_ready(self.port, self.proc):
+                if self.stopped:   # la finestra è stata chiusa mentre il servizio partiva: lo spegniamo noi (l'abbiamo avviato noi)
+                    self.stop()
+                    return False, "chiuso"
                 return True, ""
             return False, "il server di V.A.B.S non è partito: vedi logs/desktop-backend.log"
 
     def stop(self) -> None:
+        self.stopped = True
         p, self.proc = self.proc, None
         if p is not None and p.poll() is None:
             p.terminate()
@@ -347,7 +354,7 @@ class Chooser:
                 pass
 
             def _host_ok(self) -> bool:
-                return _local_request_ok(self.headers)
+                return _local_request_ok(self.headers, owner.port)
 
             def _send(self, code: int, body: bytes, ctype: str = "application/json") -> None:
                 self.send_response(code)
@@ -401,11 +408,21 @@ class Chooser:
         return {"url": origin + (f"/?t={code}" if code else "/")}
 
 
-def _local_request_ok(headers: Any) -> bool:
-    """Host e Origin devono essere 127.0.0.1/localhost (anti DNS rebinding e pagine di altri siti)."""
-    h = (headers.get("Host") or "").split(":")[0]
-    o = headers.get("Origin")
-    return h in ("127.0.0.1", "localhost") and (o is None or urlsplit(o).hostname in ("127.0.0.1", "localhost"))
+def _local_request_ok(headers: Any, port: int | None = None) -> bool:
+    """Host e Origin devono essere il nostro 127.0.0.1/localhost (anti DNS rebinding e pagine di altri siti): nome, porta attesa,
+    nessuna credenziale; Origin (se c'è) solo http. Valori malformati = rifiutati."""
+    loop = ("127.0.0.1", "localhost")
+    try:
+        host = urlsplit("//" + (headers.get("Host") or ""))
+        if host.hostname not in loop or host.username or host.password or (port is not None and host.port != port):
+            return False
+        o = headers.get("Origin")
+        if o is None:
+            return True
+        org = urlsplit(o)
+        return org.scheme == "http" and org.hostname in loop and not (org.username or org.password) and (port is None or org.port == port)
+    except ValueError:
+        return False
 
 
 class Starter:
@@ -437,7 +454,7 @@ class Starter:
                 self.wfile.write(body)
 
             def do_GET(self) -> None:   # noqa: N802
-                if not _local_request_ok(self.headers):
+                if not _local_request_ok(self.headers, owner.port):
                     return self._send(404, b"{}")
                 if self.path.rstrip("/") == "/" + owner.token:
                     from . import desktop_start as ds2
@@ -447,7 +464,7 @@ class Starter:
                 self._send(404, b"{}")
 
             def do_POST(self) -> None:   # noqa: N802
-                if not _local_request_ok(self.headers):
+                if not _local_request_ok(self.headers, owner.port):
                     return self._send(404, b"{}")
                 if self.path == f"/{owner.token}/retry":
                     owner.retry_ev.set()
@@ -496,11 +513,16 @@ class Starter:
         self.worker.start()
 
     def close(self) -> None:
+        """Chiude la schermata e il lavoro di avvio: sess.stop() segna la sessione come chiusa, così un avvio ancora in corso
+        non lascia il servizio acceso; poi si aspetta il worker (breve: ha finito o si ferma da solo alla prossima verifica)."""
         self.quit_ev.set()
         self.retry_ev.set()
+        self.sess.stopped = True
         if self.thread.is_alive():
             self.httpd.shutdown()
         self.httpd.server_close()
+        if self.worker.is_alive():
+            self.worker.join(STARTER_CLOSE_WAIT)
 
 
 # ---------------------------------------------------------------------- finestra: pywebview → Chromium (modalità app) → browser
@@ -641,6 +663,7 @@ def bring_up(sess: Session, lang: str, report: Any, idle_min: float = 0) -> tupl
 
 
 WARN_PAUSE = 4.0
+STARTER_CLOSE_WAIT = 20.0   # secondi: quanto aspettare il lavoro di avvio quando la finestra si chiude
 STARTER_GRACE = 120.0   # secondi: quanto aspettare l'avvio se la finestra è stata aperta da un'istanza già in esecuzione
 
 
@@ -742,7 +765,9 @@ def _run_host_fallback(root: Path, data: Path, workdir: Path, lang: str, port: i
                     deadline = time.monotonic() + STARTER_GRACE
                     while time.monotonic() < deadline and "url" in st.state:
                         time.sleep(0.3)
-                    sess.proc = None   # il server resta acceso per la finestra che lo usa
+                    if not st.worker.is_alive() and "url" not in st.state and st.state.get("phase") == "open":
+                        sess.proc = None   # avvio riuscito e indirizzo consegnato: il server resta acceso per la finestra che lo usa
+                    # altrimenti (avvio troppo lento, errore) il finally ferma il server avviato da noi: niente servizi orfani
                 return rc
             finally:
                 st.close()

@@ -261,7 +261,7 @@ def test_cli_host_sempre_locale_client_con_scelta():
         desktop.find_browser = lambda: "/usr/bin/chromium"
         desktop._run_chromium = lambda browser, url, data, wait=True, holder=None: windows.append((browser, url)) or 0
         class FakeStarter:   # fix184: la finestra si apre sulla schermata di avvio, che poi porta all'app locale
-            worker = type("W", (), {"join": lambda s, t=None: None})(); state = {}
+            worker = type("W", (), {"join": lambda s, t=None: None, "is_alive": lambda s: False})(); state = {"phase": "open"}
             def __init__(self, sess, lang, on_quit=None): self.port = sess.port
             def start(self): pass
             def close(self): pass

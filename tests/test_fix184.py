@@ -382,7 +382,7 @@ def test_chromium_dedicato_usa_la_schermata_e_non_ha_il_codice_in_argv():
     try:
         desktop.find_browser = lambda: "/usr/bin/chromium"
         class FakeStarter:
-            worker = type("W", (), {"join": lambda s, t=None: None})(); state = {}
+            worker = type("W", (), {"join": lambda s, t=None: None, "is_alive": lambda s: False})(); state = {"phase": "open"}
             def __init__(self, sess, lang, on_quit=None): seen["lang"] = lang
             def start(self): seen["started"] = True
             def url(self): return "http://127.0.0.1:50000/segreto"
@@ -470,6 +470,77 @@ def test_riprova_non_avvia_un_secondo_server():
             assert started == [1]                          # un solo processo, anche dopo più «Riprova»
     finally:
         desktop.start_backend, desktop.wait_ready, desktop.backend_ready, desktop.port_in_use = old
+
+
+def test_host_origin_rigorosi():
+    ok = desktop._local_request_ok
+    H = lambda host, origin=None: {k: v for k, v in (("Host", host), ("Origin", origin)) if v is not None}
+    class D(dict):
+        def get(self, k, d=None): return dict.get(self, k, d)
+    assert ok(D(H("127.0.0.1:5000")), 5000) and ok(D(H("localhost:5000", "http://127.0.0.1:5000")), 5000) and ok(D(H("127.0.0.1:5000")))
+    for host, origin in (("127.0.0.1:5001", None), ("127.0.0.1", None), ("127.0.0.1:abc", None), ("127.0.0.1:5000:1", None), ("evil.com:5000", None),
+                         ("127.0.0.1:5000", "https://127.0.0.1:5000"), ("127.0.0.1:5000", "http://127.0.0.1:5001"), ("127.0.0.1:5000", "http://u:p" + chr(64) + "127.0.0.1:5000"),
+                         ("127.0.0.1:5000", "http://evil.com:5000"), ("127.0.0.1:5000", "null"), ("", None), ("u:p" + chr(64) + "127.0.0.1:5000", None)):
+        assert not ok(D(H(host, origin)), 5000), (host, origin)
+
+
+def test_chiusura_durante_l_avvio_non_lascia_servizi():
+    stopped, started = [], []
+    old = (desktop.start_backend, desktop.wait_ready, desktop.backend_ready, desktop.port_in_use)
+    class Pr:
+        def poll(self): return None if not stopped else 0
+        def terminate(self): stopped.append("t")
+        def wait(self, t=None): return 0
+    try:
+        desktop.backend_ready = lambda port, timeout=3.0: False
+        desktop.port_in_use = lambda port: False
+        def start(*a, **k):
+            started.append(1)
+            return Pr()
+        desktop.start_backend = start
+        with tempfile.TemporaryDirectory() as t:
+            sess = desktop.Session(Path(t), Path(t), Path(t), 8765)
+            def slow_ready(port, proc, timeout=0):
+                sess.stop()                       # la finestra si chiude proprio mentre il servizio sta partendo
+                return True
+            desktop.wait_ready = slow_ready
+            ok, why = sess.ensure_local()
+            assert not ok and why == "chiuso" and stopped == ["t"] and sess.proc is None
+            assert sess.ensure_local() == (False, "chiuso") and started == [1]   # dopo la chiusura non si avvia più nulla
+    finally:
+        desktop.start_backend, desktop.wait_ready, desktop.backend_ready, desktop.port_in_use = old
+
+
+def test_avvio_lento_o_finestra_gia_aperta_non_lascia_server_orfano():
+    stops, seen = [], {}
+    old = {n: getattr(desktop, n) for n in ("find_browser", "_run_chromium", "Starter", "STARTER_GRACE", "Session")}
+    try:
+        desktop.find_browser = lambda: "/usr/bin/chromium"
+        desktop.STARTER_GRACE = 0.2
+        class S:
+            proc = "PROC"
+            def __init__(self, *a, **k): pass
+            def stop(self): stops.append(1)
+        desktop.Session = S
+        class FakeStarter:
+            state = {"phase": "check"}
+            class worker:
+                @staticmethod
+                def join(t=None): pass
+                @staticmethod
+                def is_alive(): return True          # l'avvio non è finito entro il tempo
+            def __init__(self, sess, lang, on_quit=None): seen["sess"] = sess
+            def start(self): pass
+            def url(self): return "http://127.0.0.1:1/x"
+            def close(self): pass
+        desktop.Starter = FakeStarter
+        desktop._run_chromium = lambda *a, **k: 0       # Chromium esce subito (finestra già aperta altrove)
+        with tempfile.TemporaryDirectory() as t:
+            desktop._run_host_fallback(ROOT, Path(t), Path(t), "it", 8765, "chromium", print)
+        assert stops == [1] and seen["sess"].proc == "PROC"   # niente proc=None: lo ferma il finally
+    finally:
+        for n, v in old.items():
+            setattr(desktop, n, v)
 
 
 def test_nessun_endpoint_nuovo():
