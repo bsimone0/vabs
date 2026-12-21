@@ -2,25 +2,27 @@
 
 **Lingua / Language:** Italiano · [English](../en/PLATFORMS.md)
 
-| | Linux x86_64 | Linux aarch64 | Windows 10/11 x64 |
-|---|---|---|---|
-| Installa / aggiorna / disinstalla | `setup.sh` · `update.sh` · `uninstall.sh` | uguale | `install.ps1` · `install.ps1 -Update` · `uninstall.ps1` |
-| Avvio | `./vabs.sh` | `./vabs.sh` | `.\vabs.cmd` |
-| Provato su un computer vero | **sì** (Debian 13, Python 3.13) | no | **no** (adattatori provati su Linux per simulazione, sintassi PowerShell controllata con `pwsh`) |
-| Gabbia per i comandi | sì (bubblewrap + passt + seccomp) | sì, ma seccomp è scritto per x86_64 | **nessuna gabbia completa**: ogni comando della shell chiede Sì/No, anche in modalità auto; il Bash di Claude è spento. Ora i comandi girano a **integrità bassa** (non scrivono fuori dalla cartella del progetto) se una prova vera all'avvio riesce |
-| Shell per i comandi | bash | bash | Git Bash (Git for Windows); mai il `bash.exe` di WSL |
-| Chiavi a riposo | `.env` con permessi 600, o vault con password | uguale | `.env` ristretto al tuo utente (`icacls`), vault con password, o vault con **DPAPI** (`--vault-create FILE --dpapi`) |
-| Cartella dei dati | `~/.local/share/vabs` (XDG) | uguale | `%LOCALAPPDATA%\vabs` |
-| Pacchetti Python dal lock | sì | sì | sì |
-| Voce (faster-whisper, Vosk, Piper), Python 3.11+ | sì | `./setup_voice.sh` (ffmpeg da Homebrew) | `install.ps1 -Voice` (ffmpeg da winget) |
-| Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione (per l'utente, senza admin); lavori `boot` in Esecuzione automatica |
-| Servizio dell'app web (`--web-setup`), link pubblico (`--web-public`) | su richiesta: porta in attesa, 0% CPU | agente launchd all'accesso, bassa priorità | Esecuzione automatica, all'accesso |
-| Avvio vocale (`--wake`), avvio automatico, collegamento sul desktop | sì | sì (launchd, Terminale) | sì (Esecuzione automatica, finestra cmd) |
-| Notifiche sul desktop, spegnimento dal telefono | sì | sì (Centro notifiche, System Events) | sì (fumetto, `shutdown /s`) |
-| Avvio all'accesso | solo se lo chiedi (`--autostart on`) | uguale | solo se lo chiedi (`--autostart on` o `install.ps1 -Autostart`) |
-| Solo Linux, altrove non servono | — | `--ollama-permission` spiega perché | uguale |
+| | Linux x86_64 | Linux ARM (aarch64) | macOS | Windows 10/11 x64 | Android | iPhone |
+|---|---|---|---|---|---|---|
+| Installazione | `setup.sh` · `update.sh` · `uninstall.sh` | uguale | `setup.sh` con Homebrew (Apple Silicon; su Intel alcuni pacchetti bloccati non hanno versioni pronte) | `install.ps1` · `-Update` · `uninstall.ps1` (Windows ARM64 rifiutato da `install.ps1`) | app web in Chrome (PWA), oppure l'app nativa che **compili tu** su un PC con `./android/build.sh` (JDK + SDK, niente Play Store) | solo app web (PWA): Safari → Condividi → Aggiungi alla schermata Home. **Nessuna app nativa** |
+| Provato su un dispositivo vero | **sì** (Debian 13, Python 3.13) | non ancora provato | non ancora provato | non ancora provato (adattatori simulati su Linux) | app nativa provata sul telefono Samsung dell'autore; provata anche la PWA | non ancora provato |
+| Agente e gabbia dei comandi | bubblewrap + passt + seccomp | bubblewrap, ma seccomp è scritto per x86_64 (limite dichiarato); non ancora provato | `sandbox-exec`, acceso solo se una prova vera all'avvio riesce, altrimenti Sì/No a ogni comando; non ancora provato | nessuna gabbia completa: comandi a integrità bassa se una prova riesce, e Sì/No a ogni comando, anche in auto; non ancora provato | gira sul PC (il telefono è solo la finestra), nella gabbia del PC | come Android |
+| Ingresso vocale | `./setup_voice.sh` (faster-whisper, Vosk, Piper; Python 3.11+) | non ancora provato | `./setup_voice.sh` (ffmpeg da Homebrew); non ancora provato | `install.ps1 -Voice` (ffmpeg da winget); non ancora provato | riconoscitore vocale di sistema dentro l'app (può usare un servizio remoto del sistema); avvio dell'ascolto provato su un telefono vero | riconoscimento vocale del browser nella PWA: **non verificato** |
+| Parola di sveglia (`--wake`) | sì (Vosk) | non ancora provato | Vosk non è installato su macOS (`requirements-voice.txt`): usa il pulsante PARLA o il gesto di sistema; vedi CHANGELOG/PIATTAFORME per aggiornamenti; non ancora provato | Esecuzione automatica; non ancora provato | nessuna parola propria: gesto/tasto dell'assistente di sistema, o «Ok Google, apri V.A.B.S» | no |
+| Finestra dell'app desktop | finestra nativa (pywebview), Chromium in modalità app come ripiego | non ancora provato | nativa (WKWebView) con Chromium in modalità app come ripiego; non ancora provato | nativa (WebView2) con Chromium/Edge in modalità app come ripiego; non ancora provato | non applicabile | non applicabile |
+| Servizi, lavori programmati, avvio automatico | systemd (timer, servizi utente) | non ancora provato | agenti launchd; non ancora provato | Utilità di pianificazione (senza admin) e cartella Esecuzione automatica; non ancora provato | girano sul PC | girano sul PC |
+| Spegni il PC | dall'app (`/spegni`, timer systemd) | non ancora provato | System Events; non ancora provato | `shutdown /s`; non ancora provato | comando inviato al PC | comando inviato al PC |
+| Controllo dello schermo (`/schermo`, spento di serie) | X11 provato; Wayland (grim + ydotool) non ancora provato | non ancora provato | `screencapture` + `cliclick`; non ancora provato | PowerShell; non ancora provato | non applicabile | non applicabile |
+| Notifiche | notifiche del desktop | non ancora provato | Centro notifiche; non ancora provato | fumetto; non ancora provato | Web Push solo dalla PWA (la WebView dell'app nativa non ha Web Push); provato | Web Push solo con la PWA installata nella schermata Home (iOS 16.4+): **non verificato** |
+| Allegati e scaricamenti | app web + `/allega` nel terminale | non ancora provato | non ancora provato | non ancora provato | selettore file e fotocamera, scaricamento in Download nell'app nativa (scaricamento provato su un telefono vero) | selettore file della PWA: **non verificato** |
 
-macOS e Windows: **non ancora provati**.
+Altri dettagli: avvio `./vabs.sh` (Linux, macOS) o `.\vabs.cmd` (Windows); i comandi girano in bash (su Windows Git Bash di
+Git for Windows, mai il `bash.exe` di WSL); cartella dei dati `~/.local/share/vabs` (Linux, macOS) o `%LOCALAPPDATA%\vabs`
+(Windows); chiavi in `.env` con permessi 600 (Windows: ristretto con `icacls`), o vault cifrato con password (su Windows
+anche **DPAPI**: `--vault-create FILE --dpapi`); avvio all'accesso solo se lo chiedi (`--autostart on`); solo su Linux le
+pianificazioni `cal:<…>` e `--ollama-permission`.
+
+macOS, Windows, Linux ARM e iPhone: **non ancora provati**.
 
 Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 
@@ -28,7 +30,7 @@ Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 alcuni pacchetti bloccati non hanno versioni pronte). Gabbia dei comandi con `sandbox-exec` incluso nel sistema (home
 privata, scritture solo nel progetto, rete spenta salvo i comandi confermati), accesa **solo se una prova vera
 all'avvio riesce**, altrimenti ogni comando chiede Sì/No. Niente limiti RAM/processi. Servizi, lavori, avvio vocale e
-avvio automatico usano launchd. Android non è supportato.
+avvio automatico usano launchd; la parola di sveglia vocale per ora non c'è su macOS (Vosk lì non è installato: usa il pulsante PARLA o il gesto di sistema). Android e iPhone: vedi la tabella (il lavoro lo fa il PC; il telefono è la finestra).
 
 **Python:** 3.10, 3.11, 3.12, 3.13 per il programma base; consigliato **3.11 o più recente**. La **voce sul PC**
 (faster-whisper, Vosk) richiede **Python 3.11+**. Python 3.14 e successivi non sono ancora nel lock: gli installatori si

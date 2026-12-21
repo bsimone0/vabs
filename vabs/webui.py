@@ -382,7 +382,8 @@ class WebUI(UI):
         """il PC propone un file; sul dispositivo compare «⬇ Scarica» (il file parte solo dal tocco). Non dall'ingresso voce."""
         if self.deny_confirms:
             return False
-        self.hub.push("download", id=secrets.token_hex(4), paths=list(rels), name=name, size=size)
+        shown = rels[0] if len(rels) == 1 else (rels[0].rsplit("/", 1)[0] if rels and "/" in rels[0] else "")   # relativo, mai assoluto
+        self.hub.push("download", id=secrets.token_hex(4), paths=list(rels), name=name, size=size, path=shown)
         return True
 
     def notify_me(self, text: str, seconds: int) -> tuple[bool, str]:

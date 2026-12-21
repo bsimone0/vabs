@@ -52,6 +52,20 @@ HOME_SECRETS = (
     ".emulator_console_auth_token", ".android/adbkey",
     # archivi delle credenziali di git (store XDG, socket di «cache», Git Credential Manager in chiaro)
     ".config/git/credentials", ".git-credential-cache", ".gcm",
+    # segreti di macOS e Windows (percorsi relativi alla home, Path li normalizza per OS). Solo aggiunte.
+    "Library/Keychains", "Library/Cookies", "Library/Messages", "Library/Mail", "Library/Safari",
+    "Library/Application Support/Google/Chrome", "Library/Application Support/Chromium",
+    "Library/Application Support/BraveSoftware", "Library/Application Support/Microsoft Edge",
+    "Library/Application Support/Firefox", "Library/Application Support/com.apple.sharedfilelist",
+    "Library/Group Containers", "Library/Application Support/AddressBook", "Library/Application Support/Claude",
+    ".config/rclone", ".config/Claude", ".docker/config.json",
+    "AppData/Roaming/Microsoft/Credentials", "AppData/Local/Microsoft/Credentials", "AppData/Local/Microsoft/Vault",
+    "AppData/Roaming/Microsoft/Vault", "AppData/Roaming/Microsoft/Protect", "AppData/Roaming/Microsoft/SystemCertificates",
+    "AppData/Local/Google/Chrome/User Data", "AppData/Local/Microsoft/Edge/User Data",
+    "AppData/Local/BraveSoftware", "AppData/Roaming/Mozilla/Firefox", "AppData/Roaming/Thunderbird",
+    "AppData/Roaming/gnupg", "AppData/Roaming/GitHub CLI", "AppData/Roaming/npm/.npmrc", "AppData/Roaming/Claude",
+    "AppData/Local/Packages/Microsoft.MicrosoftEdge.Stable_8wekyb3d8bbwe",
+    "NTUSER.DAT", "ntuser.dat.LOG1", "ntuser.dat.LOG2",
 )
 # varianti con suffisso (copie, backup, lock) delle credenziali di git, relative alla home; quelle sotto
 # $XDG_CONFIG_HOME/git/ e i file di `credential.helper store --file` / `cache --socket` li trova git_credential_paths()

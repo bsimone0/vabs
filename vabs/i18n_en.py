@@ -2065,6 +2065,23 @@ EN = {
 }
 
 WEB = {
+    "Elaboro": "Processing",
+    "Rispondo": "Replying",
+    "Parla ora": "Speak now",
+    "Un attimo…": "One moment…",
+    "In attesa": "Waiting",
+    "o tocca": "or tap",
+    "Tocca il cerchio per parlare": "Tap the circle to speak",
+    "Tocca il cerchio per interrompere": "Tap the circle to interrupt",
+    "Non ho sentito": "I didn't hear you",
+    "Tocca il cerchio e riprova": "Tap the circle and try again",
+    "Microfono negato": "Microphone denied",
+    "Microfono non disponibile": "Microphone not available",
+    "Consentilo nelle impostazioni, poi tocca il cerchio": "Allow it in settings, then tap the circle",
+    "Controlla il microfono e tocca il cerchio": "Check the microphone and tap the circle",
+    "Questo browser non ha il riconoscimento vocale": "This browser has no speech recognition",
+    "dettagli del turno": "turn details",
+    "🎨 Aspetto": "🎨 Appearance",
     "Su Chrome l'audio va al servizio vocale di Google; si ferma se la pagina va in background": "On Chrome the audio goes to Google's speech service; it stops when the page goes to the background",
     "👂 Ascolta la frase di avvio": "👂 Listen for the start phrase",
     "(chiedi a V.A.B.S «ricorda che…»)": "(ask V.A.B.S \"remember that...\")",

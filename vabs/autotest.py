@@ -231,10 +231,8 @@ async def _proc(cmd: list[str], cwd: Path, timeout: float, env: dict[str, str] |
     try:
         out, _ = await asyncio.wait_for(p.communicate(), timeout)
     except asyncio.TimeoutError:
-        try:
-            os.killpg(p.pid, 9)
-        except OSError:
-            pass
+        from .oscompat import kill_tree
+        kill_tree(p.pid, hard=True)
         await p.wait()
         return "(interrotto: tempo scaduto)"
     return out.decode(errors="replace")

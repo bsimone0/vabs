@@ -246,7 +246,7 @@ def test_voce_niente_si_no_e_nota_all_agente():
     h = (Path(__file__).resolve().parent.parent / "vabs/web_static/index.html").read_text()
     assert 'case "download"' in h and "VabsNative.saveBegin" in h
     j = (Path(__file__).resolve().parent.parent / "android/src/it/vabs/app/MainActivity.java").read_text()
-    assert "saveBegin" in j and "saveChunk" in j and "MediaStore.Downloads" in j and "trusted()" in j.split("private boolean saveBegin")[1][:150]
+    assert "saveBegin" in j and "saveChunk" in j and "MediaStore.Downloads" in j and "trusted()" in j.split("private synchronized boolean saveBegin")[1][:150]
 
 
 if __name__ == "__main__":

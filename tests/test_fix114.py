@@ -143,7 +143,7 @@ def test_voce_non_disponibile_su_310_con_spiegazione():
         c = diagnostics.check_voice()
         assert len(c) == 1 and c[0].level == diagnostics.OK and "3.11" in c[0].msg
     with mock.patch.object(voice, "unavailable_reason", lambda version=None: None):
-        assert diagnostics.check_voice() == []
+        assert all(c.area.startswith("voce") and "3.11" not in c.msg for c in diagnostics.check_voice())   # fix210: su 3.11+ controlli veri
 
 
 if __name__ == "__main__":

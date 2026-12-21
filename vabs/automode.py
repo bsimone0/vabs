@@ -60,7 +60,28 @@ def outside_effect(command: str, root: Path | str, guard: Any = None) -> str | N
     return None
 
 
-_DESTROY = {"rm", "rmdir", "unlink", "shred", "truncate", "mv", "srm", "wipe"}
+_DESTROY = {"rm", "rmdir", "unlink", "shred", "truncate", "mv", "srm", "wipe",
+            # Windows (nomi confrontati in minuscolo e senza .exe, vedi _verb)
+            "del", "erase", "rd", "remove-item", "ri", "move-item", "diskpart", "format"}
+# comandi IRREVERSIBILI per natura (dischi, cancellazioni ricorsive di Windows/macOS): in auto servono sempre Sì/No
+_IRREV = re.compile(
+    r"(?i)(?:^|[\s;&|(\\/])(?:diskpart(?:\.exe)?\b|format(?:\.com)?\s+[a-z]:|"
+    r"diskutil(?:\.exe)?\s+(?:erase|secureerase|zero|partition|reformat|apfs\s+delete)\w*|"
+    r"hdiutil\s+(?:erase|secure|destroy|eject\s+-force)\w*|"
+    r"remove-item\b[^;&|]*-r(?:ecurse)?\b|(?:del|erase)(?:\.exe)?\s+[^;&|]*/[sq]\b|(?:rmdir|rd)(?:\.exe)?\s+[^;&|]*/s\b|"
+    r"cipher(?:\.exe)?\s+/w|vssadmin\s+delete|wbadmin\s+delete|bcdedit\s+/delete|clear-disk\b|"
+    r"remove-partition\b|tmutil\s+delete)")
+
+
+def _verb(word: str) -> str:
+    """Nome del comando: ultimo componente (/ e \\), minuscolo e senza estensione Windows se è un nome noto."""
+    last = re.split(r"[\\/]", word)[-1]
+    low = last.lower()
+    for ext in (".exe", ".com", ".bat", ".cmd", ".ps1"):
+        if low.endswith(ext):
+            low = low[: -len(ext)]
+            break
+    return low if low in _DESTROY else Path(word).name
 _GIT_LOSS = re.compile(r"\bgit\s+(?:-\S+\s+)*(?:clean\b[^;&|]*\s-\w*[xX]|reflog\s+(?:expire|delete)|gc\b[^;&|]*--prune|"
                        r"stash\s+(?:drop|clear)|update-ref\s+-d|filter-branch|filter-repo|branch\s+(?:-\S+\s+)*-D)")
 
@@ -105,6 +126,8 @@ def unrecoverable(command: str, root: Path | str) -> str | None:
     dalle istantanee, istantanee spente, operazioni git che buttano la cronologia). None = recuperabile."""
     from . import undo
     cmd = command or ""
+    if _IRREV.search(cmd):
+        return "comando irreversibile (dischi/cancellazione ricorsiva): «annulla» non lo recupera"
     if _GIT_LOSS.search(cmd):
         return "operazione git che butta via cronologia o file ignorati: «annulla» non la recupera"
     try:
@@ -122,7 +145,7 @@ def unrecoverable(command: str, root: Path | str) -> str | None:
         if not verb:
             if "=" in w and not w.startswith("-"):
                 continue
-            verb = Path(w).name
+            verb = _verb(w)
             continue
         destroy = verb in _DESTROY or (verb == "find" and w in ("-delete",)) or (verb == "dd" and w.startswith("of="))
         if verb == "find" and w == "-delete":

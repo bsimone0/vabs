@@ -227,6 +227,15 @@ commands; list of devices, trust and blocks.
 Open the link on your phone (with Tailscale installed and the same account). Every new device joins as a guest until you
 approve it from the main device or from the PC.
 
+**Android and iPhone.** The PC does the work; the phone is the window, over Tailscale.
+- **Android**: open the link in Chrome and install the web app (PWA, also the only place with Web Push notifications), or
+  use the native app, which **you build yourself** on the PC with `./android/build.sh` (needs a JDK and the Android SDK; no
+  Play Store, nothing downloaded). The native app was tested on the author's Samsung phone; voice, camera and file
+  downloads work through the phone's own pickers and recognizer.
+- **iPhone**: only the web app: Safari → Share → **Add to Home Screen**. Notifications work only with the app installed
+  on the Home Screen (iOS 16.4 or later). There is **no native app**, and speech recognition inside the iPhone web app
+  is **not verified**. iPhone: not yet tested.
+
 ### Scheduled jobs
 
 ```bash
@@ -287,7 +296,7 @@ macOS and Windows: **not yet tested**.
 | Scheduled jobs (`--job-add`) | systemd timers | launchd agents | Task Scheduler, no admin |
 | Start at login, desktop launcher | yes | yes (Terminal) | yes (Startup folder) |
 | Desktop app window | native pywebview window (Chromium app mode as fallback) | native (WKWebView), not yet tested | native (WebView2), not yet tested |
-| Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew) | `install.ps1 -Voice` (ffmpeg from winget) |
+| Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew); the wake phrase is not available on macOS for now (Vosk is not installed there): use the TALK button | `install.ps1 -Voice` (ffmpeg from winget) |
 | Web app service (`--web-setup`) | dormant port, 0% CPU until you connect | on at login, low priority | on at login |
 | Public link for a few hours, power off from the phone, notifications | yes | yes | yes |
 | Free models look at images, `/cartella` to change folder | yes | yes | yes |

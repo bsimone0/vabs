@@ -255,10 +255,48 @@ def check_sandbox() -> list[Check]:
 
 
 def check_voice() -> list[Check]:
-    """Voce (faster-whisper/Vosk) solo da Python 3.11: su 3.10 riga informativa, non un errore (il resto funziona)."""
-    from .voice import unavailable_reason
+    """Voce SENZA microfono né audio: Python, Vosk + modello, registratore, trascrittore, sintesi, motore dell'app. Linux/Mac/Windows."""
+    from .voice import unavailable_reason, recorder_cmd, VoiceError
     reason = unavailable_reason()
-    return [Check("voce", OK, "Python 3.10: voce non disponibile (richiede 3.11+), il resto funziona normalmente")] if reason else []
+    if reason:
+        return [Check("voce", OK, "Python 3.10: voce non disponibile (richiede 3.11+), il resto funziona normalmente")]
+    out: list[Check] = []
+    from . import osservice
+    osn = osservice.current()
+    if not oscompat.module_available("vosk"):
+        out.append(Check("voce: vosk", WARN, "modulo vosk assente (ascolto continuo e frase di avvio)", "esegui ./setup_voice.sh (Windows: install.ps1 -Voice)"))
+    else:
+        try:
+            from . import wakeword
+            from .config import data_dir
+            md = wakeword.model_dir(data_dir())
+            out.append(Check("voce: modello", OK, f"modello Vosk presente ({md.name})") if md.is_dir() and any(md.iterdir())
+                       else Check("voce: modello", WARN, f"modello Vosk {md.name} non scaricato", "parte da solo al primo avvio vocale (serve internet una volta) oppure ./setup_voice.sh"))
+        except Exception as e:  # noqa: BLE001
+            out.append(Check("voce: modello", WARN, f"controllo non riuscito ({type(e).__name__})", "./setup_voice.sh"))
+    try:
+        rec = recorder_cmd()
+        out.append(Check("voce: registratore", OK, f"registratore: {rec[0]}"))
+    except VoiceError as e:
+        fix = {"win": "winget install ffmpeg", "mac": "brew install ffmpeg"}.get(osn, "sudo apt install alsa-utils (oppure ffmpeg)")
+        out.append(Check("voce: registratore", WARN, str(e).split(":")[0][:90], fix + " — oppure VABS_REC_CMD"))
+    stt_ok = bool(os.getenv("VABS_STT_CMD", "").strip()) or oscompat.module_available("faster_whisper")
+    out.append(Check("voce: trascrittore", OK, "trascrizione locale disponibile") if stt_ok
+               else Check("voce: trascrittore", WARN, "faster-whisper assente (ripiego Whisper per l'app)", "./setup_voice.sh"))
+    try:
+        from . import tts
+        out.append(Check("voce: sintesi", OK, "voce locale (Piper) disponibile") if tts.available()
+                   else Check("voce: sintesi", WARN, "voce locale assente: si usa quella del browser/telefono", "facoltativo: ./setup_voice.sh (Piper)"))
+    except Exception as e:  # noqa: BLE001
+        out.append(Check("voce: sintesi", WARN, f"controllo non riuscito ({type(e).__name__})", ""))
+    try:
+        from . import desktop
+        eng = desktop.engine()
+        out.append(Check("voce: app", OK if eng != "browser" else WARN, f"motore dell'app: {eng}",
+                         "" if eng != "browser" else "installa pywebview (setup.sh) o Chrome/Chromium/Edge per la finestra dell'app"))
+    except Exception as e:  # noqa: BLE001
+        out.append(Check("voce: app", WARN, f"controllo non riuscito ({type(e).__name__})", ""))
+    return out
 
 
 def check_legacy(data: Path) -> list[Check]:

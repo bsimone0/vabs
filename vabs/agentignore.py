@@ -20,6 +20,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -38,6 +39,30 @@ DEFAULT_DENY: tuple[str, ...] = (
     "/etc/shadow", "/etc/gshadow", "/etc/sudoers", "/etc/sudoers.d/",
     ".local/share/vabs/",   # sessioni (in chiaro), attestazioni "solo gratuito", snapshot, lavori programmati
 )
+
+
+def _data_dir_patterns() -> tuple[str, ...]:
+    """la cartella dati VERA per OS (Windows %LOCALAPPDATA%\\vabs, XDG_DATA_HOME, ...) oltre al percorso Linux
+    fisso: web_token, sessioni, admin.json e vault restano illeggibili all'agente su ogni sistema. Solo AGGIUNTE."""
+    try:
+        from vabs.oscompat import data_base
+        d = data_base() / "vabs"
+        try:
+            rel = d.relative_to(Path.home()).as_posix()
+        except ValueError:
+            rel = d.as_posix().lstrip("/")
+    except Exception:  # noqa: BLE001 - mai bloccare l'avvio; restano le regole fisse
+        return ()
+    extra = [rel.rstrip("/") + "/"]
+    if sys.platform == "darwin":
+        extra.append("Library/Application Support/vabs/")
+    if sys.platform == "win32":
+        extra += ["AppData/Local/vabs/", "AppData/Roaming/vabs/"]
+    return tuple(dict.fromkeys(e for e in extra if e and e not in DEFAULT_DENY_BASE))
+
+
+DEFAULT_DENY_BASE = DEFAULT_DENY
+DEFAULT_DENY = DEFAULT_DENY_BASE + _data_dir_patterns()
 
 _SHELL_OPERATORS = {"|", "||", "&&", ";", "&", ">", ">>", "<", "<<", "2>", "2>>", "&>", "(", ")"}
 _REDIR_PREFIX = re.compile(r"^(?:\d*[<>]+&?|&>>?)")

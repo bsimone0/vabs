@@ -186,7 +186,9 @@ def test_avvio_vocale_e_microfono():
                 mock.patch.dict(sys.modules, {"vosk": SimpleNamespace()}), \
                 mock.patch.object(wakeword, "ensure_model", lambda d, o=None: d), \
                 mock.patch.object(voice, "unavailable_reason", lambda: None):
-            assert wakeword.cli(["on"], home, data, Path(t), run=rec, out=lines.append) == 0, lines
+            assert wakeword.cli(["on"], home, data, Path(t), run=rec, out=[].append) == 2   # fix213: su Mac vosk non esiste
+            with mock.patch.object(wakeword, "unsupported_reason", lambda os_name=None: ""):   # prova solo l'impianto launchd
+                assert wakeword.cli(["on"], home, data, Path(t), run=rec, out=lines.append) == 0, lines
             pl = plistlib.loads((Path(t) / "LaunchAgents" / "com.vabs.wake.plist").read_bytes())
             assert pl["ProgramArguments"][1:4] == ["-m", "vabs.wakeword", "run"] and pl["Nice"] == 15
             assert pl["KeepAlive"] and any(c[:2] == ["launchctl", "kickstart"] for c in rec.calls)

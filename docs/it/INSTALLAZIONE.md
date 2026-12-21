@@ -101,6 +101,13 @@ senza password): `.\vabs.cmd --vault-create "$env:LOCALAPPDATA\vabs\keys.vault" 
 `.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` e togli le chiavi da `.env`. Differenze tra i sistemi:
 [PIATTAFORME.md](PIATTAFORME.md).
 
+## Android e iPhone
+
+Usano entrambi il PC su cui gira V.A.B.S. **Android**: l'app web (PWA) da Chrome, oppure l'app nativa che compili tu con
+`./android/build.sh` (JDK + SDK Android, niente Play Store). **iPhone**: solo l'app web, da Safari con Condividi →
+Aggiungi alla schermata Home (notifiche solo con l'app installata, iOS 16.4+); nessuna app nativa; il riconoscimento
+vocale nell'app web su iPhone non è verificato; non ancora provato. Vedi «Installare su ogni sistema» nella [guida](../guide.html).
+
 ## Aggiornare
 
 ```bash

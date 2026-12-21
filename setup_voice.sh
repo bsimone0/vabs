@@ -67,6 +67,10 @@ if ! "$PY" -m pip install --quiet --require-hashes --no-deps -r "$HERE/requireme
   exit 1
 fi
 echo "     versioni provate, hash SHA-256 verificati (requirements-voice.lock)"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  echo "     NOTA macOS: la parola di sveglia («agente svegliati») NON è disponibile su Mac (vosk non ha pacchetti macOS)."
+  echo "     Usa il pulsante PARLA nell'app o il tasto/gesto di sistema; la trascrizione con faster-whisper funziona."
+fi
 
 echo "3/3  Scarico il modello '$SIZE' (una sola volta; poi funziona offline)…"
 VABS_WHISPER_SIZE="$SIZE" "$PY" - <<'PY'

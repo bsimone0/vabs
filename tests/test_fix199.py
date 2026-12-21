@@ -62,7 +62,7 @@ check("rotazione", (lr / "logs" / "desktop-app.log.1").exists() and f.stat().st_
 
 # I4: saveEnd verifica trusted()
 j = Path("android/src/it/vabs/app/MainActivity.java").read_text()
-i = j.index("private boolean saveEnd")
+i = j.index("private synchronized boolean saveEnd")
 check("saveEnd con trusted()", "trusted()" in j[i:i + 400])
 
 # SHA1 non di sicurezza

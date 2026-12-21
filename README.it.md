@@ -229,6 +229,15 @@ foto basta il nome del file: lo guarda un modello gratuito che vede le immagini 
 Apri il link sul telefono (con Tailscale installato e lo stesso account). Ogni dispositivo nuovo entra come ospite finché
 non lo approvi dal dispositivo principale o dal PC.
 
+**Android e iPhone.** Il lavoro lo fa il PC; il telefono è la finestra, via Tailscale.
+- **Android**: apri il link in Chrome e installa l'app web (PWA, anche l'unico posto con le notifiche Web Push), oppure
+  usa l'app nativa, che **compili tu** sul PC con `./android/build.sh` (servono un JDK e l'SDK Android; niente Play Store,
+  niente scaricato). L'app nativa è stata provata sul telefono Samsung dell'autore; voce, fotocamera e scaricamento dei
+  file usano i selettori e il riconoscitore del telefono.
+- **iPhone**: solo l'app web: Safari → Condividi → **Aggiungi alla schermata Home**. Le notifiche funzionano solo con
+  l'app installata nella schermata Home (iOS 16.4 o successivo). **Non c'è un'app nativa**, e il riconoscimento vocale
+  nell'app web su iPhone è **non verificato**. iPhone: non ancora provato.
+
 ### Lavori programmati
 
 ```bash
@@ -287,7 +296,7 @@ macOS e Windows: **non ancora provati**.
 | Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione, senza admin |
 | Avvio all'accesso, collegamento sul desktop | sì | sì (Terminale) | sì (Esecuzione automatica) |
 | Finestra dell'app desktop | finestra nativa pywebview (Chromium in modalità app come ripiego) | nativa (WKWebView), non ancora provata | nativa (WebView2), non ancora provata |
-| Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew) | `install.ps1 -Voice` (ffmpeg da winget) |
+| Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew); la parola di sveglia per ora non c'è su macOS (Vosk lì non è installato): usa il pulsante PARLA | `install.ps1 -Voice` (ffmpeg da winget) |
 | Servizio dell'app web (`--web-setup`) | porta in attesa, 0% CPU finché non ti colleghi | acceso dall'accesso, bassa priorità | acceso dall'accesso |
 | Link pubblico per qualche ora, spegnimento dal telefono, notifiche | sì | sì | sì |
 | I modelli gratuiti guardano le immagini, `/cartella` per cambiare cartella | sì | sì | sì |

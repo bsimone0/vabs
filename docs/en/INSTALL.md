@@ -106,6 +106,13 @@ To keep the keys out of a plain file use a vault protected by your Windows accou
 `.\vabs.cmd --vault-create "$env:LOCALAPPDATA\vabs\keys.vault" --dpapi`, then start with
 `.\vabs.cmd --vault "$env:LOCALAPPDATA\vabs\keys.vault"` and remove the keys from `.env`. Differences between the systems: [PLATFORMS.md](PLATFORMS.md).
 
+## Android and iPhone
+
+Both use the PC that runs V.A.B.S. **Android**: the web app (PWA) from Chrome, or the native app that you build yourself
+with `./android/build.sh` (JDK + Android SDK, no Play Store). **iPhone**: only the web app, from Safari with Share → Add
+to Home Screen (notifications only with it installed, iOS 16.4+); no native app; speech recognition in the iPhone web app
+is not verified; not yet tested. See "Install on every system" in [guide.html](../guide.html).
+
 ## Updating
 
 ```bash

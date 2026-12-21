@@ -53,13 +53,13 @@ Incolla almeno una chiave gratuita in `.env` (README, sezione «Chiavi API gratu
 
 ## 5. Stesse funzioni di Linux, con launchd
 
-Lavori programmati, servizio dell'app web, avvio vocale e avvio all'accesso sono agenti launchd in
+Lavori programmati, servizio dell'app web e avvio all'accesso sono agenti launchd in
 `~/Library/LaunchAgents` (`com.vabs.*`, senza sudo); il collegamento sul desktop è `~/Desktop/V.A.B.S.command`. Un lavoro
 saltato col Mac in stop parte al risveglio. Voce: `./setup_voice.sh` (installa ffmpeg con Homebrew; la prima volta macOS
-chiede il permesso al microfono). L'app web resta accesa dall'accesso a bassa priorità (su Linux è una porta in attesa).
+chiede il permesso al microfono). La parola di sveglia vocale su macOS: Vosk lì non è installato (`requirements-voice.txt`), quindi per ora non c'è (vedi CHANGELOG e PIATTAFORME.md per aggiornamenti); non ancora provato. Come ripiego usa il pulsante PARLA nell'app o il gesto/tasto di sistema. L'app web resta accesa dall'accesso a bassa priorità (su Linux è una porta in attesa).
 Gli orari `cal:<…>` e `--ollama-permission` esistono solo su Linux. **Non ancora provato.**
 
-App desktop: `python main.py --app-installa` crea `~/Applications/V.A.B.S.app` in locale (niente scaricato, quindi nessun avviso di Gatekeeper); la finestra è Chrome/Edge in modalità app (finestra nativa pywebview/WKWebView come ripiego opzionale, con hash). **Non ancora provata su un vero Mac.**
+App desktop: `python main.py --app-installa` crea `~/Applications/V.A.B.S.app` in locale (niente scaricato, quindi nessun avviso di Gatekeeper); la finestra è, di serie, una finestra nativa pywebview/WKWebView (installazione opzionale con hash, `requirements-app.lock`); senza, Chrome/Chromium/Edge in modalità app; poi il browser predefinito (`VABS_APP_ENGINE` ne forza uno). **Non ancora provata su un vero Mac.**
 
 ## 6. Aggiornare
 

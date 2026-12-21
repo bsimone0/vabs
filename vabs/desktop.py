@@ -941,10 +941,12 @@ def single_instance(data: Path, wake: bool = False, warn: Any = None) -> bool:
     return True
 
 
-WAKE_FRESH_JS = ("(function(){var b=document.body,g=document.getElementById('gVoice');if(g&&!g.disabled&&b&&!b.classList.contains('hudon'))g.click();"
+WAKE_FRESH_JS = ("(function(){if(window.vabsAutoParla){window.vabsAutoParla('sveglia');return}"   # saluto + ascolto (saluto a voce)
+                 "var b=document.body,g=document.getElementById('gVoice');if(g&&!g.disabled&&b&&!b.classList.contains('hudon'))g.click();"
                  "setTimeout(function(){var m=document.getElementById('mic'),c=document.getElementById('core');"
                  "if(b.classList.contains('hudon')&&m&&!m.classList.contains('rec')&&c)c.click()},900)})()")
-WAKE_JS = ("(function(){var b=document.body;if(b&&b.classList.contains('hudon')){var m=document.getElementById('mic'),c=document.getElementById('core');"
+WAKE_JS = ("(function(){var b=document.body;if(b&&b.classList.contains('hudon')){if(window.vabsGreet){window.vabsGreet();return}"
+           "var m=document.getElementById('mic'),c=document.getElementById('core');"
            "if(m&&!m.classList.contains('rec')&&c)c.click();}})()")
 
 

@@ -291,6 +291,10 @@ public class MainActivity extends Activity {
     private android.webkit.WebMessagePort nativePort;
     private final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
 
+    /** tetto sul totale dei byte di UN file salvato dal ponte (server: file singolo ≤500 MB, ZIP ≤200 MB). */
+    private static final long MAX_DOWNLOAD = 600L * 1024 * 1024;
+    private long dlBytes = 0;
+
     private void offerPort(String url) {
         if (web == null || !origin.equals(originOf(Uri.parse(String.valueOf(url))))) return;
         try {
@@ -336,7 +340,7 @@ public class MainActivity extends Activity {
     }
 
     /** file scaricato dal PC → cartella Download del telefono, a pezzi (MediaStore: nessun permesso). Solo dalla nostra origine. */
-    private boolean saveBegin(String name, String mime) {
+    private synchronized boolean saveBegin(String name, String mime) {
         if (!trusted() || name == null) return false;
         try {
             saveEnd(false);   // un salvataggio per volta: l'eventuale precedente incompleto si toglie
@@ -359,17 +363,25 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean saveChunk(String b64) {
+    private synchronized boolean saveChunk(String b64) {
         if (!trusted() || dlOut == null || b64 == null) return false;
         try {
-            dlOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+            byte[] raw = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            if (dlBytes + raw.length > MAX_DOWNLOAD) {   // oltre il tetto: annulla pulito, voce parziale tolta
+                android.util.Log.w("VabsBridge", "download oltre il tetto (" + MAX_DOWNLOAD + " byte): annullato");
+                saveEnd(false);
+                return false;
+            }
+            dlOut.write(raw);
+            dlBytes += raw.length;
             return true;
         } catch (Exception e) {
+            saveEnd(false);   // errore di scrittura: niente file a metà
             return false;
         }
     }
 
-    private boolean saveEnd(boolean ok) {
+    private synchronized boolean saveEnd(boolean ok) {
         if (dlUri == null) return false;
         if (!trusted()) ok = false;   // pagina non fidata: niente file salvato, voce parziale tolta
         boolean done = false;
@@ -379,8 +391,15 @@ public class MainActivity extends Activity {
         } catch (Exception e) { /* chiusura fallita */ }
         if (!done) { try { getContentResolver().delete(dlUri, null, null); } catch (Exception e) { /* voce parziale */ } }
         else { final String shown = dlName; runOnUiThread(() -> Toast.makeText(MainActivity.this, "Salvato in Download: " + shown, Toast.LENGTH_LONG).show()); }
-        dlOut = null; dlUri = null;
+        dlOut = null; dlUri = null; dlBytes = 0;
         return done;
+    }
+
+    private synchronized void discardDownload() {
+        if (dlUri == null) return;
+        try { if (dlOut != null) dlOut.close(); } catch (Exception e) { /* chiusura fallita */ }
+        try { getContentResolver().delete(dlUri, null, null); } catch (Exception e) { /* voce parziale */ }
+        dlOut = null; dlUri = null; dlBytes = 0;
     }
 
     private void js(String call) {
@@ -440,7 +459,25 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (rec != null) rec.destroy();
+        if (rec != null) { try { rec.destroy(); } catch (Exception e) { /* già distrutto */ } rec = null; }
+        if (nativePort != null) {
+            try { nativePort.setWebMessageCallback(null); nativePort.close(); } catch (Exception e) { /* già chiusa */ }
+            nativePort = null;
+        }
+        io.shutdownNow();   // niente nuovi pezzi dopo la chiusura
+        discardDownload();  // download a metà: chiude il flusso e toglie la voce MediaStore parziale
+        if (web != null) {
+            try {
+                web.stopLoading();
+                web.setWebViewClient(new WebViewClient());
+                web.setWebChromeClient(null);
+                ViewGroup parent = (ViewGroup) web.getParent();
+                if (parent != null) parent.removeView(web);
+                web.removeAllViews();
+                web.destroy();
+            } catch (Exception e) { /* WebView già staccata */ }
+            web = null;
+        }
         super.onDestroy();
     }
 }

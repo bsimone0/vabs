@@ -2,32 +2,34 @@
 
 **Language:** English · [Italiano](../it/PIATTAFORME.md)
 
-| | Linux x86_64 | Linux aarch64 | Windows 10/11 x64 |
-|---|---|---|---|
-| Install / update / uninstall | `setup.sh` · `update.sh` · `uninstall.sh` | same | `install.ps1` · `install.ps1 -Update` · `uninstall.ps1` |
-| Launcher | `./vabs.sh` | `./vabs.sh` | `.\vabs.cmd` |
-| Tested on a real machine | **yes** (Debian 13, Python 3.13) | no | **no** (adapters tested on Linux by simulation, PowerShell syntax checked with `pwsh`) |
-| Command sandbox | yes (bubblewrap + passt + seccomp) | yes, but seccomp is written for x86_64 | **no full sandbox**: every shell command asks Yes/No, also in auto mode; Claude's Bash is off. Commands now run at **low integrity** (they cannot write outside the project folder) if a real self-test at startup passes |
-| Shell for commands | bash | bash | Git Bash (Git for Windows); never the WSL `bash.exe` |
-| Keys at rest | `.env` with permissions 600, or vault with password | same | `.env` restricted to your user (`icacls`), vault with password, or vault with **DPAPI** (`--vault-create FILE --dpapi`) |
-| Data folder | `~/.local/share/vabs` (XDG) | same | `%LOCALAPPDATA%\vabs` |
-| Python packages from the lock | yes | yes | yes |
-| Voice (faster-whisper, Vosk, Piper), Python 3.11+ | yes | `./setup_voice.sh` (ffmpeg from Homebrew) | `install.ps1 -Voice` (ffmpeg from winget) |
-| Scheduled jobs (`--job-add`) | systemd timers | launchd agents | Task Scheduler (per user, no admin); `boot` jobs in the Startup folder |
-| Web app service (`--web-setup`), public link (`--web-public`) | on demand: a dormant port, 0% CPU | launchd agent at login, low priority | Startup folder, at login |
-| Voice wake-up (`--wake`), autostart, desktop launcher | yes | yes (launchd, Terminal) | yes (Startup folder, cmd window) |
-| Desktop notifications, power off from the phone | yes | yes (Notification Center, System Events) | yes (balloon, `shutdown /s`) |
-| Start at login | only if you ask (`--autostart on`) | same | only if you ask (`--autostart on` or `install.ps1 -Autostart`) |
-| Linux-only, not needed elsewhere | — | `--ollama-permission` explains why | same |
+| | Linux x86_64 | Linux ARM (aarch64) | macOS | Windows 10/11 x64 | Android | iPhone |
+|---|---|---|---|---|---|---|
+| Install | `setup.sh` · `update.sh` · `uninstall.sh` | same | `setup.sh` with Homebrew (Apple Silicon; on Intel some locked packages have no wheels) | `install.ps1` · `-Update` · `uninstall.ps1` (ARM64 Windows is refused by `install.ps1`) | web app in Chrome (PWA), or the native app that **you build** on a PC with `./android/build.sh` (JDK + SDK, no Play Store) | web app only (PWA): Safari → Share → Add to Home Screen. **No native app** |
+| Tested on a real device | **yes** (Debian 13, Python 3.13) | not yet tested | not yet tested | not yet tested (adapters simulated on Linux) | native app tested on the author's Samsung phone; PWA tested too | not yet tested |
+| Agent and command sandbox | bubblewrap + passt + seccomp | bubblewrap, but seccomp is written for x86_64 (declared limit); not yet tested | `sandbox-exec`, switched on only if a real startup self-test passes, otherwise Yes/No for every command; not yet tested | no full sandbox: low-integrity commands if a self-test passes, and Yes/No for every command, also in auto mode; not yet tested | runs on the PC (the phone is only the window), under the PC's sandbox | same as Android |
+| Voice input | `./setup_voice.sh` (faster-whisper, Vosk, Piper; Python 3.11+) | not yet tested | `./setup_voice.sh` (ffmpeg from Homebrew); not yet tested | `install.ps1 -Voice` (ffmpeg from winget); not yet tested | system speech recognizer inside the app (it may use a remote service of the system); start of listening tested on a real phone | browser speech recognition inside the PWA: **not verified** |
+| Wake phrase (`--wake`) | yes (Vosk) | not yet tested | Vosk is not installed on macOS (`requirements-voice.txt`): use the TALK button or the system gesture; check the CHANGELOG/PLATFORMS for updates; not yet tested | Startup folder; not yet tested | no own wake phrase: system assistant gesture/button, or "Ok Google, open V.A.B.S" | no |
+| Desktop app window | native window (pywebview), Chromium app mode as fallback | not yet tested | native (WKWebView) with Chromium app mode as fallback; not yet tested | native (WebView2) with Chromium/Edge app mode as fallback; not yet tested | not applicable | not applicable |
+| Services, scheduled jobs, autostart | systemd (timers, user services) | not yet tested | launchd agents; not yet tested | Task Scheduler (no admin) and Startup folder; not yet tested | run on the PC | run on the PC |
+| Power off the PC | from the app (`/spegni`, systemd timer) | not yet tested | System Events; not yet tested | `shutdown /s`; not yet tested | command sent to the PC | command sent to the PC |
+| Screen control (`/schermo`, off by default) | X11 tested; Wayland (grim + ydotool) not yet tested | not yet tested | `screencapture` + `cliclick`; not yet tested | PowerShell; not yet tested | not applicable | not applicable |
+| Notifications | desktop notifications | not yet tested | Notification Center; not yet tested | balloon; not yet tested | Web Push only from the PWA (the native app's WebView has no Web Push); tested | Web Push only with the PWA installed on the Home Screen (iOS 16.4+): **not verified** |
+| Attachments and downloads | web app + terminal `/allega` | not yet tested | not yet tested | not yet tested | file picker and camera, download to Downloads in the native app (download tested on a real phone) | PWA file picker: **not verified** |
 
-macOS and Windows: **not yet tested**.
+Other details: launcher `./vabs.sh` (Linux, macOS) or `.\vabs.cmd` (Windows); commands run in bash (on Windows Git Bash from
+Git for Windows, never the WSL `bash.exe`); data folder `~/.local/share/vabs` (Linux, macOS) or `%LOCALAPPDATA%\vabs`
+(Windows); keys in `.env` with permissions 600 (Windows: restricted with `icacls`), or an encrypted vault with a password
+(Windows also **DPAPI**: `--vault-create FILE --dpapi`); start at login only if you ask (`--autostart on`); only on Linux,
+`cal:<…>` schedules and `--ollama-permission`.
+
+macOS, Windows, Linux ARM and iPhone: **not yet tested**.
 
 Windows step by step: [WINDOWS.md](WINDOWS.md).
 
 **macOS (not yet tested on a real Mac), step by step: [MACOS.md](MACOS.md).** `./setup.sh` installs with Homebrew (Apple Silicon; on Intel
 Macs some locked packages have no wheels). Command sandbox with the built-in `sandbox-exec` (private home, writes only
 in the project, no network unless confirmed), switched on **only if a real self-test at startup passes**, otherwise
-every command asks Yes/No. No RAM/process limits. Services, jobs, wake word and autostart use launchd. Android is not supported.
+every command asks Yes/No. No RAM/process limits. Services, jobs and autostart use launchd; the voice wake phrase is not available on macOS for now (Vosk is not installed there: use the TALK button or the system gesture). Android and iPhone: see the table (the PC does the work; the phone is the window).
 
 **Python:** 3.10, 3.11, 3.12, 3.13 for the base program; **3.11 or later** recommended. **Voice on the PC**
 (faster-whisper, Vosk) requires **Python 3.11+**. Python 3.14 and later are not in the lock yet: the installers stop

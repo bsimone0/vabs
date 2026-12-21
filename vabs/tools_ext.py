@@ -318,16 +318,23 @@ class ExtTools:
             if not got:
                 return ToolResult("Nessun file in quella cartella.", summary="vuota")
             wanted = got
+        from_path = False
+        if len(wanted) == 1 and not paths and attachments.downloadable(wanted[0], attachments.SRC_LIMIT) is None:
+            from_path = True
+            query, wanted = query or wanted[0], []   # percorso quasi giusto / nome parziale → candidati
         if not wanted:
-            found = await asyncio.to_thread(attachments.find_files, query)
+            import datetime
+            found = await asyncio.to_thread(attachments.find_candidates, query, 5)
             if not found:
-                return ToolResult("Nessun file con quel nome nelle cartelle dell'utente (Scrivania/Documenti/Scaricati/Immagini/Video/Musica o Desktop/Documents/Downloads/Pictures/Videos/Music; non cerco nella cartella di "
-                                  "lavoro: un allegato di una chat si copia in una di queste cartelle con export_file). Per «gli ultimi N» usa folder + newest.",
-                                  summary="nessun risultato")
+                dirs = ", ".join(attachments.real_dirs().keys())
+                return ToolResult(f"Non trovato: nessun file con «{str(query)[:60]}» nel nome in {dirs} (cerco fino a 4 livelli, senza file nascosti; "
+                                  "non la cartella di lavoro: un allegato di una chat si copia con export_file). Prova con meno parole o per «gli ultimi N»: folder + newest.",
+                                  ok=not from_path, summary="nessun risultato")
             if len(found) > 1:
-                return ToolResult("Trovati:\n" + "\n".join(f"- {x}" for x in found) + "\nChiedi all'utente quale (o se li vuole tutti: in quel caso "
-                                  "richiama con paths = elenco, diventano uno ZIP), poi richiama.", summary=f"{len(found)} file")
-            wanted = found
+                rows = "\n".join(f"- {r} ({datetime.datetime.fromtimestamp(m):%Y-%m-%d %H:%M})" for r, m in found)
+                return ToolResult("Più candidati (dal più recente):\n" + rows + "\nChiedi all'utente quale (o se li vuole tutti: richiama con paths = elenco, "
+                                  "diventano uno ZIP), poi richiama con path.", summary=f"{len(found)} candidati")
+            wanted = [found[0][0]]
         ok, name, files = attachments.plan_download(wanted)
         if not ok:
             return ToolResult(f"ERRORE: {name}", False)

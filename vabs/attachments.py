@@ -259,6 +259,25 @@ def find_files(query: str, limit: int = 10) -> list[str]:
     return [p for _, p in sorted(out, reverse=True)[:limit]]
 
 
+def find_candidates(query: str, limit: int = 5) -> list[tuple[str, float]]:
+    """candidati TOLLERANTI per un nome parziale, un percorso quasi giusto o senza estensione: si usa solo l'ultimo
+    componente, si spezza su spazi/_/-/. e si cerca (senza maiuscole) nelle cartelle dell'utente. [(percorso relativo, mtime)],
+    dal più recente, max `limit`. Mai file nascosti/di sistema (find_files). La cartella di lavoro NON è inclusa: da lì non si scarica."""
+    base = re.split(r"[\\/]", str(query or "").strip().strip("\"'"))[-1]
+    toks = [t for t in re.split(r"[\s_.\-]+", base.lower()) if t]
+    out: list[tuple[str, float]] = []
+    while toks and not out:
+        for rel in find_files(" ".join(toks), 50):
+            p = resolve_in_roots(rel)
+            try:
+                if p is not None and p.is_file():
+                    out.append((rel, p.stat().st_mtime))
+            except OSError:
+                continue
+        toks = toks[:-1] if len(toks) > 1 and not out and len(toks[-1]) <= 4 else []   # «relazione pdf» → «relazione»
+    return sorted(out, key=lambda x: -x[1])[:max(1, limit)]
+
+
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
 
 

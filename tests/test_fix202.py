@@ -65,6 +65,6 @@ check("android: niente addJavascriptInterface, porta solo al frame principale", 
 check("android: messaggi solo se trusted()", "!trusted()" in j.split("private void onPortMessage")[1][:200])
 check("pagina: stub VabsNative via MessagePort solo nel frame principale", 'window !== window.top' in h2 and "await VabsNative.saveBegin" in h2)
 check("voce Android: pause di silenzio piu lunghe e nuovo tentativo su no-speech", "SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS" in j and "nativeTries" in h2 and "/^no-speech$/.test(nativeErr)" in h2)
-check("android: saveBegin toglie la voce MediaStore se fallisce", j.split("private boolean saveBegin")[1].split("private boolean saveChunk")[0].count("saveEnd(false)") >= 3)
+check("android: saveBegin toglie la voce MediaStore se fallisce", j.split("private synchronized boolean saveBegin")[1].split("private synchronized boolean saveChunk")[0].count("saveEnd(false)") >= 3)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

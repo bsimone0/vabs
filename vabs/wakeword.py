@@ -232,6 +232,16 @@ def unit_path() -> Path:
     return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user" / UNIT
 
 
+MAC_NO_WAKE = ("la parola di sveglia non è disponibile su macOS (manca vosk: nessun pacchetto per Mac su PyPI): "
+               "usa il pulsante PARLA nell'app o il tasto/gesto di sistema")
+
+
+def unsupported_reason(os_name: str | None = None) -> str:
+    """Motivo per cui la parola di sveglia non può funzionare su questo sistema ('' = si può provare)."""
+    from vabs import osservice
+    return MAC_NO_WAKE if (os_name or osservice.current()) == "mac" else ""
+
+
 def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[..., Any] = subprocess.run,
         out: Callable[[str], None] = print) -> int:
     from vabs import autostart, osservice
@@ -263,6 +273,10 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         reason = unavailable_reason()
         if reason:
             out(f"✗ avvio vocale non disponibile: {reason}")
+            return 2
+        mac_msg = unsupported_reason()
+        if mac_msg:
+            out(f"✗ {mac_msg}")
             return 2
         if not oscompat.module_available("vosk"):
             out(f"✗ manca vosk (gratuito, offline): esegui {home / 'setup_voice.sh'} (versioni con hash verificati)")

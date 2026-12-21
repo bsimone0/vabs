@@ -111,6 +111,51 @@ def suggest(text: str, rows: list[tuple[str, str]], limit: int = 8) -> list[tupl
     return [r for r in rows if r[0].split()[0].startswith(t)][:limit]
 
 
+def _run_job_now(name: str, os_name: str | None = None, run: Any = None) -> tuple[bool, str]:
+    """/jobs run: Linux systemd --user; macOS launchctl kickstart; Windows schtasks /Run. Esito onesto se non c'è."""
+    import subprocess
+    from . import osservice
+    os_name = os_name or osservice.current()
+    if os_name == "linux":
+        return scheduler._systemctl("start", "--no-block", f"vabs-job-{name}.service")
+    run = run or subprocess.run
+    if os_name == "mac":
+        cmd = ["launchctl", "kickstart", f"{osservice._gui()}/{osservice.LABEL_PREFIX}job-{name}"]
+    elif os_name == "win":
+        cmd = ["schtasks", "/Run", "/TN", f"{osservice.TASK_FOLDER}\\job-{name}"]
+    else:
+        return False, "sistema non supportato"
+    try:
+        r = run(cmd, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"{cmd[0]} non disponibile: {e}"
+    ok = getattr(r, "returncode", 1) == 0
+    return ok, "" if ok else (str(getattr(r, "stderr", "") or getattr(r, "stdout", "")).strip()[:300] or "avvio non riuscito (il lavoro è installato?)")
+
+
+def _restart_wake_other(wakeword: Any, osservice: Any, data: Any, run: Any) -> list[str]:
+    """macOS/Windows: il servizio di sveglia si riavvia con osservice (launchd / Esecuzione automatica), non con systemctl."""
+    reason = wakeword.unsupported_reason()
+    if reason:
+        return [i18n.tr(reason)]
+    try:
+        if data is None or not osservice.active("wake", run=run):
+            return []
+        d = Path(data)
+        from .config import vabs_home
+        buf: list[str] = []
+        try:   # Windows: l'ascolto in corso si ferma dal pid che ha scritto, poi riparte con la frase/modello nuovi
+            from .oscompat import kill_tree
+            kill_tree(int((d / "wake.pid").read_text().strip()), hard=True)
+        except (OSError, ValueError):
+            pass
+        wakeword.cli(["on"], Path(vabs_home()), d, Path.cwd(), run=run, out=buf.append)
+        conf = wakeword.load_conf(d)
+        return [i18n.tr("avvio vocale: ora ascolta «{0}»").format(wakeword.phrase_for(conf))]
+    except Exception as e:   # mai bloccare il cambio lingua
+        return [i18n.tr("avvio vocale: riavvio non riuscito ({0}): spegni e riaccendi con --wake off / --wake on").format(str(e)[:120])]
+
+
 def switch_voice_language(code: str, data: Any = None, run: Any = None) -> list[str]:
     """Dopo /lingua: anche la voce cambia lingua. Voci di Piper mancanti → scaricate in sottofondo (impronte SHA-256);
     avvio vocale acceso → riavviato col modello e la frase della nuova lingua (un modello mancante lo scarica lui).
@@ -124,6 +169,9 @@ def switch_voice_language(code: str, data: Any = None, run: Any = None) -> list[
     elif tts.available(voices[0]):
         out.append(i18n.tr("voce che risponde: {0}").format(voices[0]))
     run = run or subprocess.run
+    from . import osservice
+    if osservice.current() != "linux":
+        return out + _restart_wake_other(wakeword, osservice, data, run)
     try:
         active = run(["systemctl", "--user", "is-active", wakeword.UNIT], capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -572,7 +620,7 @@ class Commands:
                 self.jobs.remove(name)
                 return CmdResult(scheduler.uninstall(name))
             if sub == "run":
-                ok, err = scheduler._systemctl("start", "--no-block", f"vabs-job-{name}.service")
+                ok, err = _run_job_now(name)
                 return CmdResult(["✓ avviato (vedi /history tra poco)" if ok else f"✗ {err}"])
             job.enabled = sub == "on"
             self.jobs.update(job)

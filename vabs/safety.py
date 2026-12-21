@@ -59,14 +59,18 @@ class Risk:
             self.level = other.level
 
 
-SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
-PIPE_EXEC = SHELLS | {"python", "python3", "perl", "ruby", "node", "php", "source", ".", "eval", "exec"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "powershell", "pwsh", "cmd", "wsl"}   # + Windows
+PIPE_EXEC = SHELLS | {"iex", "invoke-expression", "python", "python3", "perl", "ruby", "node", "php", "source", ".", "eval", "exec"}
 WRAPPERS = {"sudo", "doas", "env", "nohup", "time", "nice", "ionice", "timeout", "command", "exec", "xargs", "stdbuf"}
 DESTRUCTIVE = {
     "rm", "rmdir", "mv", "dd", "shred", "truncate", "chmod", "chown", "chgrp", "kill", "pkill", "killall",
     "systemctl", "service", "mount", "umount", "fdisk", "parted", "useradd", "userdel", "usermod", "passwd",
     "crontab", "iptables", "nft", "ufw", "su", "swapoff", "modprobe", "rmmod", "update-grub", "visudo",
+    # Windows (PowerShell/cmd) e macOS
+    "remove-item", "del", "erase", "rd", "move-item", "clear-content", "stop-process", "stop-service", "remove-itemproperty",
+    "set-itemproperty", "set-executionpolicy", "new-service", "net", "net1", "dscl", "srm",
 }
+WIN_MAC_BLOCKED = {"format", "diskpart"}   # come mkfs, mai (formattazione/partizioni)
 POWER = {"shutdown", "reboot", "poweroff", "halt"}
 INTERPRETERS = {"python", "python3", "node", "perl", "ruby", "php", "deno", "bun"}
 CODE_RUNNERS = INTERPRETERS | SHELLS | {"pytest", "py.test", "make", "gmake", "cmake", "ninja", "tox", "nox", "uv", "uvx",
@@ -82,11 +86,20 @@ GIT_NET = {"push", "fetch", "pull", "clone", "ls-remote", "submodule"}
 HOST_CONTROL = {"systemd-run", "systemctl", "busctl", "gdbus", "dbus-send", "dbus-launch", "qdbus", "loginctl", "machinectl",
                 "run0", "pkexec", "flatpak-spawn", "xdotool", "xdg-open", "gio", "notify-send", "secret-tool", "ssh-add",
                 "gpg", "gpg-agent", "gpgconf", "docker", "podman", "tailscale", "at", "batch", "crontab", "xclip", "xsel",
-                "wl-copy", "wl-paste", "xinput", "ydotool", "nsenter", "unshare", "chroot", "bwrap", "pasta", "firejail"}
+                "wl-copy", "wl-paste", "xinput", "ydotool", "nsenter", "unshare", "chroot", "bwrap", "pasta", "firejail",
+                # Windows
+                "reg", "schtasks", "taskkill", "icacls", "takeown", "certutil", "bitsadmin", "netsh", "sc", "wmic", "cmdkey",
+                "vssadmin", "bcdedit", "powercfg", "runas", "mshta", "rundll32", "regsvr32", "start-process", "invoke-command",
+                "invoke-wmimethod", "invoke-cimmethod", "set-mppreference", "msiexec", "wevtutil", "attrib", "cscript", "wscript",
+                # macOS
+                "launchctl", "security", "defaults", "diskutil", "hdiutil", "tccutil", "networksetup", "pmset", "spctl", "csrutil",
+                "systemsetup", "osascript", "open", "pbcopy", "pbpaste", "mdutil", "scutil", "kextload", "kextunload", "nvram",
+                "profiles", "sysadminctl", "dseditgroup"}
 _INLINE_NET = re.compile(r"(urllib|urlopen|requests\.|http\.client|httpx|aiohttp|socket|ftplib|smtplib|telnetlib|"
                          r"fetch\(|require\(['\"](?:https?|net|dgram)['\"]\)|LWP|Net::|IO::Socket|open-uri|Net::HTTP|"
                          r"curl_|file_get_contents\(['\"]https?)", re.I)
-NETWORK = {"curl", "wget", "nc", "ncat", "netcat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet", "socat"}
+NETWORK = {"curl", "wget", "nc", "ncat", "netcat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet", "socat",
+           "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "start-bitstransfer", "tftp"}
 PKG_MANAGERS = {"apt", "apt-get", "aptitude", "dpkg", "snap", "flatpak", "pip", "pip3", "pipx", "npm", "yarn", "pnpm", "cargo", "gem"}
 PKG_READONLY = {"list", "show", "search", "freeze", "policy", "--version", "-v", "-V", "help", "config", "info", "outdated", "check"}
 READONLY = {
@@ -114,6 +127,44 @@ def _is_system_path(p: str) -> bool:
 
 
 _THIRD_SKILLS = re.compile(r"skills/+terzi(/|\b)")
+
+
+_WIN_EXT = (".exe", ".com", ".bat", ".cmd", ".ps1", ".msc", ".vbs", ".js")
+_CI_NAMES: frozenset[str] | None = None
+
+
+def _ci_names() -> frozenset[str]:
+    """Nomi (minuscoli) dei comandi Windows/macOS da confrontare senza distinguere maiuscole, percorso ed estensione."""
+    global _CI_NAMES
+    if _CI_NAMES is None:
+        base = {"powershell", "pwsh", "cmd", "wsl", "reg", "schtasks", "taskkill", "icacls", "takeown", "certutil", "bitsadmin",
+                "diskpart", "format", "netsh", "sc", "wmic", "launchctl", "security", "defaults", "diskutil", "hdiutil", "tccutil",
+                "networksetup", "pmset", "spctl", "csrutil", "dscl"}
+        _CI_NAMES = frozenset(base | {c for c in (*DESTRUCTIVE, *HOST_CONTROL, *NETWORK, *SHELLS, *WIN_MAC_BLOCKED, "iex",
+                                                   "invoke-expression") if c.lower() == c})
+    return _CI_NAMES
+
+
+def _norm_cmd(word: str) -> str:
+    """nome del comando normalizzato: ultimo componente del percorso (/ e \\), senza estensione Windows e in
+    minuscolo se è un nome Windows/macOS noto («C:/Win/System32/REG.EXE» → «reg»). Gli altri restano come prima."""
+    plain = os.path.basename(word)
+    last = re.split(r"[\\/]", word)[-1]
+    low = last.lower()
+    for ext in _WIN_EXT:
+        if low.endswith(ext):
+            low = low[: -len(ext)]
+            break
+    names = _ci_names()
+    if low in names:
+        return low
+    # shlex (posix) mangia le barre rovesciate: «C:\Windows\System32\reg.exe» arriva come «C:WindowsSystem32reg.exe»
+    if re.match(r"^[a-zA-Z]:", word) and "\\" not in word and "/" not in word:
+        tail = low.split(":", 1)[1]
+        for n in sorted(names, key=len, reverse=True):
+            if tail.endswith(n) and (tail.endswith("system32" + n) or tail.endswith("windows" + n) or tail == n):
+                return n
+    return plain
 
 
 def classify_command(
@@ -213,7 +264,7 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
     _check_redirects(redirs, risk, mode, root)
     if not words:
         return
-    cmd, args = os.path.basename(words[0]), words[1:]
+    cmd, args = _norm_cmd(words[0]), words[1:]
     flags = {a for a in args if a.startswith("-")}
 
     if prev_op in ("|", "|&") and cmd in PIPE_EXEC:
@@ -223,7 +274,11 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
             risk.merge(classify_command(args[args.index("-c") + 1], mode, root, guard, depth + 1))
         elif prev_op not in ("|", "|&"):
             risk.escalate("confirm", f"avvia una shell ({cmd})")
-    elif cmd in ("eval", "source", "."):
+    elif cmd in WIN_MAC_BLOCKED:
+        risk.escalate("blocked", f"{cmd}: formattazione/partizioni di dischi bloccate")
+    elif cmd == "diskutil" and any(a.lower().startswith(("erase", "partition", "zero", "secureerase", "reformat")) for a in args):
+        risk.escalate("blocked", "diskutil: cancellazione/partizionamento di dischi bloccato")
+    elif cmd in ("eval", "source", ".", "iex", "invoke-expression"):
         risk.escalate("confirm", f"esegue codice dinamico ({cmd})")
     elif cmd == "rm":
         targets = [a for a in args if not a.startswith("-")]
