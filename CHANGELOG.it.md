@@ -13,6 +13,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ### Cambiato
 - `/schermo` ora dice chiaramente, su macOS, Windows e Wayland, che il blocco per finestre di password e pagamenti lì non funziona (solo X11 legge il titolo): prima di dire Sì devi controllare tu lo schermo.
 
+### Sicurezza
+- Sandbox: se il progetto è troppo grande per cercare i file protetti (oltre 50.000 elementi) il comando ora viene rifiutato (fail-closed) invece di partire con una protezione parziale.
+- Ponte vocale desktop (Linux): i messaggi sono accettati solo da una pagina con l'origine fidata (stessa regola del microfono).
+- `logs/desktop-app.log` non salva più il testo riconosciuto; cartella 0700, file 0600, con rotazione.
+- Android: anche `saveEnd` controlla l'origine fidata. SHA-1 usato solo per nomi/cache è marcato `usedforsecurity=False`.
+
 ## [0.6.0] — 2026-12-20
 
 ### Aggiunto

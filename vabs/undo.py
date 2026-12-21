@@ -125,7 +125,7 @@ def undo_base() -> Path:
 
 
 def git_dir(root: Path) -> Path:
-    return undo_base() / (hashlib.sha1(str(Path(root).resolve()).encode()).hexdigest()[:16] + ".git")
+    return undo_base() / (hashlib.sha1(str(Path(root).resolve()).encode(), usedforsecurity=False).hexdigest()[:16] + ".git")
 
 
 def _git(root: Path, *args: str, inp: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:

@@ -72,6 +72,16 @@ def voice_enabled(data: Path) -> bool:
     return bool(_load(data).get("normal_voice", True))   # voce senza password accesa di serie (scelta utente)
 
 
+def voice_confirm_enabled(data: Path) -> bool:
+    return bool(_load(data).get("voice_confirm", False))   # Sì/No a voce SPENTI di serie (li accende l'admin)
+
+
+def set_voice_confirm(data: Path, on: bool) -> None:
+    d = _load(data)
+    d["voice_confirm"] = bool(on)
+    _save(data, d)
+
+
 def set_voice(data: Path, on: bool) -> None:
     d = _load(data)
     d["normal_voice"] = bool(on)

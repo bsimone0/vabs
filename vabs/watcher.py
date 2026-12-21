@@ -66,7 +66,7 @@ class WatchConfig:
         return False
 
     def snap_file(self, path: str) -> Path:
-        return self.snap_dir / (hashlib.sha1(path.encode()).hexdigest()[:16] + ".json")
+        return self.snap_dir / (hashlib.sha1(path.encode(), usedforsecurity=False).hexdigest()[:16] + ".json")
 
 
 Snapshot = dict[str, list[int]]   # percorso relativo -> [mtime_s, size]  (size -1 = cartella)

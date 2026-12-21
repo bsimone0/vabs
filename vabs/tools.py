@@ -355,7 +355,10 @@ class ToolBox(ExtTools):
         boxed = sandbox.available() and not risk.host
         before = sandbox.protected_state(self.root) if boxed else {}
         if boxed:   #/93: isolamento vero; rete solo se il comando la chiede ed è stato deciso
-            argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command))
+            try:
+                argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command))
+            except sandbox.SandboxIncomplete as e:   # fail-closed: protezione incompleta = comando rifiutato
+                return ToolResult("ERRORE: " + str(e), False, summary="sandbox incompleta")
         elif oscompat.IS_WIN and not risk.host and await asyncio.to_thread(sandbox_os.win_available, self.root):
             argv = sandbox_os.win_wrap(argv, self.root)   # integrità bassa, niente scritture fuori dalla cartella
         proc = await asyncio.create_subprocess_exec(

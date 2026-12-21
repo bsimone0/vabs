@@ -32,7 +32,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlsplit
 
 PLATFORM = sys.platform          # i test lo sostituiscono
@@ -545,7 +545,18 @@ def _log_app(root: Path, text: str) -> None:
     try:
         d = Path(root) / "logs"
         d.mkdir(parents=True, exist_ok=True)
-        with open(d / "desktop-app.log", "a", encoding="utf-8") as f:
+        try:
+            os.chmod(d, 0o700)
+        except OSError:
+            pass
+        f_ = d / "desktop-app.log"
+        try:
+            if f_.stat().st_size > 512_000:   # rotazione: una sola copia vecchia
+                os.replace(f_, d / "desktop-app.log.1")
+        except OSError:
+            pass
+        fd = os.open(f_, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text[:500] + "\n")
     except OSError:
         pass
@@ -750,7 +761,7 @@ class VoiceApi:
             self._log(f"ascolto {lang}, motore {'Vosk streaming' if model is not None else 'Whisper (modello Vosk assente)'}")
             if model is not None:
                 text = self._stream(model, lang)
-                self._log(f"fine ascolto: {text!r}")
+                self._log(f"fine ascolto: {len(text.split())} parole" if text else "fine ascolto: nessun testo")
                 if not text:
                     self._call("onerror", "no-speech")
             else:
@@ -773,9 +784,10 @@ class VoiceApi:
             self._busy.release()
 
 
-def _install_bridge(win: Any, api: Any, reload_page: bool = False) -> None:
+def _install_bridge(win: Any, api: Any, reload_page: bool = False, allowed: Callable[[str], bool] | None = None) -> None:
     """Linux/GTK: pywebview crea js_api con eval(), che la CSP della web app vieta → api vuota. Ponte nostro: un gestore di messaggi di WebKit
-    («vabs»), chiamabile solo dalle pagine di questa finestra, con soli due comandi (listen/stop)."""
+    («vabs»), con soli due comandi (listen/stop). Il messaggio vale solo se la pagina che lo manda ha l'origine fidata (`allowed(uri)`,
+    stessa regola del microfono); senza regola o con pagina diversa è ignorato (fail-closed)."""
     if not PLATFORM.startswith("linux"):
         return
     try:
@@ -786,6 +798,8 @@ def _install_bridge(win: Any, api: Any, reload_page: bool = False) -> None:
 
         def on_msg(_m: Any, result: Any) -> None:
             try:
+                if allowed is None or not allowed(view.get_uri() or ""):
+                    return
                 raw = result.to_string() if hasattr(result, "to_string") else result.get_js_value().to_string()
                 msg = json.loads(raw)
                 if msg.get("a") == "listen":
@@ -1032,8 +1046,10 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
         _eval_js(win, "window.vabsStart&&window.vabsStart.update(" + json.dumps(st).replace("</", "<\\/") + ")")   # senza eval(): niente errori di CSP dopo la navigazione
 
     def worker() -> None:
-        _install_bridge(win, api, reload_page=not host)
-        _allow_microphone(win, lambda uri: same_origin(uri, origin) or same_origin(uri, load_config(data).get("remote", "")), root)
+        def trusted_uri(uri: str) -> bool:
+            return same_origin(uri, origin) or same_origin(uri, load_config(data).get("remote", ""))
+        _install_bridge(win, api, reload_page=not host, allowed=trusted_uri)
+        _allow_microphone(win, trusted_uri, root)
         if not host:
             _check_voice(win, root)
             return

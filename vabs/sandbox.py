@@ -123,7 +123,11 @@ def host_env(src: "dict[str, str] | os._Environ[str] | None" = None) -> dict[str
 
 
 SKIP_WALK = {".git", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox"}
-MAX_WALK = 50_000          # oltre: si smette di cercare (i DEFAULT_DENY più comuni sono comunque coperti per nome)
+MAX_WALK = 50_000          # oltre: il comando NON parte (fail-closed): coperture incomplete = file esclusi leggibili
+
+
+class SandboxIncomplete(RuntimeError):
+    """La scansione dei file protetti non è finita: niente protezione a metà, il comando non viene eseguito."""
 _INSTALL_DIR = Path(__file__).resolve().parent.parent
 
 # ── ──
@@ -282,7 +286,8 @@ def masks(root: Path, guard: "AgentIgnore | None") -> tuple[list[str], list[str]
                     add(full)
             seen += len(fnames) + len(dnames)
             if seen > MAX_WALK:
-                break
+                raise SandboxIncomplete(f"cartella troppo grande da proteggere (oltre {MAX_WALK} elementi): "
+                                        "il comando non è stato eseguito. Usa una sottocartella più piccola come cartella di lavoro.")
     return sorted(files), sorted(dirs)
 
 
@@ -725,6 +730,9 @@ def run(command: str, root: str | Path, guard: "AgentIgnore | None" = None, net:
         rc = subprocess.run(wrap([shell, "-c", command], root, guard, net, git_rw), timeout=timeout).returncode
     except subprocess.TimeoutExpired:
         rc = 124
+    except SandboxIncomplete as e:
+        print(f"ERRORE: {e}", file=sys.stderr)
+        return 126, ""
     undone = enforce_protected(root, before)
     return rc, _notice(undone)
 

@@ -233,7 +233,7 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 <div class="chips" id="chips">
   <button data-cmd="/status">🩺 stato</button><button data-cmd="/mode strict">👁 sola lettura</button><button data-cmd="/mode auto">⚡ auto</button>
   <button data-cmd="/mode normal">✅ normale</button><button data-cmd="/clear">🆕 nuova chat</button><button data-cmd="/help">❓ aiuto</button>
-  <button id="cVoice">🎙 voce normale</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
+  <button id="cVoice">🎙 voce normale</button><button id="cVConf">🗣 Sì/No a voce</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
 </div>
 <div id="sug"></div>
 <div id="tray" aria-label="allegati"></div>
@@ -375,6 +375,7 @@ let ttsAudio = null, ttsLocal = true, sayId = 0, replay = false, firstLoad = tru
 function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto qualche secondo per la replica
   if (!hudOn) return;
   hudState();
+  if (vc) { setTimeout(vcListen, 250); return; }   // sto aspettando un Sì/No a voce
   if (busy || rec || !SR) { wakeStart(); return; }
   setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) { followUp = true; $("#mic").click(); } else wakeStart(); }, 250);
 }
@@ -434,6 +435,48 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
   u.lang = LOC; speechSynthesis.cancel();
   if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = () => sayDone(); }   // non ascoltare sé stesso; poi il microfono si riapre per la replica
   speechSynthesis.speak(u);
+}
+
+// ── Sì/No a voce: solo admin verificato + opzione accesa + richiesta idonea (la decide il server) ──
+let vc = null;   // {id, tries, timer}
+const VC_NO = new Set(["no", "annulla", "ferma", "stop", "basta", "mai", "negativo", "cancel", "nope", "dont", "don", "t", "abort"]);
+const VC_YES_CORE = new Set(["si", "certo", "conferma", "confermo", "procedi", "vai", "ok", "esegui", "fallo", "yes", "confirm", "proceed", "sure", "okay"]);
+const VC_YES_EXTRA = new Set(["pure", "grazie", "thanks", "please", "per", "favore", "go", "ahead", "do", "it", "lo", "faccio"]);
+function vcParse(t) {   // «sì» solo se TUTTA la frase è breve e fatta di parole di assenso; ogni «no» vince; il resto = incerto
+  const w = normTxt(t).split(" ").filter(Boolean);
+  if (!w.length || w.length > 4) return null;
+  if (w.some(x => VC_NO.has(x))) return "no";
+  if (w.every(x => VC_YES_CORE.has(x) || VC_YES_EXTRA.has(x)) && w.some(x => VC_YES_CORE.has(x))) return "yes";
+  return null;
+}
+function vcClear() { if (vc && vc.timer) clearTimeout(vc.timer); vc = null; }
+function vcListen() { if (!vc || rec || busy === false) return; $("#mic").click(); }
+async function vcAnswer(ok, why) {
+  const id = vc && vc.id; vcClear(); if (!id) return;
+  hudMsg(T(ok ? "✔ confermato" : "✖ " + (why || "annullato")));
+  let r = null; try { r = await api("/api/confirm", {id, ok, via: "voice"}, 25000); } catch (err) {}
+  if (!r || !r.ok) { hudMsg("⚠ risposta non arrivata: " + (r ? (r.error || r.status) : "rete")); say(T("Non sono riuscito a rispondere. Riprova a mano.")); }
+}
+function vcEnd() {   // il microfono si è chiuso mentre aspettavo la risposta
+  const t = inp.value.trim(); inp.value = ""; grow(); if (hudOn) $("#hme").textContent = t;
+  const r = vcParse(t);
+  if (r === "yes") return vcAnswer(true);
+  if (r === "no") return vcAnswer(false);
+  if (++vc.tries >= 3) { say(T("Nessuna risposta chiara: annullo.")); return vcAnswer(false, "nessuna risposta chiara: annullato"); }
+  hudMsg("🗣 " + T("Dì «sì» oppure «no»")); say(T("Non ho capito. Dì sì oppure no."));
+}
+function hudConfirm(e) {
+  if (!hudOn) return;
+  if (!(role.admin && role.voice_confirm && e.voice_ok)) {   // non idonea (o opzione spenta): serve la mano → esco dalla modalità voce per mostrare Sì/No
+    hudMsg(T(role.admin ? "⚠ questa azione va confermata a mano" : "⚠ azione da autorizzare: serve l'admin"));
+    if (role.admin) { say(T("Questa azione va confermata a mano: ti mostro i pulsanti.")); setTimeout(() => { if (hudOn) { exitHud(); localStorage.vabsMode = "admin"; } }, 1200); }
+    return;
+  }
+  vcClear(); vc = {id: e.id, tries: 0, timer: null};
+  hudMsg("🗣 " + e.title);
+  const q = T("Vuoi che lo faccia? Dì sì o no.");
+  say(`${plain(e.title)}. ${q}`);
+  vc.timer = setTimeout(() => { if (vc && vc.id === e.id && !rec && !speaking()) vcListen(); }, 20000);   // se la voce non parte, ascolto lo stesso
 }
 
 // ── HUD (ingresso VOCE) ──
@@ -544,7 +587,7 @@ async function openJob() {   // #job-NOME (dalla notifica di un lavoro) → risu
 }
 window.addEventListener("hashchange", openJob);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
-function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; }
+function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; $("#cVConf").textContent = role.voice_confirm ? "🗣 Sì/No a voce: ACCESI" : "🗣 Sì/No a voce: spenti"; }
 $("#gAdmin").onclick = async () => { if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
   if (role.admin) { localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); paintAdmin(); return; }
   $("#apw").classList.add("show"); $("#apass").focus(); };
@@ -587,6 +630,7 @@ async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ �
   add(d.ok ? "sys" : "sys err", "⏻ " + (d.msg || d.error || "errore"), true);
 }
 $("#cOff").onclick = () => powerOff("");
+$("#cVConf").onclick = async () => { const d = await api("/api/admin/voice", {confirm: !role.voice_confirm}); if (d.ok) role = d; paintAdmin(); };
 $("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice_on}); if (d.ok) role = d; paintAdmin();
   add("sys", role.voice ? "🎙 ingresso VOCE acceso: chi ha l'app può parlare con V.A.B.S (niente comandi, niente azioni da autorizzare)" : "🎙 ingresso VOCE spento", true); };
 // notifiche push (G2): Sì/No e risposte lente arrivano anche ad app chiusa (Android/desktop; iPhone: solo app installata)
@@ -711,7 +755,8 @@ function handle(e) {
     case "user": $("#hme").textContent = e.text; $("#hans").textContent = ""; hudMsg(""); break;
     case "text": setTimeout(() => { $("#hans").textContent = plain(aiBuf).slice(-600); }); break;
     case "error": hudMsg(e.text); break;   // gli avvisi (chi risponde, turno) solo nella chat admin
-    case "confirm": case "choose": hudMsg("⚠ azione da autorizzare: serve l'admin"); break;
+    case "choose": hudMsg(T("⚠ azione da autorizzare: serve l'admin")); break;
+    case "confirm": hudConfirm(e); break;
   }
   switch (e.type) {
     case "download": {   // il PC offre un file; parte solo dal tocco
@@ -797,7 +842,7 @@ function handle(e) {
     case "device_ask": case "device_new": break;   // niente card in chat; avviso = notifica push (Lascia/Blocca lì o in 📱 dispositivi)
     case "device_done": for (const k of ["#d-", "#n-"]) { const c = $(k + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } } break;
     case "role": chooseMode(); break;
-    case "confirm_done": { const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
+    case "confirm_done": { if (vc && vc.id === e.id) vcClear(); const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
     case "turn_end": if (aiEl) lastAi = aiBuf; aiEl = null; thinkEl = null; break;
     case "idle": setBusy(false); $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } break;
   }
@@ -998,7 +1043,7 @@ function nativeMic() {   // app Android (WebView senza SpeechRecognition): il ri
   window.vabsNative = {
     onresult: t => { inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; },
     onerror: c => { if (c !== "no-speech" && c !== "aborted") add("sys err", "🎤 " + c, true); },
-    onend: () => { $("#mic").classList.remove("rec"); rec = null; if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
+    onend: () => { $("#mic").classList.remove("rec"); rec = null; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
       if (hudOn) hudState(); wakeStart(); }
   };
   wakeStop(); $("#mic").classList.add("rec"); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");
@@ -1015,7 +1060,7 @@ $("#mic").onclick = () => {
   const base = inp.value ? inp.value + " " : "";
   rec.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; };
   rec.onerror = ev => { if (ev.error !== "no-speech" && ev.error !== "aborted") add("sys err", "🎤 " + ev.error, true); if (hudOn && ev.error !== "no-speech" && ev.error !== "aborted") hudMsg("🎤 " + ev.error); };
-  rec.onend = () => { $("#mic").classList.remove("rec"); rec = null; if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
+  rec.onend = () => { $("#mic").classList.remove("rec"); rec = null; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
     if (hudOn) hudState(); wakeStart(); };
   wakeStop(); $("#mic").classList.add("rec"); rec.start(); if (hudOn) hudState("listen");
   if (followUp) { followUp = false; const r0 = rec; setTimeout(() => { if (rec === r0 && !inp.value.trim()) rec.stop(); }, 7000); }

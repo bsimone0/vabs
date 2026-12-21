@@ -13,6 +13,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Changed
 - `/schermo` now says plainly, on macOS, Windows and Wayland, that the window-title block for passwords and payments does not work there (only X11 can read the title), so you must check the screen yourself before saying Yes.
 
+### Security
+- Sandbox: if the project is too large to scan for protected files (over 50,000 entries) the command is now refused (fail-closed) instead of running with partial protection.
+- Desktop voice bridge (Linux): messages are accepted only from a page with the trusted origin (same rule as the microphone).
+- `logs/desktop-app.log` no longer stores the recognised text; the folder is 0700, the file 0600, with rotation.
+- Android: `saveEnd` also checks the trusted origin. SHA-1 used only for names/caches is marked `usedforsecurity=False`.
+
 ## [0.6.0] — 2026-12-20
 
 ### Added

@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import attachments, background, devices, funnel, i18n, power, push, roles, usage, websession
+from vabs import attachments, background, devices, funnel, i18n, power, push, roles, usage, voiceconfirm, websession
 from vabs.agent import UI
 from vabs.results import ToolResult
 
@@ -86,7 +86,7 @@ WEB_SKIP = {"/voice", "/copy", "/cartella", "/allega", "/schermo"}  # comandi de
 
 
 def static_version() -> str:
-    h = hashlib.sha1()
+    h = hashlib.sha1(usedforsecurity=False)
     for name in sorted(STATIC_FILES):
         h.update((STATIC / name).read_bytes())
     return h.hexdigest()[:10]
@@ -312,6 +312,7 @@ class WebUI(UI):
         self.hub = hub
         self.redact = redact or (lambda s: s)
         self.pending: dict[str, asyncio.Future[bool]] = {}
+        self.voice_cids: set[str] = set()   # richieste che si possono confermare a voce (le decide il server)
         self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
         self._notify_tasks: set[Any] = set()   # notifiche ritardate in attesa
         self.deny_confirms = False       # turno chiesto dall'ingresso NORMALE (voce): nessuno può dire Sì
@@ -355,7 +356,10 @@ class WebUI(UI):
         cid = secrets.token_hex(4)
         fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         self.pending[cid] = fut
-        self.hub.push("confirm", id=cid, title=title, detail=self.redact(detail[:4000]))
+        vok = self.push_data is not None and roles.voice_confirm_enabled(self.push_data) and voiceconfirm.eligible(title, detail)
+        if vok:
+            self.voice_cids.add(cid)
+        self.hub.push("confirm", id=cid, title=title, detail=self.redact(detail[:4000]), voice_ok=vok)
         push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self.redact(title), tag="confirm", urgency="high")
         try:
             return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
@@ -364,6 +368,7 @@ class WebUI(UI):
             return False
         finally:
             self.pending.pop(cid, None)
+            self.voice_cids.discard(cid)
             self.hub.push("confirm_done", id=cid)
 
     def offer_file(self, rels: list[str], name: str, size: int) -> bool:
@@ -425,9 +430,11 @@ class WebUI(UI):
         fut.set_result([str(i) for i in ids][:60])
         return True
 
-    def answer(self, cid: str, ok: bool) -> bool:
+    def answer(self, cid: str, ok: bool, voice: bool = False) -> bool:
         fut = self.pending.get(cid)
         if fut is None or fut.done():
+            return False
+        if voice and ok and cid not in self.voice_cids:   # un «sì» a voce vale solo per le richieste idonee (un «no» sempre)
             return False
         fut.set_result(ok)
         return True
@@ -741,7 +748,8 @@ class WebServer:
         dev = devices.get(d, req.device) if d is not None else None
         return {"admin": self.is_admin(req), "admin_set": d is None or roles.has_password(d),
                 "voice": d is not None and (roles.voice_enabled(d) or self.is_admin(req)),
-                "voice_on": d is not None and roles.voice_enabled(d), "trusted": self.trusted(req),
+                "voice_on": d is not None and roles.voice_enabled(d),
+                "voice_confirm": d is not None and self.is_admin(req) and roles.voice_confirm_enabled(d), "trusted": self.trusted(req),
                 "guest": self.is_guest(req), "logged": self.logged(req), "pending": self.pending(req),
                 "device": {"id": req.device, "name": dev.get("name", ""), "primary": bool(dev.get("primary"))} if dev else None}
 
@@ -1017,7 +1025,11 @@ class WebServer:
         if p == "/api/admin/voice" and req.method == "POST":
             if not admin or self.data is None:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
-            roles.set_voice(self.data, bool(req.json().get("on")))
+            body = req.json()
+            if "confirm" in body:   # Sì/No a voce (solo admin, spento di serie)
+                roles.set_voice_confirm(self.data, bool(body.get("confirm")))
+            if "on" in body:
+                roles.set_voice(self.data, bool(body.get("on")))
             return self._json({"ok": True, **self.role(req)})
         if p == "/api/admin/token/rotate" and req.method == "POST":
             if not admin or self.data is None:
@@ -1178,7 +1190,10 @@ class WebServer:
             if not admin:
                 return self._json({"error": "solo l'admin può autorizzare"}, "403 Forbidden")
             d = req.json()
-            ok = self.ui.answer(str(d.get("id", "")), bool(d.get("ok")))
+            by_voice = d.get("via") == "voice"
+            if by_voice and (self.data is None or not roles.voice_confirm_enabled(self.data)):
+                return self._json({"error": "Sì/No a voce spenti: accendili dal pannello admin"}, "403 Forbidden")
+            ok = self.ui.answer(str(d.get("id", "")), bool(d.get("ok")), voice=by_voice)
             return self._json({"ok": ok}, "200 OK" if ok else "409 Conflict")
         if p == "/api/choose" and req.method == "POST":
             if not admin:

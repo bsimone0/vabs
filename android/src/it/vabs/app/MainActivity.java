@@ -327,6 +327,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean saveEnd(boolean ok) {
             if (dlUri == null) return false;
+            if (!trusted()) ok = false;   // pagina non fidata: niente file salvato, voce parziale tolta
             boolean done = false;
             try {
                 if (dlOut != null) dlOut.close();

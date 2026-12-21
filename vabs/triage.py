@@ -127,7 +127,7 @@ class Triage:
     def team_sig(self) -> str:
         import hashlib
         try:
-            return hashlib.sha1(self.team_file.read_bytes()).hexdigest()[:12] if self.team_file else ""
+            return hashlib.sha1(self.team_file.read_bytes(), usedforsecurity=False).hexdigest()[:12] if self.team_file else ""
         except OSError:
             return ""
 
