@@ -360,6 +360,23 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 const $ = s => document.querySelector(s), log = $("#log");
 // Lingua: il server mette in <html lang> «it» o «en» e, in inglese, il catalogo come DATI in #i18n (vabs/i18n.py).
 // Si traducono i testi dell'interfaccia mentre compaiono; mai i messaggi della chat (.msg), il pensiero e i campi.
+// app Android: ponte via MessagePort consegnata dall'app alla pagina PRINCIPALE (nessun oggetto globale visibile ai frame)
+if (/; wv\)/.test(navigator.userAgent) && !window.VabsNative) (() => {
+  let port = null, seq = 0; const wait = {};
+  addEventListener("message", ev => {
+    if (ev.data !== "vabs-port" || ev.source !== window || ev.origin !== location.origin || !ev.ports || !ev.ports[0]) return;
+    port = ev.ports[0];
+    port.onmessage = m => { try { const r = JSON.parse(m.data), f = wait[r.id]; if (f) { delete wait[r.id]; f(!!r.ok); } } catch (e) { /* ignorato */ } };
+  });
+  const send = o => { if (!port) return false; port.postMessage(JSON.stringify(o)); return true; };
+  const ask = o => new Promise(res => {
+    if (!port) return res(false);
+    const id = ++seq; wait[id] = res; o.id = id; port.postMessage(JSON.stringify(o));
+    setTimeout(() => { if (wait[id]) { delete wait[id]; res(false); } }, 60000);
+  });
+  window.VabsNative = {listen: l => send({a: "listen", l}), stop: () => send({a: "stop"}),
+    saveBegin: (n, m) => ask({a: "sb", n, m}), saveChunk: d => ask({a: "sc", d}), saveEnd: ok => ask({a: "se", ok})};
+})();
 // tavolozze: si sceglie come la lingua (salvata in questo browser). classico = stile originale; le altre sono piatte e opache
 const THEMES = {
   classico: ["Classico", null],
@@ -853,13 +870,13 @@ function handle(e) {
           if (!r.ok) throw new Error("http " + r.status);
           const blob = await r.blob(), name = String(e.name || "file");
           if (window.VabsNative && VabsNative.saveBegin) {   // app Android: salva in Download a pezzi (file grandi senza riempire la memoria)
-            if (!VabsNative.saveBegin(name, blob.type || "application/octet-stream")) throw new Error("save");
+            if (!await VabsNative.saveBegin(name, blob.type || "application/octet-stream")) throw new Error("save");
             let okAll = true;
             for (let off = 0; off < blob.size && okAll; off += 1572864) {
               const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.onerror = ko; fr.readAsDataURL(blob.slice(off, off + 1572864)); });
-              okAll = VabsNative.saveChunk(b64);
+              okAll = await VabsNative.saveChunk(b64);
             }
-            if (!VabsNative.saveEnd(okAll) || !okAll) throw new Error("save");
+            if (!(await VabsNative.saveEnd(okAll)) || !okAll) throw new Error("save");
           } else {
             const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 30000);

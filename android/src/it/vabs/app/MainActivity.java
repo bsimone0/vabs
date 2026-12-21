@@ -18,7 +18,6 @@ import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
 import android.webkit.ValueCallback;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -126,7 +125,6 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setBackgroundColor(Color.parseColor("#0a101c"));
-        web.addJavascriptInterface(new Bridge(), "VabsNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { seenUrl = String.valueOf(url); }
@@ -158,7 +156,9 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
-                seenUrl = String.valueOf(url);   // pagina vuota dopo 5 s → mostra l'ultimo errore sullo schermo
+                seenUrl = String.valueOf(url);
+                offerPort(url);   // consegna la porta del ponte SOLO alla pagina principale della nostra origine
+                // pagina vuota dopo 5 s → mostra l'ultimo errore sullo schermo
                 v.postDelayed(() -> v.evaluateJavascript("document.body?document.body.innerText.length:-1", r -> {
                     if (r != null && (r.equals("0") || r.equals("-1")))
                         Toast.makeText(MainActivity.this, "Pagina vuota. " + (dbg.isEmpty() ? "nessun errore visto" : dbg), Toast.LENGTH_LONG).show();
@@ -283,66 +283,102 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Ponte voce: la pagina chiama VabsNative.listen(lingua); il testo torna con window.vabsNative.onresult/onerror/onend. */
-    private class Bridge {
-        @JavascriptInterface
-        public void listen(String lang) {
-            runOnUiThread(() -> { if (trusted()) startListening(lang); });
-        }
+    /**
+     * Ponte pagina ↔ app SENZA addJavascriptInterface (che sarebbe visibile a ogni frame): a pagina caricata l'app consegna una
+     * MessagePort con postWebMessage, solo al frame principale e solo se l'origine è la nostra. Gli iframe non la ricevono.
+     * Pagina → app: JSON {a: listen|stop|sb|sc|se, ...}; le risposte dei salvataggi tornano sulla stessa porta come {id, ok}.
+     */
+    private android.webkit.WebMessagePort nativePort;
+    private final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
 
-        /** file scaricato dal PC → cartella Download del telefono, a pezzi (MediaStore: nessun permesso). Solo dalla nostra origine. */
-        @JavascriptInterface
-        public boolean saveBegin(String name, String mime) {
-            if (!trusted() || name == null) return false;
-            try {
-                saveEnd(false);   // un salvataggio per volta: l'eventuale precedente incompleto si toglie
-                String safe = name.replace("\\", "/");
-                safe = safe.substring(safe.lastIndexOf('/') + 1).replaceAll("[^\\w.\\- ()]", "_");
-                if (safe.isEmpty() || safe.startsWith(".")) safe = "vabs-" + safe;
-                android.content.ContentValues cv = new android.content.ContentValues();
-                cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safe);
-                cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
-                cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
-                dlUri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                if (dlUri == null) return false;
-                dlName = safe;
-                dlOut = getContentResolver().openOutputStream(dlUri);
-                return dlOut != null;
-            } catch (Exception e) {
-                return false;
+    private void offerPort(String url) {
+        if (web == null || !origin.equals(originOf(Uri.parse(String.valueOf(url))))) return;
+        try {
+            if (nativePort != null) { try { nativePort.close(); } catch (Exception e) { /* già chiusa */ } }
+            android.webkit.WebMessagePort[] ch = web.createWebMessageChannel();
+            nativePort = ch[0];
+            ch[0].setWebMessageCallback(new android.webkit.WebMessagePort.WebMessageCallback() {
+                @Override
+                public void onMessage(android.webkit.WebMessagePort p, android.webkit.WebMessage m) { onPortMessage(m.getData()); }
+            });
+            web.postWebMessage(new android.webkit.WebMessage("vabs-port", new android.webkit.WebMessagePort[]{ch[1]}), Uri.parse(origin));
+        } catch (Exception e) {
+            dbg = "ponte: " + e;
+        }
+    }
+
+    private void onPortMessage(String data) {
+        if (data == null || data.length() > 3_000_000 || !trusted()) return;
+        try {
+            final JSONObject o = new JSONObject(data);
+            final String a = o.optString("a");
+            switch (a) {
+                case "listen": startListening(o.optString("l", "")); break;
+                case "stop": if (rec != null) rec.stopListening(); break;
+                case "sb": case "sc": case "se":
+                    final int id = o.optInt("id", 0);
+                    io.execute(() -> {
+                        boolean ok = a.equals("sb") ? saveBegin(o.optString("n", null), o.optString("m", ""))
+                                : a.equals("sc") ? saveChunk(o.optString("d", null)) : saveEnd(o.optBoolean("ok", false));
+                        reply(id, ok);
+                    });
+                    break;
+                default: break;
             }
-        }
+        } catch (Exception e) { /* messaggio non valido: ignorato */ }
+    }
 
-        @JavascriptInterface
-        public boolean saveChunk(String b64) {
-            if (!trusted() || dlOut == null || b64 == null) return false;
-            try {
-                dlOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
-                return true;
-            } catch (Exception e) {
-                return false;
-            }
-        }
+    private void reply(int id, boolean ok) {
+        runOnUiThread(() -> {
+            try { if (nativePort != null) nativePort.postMessage(new android.webkit.WebMessage("{\"id\":" + id + ",\"ok\":" + ok + "}")); }
+            catch (Exception e) { /* porta chiusa */ }
+        });
+    }
 
-        @JavascriptInterface
-        public boolean saveEnd(boolean ok) {
+    /** file scaricato dal PC → cartella Download del telefono, a pezzi (MediaStore: nessun permesso). Solo dalla nostra origine. */
+    private boolean saveBegin(String name, String mime) {
+        if (!trusted() || name == null) return false;
+        try {
+            saveEnd(false);   // un salvataggio per volta: l'eventuale precedente incompleto si toglie
+            String safe = name.replace("\\", "/");
+            safe = safe.substring(safe.lastIndexOf('/') + 1).replaceAll("[^\\w.\\- ()]", "_");
+            if (safe.isEmpty() || safe.startsWith(".")) safe = "vabs-" + safe;
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safe);
+            cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+            cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+            dlUri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
             if (dlUri == null) return false;
-            if (!trusted()) ok = false;   // pagina non fidata: niente file salvato, voce parziale tolta
-            boolean done = false;
-            try {
-                if (dlOut != null) dlOut.close();
-                done = ok;
-            } catch (Exception e) { /* chiusura fallita */ }
-            if (!done) { try { getContentResolver().delete(dlUri, null, null); } catch (Exception e) { /* voce parziale */ } }
-            else { final String shown = dlName; runOnUiThread(() -> Toast.makeText(MainActivity.this, "Salvato in Download: " + shown, Toast.LENGTH_LONG).show()); }
-            dlOut = null; dlUri = null;
-            return done;
+            dlName = safe;
+            dlOut = getContentResolver().openOutputStream(dlUri);
+            return dlOut != null;
+        } catch (Exception e) {
+            return false;
         }
+    }
 
-        @JavascriptInterface
-        public void stop() {
-            runOnUiThread(() -> { if (trusted() && rec != null) rec.stopListening(); });
+    private boolean saveChunk(String b64) {
+        if (!trusted() || dlOut == null || b64 == null) return false;
+        try {
+            dlOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+            return true;
+        } catch (Exception e) {
+            return false;
         }
+    }
+
+    private boolean saveEnd(boolean ok) {
+        if (dlUri == null) return false;
+        if (!trusted()) ok = false;   // pagina non fidata: niente file salvato, voce parziale tolta
+        boolean done = false;
+        try {
+            if (dlOut != null) dlOut.close();
+            done = ok;
+        } catch (Exception e) { /* chiusura fallita */ }
+        if (!done) { try { getContentResolver().delete(dlUri, null, null); } catch (Exception e) { /* voce parziale */ } }
+        else { final String shown = dlName; runOnUiThread(() -> Toast.makeText(MainActivity.this, "Salvato in Download: " + shown, Toast.LENGTH_LONG).show()); }
+        dlOut = null; dlUri = null;
+        return done;
     }
 
     private void js(String call) {
