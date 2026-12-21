@@ -319,6 +319,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
   </div>
     <div class="langs" id="langs"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button></div>
     <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
+  <label id="gWakeRow" class="wakerow" style="display:none"><input type="checkbox" id="gWake"> <span id="gWakeTx"></span></label>
   <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
     <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
   <div id="gerr" class="err"></div>
@@ -576,8 +577,8 @@ function hudState(st) {
   const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
   h.classList.remove("listen", "think", "speak"); if (st) h.classList.add(st);
   $("#hstate").textContent = FLAT
-    ? ({listen: "Ti ascolto", think: "Ci penso…", speak: "Ti rispondo"}[st] || (wakeOn || hudOn ? `«${wakePhrase}» o tocca` : "Tocca per parlare"))
-    : ({listen: "TI ASCOLTO", think: "ELABORO", speak: "RISPONDO"}[st] || (wakeOn || hudOn ? `«${wakePhrase.toUpperCase()}» O TOCCA` : "TOCCA PER PARLARE"));
+    ? ({listen: "Ti ascolto", think: "Ci penso…", speak: "Ti rispondo"}[st] || ((wakeOn || hudOn) && SR ? `«${wakePhrase}» o tocca` : "Tocca per parlare"))
+    : ({listen: "TI ASCOLTO", think: "ELABORO", speak: "RISPONDO"}[st] || ((wakeOn || hudOn) && SR ? `«${wakePhrase.toUpperCase()}» O TOCCA` : "TOCCA PER PARLARE"));
 }
 function hudMsg(t) { $("#hmsg").textContent = t || ""; }
 function enterHud() {
@@ -1187,7 +1188,7 @@ function wakeStart() {
     }
   };
   wrec.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { setWake(false); add("sys err", "👂 microfono non consentito: abilitalo nelle impostazioni del browser", true); } };
-  wrec.onend = () => { wrec = null; if (fired) $("#mic").click(); else setTimeout(wakeStart, 400); };
+  wrec.onend = () => { wrec = null; if (fired) { if (hudOn) $("#mic").click(); else autoParla("frase"); } else setTimeout(wakeStart, 400); };
   try { wrec.start(); } catch (e) { wrec = null; }
 }
 function wakeStop() { if (wrec) { const w = wrec; wrec = null; w.onend = null; try { w.abort(); } catch (e) {} } }
@@ -1200,6 +1201,13 @@ function setWake(on) {
 }
 $("#wake").textContent = wakeOn ? "👂" : "💤";
 $("#wake").onclick = () => setWake(!wakeOn);
+(() => {   // «agente svegliati» sulla home: opt-in visibile, solo se il motore ha il riconoscimento continuo (non WebView/WebKitGTK)
+  const row = $("#gWakeRow"), cb = $("#gWake");
+  if (!SR || !window.isSecureContext || NATIVE || DESKTOP_APP) return;
+  const lab = () => { $("#gWakeTx").textContent = T("👂 Ascolta la frase di avvio") + " «" + wakePhrase + "»" + (wrec ? " 🔴" : ""); row.title = T("Su Chrome l'audio va al servizio vocale di Google; si ferma se la pagina va in background"); };
+  row.style.display = ""; cb.checked = wakeOn; lab(); setInterval(lab, 1000);
+  cb.onchange = () => setWake(cb.checked);
+})();
 document.addEventListener("visibilitychange", () => document.hidden ? wakeStop() : wakeStart());
 
 // installazione dell'app (PWA), avvio vocale ?voce=1, «Condividi → V.A.B.S», pagina «app telefono».
@@ -1222,12 +1230,23 @@ function installHint(force) {
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; setTimeout(() => installHint(false), 4000); });
 window.addEventListener("appinstalled", () => { installEv = null; });
 if (isIOS) setTimeout(() => installHint(false), 6000);
-(() => {   // «#ascolta» (app aperta dalla parola di sveglia, ripiego Chromium): entra in PARLA e si mette in ascolto
+// UN SOLO punto d'ingresso «PARLA in ascolto»: ?voce=1 (assistente del telefono), #ascolta (sveglia sul PC),
+// window.vabsAutoParla() (app Android a processo vivo, desktop) e la frase «agente svegliati» sulla home.
+let autoParlaOn = false;
+function autoParla(src) {
+  if (autoParlaOn) return; autoParlaOn = true; setTimeout(() => { autoParlaOn = false; }, 3000);   // intent + frase insieme = un solo avvio
+  let n = 0; const t = setInterval(() => {
+    if (!online && ++n <= 80) return;
+    clearInterval(t); if (!online || !role.voice) return;
+    if (!hudOn) { const g = $("#gVoice"); if (g && !g.disabled) g.click(); }
+    setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) $("#core").click(); }, 900);
+  }, 250);
+}
+window.vabsAutoParla = autoParla;
+(() => {   // «#ascolta» (app aperta dalla parola di sveglia, ripiego Chromium)
   if (location.hash !== "#ascolta") return;
   history.replaceState(null, "", location.pathname + location.search);
-  let n = 0; const t = setInterval(() => { if (online || ++n > 60) { clearInterval(t); if (!online) return;
-    const g = $("#gVoice"); if (g && !g.disabled && !hudOn) g.click();
-    setTimeout(() => { if (hudOn && !rec && !busy) $("#core").click(); }, 900); } }, 250);
+  autoParla("hash");
 })();
 (() => {   // «Condividi → V.A.B.S» riempie la casella (NON invia da solo); ?voce=1 apre il microfono
   const q = new URLSearchParams(location.search);
@@ -1235,7 +1254,7 @@ if (isIOS) setTimeout(() => installHint(false), 6000);
   if (!shared && q.get("voce") !== "1") return;
   history.replaceState(null, "", location.pathname);
   if (shared) { $("#in").value = shared; grow(); }
-  if (q.get("voce") === "1") { let n = 0; const t = setInterval(() => { if (online || ++n > 40) { clearInterval(t); if (online && !rec) $("#mic").click(); } }, 250); }
+  if (q.get("voce") === "1") autoParla("voce");
 })();
 $("#cPhone").onclick = async () => {
   if (!role.admin) { add("sys err", "/telefono: solo l'admin dal telefono fidato", true); return; }

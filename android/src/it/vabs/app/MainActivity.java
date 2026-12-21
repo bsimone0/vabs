@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (i.getBooleanExtra(EXTRA_VOCE, false) && web != null) web.evaluateJavascript(
-                "(function(){var m=document.querySelector('#mic');if(m&&!document.querySelector('#mic.rec'))m.click();})()", null);
+                "(function(){if(window.vabsAutoParla)window.vabsAutoParla('assistente');else{var m=document.querySelector('#mic');if(m&&!document.querySelector('#mic.rec'))m.click();}})()", null);
     }
 
     /** Solo https con host; nient'altro (niente http, niente file:). */

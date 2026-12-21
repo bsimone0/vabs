@@ -2065,6 +2065,8 @@ EN = {
 }
 
 WEB = {
+    "Su Chrome l'audio va al servizio vocale di Google; si ferma se la pagina va in background": "On Chrome the audio goes to Google's speech service; it stops when the page goes to the background",
+    "👂 Ascolta la frase di avvio": "👂 Listen for the start phrase",
     "(chiedi a V.A.B.S «ricorda che…»)": "(ask V.A.B.S \"remember that...\")",
     ", oppure apri il link mostrato da": ", or open the link shown by",
     "/collega: solo l'admin dal telefono fidato": "/collega: only admin from a trusted phone",

@@ -32,7 +32,7 @@ def test_pagina_banner_voce_e_condivisione():
     h = (WS / "index.html").read_text(encoding="utf-8")
     for k in ("beforeinstallprompt", "installHint", 'q.get("voce") === "1"', 'q.get("text")', 'id="cPhone"', "/api/telefono"):
         assert k in h, k
-    assert 'q.get("voce") === "1") { let n' in h and "$(\"#mic\").click()" in h
+    assert 'q.get("voce") === "1") autoParla(' in h and "function autoParla(" in h
     # la condivisione NON invia da sola: riempie solo la casella
     seg = h[h.index("«Condividi → V.A.B.S» riempie"):h.index("$(\"#cPhone\").onclick")]
     assert "send(" not in seg
