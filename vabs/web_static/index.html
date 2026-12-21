@@ -1281,7 +1281,7 @@ function autoParla(src) {
     try { if (online) await loadRole(); } catch (e) {}   // il ruolo può arrivare dopo «online» (avvio a freddo lento)
     if (!online || !role.voice) { autoParlaOn = false; return; }
     if (!hudOn) { const g = $("#gVoice"); if (g && !g.disabled) g.click(); }
-    setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) { if (WAKE_SRC.includes(src)) greet(); else $("#core").click(); } autoParlaOn = false; }, 900);
+    setTimeout(() => { if (hudOn && !rec && !busy) { if (WAKE_SRC.includes(src)) greet(); else $("#core").click(); } autoParlaOn = false; }, 900);
   }, 250);
 }
 // saluto a voce — chiamato a voce («agente svegliati»), V.A.B.S risponde con un breve saluto e, finito di parlare, si mette in ascolto
@@ -1291,7 +1291,7 @@ const GREETS = {it: ["Agli ordini.", "Dimmi pure.", "Sono qui, dimmi.", "Eccomi.
 async function greet() {
   const g = (GREETS[LOC.slice(0, 2)] || GREETS.en); const t = g[Math.floor(Math.random() * g.length)];
   try { await say(t); } catch (e) {}
-  setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) $("#core").click(); }, 1200);   // rete di sicurezza se sayDone non ha riaperto il microfono
+  setTimeout(() => { if (hudOn && !rec && !busy) $("#core").click(); }, 1200);   // rete di sicurezza se sayDone non ha riaperto il microfono
 }
 window.vabsGreet = greet;
 window.vabsAutoParla = autoParla;

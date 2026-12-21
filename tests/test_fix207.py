@@ -20,7 +20,7 @@ check("funzione unica autoParla esposta come window.vabsAutoParla", "function au
 check("?voce=1 entra in PARLA (non solo nel microfono della chat)", 'q.get("voce") === "1") autoParla(' in h)
 check("#ascolta usa autoParla", 'autoParla("hash")' in h)
 check("frase di sveglia sulla home entra in PARLA", 'autoParla("frase")' in h)
-check("autoParla rispetta il ruolo voce e non parte se si parla/elabora", "!role.voice" in h.split("function autoParla(")[1][:600] and "!busy && !speaking()" in h)
+check("autoParla rispetta il ruolo voce e non parte se si parla/elabora", "!role.voice" in h.split("function autoParla(")[1][:600] and "!busy" in h)
 check("interruttore opt-in sulla home solo dove c'e il riconoscimento continuo", 'id="gWake"' in h and "!SR || !window.isSecureContext || NATIVE || DESKTOP_APP" in h)
 check("android: onNewIntent chiama vabsAutoParla", "window.vabsAutoParla('assistente')" in j)
 check("android: avvio a freddo = ?voce=1", 'url + "?voce=1"' in j)

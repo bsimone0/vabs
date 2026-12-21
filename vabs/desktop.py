@@ -970,11 +970,13 @@ def _poll_signal(data: Path, root: Path, on_raise: Any, on_wake: Any) -> None:
             _log_app(root, f"in primo piano non riuscito: {type(e).__name__}: {e}")
 
 
+WAKE_PENDING = threading.Event()
+
+
 def _wake_start(win: Any) -> None:
     """Aperta dalla parola di sveglia (VABS_WAKE=1 da autostart.launch): entra in PARLA e si mette in ascolto, come su richiesta a voce."""
     if os.environ.pop("VABS_WAKE", "") == "1":
-        time.sleep(2.5)   # la pagina deve aver caricato e la sessione essere pronta
-        _eval_js(win, WAKE_FRESH_JS)
+        WAKE_PENDING.set()   # il JS parte da on_loaded, a pagina finale caricata
 
 
 def _watch_signals(win: Any, data: Path, root: Path) -> None:
@@ -1042,7 +1044,12 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
     win = webview.create_window("V.A.B.S", **({"html": ds.splash_html(lang)} if host else {"url": start_url}), js_api=api,
                                 width=1100, height=820, min_size=(420, 560), background_color="#0a101c", text_select=True)
     api.window = base_api.window = win
-    win.events.loaded += lambda: _eval_js(win, SHIM_JS)
+    def on_loaded() -> None:
+        _eval_js(win, SHIM_JS)
+        if WAKE_PENDING.is_set():   # la sveglia parte quando la pagina FINALE è caricata (a 2,5 s fissi il JS finiva nella pagina di avvio, prima del reindirizzamento, e andava perso)
+            WAKE_PENDING.clear()
+            threading.Timer(1.0, lambda: _eval_js(win, WAKE_FRESH_JS)).start()
+    win.events.loaded += on_loaded
 
     def push(st: dict[str, Any]) -> None:
         _eval_js(win, "window.vabsStart&&window.vabsStart.update(" + json.dumps(st).replace("</", "<\\/") + ")")   # senza eval(): niente errori di CSP dopo la navigazione
@@ -1059,9 +1066,9 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
             ok, res = bring_up(sess, lang, push)
             if ok:
                 time.sleep(0.6)   # l'ultimo messaggio della schermata deve arrivare prima della navigazione
+                _wake_start(win)   # PRIMA di caricare: l'evento «loaded» della pagina finale può arrivare subito
                 win.load_url(res)
                 _check_voice(win, root)
-                _wake_start(win)
                 return
             base_api.retry_ev.clear()
             base_api.retry_ev.wait()
