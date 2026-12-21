@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-from tests import stubs  # noqa: F401
+__import__("tests.stubs")  # noqa: F401
 from vabs import autostart
 
 PROJECT = Path(__file__).resolve().parent.parent

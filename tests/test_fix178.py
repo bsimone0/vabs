@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import stubs  # noqa: F401,E402
+__import__("tests.stubs")  # noqa: F401,E402
 from vabs import attachments as A  # noqa: E402
 
 

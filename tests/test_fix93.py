@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401  (cartella temporanea dei test)
+__import__("tests")  # noqa: E402,F401  (cartella temporanea dei test)
 from vabs import automode, core, safety, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
@@ -239,7 +239,7 @@ def test_a2_strumenti_di_scrittura_chiedono():
     d = _project(git=True)
     tb, asked = _box(d, answer=False)
     for p in (".git/hooks/pre-push", ".claude/settings.local.json", ".vscode/tasks.json", ".envrc"):
-        r = asyncio.run(tb.execute("write_file", {"path": p, "content": "touch /tmp/pwn\n"}))
+        asyncio.run(tb.execute("write_file", {"path": p, "content": "touch /tmp/pwn\n"}))
         assert not (d / p).exists(), p
     assert len(asked) == 4
 

@@ -25,6 +25,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from vabs import oscompat
 from vabs.voice import RATE, recorder_cmd, rms
 
 MODELS = {   # lingua -> (nome, SHA-256 dello zip, MB) — impronte registrate il 2026-12-13 da alphacephei.com
@@ -104,7 +105,7 @@ def ensure_model(data: Path, out: Callable[[str], None] = print) -> Path:
     name, sha, mb = MODELS[_lang()]
     d.parent.mkdir(parents=True, exist_ok=True)
     tmp = d.parent / (name + ".zip.part")
-    out(f"scarico il modello vocale gratuito ({name}, ~{mb} MB, una volta sola)…")
+    out(f"scarico il modello vocale gratuito ({name}, ~{mb} MB, una volta sola)…")  # nosec B310 - https, URL fisso
     urllib.request.urlretrieve(f"https://alphacephei.com/vosk/models/{name}.zip", tmp)   # noqa: S310 (https, URL fisso)
     h = hashlib.sha256()
     with open(tmp, "rb") as f:
@@ -263,9 +264,7 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
         if reason:
             out(f"✗ avvio vocale non disponibile: {reason}")
             return 2
-        try:
-            import vosk  # noqa: F401
-        except ImportError:
+        if not oscompat.module_available("vosk"):
             out(f"✗ manca vosk (gratuito, offline): esegui {home / 'setup_voice.sh'} (versioni con hash verificati)")
             return 2
         ensure_model(data, out)

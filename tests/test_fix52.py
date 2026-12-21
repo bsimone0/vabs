@@ -4,7 +4,6 @@ gratuiti con /chiave e conferma di gratuità che si rinnova da sola (FreeGuard.o
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import stat
@@ -59,7 +58,7 @@ def test_catalog_refresh_reads_fake_cli():
     with env() as e:
         fake = e.root / "claude"
         resp = {"type": "control_response", "response": {"subtype": "success", "response": INIT}}
-        fake.write_text("#!/bin/sh\ncase \"$*\" in *--model\ fable*) echo '{\"is_error\":true,\"result\":\"Fable 5.2 requires usage credits\"}'; exit 0;; "
+        fake.write_text("#!/bin/sh\ncase \"$*\" in *--model\\ fable*) echo '{\"is_error\":true,\"result\":\"Fable 5.2 requires usage credits\"}'; exit 0;; "
                         "*--model*) echo '{\"is_error\":false,\"result\":\"ok\"}'; exit 0;; esac\n"
                         "read line\necho '{\"type\":\"system\"}'\necho '" + json.dumps(resp) + "'\nsleep 5\n")
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
@@ -173,7 +172,6 @@ def test_pro_plan_never_uses_paid_models():
 
 def test_free_attestation_renews_itself():
     with env() as e:
-        from vabs.llm_router import LLMRouter  # noqa: F401 - router vero non serve: basta active_providers
         from vabs.providers import BUILTIN
 
         class R:

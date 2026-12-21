@@ -284,7 +284,7 @@ def test_lanciatore_linux_con_cartella_difficile():
 def test_codice_non_nella_riga_di_comando_del_browser():
     with tempfile.TemporaryDirectory() as t:
         argv_seen = []
-        old = subprocess_popen = desktop.subprocess.Popen
+        old = desktop.subprocess.Popen
 
         class P:
             def __init__(self, argv, **k): argv_seen.append(argv)
@@ -571,7 +571,6 @@ def test_riprova_premuto_subito_dopo_l_errore_non_si_perde():
 
 def test_voce_locale_nella_finestra_nativa():
     """WebKitGTK non ha SpeechRecognition: la finestra espone listen/stop (ponte come l'app Android) e la trascrizione è locale."""
-    import types, asyncio
     calls = []
     old = (desktop._eval_js,)
     from vabs import voice
@@ -744,7 +743,6 @@ def test_mac_microfono_wake_fresco_e_fail_open_avvisa():
 def test_sveglia_a_freddo_con_chromium_via_frammento():
     html = (ROOT / "vabs" / "web_static" / "index.html").read_text()
     assert 'location.hash !== "#ascolta"' in html and '$("#gVoice")' in html and "history.replaceState" in html
-    seen = []
     old = desktop.bring_up
     try:
         desktop.bring_up = lambda sess, lang, report, idle_min=0: (True, "http://127.0.0.1:8765/?t=ABCDEF")

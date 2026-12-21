@@ -7,12 +7,10 @@ Esecuzione:   python -m tests.test_fix20
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import json
 import os
 import sys
 import tempfile
-import threading
 import traceback
 import urllib.request
 from pathlib import Path

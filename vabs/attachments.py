@@ -12,6 +12,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 MAX_BYTES = 10 * 1024 * 1024
 DIR_NAME = "allegati"
@@ -103,7 +104,6 @@ def _known_folder(i: int) -> Path | None:
     """Windows: la cartella VERA (anche se spostata su OneDrive o su un altro disco) da SHGetKnownFolderPath."""
     try:
         import ctypes
-        from ctypes import wintypes
         import uuid
         g = uuid.UUID(_KNOWN_FOLDER_IDS[i])
         guid = (ctypes.c_byte * 16).from_buffer_copy(g.bytes_le)
@@ -343,16 +343,19 @@ def plan_download(rels: list[str]) -> tuple[bool, str, list[Path]]:
     return True, (f"{files[0].stem}.zip" if len(files) == 1 else f"vabs-{len(files)}-file.zip"), files
 
 
-def build_download(rels: list[str]) -> tuple[bool, str, bytes]:
-    """(ok, nome | motivo, contenuto). ZIP compresso in un file temporaneo, tetto 200 MB."""
+def open_download(rels: list[str]) -> tuple[bool, str, Any, int]:
+    """(ok, nome | motivo, file aperto in lettura, dimensione). Streaming: il chiamante legge a blocchi e chiude. ZIP compresso in un file
+    temporaneo (mai in RAM), tetto 200 MB."""
     ok, name, files = plan_download(rels)
     if not ok:
-        return False, name, b""
+        return False, name, None, 0
     if not name.endswith(".zip"):
-        return True, name, files[0].read_bytes()
+        fh = open(files[0], "rb")
+        return True, name, fh, os.fstat(fh.fileno()).st_size
     import tempfile
     import zipfile
-    with tempfile.TemporaryFile() as tmp:
+    tmp = tempfile.TemporaryFile()
+    try:
         used: set[str] = set()
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             for f in files:
@@ -363,9 +366,24 @@ def build_download(rels: list[str]) -> tuple[bool, str, bytes]:
                 z.write(f, n)
         size = tmp.tell()
         if size > ZIP_LIMIT:
-            return False, "il pacchetto compresso supera 200 MB: scegli meno file", b""
+            tmp.close()
+            return False, "il pacchetto compresso supera 200 MB: scegli meno file", None, 0
         tmp.seek(0)
-        return True, name, tmp.read()
+        return True, name, tmp, size
+    except BaseException:
+        tmp.close()
+        raise
+
+
+def build_download(rels: list[str]) -> tuple[bool, str, bytes]:
+    """(ok, nome | motivo, contenuto) tutto in memoria: solo per chi ha bisogno dei byte (test); il web usa open_download."""
+    ok, name, fh, _ = open_download(rels)
+    if not ok:
+        return False, name, b""
+    try:
+        return True, name, fh.read()
+    finally:
+        fh.close()
 
 
 def dest_dir(rel: str) -> Path | None:

@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from . import oscompat
+
 __all__ = ["VoiceError", "Vad", "rms", "recorder_cmd", "stt_cmd", "record", "transcribe", "listen"]
 
 VOICE_MIN_PY = (3, 11)   # la voce (faster-whisper, Vosk) richiede Python 3.11+: vedi unavailable_reason
@@ -129,11 +131,9 @@ def stt_cmd(language: str = "it") -> list[str]:
     model = os.getenv("VABS_WHISPER_MODEL", "").strip()
     if model and shutil.which("whisper-cli"):
         return ["whisper-cli", "-m", os.path.expanduser(model), "-f", "{wav}", "-l", "{lang}", "-nt", "-np"]
-    try:
-        import faster_whisper  # noqa: F401
-    except ImportError:
+    if not oscompat.module_available("faster_whisper"):
         raise VoiceError("nessun trascrittore: esegui ./setup_voice.sh (installa faster-whisper), "
-                         "oppure imposta VABS_STT_CMD / VABS_WHISPER_MODEL (vedi setup_voice.sh)") from None
+                         "oppure imposta VABS_STT_CMD / VABS_WHISPER_MODEL (vedi setup_voice.sh)")
     return [sys.executable, "-m", "vabs.stt_helper", "{wav}", "{lang}"]
 
 

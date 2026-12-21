@@ -78,7 +78,7 @@ def is_thinking(model: str) -> bool:
 def _http(method: str, path: str, body: dict[str, Any] | None = None, timeout: float = 10) -> dict[str, Any]:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(OLLAMA + path, data=data, method=method, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:   # noqa: S310 — solo localhost
+    with urllib.request.urlopen(req, timeout=timeout) as r:   # noqa: S310 — solo localhost  # nosec B310 - solo localhost
         return json.loads(r.read() or b"{}")
 
 
@@ -426,7 +426,7 @@ def start_local(base: str = OLLAMA, models: tuple[str, ...] | list[str] = (), da
 def missing_models(base: str, models: tuple[str, ...] | list[str], timeout: float = 2.0) -> list[str]:
     """Modelli del provider che il server Ollama attivo NON ha (via /api/tags). [] se tutti presenti o non verificabile."""
     try:
-        with urllib.request.urlopen(base.rstrip("/").removesuffix("/v1") + "/api/tags", timeout=timeout) as r:
+        with urllib.request.urlopen(base.rstrip("/").removesuffix("/v1") + "/api/tags", timeout=timeout) as r:  # nosec B310 - solo Ollama locale
             have = {m.get("name", "") for m in json.loads(r.read().decode() or "{}").get("models", [])}
     except Exception:  # noqa: BLE001
         return []

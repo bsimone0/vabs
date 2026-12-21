@@ -4,7 +4,6 @@ edit_file con numeri di riga). Esecuzione:   python -m tests.test_fix12      (ni
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import sys
 import tempfile
@@ -45,7 +44,7 @@ def _msgs_with_call(sig=None):
 
 
 def test_gemini3_gets_real_or_dummy_signature_others_get_none():
-    with env() as e:
+    with env():
         r = _router_with_gemini()
         g3, g25, groq = _slot(r, "gemini", "gemini-3"), _slot(r, "gemini", "gemini-2.5-flash"), _slot(r, "groq", "openai/gpt-oss-120b") if any(s.provider.name == "groq" for s in r.slots) else None
         sent = r._prepare_for_slot(g3, _msgs_with_call(SIG))

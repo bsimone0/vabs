@@ -5,6 +5,7 @@ ripiego 404 → voce del browser; pulizia del testo da leggere. Niente rete.
 """
 from __future__ import annotations
 
+import shutil
 import asyncio
 import os
 import sys
@@ -118,11 +119,11 @@ def test_strict_blocks_delegated_writes():
 def test_job_warns_on_pc_when_phone_unreachable():
     from vabs import cli_admin, push
     calls = []
-    old = (push.send_all, cli_admin.subprocess.run, cli_admin.shutil.which)
+    old = (push.send_all, cli_admin.subprocess.run, shutil.which)
     try:
         push.send_all = lambda *a, **k: 0
         cli_admin.subprocess.run = lambda args, **k: calls.append(args)
-        cli_admin.shutil.which = lambda n: "/usr/bin/" + n
+        shutil.which = lambda n: "/usr/bin/" + n
         cli_admin._notify("V.A.B.S · lavoro", "fatto", ["pc", "tel1"])
         assert any("Telefono non raggiunto" in a for c in calls for a in c), calls
         calls.clear()
@@ -130,7 +131,7 @@ def test_job_warns_on_pc_when_phone_unreachable():
         cli_admin._notify("V.A.B.S · lavoro", "fatto", ["tel1"])
         assert not calls
     finally:
-        push.send_all, cli_admin.subprocess.run, cli_admin.shutil.which = old
+        push.send_all, cli_admin.subprocess.run, shutil.which = old
 
 
 def test_notification_opens_job_result():

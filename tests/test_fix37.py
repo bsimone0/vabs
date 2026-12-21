@@ -11,7 +11,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests.test_fix24 import Asked, FakeCore, _agent, perms  # noqa: E402
+from tests.test_fix24 import _agent, perms  # noqa: E402
 from tests.test_step11 import env, run  # noqa: E402
 
 from vabs import core, undo  # noqa: E402

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import stubs  # noqa: F401,E402
+__import__("tests.stubs")  # noqa: F401,E402
 from vabs import local_models as L  # noqa: E402
 
 HW = {"ram_total": 7.6, "ram_free": 5.3, "vram": 6.0, "cores": 12, "load": 0.1}

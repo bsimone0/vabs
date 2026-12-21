@@ -193,7 +193,7 @@ class Sanitizer:
         text = self._sub(text, _JWT_RE, "TOKEN")
         text = self._sub(text, _ASSIGN_RE, self._assign_kind, group=4, skip=self._assign_skip)
         text = self._sub(text, _EMAIL_RE, "EMAIL", skip=lambda s: s.lower().startswith("git@"))
-        text = self._sub(text, _IPV4_RE, "IP", skip=lambda s: s.startswith("127.") or s in ("0.0.0.0", "255.255.255.255"))
+        text = self._sub(text, _IPV4_RE, "IP", skip=lambda s: s.startswith("127.") or s in ("0.0.0.0", "255.255.255.255"))  # nosec B104 - schema di testo da oscurare, non un bind
         text = self._sub(text, _IPV6_RE, "IP")
         text = self._sub(text, _HOME_RE, "USER")
         return text

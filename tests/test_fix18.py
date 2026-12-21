@@ -5,12 +5,9 @@ Esecuzione:   python -m tests.test_fix18
 """
 from __future__ import annotations
 
-import asyncio
-import json
 import os
 import sys
 import tempfile
-import time
 import traceback
 from pathlib import Path
 from unittest import mock
@@ -20,7 +17,7 @@ from tests.test_step11 import FakeRouter, env, run, yes  # noqa: E402  (installa
 
 from vabs.agent import UI, Agent  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
-from vabs.escalate import DENY_TOOLS, TOOL_NAME, ClaudeBridge, child_env, is_hard  # noqa: E402
+from vabs.escalate import ClaudeBridge, child_env, is_hard  # noqa: E402
 from vabs.sessions import SessionStore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
 

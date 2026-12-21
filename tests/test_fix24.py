@@ -4,9 +4,7 @@ permessi di Claude decisi da V.A.B.S (stesse regole + conferma della UI = Sì/No
 """
 from __future__ import annotations
 
-import asyncio
 import json
-import shutil
 import os
 import sys
 import time

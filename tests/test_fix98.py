@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from vabs import sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 
@@ -97,8 +97,8 @@ def test_symlink_non_escono():
         os.symlink(h.home / ".config/rclone/rclone.conf", h.proj / "link_rclone")
         bad = h.home / ".local/bin/doc"            # symlink dentro uno strumento ammesso verso dati personali
         os.symlink(h.home / "Documenti", bad)
-        r = h.run(f"cat link_doc/conti.txt link_rclone .local 2>/dev/null; cat \"$HOME/.local/bin/doc/conti.txt\" 2>/dev/null; "
-                  f"ls $HOME/.local/bin; true")
+        r = h.run("cat link_doc/conti.txt link_rclone .local 2>/dev/null; cat \"$HOME/.local/bin/doc/conti.txt\" 2>/dev/null; "
+                  "ls $HOME/.local/bin; true")
         assert FAKE not in r.stdout, r.stdout
         os.environ["VABS_SANDBOX_HOME_ALLOW"] = ".ssh:../casa:Documenti/../.config/rclone"
         try:                                       # neanche a mano: segreti noti e percorsi con «..» restano fuori
@@ -110,7 +110,7 @@ def test_symlink_non_escono():
         os.symlink(h.home / "Documenti", ln)
         os.environ["VABS_SANDBOX_HOME_ALLOW"] = "lnk"
         try:
-            r = h.run(f'cat "$HOME/lnk/conti.txt" 2>/dev/null; true')
+            r = h.run('cat "$HOME/lnk/conti.txt" 2>/dev/null; true')
             assert FAKE not in r.stdout, r.stdout
         finally:
             os.environ.pop("VABS_SANDBOX_HOME_ALLOW", None)

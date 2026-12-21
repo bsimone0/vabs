@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from vabs import sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 
@@ -130,7 +130,7 @@ def test_symlink_non_aggirano_la_protezione():
         os.symlink(h.home / ".config/git/credentials", h.proj / "link_cred")
         os.symlink(h.home / ".git-credentials.bak", h.proj / "link_cred2")
         os.symlink(h.home / ".config/git", h.proj / "link_gitdir")
-        r = h.run(f"cat link_cred link_cred2 link_gitdir/credentials link_gitdir/credentials.old 2>/dev/null; true")
+        r = h.run("cat link_cred link_cred2 link_gitdir/credentials link_gitdir/credentials.old 2>/dev/null; true")
         assert FAKE not in r.stdout, r.stdout
         r = h.run(_cat_all(h, _all_paths(h)), root=h.home)
         assert FAKE not in r.stdout, r.stdout

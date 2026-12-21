@@ -17,7 +17,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tests import stubs  # noqa: E402,F401
+__import__("tests.stubs")  # noqa: E402,F401
 from vabs import oscompat, vault  # noqa: E402
 
 run = asyncio.run

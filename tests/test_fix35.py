@@ -126,7 +126,6 @@ def test_set_model_line_and_core_switches_model_live():
 
 
 def test_fix36_block_is_temporary_until_team_changes_or_expires():
-    import time as _t
     from vabs import triage as tri
     with env() as e:
         team = e.root / "providers.json"

@@ -256,7 +256,7 @@ def test_mcp_delega_is_unattended_and_safe():
             agent_mod.Agent = FakeAgent
             try:
                 out = await team.delega("leggi a.py", "fast")
-                out2 = await team.delega("scrivi b.py", "bogus", "modifica")
+                await team.delega("scrivi b.py", "bogus", "modifica")
             finally:
                 agent_mod.Agent = orig
             a1, a2 = made

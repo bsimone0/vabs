@@ -20,7 +20,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tests import stubs  # noqa: E402,F401  (openai/httpx finti)
+__import__("tests.stubs")  # noqa: E402,F401  (openai/httpx finti)
 from vabs import i18n  # noqa: E402
 from vabs.i18n_en import EN, WEB  # noqa: E402
 

@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Desktop voice bridge (Linux): messages are accepted only from a page with the trusted origin (same rule as the microphone).
 - `logs/desktop-app.log` no longer stores the recognised text; the folder is 0700, the file 0600, with rotation.
 - Android: `saveEnd` also checks the trusted origin. SHA-1 used only for names/caches is marked `usedforsecurity=False`.
+- Downloads and the APK are now streamed in blocks (never fully in memory). `lockcheck.py` now covers the voice and app locks too. Lint clean (pyflakes, bandit medium+).
 
 ## [0.6.0] — 2026-12-20
 

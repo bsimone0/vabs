@@ -118,7 +118,7 @@ def check_local(router: Any) -> list[Check]:
     for u in sorted(wanted):
         base, models = u.rstrip("/").removesuffix("/v1"), list(dict.fromkeys(wanted[u]))
         try:
-            with urllib.request.urlopen(base + "/api/version", timeout=1.5) as r:
+            with urllib.request.urlopen(base + "/api/version", timeout=1.5) as r:  # nosec B310 - solo Ollama locale
                 ver = json.loads(r.read().decode() or "{}").get("version", "?")
             c = Check("locali", OK, f"{base} attivo (versione {ver})")
         except Exception:  # noqa: BLE001
@@ -151,7 +151,7 @@ def _start_local(base: str, wait: float = 8.0, models: list[str] | tuple[str, ..
                 why = dead
                 break
             try:
-                with urllib.request.urlopen(base + "/api/version", timeout=1) as r:
+                with urllib.request.urlopen(base + "/api/version", timeout=1) as r:  # nosec B310 - solo Ollama locale
                     ver = json.loads(r.read().decode() or "{}").get("version", "?")
                 return Check("locali", OK, f"{base} avviato ora (versione {ver})")
             except Exception:  # noqa: BLE001

@@ -6,7 +6,6 @@ che saltano i permessi. Nessuna credenziale vera: solo segreti finti in cartelle
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import shutil
 import sys
@@ -14,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401  (cartella temporanea dei test)
+__import__("tests")  # noqa: E402,F401  (cartella temporanea dei test)
 from vabs import core, safety, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402

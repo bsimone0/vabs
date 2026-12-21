@@ -18,6 +18,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Ponte vocale desktop (Linux): i messaggi sono accettati solo da una pagina con l'origine fidata (stessa regola del microfono).
 - `logs/desktop-app.log` non salva più il testo riconosciuto; cartella 0700, file 0600, con rotazione.
 - Android: anche `saveEnd` controlla l'origine fidata. SHA-1 usato solo per nomi/cache è marcato `usedforsecurity=False`.
+- Download e APK ora inviati a blocchi (mai tutti in memoria). `lockcheck.py` controlla anche i lock di voce e app. Codice pulito da pyflakes e bandit (medio+).
 
 ## [0.6.0] — 2026-12-20
 

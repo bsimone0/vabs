@@ -409,7 +409,7 @@ def test_project_memory_is_loaded_and_remember_tool():
         assert r.ok and (e.work / "VABS.md").read_text().strip().endswith("python3 -m pytest -q")
         run(ag.run_turn("x"))
         assert "python3 -m pytest -q" in fr.last_messages[0]["content"]
-        bad = run(tb.execute("remember", {"note": "la password è " + GROQ_KEY}))
+        run(tb.execute("remember", {"note": "la password è " + GROQ_KEY}))
         san = Sanitizer(env_files=(), extra_secrets=[GROQ_KEY])
         tb.router = type("R", (), {"san": san})()
         assert not run(tb.execute("remember", {"note": "chiave " + GROQ_KEY})).ok
@@ -595,7 +595,6 @@ def test_selfimprove_tune_and_maintain():
 # ====================================================================== voce
 @mock.patch("vabs.voice.unavailable_reason", lambda version=None: None)   # meccanica, non la politica 3.10 (test_fix114)
 def test_voice_pipeline_with_synthetic_microphone():
-    import math, struct
     from vabs import voice
     gen = Path(tempfile.mkdtemp()) / "gen.py"
     gen.write_text("import sys,struct,math,time\n"

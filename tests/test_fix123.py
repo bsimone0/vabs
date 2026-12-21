@@ -19,7 +19,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import stubs  # noqa: E402,F401  (openai/httpx finti)
+__import__("tests.stubs")  # noqa: E402,F401  (openai/httpx finti)
 from vabs import skill_import as si  # noqa: E402
 from vabs import usage  # noqa: E402
 from vabs.commands import Commands  # noqa: E402

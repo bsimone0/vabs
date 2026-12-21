@@ -76,6 +76,6 @@ if __name__ == "__main__":
     for t in ts:
         try:
             t(); ok += 1; print("  PASS ", t.__name__)
-        except Exception as e:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             import traceback; print("  FAIL ", t.__name__); traceback.print_exc()
     print(f"test_fix149: {ok}/{len(ts)} OK")

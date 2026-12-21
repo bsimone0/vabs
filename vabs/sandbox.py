@@ -546,7 +546,7 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
         # di rete quando pasta manca: qui arriva solo VABS_SANDBOX_NET=on o un chiamante diretto.
         prefix = jail + ["--refuse-net", "--"]
     # canali verso processi FUORI dalla gabbia: /run (D-Bus, systemd utente, docker, tailscale…), /tmp dell'host
-    a += ["--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/dev/shm"]
+    a += ["--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/dev/shm"]   # nosec B108 - /tmp DENTRO la gabbia (tmpfs)
     if net and pasta_available():
         a += ["--ro-bind", str(_resolv_conf()), os.path.realpath("/etc/resolv.conf")]
     home = Path(os.path.realpath(Path.home()))
@@ -588,7 +588,7 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
         a += ["--ro-bind", str(p), str(p)]
     for v in DESKTOP_ENV:   # _jail passa a bwrap solo jail_env; queste restano come seconda barriera
         a += ["--unsetenv", v]
-    a += ["--setenv", "TMPDIR", "/tmp", "--setenv", "VABS_SANDBOX_ACTIVE", "1", "--"]   # cartella corrente: del chiamante
+    a += ["--setenv", "TMPDIR", "/tmp", "--setenv", "VABS_SANDBOX_ACTIVE", "1", "--"]   # cartella corrente: del chiamante   # nosec B108 - /tmp DENTRO la gabbia
     return dying + _scope_prefix() + prefix + a + list(argv)
 
 
@@ -787,7 +787,7 @@ def _main(argv: list[str]) -> int:
         print("V.A.B.S: isolamento non disponibile: comando NON eseguito", file=sys.stderr)
         return 126
     from .agentignore import AgentIgnore
-    rc, note = run(cmd[2], ns.root, AgentIgnore(ns.root), ns.net, shell=cmd[0], git_rw=ns.git_rw)
+    rc, note = run(cmd[2], ns.root, AgentIgnore(ns.root), ns.net, shell=cmd[0], git_rw=ns.git_rw)   # nosec B604 - «shell» è il nome della shell, non shell=True
     if note:
         print(note, file=sys.stderr)
     return rc

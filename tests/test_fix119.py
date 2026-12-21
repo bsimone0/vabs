@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from tests import stubs  # noqa: E402,F401  (openai/httpx finti: niente rete)
+__import__("tests.stubs")  # noqa: E402,F401  (openai/httpx finti: niente rete)
 from vabs import local_models as lm  # noqa: E402
 
 HW = {"ram_total": 8.0, "ram_free": 5.0, "cores": 8, "load": 0.5, "vram": 0.0}

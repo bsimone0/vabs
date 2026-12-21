@@ -5,6 +5,7 @@ richieste di programmazione instradate all'agente (scheduler.is_schedule_request
 """
 from __future__ import annotations
 
+import shutil
 import asyncio
 import sys
 import tempfile
@@ -15,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix20 import ahandle, make  # noqa: E402
 
-from vabs import cli_admin, devices, push, scheduler, webui  # noqa: E402
+from vabs import cli_admin, devices, push, scheduler  # noqa: E402
 
 A, B = "a1a1a1a1a1a1a1a1", "b2b2b2b2b2b2b2b2"
 
@@ -72,7 +73,7 @@ def test_notify_solo_destinazioni():
     with tempfile.TemporaryDirectory() as d, \
             mock.patch("vabs.config.data_dir", lambda: Path(d)), \
             mock.patch.object(push, "send_all", lambda *a, **k: calls.append(("push", k.get("only")))), \
-            mock.patch.object(cli_admin.shutil, "which", lambda n: "/usr/bin/notify-send"), \
+            mock.patch.object(shutil, "which", lambda n: "/usr/bin/notify-send"), \
             mock.patch.object(cli_admin.subprocess, "run", lambda *a, **k: calls.append(("pc", None))):
         cli_admin.notify("t", "b", [A])
         assert calls == [("push", {A})]

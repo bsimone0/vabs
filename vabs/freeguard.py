@@ -306,7 +306,7 @@ class FreeGuard:
     @staticmethod
     def _http_json(url: str) -> dict[str, Any]:
         req = urllib.request.Request(url, headers={"User-Agent": "vabs-agent"})
-        with urllib.request.urlopen(req, timeout=15) as r:  # noqa: S310 - URL fisso https
+        with urllib.request.urlopen(req, timeout=15) as r:  # noqa: S310 - URL fisso https  # nosec B310 - URL https fisso
             return json.loads(r.read(5_000_000).decode("utf-8"))
 
     # ------------------------------------------------------------------ uso

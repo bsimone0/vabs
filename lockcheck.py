@@ -86,7 +86,7 @@ def _lock_cmd(base: list[str], text: str, name: str, v: str, plats: list[str], t
     return cmd
 
 
-def verify_lock(lock: Path, platforms: dict[str, list[str]] | None = None) -> list[str]:
+def verify_lock(lock: Path, platforms: dict[str, list[str]] | None = None, pyvers: list[str] | None = None) -> list[str]:
     """Prova il lock su ogni piattaforma/Python supportati con pip --dry-run (solo metadati)."""
     import tempfile
     if not lock.is_file():
@@ -94,7 +94,7 @@ def verify_lock(lock: Path, platforms: dict[str, list[str]] | None = None) -> li
     text, failed = lock.read_text(), []
     with tempfile.TemporaryDirectory() as d:
         for name, plats in (platforms or PLATFORMS).items():
-            for v in PYVERS:
+            for v in (pyvers or PYVERS):
                 base = [sys.executable, "-m", "pip", "install", "--dry-run", "-q", "--disable-pip-version-check",
                         "--ignore-installed", "--target", str(Path(d) / "t")]
                 r = subprocess.run(_lock_cmd(base, text, name, v, plats, Path(d)), capture_output=True, text=True)
@@ -105,10 +105,32 @@ def verify_lock(lock: Path, platforms: dict[str, list[str]] | None = None) -> li
     return failed
 
 
+def check_structure(lock: Path) -> list[str]:
+    """Controllo offline (senza rete): ogni voce ha l'hash e, per ogni piattaforma/Python, non ci sono due versioni dello stesso pacchetto.
+    Per i lock con pacchetti senza wheel (PyGObject, compilato sul posto) pip --dry-run con --only-binary non è applicabile."""
+    if not lock.is_file():
+        raise LockError(f"manca {lock}")
+    text, failed = lock.read_text(), []
+    for name in PLATFORMS:
+        for v in PYVERS:
+            try:
+                lock_for(text, name, v)
+            except ValueError as e:
+                failed.append(f"{lock.name} {name} py{v}: {e}")
+    return failed
+
+
 def main() -> int:
     failed = verify_lock(PROJECT / "requirements.lock")
     print("✓ requirements.lock installabile ovunque" if not failed else f"✗ non installabile su: {', '.join(failed)}")
-    return 1 if failed else 0
+    # voce e app hanno pacchetti senza wheel (srt, PyGObject: si compilano sul posto): pip --only-binary non è applicabile → controllo di struttura
+    vfailed = [x for x in check_structure(PROJECT / "requirements-voice.lock") if "py3.10" not in x]
+    print("✓ requirements-voice.lock: hash e versioni coerenti" if not vfailed else "✗ " + "; ".join(vfailed))
+    sfailed = check_structure(PROJECT / "requirements-app.lock")
+    if "--hash=sha256:" not in (PROJECT / "requirements-pip.lock").read_text():
+        sfailed.append("requirements-pip.lock senza hash")
+    print("✓ requirements-app.lock e requirements-pip.lock: hash e versioni coerenti" if not sfailed else "✗ " + "; ".join(sfailed))
+    return 1 if (failed or vfailed or sfailed) else 0
 
 
 if __name__ == "__main__":

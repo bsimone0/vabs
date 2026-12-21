@@ -171,3 +171,15 @@ async def perm_request(address: str, req: dict[str, Any], timeout: float, token:
         return json.loads(await asyncio.wait_for(r.readline(), timeout) or b"{}")
     finally:
         w.close()
+
+
+def module_available(name: str) -> bool:
+    """Il modulo è importabile (senza importarlo). Già caricato = sì; segnaposto None = no."""
+    import importlib.util
+    import sys
+    if name in sys.modules:
+        return sys.modules[name] is not None
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False

@@ -73,7 +73,7 @@ def test_telefono_serve_apk_con_hash_e_rifiuta_file_enormi():
         info = json.loads(srv._telefono(False)[2])
         assert info["apk"] and info["sha256"] == hashlib.sha256(b"PK\x03\x04apk").hexdigest()
         st, h, body = srv._telefono(True)
-        assert st.startswith("200") and h["Content-Type"] == "application/vnd.android.package-archive" and body == b"PK\x03\x04apk"
+        assert st.startswith("200") and h["Content-Type"] == "application/vnd.android.package-archive" and body.fh.read() == b"PK\x03\x04apk" and body.size == 7
         old = webui.Server.APK_MAX if hasattr(webui, "Server") else None
         srv.APK_MAX = 3
         assert srv._telefono(True)[0].startswith("404")

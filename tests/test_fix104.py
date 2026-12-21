@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from tests.test_fix97 import GST, OTH, PRI, _dev_cookie, _legacy, _old_world, _post_login, _role_after  # noqa: E402
 from vabs import devices, diagnostics, push, websession  # noqa: E402
 

@@ -5,7 +5,6 @@ Esecuzione:   python -m tests.test_fix21
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import socket

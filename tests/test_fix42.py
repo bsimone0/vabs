@@ -61,7 +61,7 @@ def test_memorize_once_and_filters():
     with tempfile.TemporaryDirectory() as d:
         data, work, other, store = fresh(d)
         old = [chat(store, work, f"vecchia{i}", ago=3600 * (10 + i)) for i in range(3)]   # oltre le 3 più recenti
-        a = chat(store, work, "undo git", ago=60)
+        chat(store, work, "undo git", ago=60)
         b = chat(store, work, "ricetta pancake", ago=120)
         c = chat(store, work, "chiave", ago=180)
         chat(store, work, "corta", n=1, ago=5000)                     # più vecchia delle 3 recenti: saltata al primo avvio

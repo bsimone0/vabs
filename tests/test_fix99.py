@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from vabs import diagnostics, sandbox, webui  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 
@@ -163,8 +163,8 @@ def test_real_sandbox_home_private():
         proj = webui.default_workdir()
         (proj / "ciao.txt").write_text("progetto-ok\n")
         assert sandbox.home_private(proj, e.home)
-        cmd = (f'cat ciao.txt; echo scritto > nuovo.txt; ls -A "$HOME"; '
-               f'cat "$HOME/Documenti/conti.txt" "$HOME/vabs/.env" "$HOME/vabs-vault/nota.md" 2>&1; true')
+        cmd = ('cat ciao.txt; echo scritto > nuovo.txt; ls -A "$HOME"; '
+               'cat "$HOME/Documenti/conti.txt" "$HOME/vabs/.env" "$HOME/vabs-vault/nota.md" 2>&1; true')
         r = subprocess.run(sandbox.wrap(["bash", "-c", cmd], proj, AgentIgnore(proj)), capture_output=True, text=True,
                            timeout=60, cwd=proj)
         assert "progetto-ok" in r.stdout, r.stdout + r.stderr

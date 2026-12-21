@@ -305,6 +305,13 @@ def short(obj: Any, n: int = 240) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+class Streamed:
+    """Corpo di risposta letto a blocchi da un file aperto (download grandi, APK): il server lo chiude a fine invio."""
+
+    def __init__(self, fh: Any, size: int) -> None:
+        self.fh, self.size = fh, size
+
+
 class WebUI(UI):
     """Implementa l'interfaccia UI dell'agente trasformando tutto in eventi per il browser."""
 
@@ -660,14 +667,23 @@ class WebServer:
             if req is None:
                 return
             status, headers, body = await self.handle(req)
-            head = f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n" \
+            head = f"HTTP/1.1 {status}\r\nContent-Length: {body.size if isinstance(body, Streamed) else len(body)}\r\nConnection: close\r\n" \
                    "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
             head += "".join(f"{k}: {v}\r\n" for k, v in SEC_HEADERS.items() if k not in headers)
             head += "".join(f"{k}: {v}\r\n" for k, v in headers.items())
             for c in filter(None, req.extra_cookie.split("\n")):   # più cookie: uno per riga
                 head += f"Set-Cookie: {c}\r\n"
-            writer.write(head.encode() + b"\r\n" + body)
-            await writer.drain()
+            if isinstance(body, Streamed):   # a blocchi dal file, mai tutto in memoria
+                writer.write(head.encode() + b"\r\n")
+                try:
+                    while chunk := await asyncio.to_thread(body.fh.read, 1 << 16):
+                        writer.write(chunk)
+                        await writer.drain()
+                finally:
+                    body.fh.close()
+            else:
+                writer.write(head.encode() + b"\r\n" + body)
+                await writer.drain()
         except (asyncio.TimeoutError, ConnectionError, asyncio.IncompleteReadError, ValueError):
             pass
         finally:
@@ -852,12 +868,16 @@ class WebServer:
             info: dict[str, Any] = {"apk": ok, "build": "./android/build.sh"}
             if ok and apk is not None:
                 info["size"] = apk.stat().st_size
-                info["sha256"] = hashlib.sha256(apk.read_bytes()).hexdigest()
+                h = hashlib.sha256()
+                with open(apk, "rb") as f_:
+                    while chunk := f_.read(1 << 20):
+                        h.update(chunk)
+                info["sha256"] = h.hexdigest()
             return self._json(info)
         if not ok or apk is None:
             return self._json({"error": "app non ancora compilata: ./android/build.sh"}, "404 Not Found")
         return "200 OK", {"Content-Type": "application/vnd.android.package-archive", "Cache-Control": "no-store",
-                          "Content-Disposition": 'attachment; filename="vabs.apk"'}, apk.read_bytes()
+                          "Content-Disposition": 'attachment; filename="vabs.apk"'}, Streamed(open(apk, "rb"), apk.stat().st_size)
 
     def _notes(self, req: Request) -> dict[str, Any]:
         from . import notes
@@ -944,7 +964,7 @@ class WebServer:
         self._identify(req)
         return sid
 
-    async def handle(self, req: Request) -> tuple[str, dict[str, str], bytes]:
+    async def handle(self, req: Request) -> tuple[str, dict[str, str], bytes | Streamed]:
         p = req.path
         self.last = time.monotonic()
         i18n.use(req.cookie("vabs_lang") or i18n.from_accept(req.headers.get("accept-language", "")))   # scelta nella home; senza: lingua del telefono/browser; poi quella del PC
@@ -1135,12 +1155,12 @@ class WebServer:
         if p == "/api/download":   # un file del PC (cartelle dell'utente) sul dispositivo che lo chiede; solo admin
             if not admin:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
-            ok, name, data = await asyncio.to_thread(attachments.build_download, req.query.get("p") or [])
+            ok, name, fh, size = await asyncio.to_thread(attachments.open_download, req.query.get("p") or [])
             if not ok:
                 return self._json({"error": name}, "404 Not Found")
             from urllib.parse import quote
             return "200 OK", {"Content-Type": "application/zip" if name.endswith(".zip") else "application/octet-stream",
-                              "Cache-Control": "no-store", "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name)}, data
+                              "Cache-Control": "no-store", "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name)}, Streamed(fh, size)
         if p == "/api/pcfiles":   # sfoglia le cartelle dell'utente sul PC (solo admin, sola lettura)
             if not admin:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")

@@ -296,7 +296,7 @@ def test_screenshot_chiede_il_provider_e_cancella_il_file():
     vision.describe = fake_describe
     vision.candidates = lambda router: [("groq", None, "qwen/qwen3.8-27b", False), ("ollama", None, "llava", True)]
     try:
-        with tempfile.TemporaryDirectory() as d, env(VABS_SCREEN="on", DISPLAY=":0", XDG_SESSION_TYPE="x11", WAYLAND_DISPLAY=None), Sim() as sim:
+        with tempfile.TemporaryDirectory() as d, env(VABS_SCREEN="on", DISPLAY=":0", XDG_SESSION_TYPE="x11", WAYLAND_DISPLAY=None), Sim():
             def shot(be, data):
                 p = Path(screen.private_dir(Path(data))) / "shot-test.jpg"
                 p.write_bytes(JPG)

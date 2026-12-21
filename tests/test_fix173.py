@@ -33,7 +33,7 @@ def test_rifiuta_segreti_eseguibili_vuoti_grandi():
 
 
 def test_endpoint_solo_admin():
-    import asyncio, json
+    import asyncio
     from vabs import webui
     from tests.test_fix149 import make
     async def go():
@@ -45,7 +45,6 @@ def test_endpoint_solo_admin():
 
 
 def test_pc_solo_cartelle_utente_senza_nascosti_ne_fughe():
-    import os
     with tempfile.TemporaryDirectory() as h:
         home = Path(h); (home / "Scrivania" / "sotto").mkdir(parents=True); (home / "Scrivania" / "a.txt").write_text("a")
         (home / "Scrivania" / ".segreto").write_text("s"); (home / "Scrivania" / "link").symlink_to("/etc")
@@ -230,7 +229,7 @@ def test_piu_file_o_file_grande_diventano_zip():
 
 
 def test_cervello_claude_ha_offri_e_copia():
-    from vabs import mcp_server, core
+    from vabs import mcp_server
     names = {t["name"] for t in mcp_server.TOOLS}
     assert {"offri_file", "copia_file"} <= names
     src = (Path(__file__).resolve().parent.parent / "vabs/core.py").read_text()
@@ -240,9 +239,7 @@ def test_cervello_claude_ha_offri_e_copia():
 
 
 def test_voce_niente_si_no_e_nota_all_agente():
-    import asyncio
     from vabs import webui
-    ui = webui.WebUI.__new__(webui.WebUI)
     assert "VOCALE" in webui.VOICE_NOTE and "a voce non puoi fare" in webui.VOICE_NOTE
     src = (Path(__file__).resolve().parent.parent / "vabs/webui.py").read_text()
     assert "text += VOICE_NOTE" in src and "a voce non posso fare questo tipo di richieste" in src

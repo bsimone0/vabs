@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from tests.test_fix20 import make  # noqa: E402
 from vabs import devices, push, roles, webui, websession  # noqa: E402
 

@@ -20,7 +20,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from tests.test_fix95 import _setup  # noqa: E402
 from vabs import devices, roles, webui, websession  # noqa: E402
 

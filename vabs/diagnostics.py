@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from . import oscompat
 
 OK, WARN, ERR = "OK", "ATTENZIONE", "ERRORE"
 _ICON = {OK: "✓", WARN: "!", ERR: "✗"}
@@ -167,9 +168,7 @@ def check_autostart(data: Path) -> list[Check]:
     if autostart.is_stale(data / "autostart.sh"):
         return [Check("autostart", WARN, "acceso ma il lanciatore è mancante/obsoleto (apre l'interfaccia classica)",
                       "./vabs.sh --autostart on   (o --autostart status, che lo ripara)")]
-    try:
-        import textual  # noqa: F401
-    except Exception:  # noqa: BLE001
+    if not oscompat.module_available("textual"):
         return [Check("autostart", WARN, "acceso, ma Textual manca: partirebbe l'interfaccia classica",
                       ".venv/bin/pip install --require-hashes --no-deps -r requirements.lock")]
     return [Check("autostart", OK, "acceso, apre la TUI")]

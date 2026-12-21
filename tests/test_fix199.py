@@ -1,13 +1,11 @@
 """fix199 (audit 2026-12-21): sandbox fail-closed oltre MAX_WALK, ponte vocale con origine, log voce senza testo e 0600, saveEnd trusted()."""
-import asyncio
-import os
 import stat
 import sys
 import tempfile
 from pathlib import Path
 
-from tests import stubs  # noqa: F401
-from vabs import desktop, sandbox, tools
+__import__("tests.stubs")  # noqa: F401
+from vabs import desktop, sandbox
 from vabs.agentignore import AgentIgnore
 
 ok = fail = 0

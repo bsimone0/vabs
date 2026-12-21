@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 from types import SimpleNamespace
 
-from tests import stubs  # noqa: F401
+__import__("tests.stubs")  # noqa: F401
 from vabs import local_models as lm
 
 

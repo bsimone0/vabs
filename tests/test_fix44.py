@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix20 import ahandle, make  # noqa: E402
 
-from vabs import devices, push, roles, webui  # noqa: E402
+from vabs import devices, push, roles  # noqa: E402
 
 A, B = "a1a1a1a1a1a1a1a1", "b2b2b2b2b2b2b2b2"
 
@@ -84,7 +84,7 @@ def test_web_ospite_e_approvazione():
             old = push.notify_bg
             push.notify_bg = lambda *a, **k: sent.append((a, k))
             roles.set_password(d, "segreta123")
-            base = "vabs_s=" + srv.new_session()
+            srv.new_session()
             ca = "vabs_s=" + srv.new_session() + f"; {devices.COOKIE}={devices.cookie_value(srv.data, A)}"
             cb = "vabs_s=" + srv.new_session() + f"; {devices.COOKIE}={devices.cookie_value(srv.data, B)}"
             try:

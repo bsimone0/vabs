@@ -2,7 +2,7 @@
 import asyncio
 import sys
 
-from tests import stubs  # noqa: F401
+__import__("tests.stubs")  # noqa: F401
 from rich.text import Text
 from textual.app import App
 from textual.geometry import Offset

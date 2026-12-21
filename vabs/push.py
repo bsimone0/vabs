@@ -164,7 +164,7 @@ def _vapid(priv: Any, pub: str, endpoint: str) -> str:
 def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:   # noqa: S310 — solo servizi push in allowlist
+        with urllib.request.urlopen(req, timeout=15) as r:   # noqa: S310 — solo servizi push in allowlist  # nosec B310 - servizi push in allowlist
             return r.status
     except urllib.error.HTTPError as e:
         return e.code

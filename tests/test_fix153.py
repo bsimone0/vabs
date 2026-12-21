@@ -5,7 +5,6 @@ Esegui: python -m tests.test_fix153
 from __future__ import annotations
 
 import subprocess
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -117,7 +116,6 @@ def test_ponte_non_chiama_webview_dal_thread_del_ponte():
 
 def test_badge_notifiche_e_trasparente():
     """La barra di stato di Android usa solo il canale alfa: il badge deve essere RGBA con sfondo trasparente (non un quadrato pieno)."""
-    import struct
     import zlib
     from vabs import webui
     b = webui.badge_png(96)

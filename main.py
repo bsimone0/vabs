@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any
 
 try:
-    import readline  # noqa: F401  (frecce/cronologia nel prompt)
+    __import__("readline")   # frecce/cronologia nel prompt
 except ImportError:
     pass
 

@@ -16,7 +16,7 @@ from tests.test_fix20 import ahandle, make  # noqa: E402
 from tests.test_fix24 import _agent  # noqa: E402
 from tests.test_step11 import env  # noqa: E402
 
-from vabs import background, roles, webui  # noqa: E402
+from vabs import roles, webui  # noqa: E402
 from vabs.background import BgManager, strip_request  # noqa: E402
 
 

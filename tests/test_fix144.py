@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tests.test_step11 import env  # noqa: E402,F401
+__import__("tests.test_step11")  # noqa: E402,F401
 from vabs import provider_terms, webui  # noqa: E402
 
 

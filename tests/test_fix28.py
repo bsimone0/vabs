@@ -4,7 +4,6 @@ test_fix28 — F3c: modelli LOCALI gratuiti (Ollama) senza saturare il PC: hardw
 """
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 import traceback

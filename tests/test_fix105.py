@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from tests.test_fix20 import make, req  # noqa: E402
 from tests.test_fix32 import ahandle  # noqa: E402
 from vabs import funnel, webui, websession  # noqa: E402

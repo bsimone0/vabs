@@ -8,7 +8,6 @@ cooldown dei gratuiti limitata quando Claude può subentrare. Niente rete.
 """
 from __future__ import annotations
 
-import asyncio
 import re
 import sys
 import tempfile

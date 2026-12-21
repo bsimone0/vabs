@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import tests  # noqa: E402,F401
+__import__("tests")  # noqa: E402,F401
 from vabs import core, diagnostics, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 
