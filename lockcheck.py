@@ -129,7 +129,7 @@ def main() -> int:
     # voce e app hanno pacchetti senza wheel (srt, PyGObject: si compilano sul posto): pip --only-binary non è applicabile → controllo di struttura
     vfailed = [x for x in check_structure(PROJECT / "requirements-voice.lock") if "py3.10" not in x]
     print("✓ requirements-voice.lock: hash e versioni coerenti" if not vfailed else "✗ " + "; ".join(vfailed))
-    sfailed = check_structure(PROJECT / "requirements-app.lock")
+    sfailed = check_structure(PROJECT / "requirements-app.lock") + check_structure(PROJECT / "requirements-uv.lock")
     if not re.search(r"^pip==[\d.]+ (--hash=sha256:[0-9a-f]{64} ?)+$", (PROJECT / "requirements-pip.lock").read_text(), re.M):
         sfailed.append("requirements-pip.lock: riga pip==VERSIONE con hash sha256 validi mancante")
     print("✓ requirements-app.lock e requirements-pip.lock: hash e versioni coerenti" if not sfailed else "✗ " + "; ".join(sfailed))

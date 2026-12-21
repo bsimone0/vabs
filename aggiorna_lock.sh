@@ -16,4 +16,9 @@ uv pip compile requirements.txt requirements-voice.txt -c requirements-constrain
 ! grep -q "python_full_version < '3.11'" requirements-voice.lock || { echo "requirements-voice.lock ha voci per Python 3.10" >&2; exit 1; }
 # App desktop (pywebview): opzionale, a parte, così un problema di compilazione di PyGObject non tocca l'installazione base
 uv pip compile requirements-app.txt -c requirements-constraints.txt -c requirements.lock --python-version 3.10 "${common[@]}" -o requirements-app.lock
+# uv (installatore veloce, opzionale): fissato con hash come tutto il resto
+printf 'uv\n' > "$(mktemp -d)/uv.in" 2>/dev/null || true
+uvtmp="$(mktemp -d)"; printf 'uv\n' > "$uvtmp/uv.in"
+{ echo "# uv (installatore veloce, opzionale) con SHA-256: setup.sh / install.ps1. Rigenerato da ./aggiorna_lock.sh"; \
+  uv pip compile "$uvtmp/uv.in" --python-version 3.10 --universal --generate-hashes --annotation-style line -q | grep -v '^#'; } > requirements-uv.lock
 echo "ok: requirements.lock ($(grep -c '==' requirements.lock) voci), requirements-voice.lock ($(grep -c '==' requirements-voice.lock) voci)"

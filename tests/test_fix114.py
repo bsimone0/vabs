@@ -114,7 +114,7 @@ def test_setup_voice_senza_ripiego_senza_hash():
 def test_setup_sh_senza_ripiego_senza_hash():
     sh = (ROOT / "setup.sh").read_text()
     assert "pip install -r requirements.txt" not in sh and "--upgrade pip" not in sh
-    assert "--require-hashes --no-deps -r requirements.lock" in sh and "-r requirements-pip.lock" in sh
+    assert "fast_install requirements.lock" in sh and "--require-hashes --no-deps" in sh and "-r requirements-pip.lock" in sh
     pin = (ROOT / "requirements-pip.lock").read_text()
     assert "pip==" in pin and "--hash=sha256:" in pin
 

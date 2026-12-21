@@ -290,6 +290,13 @@ def jpeg_size(path: Path) -> tuple[int, int] | None:
     return None
 
 
+_PS_TITLE = ("Add-Type @'\nusing System; using System.Text; using System.Runtime.InteropServices;\n"
+             "public class VW { [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();\n"
+             "[DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }\n'@; "
+             "$s = New-Object System.Text.StringBuilder 256; [void][VW]::GetWindowText([VW]::GetForegroundWindow(), $s, 256); "
+             "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $s.ToString()")
+
+
 def active_title(be: str) -> str:
     """Titolo della finestra attiva (X11; altrove vuoto = non si sa)."""
     if be == "x11":
@@ -298,6 +305,9 @@ def active_title(be: str) -> str:
     if be == "mac":
         ok, out = _run(["osascript", "-e", 'tell application "System Events" to get name of first application process whose frontmost is true'], timeout=5)
         return out[:200] if ok else ""
+    if be == "win":   # titolo della finestra in primo piano (GetForegroundWindow); NON provato su Windows vero
+        ok, out = _run([_powershell() or "powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_TITLE], timeout=15)
+        return out.strip()[:200] if ok else ""
     return ""
 
 

@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - `logs/desktop-app.log` no longer stores the recognised text; the folder is 0700, the file 0600, with rotation.
 - Android: `saveEnd` also checks the trusted origin. SHA-1 used only for names/caches is marked `usedforsecurity=False`.
 - Downloads and the APK are now streamed in blocks (never fully in memory). `lockcheck.py` now covers the voice and app locks too. Lint clean (pyflakes, bandit medium+).
+- **Faster install**: `setup.sh` and `install.ps1` use `uv` (pinned with SHA-256 in `requirements-uv.lock`) when available, falling back to pip with the same locks and hashes; with a warm cache the dependency install drops from ~10 s to ~0.1 s.
+- **App look**: a calmer, more human style (warm colours, plain buttons, sentence-case texts, no neon or glow; light and dark following the system).
+- `screen_control`: reads the active window title on Windows too; where the title cannot be read (Wayland, errors) typing and key presses are refused (mouse, scroll and screenshot still need confirmation).
 
 ## [0.6.0] — 2026-12-20
 

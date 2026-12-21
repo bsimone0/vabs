@@ -393,6 +393,10 @@ class ExtTools:
         title = "" if a == "open_url" else await asyncio.to_thread(screen.active_title, be)
         if screen.sensitive_title(title):
             return ToolResult(f"RIFIUTATO: la finestra attiva («{title}») sembra di password, accessi o pagamenti: non la tocco.", False, refused=True, summary="finestra sensibile")
+        if a in ("type", "key") and not title:   # senza il titolo non si sa dove va la tastiera (password? pagamento?) → mai alla cieca
+            return ToolResult("RIFIUTATO: su questo sistema non riesco a leggere il titolo della finestra attiva, quindi non scrivo né premo tasti "
+                              "(potrebbe essere una finestra di password o pagamenti). Mouse, scorrimento e foto restano possibili con conferma.",
+                              False, refused=True, summary="titolo finestra non noto")
         win = f"finestra attiva: {title}" if title else "finestra attiva: non nota su questo sistema"
         if a == "screenshot":
             cands = vision.candidates(self.router)

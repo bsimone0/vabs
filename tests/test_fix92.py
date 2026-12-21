@@ -251,7 +251,7 @@ def test_distribuzione_senza_segreti_e_versioni_fissate():
     tracked = subprocess.run(["git", "ls-files", "-ci", "--exclude-standard"], cwd=root, capture_output=True, text=True).stdout
     assert not tracked.strip(), tracked
     setup = (root / "setup.sh").read_text()
-    assert "bubblewrap" in setup and "--require-hashes --no-deps -r requirements.lock" in setup   # fix107: lock con hash
+    assert "bubblewrap" in setup and "fast_install requirements.lock" in setup and "--require-hashes --no-deps" in setup   # fix107: lock con hash
     for f, lf in (("requirements.txt", "requirements.lock"), ("requirements-voice.txt", "requirements-voice.lock")):
         lock = (root / lf).read_text()
         for line in (root / f).read_text().splitlines():

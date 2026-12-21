@@ -205,6 +205,56 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 #attm[hidden]{display:none}
 #attm button{text-align:left;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
 #attm button:hover{background:rgba(255,255,255,.08)}
+/* stile «umano», meno «intelligenza artificiale»: colori caldi e opachi, niente neon/vetro/sfumature, caratteri normali, movimenti calmi.
+   Solo colori, raggi, ombre e animazioni: layout, HUD e dimensioni restano quelli di prima. */
+:root{--bg:#1d1a17;--panel:#262320;--line:#3a352f;--txt:#f1ebe2;--dim:#a79e92;--cy:#d98a5f;--cy2:#d98a5f;--acc:#d98a5f;--acc-ink:#1d1a17;--me:#3b3029;--glass:#1d1a17;--ai-bg:#282420;--ok:#7cc68a;--warn:#e0b25c;--err:#e07a6f}
+@media (prefers-color-scheme:light){:root{--bg:#f6f1e9;--panel:#fffaf2;--line:#e2d8c8;--txt:#2b2520;--dim:#7b7064;--cy:#b8532a;--cy2:#b8532a;--acc:#b8532a;--acc-ink:#fffaf2;--me:#efe1d0;--glass:#f6f1e9;--ai-bg:#fffaf2;--ok:#2f7d45;--warn:#9a6b10;--err:#b3382c}}
+html,body{background:var(--bg)!important;font-family:"Segoe UI",Roboto,"Helvetica Neue",system-ui,-apple-system,sans-serif;font-size:16px}
+header,footer,#sug,#tray{background:var(--bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-color:var(--line)!important}
+h1,#gate h1{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;-webkit-text-fill-color:currentColor;letter-spacing:.5px;font-weight:650}
+#gate h1{font-size:30px;letter-spacing:1px}
+.reactor,#gate .hero .reactor{box-shadow:none!important;animation:none!important;border-color:var(--acc)!important;background:var(--acc)}
+#gate .hero .reactor{width:72px;height:72px;border:0!important}
+.dot.on{box-shadow:none}
+button{border-radius:12px;background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt);box-shadow:none!important;transition:background .12s}
+button:hover{filter:none;background:var(--line)!important}
+button.pri,#gate .door,#gate .door.main{background:var(--acc)!important;color:var(--acc-ink)!important;border-color:var(--acc)!important;box-shadow:none!important}
+button.pri:hover,#gate .door:hover{filter:brightness(.94);transform:none}
+button.ghost,button.ghost:hover{background:none!important;border:none!important}
+#gate .door b,#gate .door.main b{color:var(--acc-ink);letter-spacing:.3px;font-size:18px}
+#gate .door span:last-child{color:var(--acc-ink);opacity:.85}
+#gate .door .ic,#gate .door.main .ic{background:rgba(0,0,0,.12)!important;box-shadow:none!important;color:var(--acc-ink)}
+#gate{background:var(--bg)!important}
+#gate .tag{letter-spacing:0;font-size:14.5px;color:var(--dim)}
+#gate .try,#gate .feat div{background:var(--panel);border-color:var(--line)}
+#gate .try p::before,#gate .try p::after{color:var(--acc)}
+#gate .langs button{background:var(--panel)!important;border-color:var(--line)!important;color:var(--dim)}
+#gate .langs button.on{color:var(--txt);border-color:var(--acc)!important;background:var(--panel)!important}
+.msg{box-shadow:none;line-height:1.55;border-radius:16px}
+.me{background:var(--me)!important;border:1px solid var(--line)!important;color:var(--txt)}
+.ai{background:var(--ai-bg)!important;border:1px solid var(--line)!important;backdrop-filter:none!important}
+.card{background:var(--panel)!important;border:1px solid var(--warn)!important;border-radius:14px}
+textarea{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px;color:var(--txt)}
+textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outline:none}
+#attm{background:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.att{background:var(--panel);border-color:var(--line)}
+/* voce (HUD): calma, senza griglie, righe di scansione, neon o carattere da terminale */
+#hud{background:var(--bg)!important;color:var(--txt)!important;font-family:"Segoe UI",Roboto,system-ui,sans-serif!important}
+#hud::before,#hud::after{display:none!important}
+.hbar{letter-spacing:.5px;text-transform:none;color:var(--dim);font-size:13px}.hbar b{color:var(--txt)}
+#core .r{stroke:var(--acc)!important}#core .glow{filter:none!important}
+#core circle.spin,#core circle.spinr,#core circle.spinf{display:none}
+#heart circle.r{fill:none;stroke-width:3}#heart circle:not(.r){fill:var(--acc)!important;fill-opacity:.22;stroke:var(--acc)!important}
+#hud.think #heart circle:not(.r){fill:var(--warn)!important;stroke:var(--warn)!important}
+#hud.think .r{stroke:var(--warn)!important}
+#hud.think #core .glow{filter:none!important}
+#hstate{text-shadow:none!important;color:var(--txt)!important;letter-spacing:.5px;font-size:15px}
+.hlog div{border-left:3px solid var(--acc);background:var(--panel)!important;border-radius:0 10px 10px 0}
+#hme{color:var(--dim)!important}#hme::before{content:"Tu: "!important;color:var(--dim)!important}
+#hans::before{content:""!important}
+#hmsg{color:var(--warn)!important;border-color:var(--warn)!important}
+#gate .door b{text-transform:lowercase;display:block}#gate .door b::first-letter{text-transform:uppercase}
+.hfoot button{background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt)!important;font:14px "Segoe UI",Roboto,system-ui,sans-serif!important;letter-spacing:0!important}
 </style>
 </head>
 <body>
@@ -283,10 +333,10 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
       <g id="heart"><circle class="r" cx="100" cy="100" r="40" stroke-width="2.5"/>
         <circle cx="100" cy="100" r="30" fill="rgba(0,229,255,.12)" stroke="#00e5ff" stroke-width="1"/></g>
     </svg>
-    <div id="hstate">IN ATTESA</div>
+    <div id="hstate">Pronto</div>
   </div>
   <div class="hlog"><div id="hme"></div><div id="hans"></div><div id="hmsg"></div></div>
-  <div class="hfoot"><button id="hstop">■ STOP</button><button id="hexit">⏏ ESCI</button></div>
+  <div class="hfoot"><button id="hstop">Ferma</button><button id="hexit">Esci</button></div>
 </div>
 
 <div class="screen" id="offline">
@@ -486,7 +536,7 @@ function hudState(st) {
   if (hudOn) scrollTo(0, 0);   // la pagina non deve restare scorsa di lato (striscia blu a destra)
   const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
   h.classList.remove("listen", "think", "speak"); if (st) h.classList.add(st);
-  $("#hstate").textContent = {listen: "TI ASCOLTO", think: "ELABORO", speak: "RISPONDO"}[st] || (wakeOn || hudOn ? `«${wakePhrase.toUpperCase()}» O TOCCA` : "TOCCA PER PARLARE");
+  $("#hstate").textContent = {listen: "Ti ascolto", think: "Ci penso…", speak: "Ti rispondo"}[st] || (wakeOn || hudOn ? `«${wakePhrase}» o tocca` : "Tocca per parlare");
 }
 function hudMsg(t) { $("#hmsg").textContent = t || ""; }
 function enterHud() {

@@ -71,7 +71,20 @@ Info "pip alla versione fissata (hash verificato)..."
 & $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements-pip.lock
 if ($LASTEXITCODE -ne 0) { Die "aggiornamento di pip non riuscito." }
 Info "dipendenze (hash SHA-256 verificati)..."
-& $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements.lock
+# Installatore veloce (uv, fissato con hash; facoltativo): con la cache calda è molto più rapido di pip. Se non c'è o fallisce, pip (stesso lock).
+$haveUv = $false
+if (Test-Path (Join-Path $Root "requirements-uv.lock")) {
+    & $venvPy -m pip install --disable-pip-version-check --quiet --require-hashes --no-deps -r requirements-uv.lock 2>$null
+    if ($LASTEXITCODE -eq 0) { $haveUv = $true; Info "installatore veloce attivo (uv, hash verificati)." }
+}
+$done = $false
+if ($haveUv) {
+    & $venvPy -m uv pip install --quiet --python $venvPy --require-hashes --no-deps -r requirements.lock 2>$null
+    if ($LASTEXITCODE -eq 0) { $done = $true }
+}
+if (-not $done) {
+    & $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements.lock
+}
 if ($LASTEXITCODE -ne 0) { Die "requirements.lock non si installa: usa Python 3.10-3.13 x64." }
 
 # Finestra nativa dell'app (pywebview + WebView2, gia' in Windows 10/11): OPZIONALE, mai bloccante. Senza, l'app usa Edge/Chrome in modalita' app.

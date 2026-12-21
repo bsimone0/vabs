@@ -64,8 +64,18 @@ source .venv/bin/activate
 info "Installo le dipendenze Python (PEP 668: solo dentro il venv)..."
 # pip: versione fissata con il suo SHA-256 (requirements-pip.lock, lo stesso di install.ps1 su Windows)
 pip install --require-hashes --no-deps -r requirements-pip.lock || die "aggiornamento di pip (versione fissata, hash verificato) non riuscito."
+# Installatore veloce (uv, fissato con hash; facoltativo): con la cache calda è ~100 volte più rapido di pip. Se non c'è, si usa pip.
+fast_install() {   # fast_install FILE.lock [quiet]: uv se disponibile, poi pip (stesso lock, stessi hash)
+  if [[ ${HAVE_UV:-0} -eq 1 ]] && uv pip install -q --require-hashes --no-deps -r "$1" 2>/dev/null; then return 0; fi
+  pip install ${2:+-q} --require-hashes --no-deps -r "$1"
+}
+HAVE_UV=0
+if [[ -f requirements-uv.lock ]] && pip install -q --require-hashes --no-deps -r requirements-uv.lock >/dev/null 2>&1 && command -v uv >/dev/null; then
+  HAVE_UV=1
+  info "installatore veloce attivo (uv, hash verificati: requirements-uv.lock)."
+fi
 [[ -f requirements.lock ]] || die "Manca requirements.lock: senza hash verificati non installo niente (rigeneralo con ./aggiorna_lock.sh)."
-pip install --require-hashes --no-deps -r requirements.lock || die "requirements.lock non si installa qui. Non installo versioni senza hash: usa Python 3.10-3.13 (Linux x86_64/aarch64) oppure rigenera il lock con ./aggiorna_lock.sh."
+fast_install requirements.lock || die "requirements.lock non si installa qui. Non installo versioni senza hash: usa Python 3.10-3.13 (Linux x86_64/aarch64) oppure rigenera il lock con ./aggiorna_lock.sh."
 info "Dipendenze installate alle versioni provate, hash SHA-256 verificati (requirements.lock)."
 # Finestra nativa dell'app (pywebview): OPZIONALE. Se non si installa, l'app si apre in Chrome/Chromium/Edge/Brave (modalità app) o nel browser.
 if [[ -f requirements-app.lock ]]; then
@@ -73,7 +83,7 @@ if [[ -f requirements-app.lock ]]; then
     ${SUDO:-} apt-get install -y --no-install-recommends gcc pkg-config python3-dev libcairo2-dev libgirepository-2.0-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 >/dev/null 2>&1 \
       || warn "pacchetti di sistema per la finestra nativa non installati (gcc pkg-config python3-dev libcairo2-dev libgirepository-2.0-dev gir1.2-webkit2-4.1)."
   fi
-  if pip install -q --require-hashes --no-deps -r requirements-app.lock >/dev/null 2>&1 && python -c "import webview" 2>/dev/null; then
+  if fast_install requirements-app.lock quiet >/dev/null 2>&1 && python -c "import webview" 2>/dev/null; then
     info "finestra nativa dell'app pronta (pywebview, hash verificati: requirements-app.lock)."
   else
     warn "finestra nativa non installata: l'app userà Chrome/Chromium in modalità app (o il browser). Riprova: pip install --require-hashes --no-deps -r requirements-app.lock"

@@ -78,7 +78,7 @@ def test_verify_lock_segnala_le_piattaforme_che_falliscono():
 
 
 def test_script_di_installazione_usano_i_lock():
-    assert "--require-hashes --no-deps -r requirements.lock" in (ROOT / "setup.sh").read_text()
+    assert "fast_install requirements.lock" in (ROOT / "setup.sh").read_text() and "--require-hashes --no-deps" in (ROOT / "setup.sh").read_text()
     assert "requirements-voice.lock" in (ROOT / "setup_voice.sh").read_text()
     gen = (ROOT / "aggiorna_lock.sh").read_text()
     assert "--generate-hashes" in gen and "--universal" in gen and "requirements-constraints.txt" in gen
