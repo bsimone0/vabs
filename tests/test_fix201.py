@@ -44,8 +44,9 @@ check("aggiorna_lock.sh rigenera uv.lock", "requirements-uv.lock" in Path("aggio
 
 # stile umano
 h = Path("vabs/web_static/index.html").read_text()
-check("stile umano presente", "stile «umano», meno «intelligenza artificiale»" in h and "--acc:#d98a5f" in h and "prefers-color-scheme:light" in h)
-check("testi non più in maiuscolo", all(x in h for x in ('"Ti ascolto"', '"Ci penso…"', '"Ti rispondo"', "Tocca per parlare")) and "TI ASCOLTO" not in h and "IN ATTESA" not in h)
+check("tavolozze: classico di serie + piatte scelte come la lingua", 'id="thflat" media="not all"' in h and "const THEMES" in h and 'classico: ["Classico", null]' in h and 'id="themes"' in h and "localStorage.vabsTheme" in h)
+check("tavolozza umano/carta/notte/bosco", all(x in h for x in ("#d98a5f", "#b8532a", "#6ea8fe", "#7cc68a")) and "prefers-color-scheme" not in h.split('id="thflat"')[1].split("</style>")[0])
+check("testi umani solo nelle tavolozze piatte, classici di serie", "FLAT" in h and "TI ASCOLTO" in h and '"Ti ascolto"' in h and '<div id="hstate">IN ATTESA</div>' in h)
 src_en = Path("vabs/i18n_en.py").read_text()
 check("EN allineato", all(f'"{k}"' in src_en for k in ("Ti ascolto", "Ci penso…", "Ti rispondo", "Tocca per parlare", "Pronto", "Esci", "Ferma")))
 print(f"{ok}/{ok + fail}")

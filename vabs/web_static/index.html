@@ -190,6 +190,9 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
 #gate .langs{display:flex;gap:10px;margin-top:20px}
 #gate .langs button{padding:8px 14px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--dim)}
 #gate .langs button{display:inline-flex;align-items:center;gap:8px}
+#gate .themes{flex-wrap:wrap;justify-content:center;margin-top:10px}
+#gate .themes .sw{width:14px;height:14px;border-radius:50%;border:3px solid;box-sizing:content-box;width:8px;height:8px}
+#gate .themes button.on{color:var(--txt);border-color:var(--acc,#00e5ff)!important}
 #gate .langs .fl{width:22px;height:15px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 #gate .langs button.on{color:#fff;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)}
 #gate .stat{margin:2px 0 0;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
@@ -205,10 +208,9 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 #attm[hidden]{display:none}
 #attm button{text-align:left;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
 #attm button:hover{background:rgba(255,255,255,.08)}
-/* stile «umano», meno «intelligenza artificiale»: colori caldi e opachi, niente neon/vetro/sfumature, caratteri normali, movimenti calmi.
-   Solo colori, raggi, ombre e animazioni: layout, HUD e dimensioni restano quelli di prima. */
-:root{--bg:#1d1a17;--panel:#262320;--line:#3a352f;--txt:#f1ebe2;--dim:#a79e92;--cy:#d98a5f;--cy2:#d98a5f;--acc:#d98a5f;--acc-ink:#1d1a17;--me:#3b3029;--glass:#1d1a17;--ai-bg:#282420;--ok:#7cc68a;--warn:#e0b25c;--err:#e07a6f}
-@media (prefers-color-scheme:light){:root{--bg:#f6f1e9;--panel:#fffaf2;--line:#e2d8c8;--txt:#2b2520;--dim:#7b7064;--cy:#b8532a;--cy2:#b8532a;--acc:#b8532a;--acc-ink:#fffaf2;--me:#efe1d0;--glass:#f6f1e9;--ai-bg:#fffaf2;--ok:#2f7d45;--warn:#9a6b10;--err:#b3382c}}
+</style>
+<style id="thflat" media="not all">
+/* tavolozze «piatte» (umano, notte, carta, bosco): colori opachi, niente neon/vetro/sfumature, movimenti calmi. Attive solo se scelte (media=all); «classico» = lo stile di prima. */
 html,body{background:var(--bg)!important;font-family:"Segoe UI",Roboto,"Helvetica Neue",system-ui,-apple-system,sans-serif;font-size:16px}
 header,footer,#sug,#tray{background:var(--bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-color:var(--line)!important}
 h1,#gate h1{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;-webkit-text-fill-color:currentColor;letter-spacing:.5px;font-weight:650}
@@ -316,6 +318,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
     <button class="door" id="gAdmin"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><b>CONTROLLO</b><span>chat, comandi, dispositivi, spegnimento</span></button>
   </div>
     <div class="langs" id="langs"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button></div>
+    <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
   <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
     <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
   <div id="gerr" class="err"></div>
@@ -333,10 +336,10 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
       <g id="heart"><circle class="r" cx="100" cy="100" r="40" stroke-width="2.5"/>
         <circle cx="100" cy="100" r="30" fill="rgba(0,229,255,.12)" stroke="#00e5ff" stroke-width="1"/></g>
     </svg>
-    <div id="hstate">Pronto</div>
+    <div id="hstate">IN ATTESA</div>
   </div>
   <div class="hlog"><div id="hme"></div><div id="hans"></div><div id="hmsg"></div></div>
-  <div class="hfoot"><button id="hstop">Ferma</button><button id="hexit">Esci</button></div>
+  <div class="hfoot"><button id="hstop">■ STOP</button><button id="hexit">⏏ ESCI</button></div>
 </div>
 
 <div class="screen" id="offline">
@@ -357,6 +360,25 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 const $ = s => document.querySelector(s), log = $("#log");
 // Lingua: il server mette in <html lang> «it» o «en» e, in inglese, il catalogo come DATI in #i18n (vabs/i18n.py).
 // Si traducono i testi dell'interfaccia mentre compaiono; mai i messaggi della chat (.msg), il pensiero e i campi.
+// tavolozze: si sceglie come la lingua (salvata in questo browser). classico = stile originale; le altre sono piatte e opache
+const THEMES = {
+  classico: ["Classico", null],
+  umano: ["Umano", {bg:"#1d1a17",panel:"#262320",line:"#3a352f",txt:"#f1ebe2",dim:"#a79e92",acc:"#d98a5f","acc-ink":"#1d1a17",me:"#3b3029","ai-bg":"#282420",ok:"#7cc68a",warn:"#e0b25c",err:"#e07a6f"}],
+  carta: ["Carta", {bg:"#f6f1e9",panel:"#fffaf2",line:"#e2d8c8",txt:"#2b2520",dim:"#7b7064",acc:"#b8532a","acc-ink":"#fffaf2",me:"#efe1d0","ai-bg":"#fffaf2",ok:"#2f7d45",warn:"#9a6b10",err:"#b3382c"}],
+  notte: ["Notte", {bg:"#14181f",panel:"#1c222b",line:"#2b3340",txt:"#e6ebf2",dim:"#8f9bab",acc:"#6ea8fe","acc-ink":"#0d1420",me:"#23304a","ai-bg":"#1a2029",ok:"#7cc68a",warn:"#e0b25c",err:"#e07a6f"}],
+  bosco: ["Bosco", {bg:"#131c17",panel:"#1b2620",line:"#2b3a31",txt:"#e5efe7",dim:"#8fa597",acc:"#7cc68a","acc-ink":"#0e1812",me:"#233a2b","ai-bg":"#19241e",ok:"#7cc68a",warn:"#e0b25c",err:"#e07a6f"}],
+};
+let THEME = (() => { try { return localStorage.vabsTheme; } catch (e) { return ""; } })();
+if (!THEMES[THEME]) THEME = "classico";
+const FLAT = THEME !== "classico";
+(function applyTheme() {
+  const t = THEMES[THEME][1];
+  let st = document.getElementById("thvars");
+  if (!st) { st = document.createElement("style"); st.id = "thvars"; document.head.appendChild(st); }
+  st.textContent = t ? ":root{" + Object.entries(t).map(([k, v]) => "--" + k + ":" + v).join(";") + ";--cy:" + t.acc + ";--cy2:" + t.acc + ";--glass:" + t.bg + "}" : "";
+  document.getElementById("thflat").media = t ? "all" : "not all";
+  document.documentElement.dataset.theme = THEME;
+})();
 const LANG = document.documentElement.lang === "en" ? "en" : "it", LOC = LANG === "en" ? "en-US" : "it-IT";
 const I18N = (() => { try { return LANG === "en" ? JSON.parse($("#i18n").textContent) : {}; } catch (e) { return {}; } })();
 const I18P = Object.keys(I18N).filter(k => /\{\d+\}/.test(k)).map(k => {
@@ -536,7 +558,9 @@ function hudState(st) {
   if (hudOn) scrollTo(0, 0);   // la pagina non deve restare scorsa di lato (striscia blu a destra)
   const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
   h.classList.remove("listen", "think", "speak"); if (st) h.classList.add(st);
-  $("#hstate").textContent = {listen: "Ti ascolto", think: "Ci penso…", speak: "Ti rispondo"}[st] || (wakeOn || hudOn ? `«${wakePhrase}» o tocca` : "Tocca per parlare");
+  $("#hstate").textContent = FLAT
+    ? ({listen: "Ti ascolto", think: "Ci penso…", speak: "Ti rispondo"}[st] || (wakeOn || hudOn ? `«${wakePhrase}» o tocca` : "Tocca per parlare"))
+    : ({listen: "TI ASCOLTO", think: "ELABORO", speak: "RISPONDO"}[st] || (wakeOn || hudOn ? `«${wakePhrase.toUpperCase()}» O TOCCA` : "TOCCA PER PARLARE"));
 }
 function hudMsg(t) { $("#hmsg").textContent = t || ""; }
 function enterHud() {
@@ -559,6 +583,15 @@ document.querySelectorAll("#langs button").forEach(b => {
   if (b.dataset.l === LANG) b.classList.add("on");
   b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
 });
+const thBox = $("#themes");
+Object.entries(THEMES).forEach(([k, [nm, t]]) => {
+  const b = document.createElement("button"); b.dataset.t = k;
+  b.innerHTML = '<span class="sw" style="background:' + (t ? t.acc : "#00e5ff") + ';border-color:' + (t ? t.bg : "#0a101c") + '"></span> ' + nm;
+  if (k === THEME) b.classList.add("on");
+  b.onclick = () => { try { localStorage.vabsTheme = k; } catch (e) {} location.reload(); };
+  thBox.appendChild(b);
+});
+if (FLAT) { $("#hstate").textContent = "Pronto"; $("#hstop").textContent = "Ferma"; $("#hexit").textContent = "Esci"; }
 function gate() {
   $("#gVoice").disabled = !role.voice;
   $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta (la accende il controllo)";
