@@ -28,7 +28,7 @@ check("download: pulsante dominante ciano, percorso, annulla discreto",
 check("download: handler invariato (data-k go/no)", 'data-k="go"' in h and 'b.dataset.k === "no"' in h)
 check("metadati comprimibili con ⓘ, chiusi di serie", "function addMeta(" in h and ".sys.meta.open .mdet{display:block}" in h and ".sys.meta .mdet{display:none" in h)
 check("avvisi veri non nascosti", "isMeta(e.text)" in h and "⚠|⊘|🔔" in h)
-check("menu Aspetto chiuso con lingua+tavolozze dentro", '<details id="aspetto"' in h and h.index('id="aspetto"') < h.index('id="langs"') < h.index('id="themes"') < h.index("</details>", h.index('id="themes"')))
+check("Lingua e Aspetto: due pulsanti affiancati, pannelli chiusi di serie", '<div class="aspbar"><button type="button" id="bLang"' in h and 'id="bTheme"' in h and 'id="langs" hidden>' in h and 'id="themes" aria-label="Tavolozza" hidden>' in h)
 check("selettori JS intatti", 'querySelectorAll("#langs button")' in h and 'const thBox = $("#themes")' in h and "localStorage.vabsTheme = k" in h)
 for k in ("Elaboro", "Non ho sentito", "Microfono negato", "Microfono non disponibile", "Tocca il cerchio e riprova", "dettagli del turno", "🎨 Aspetto"):
     check("EN: " + k, k in i18n_en.WEB)

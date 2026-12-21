@@ -286,6 +286,13 @@ downloads them on first use: V.A.B.S does not include them.
   - no attribution obligation; file fingerprint `b9739443…`, downloaded from a pinned revision of the repository.
 - Other English voices of the repository were excluded because of their data licenses (non-commercial CC BY-NC-SA,
   "all rights reserved" or attribution and share-alike obligations).
+- **Voices for the web-only languages** (Spanish, French, German, Portuguese), dataset license as declared in the MODEL_CARD
+  at the pinned revision, read on 2026-12-21; none is shipped with the project (downloaded on first use, hash-checked):
+  - `es_ES-davefx-medium`: CC0 dataset (OHF-Voice/voice-datasets), rdh base CC0;
+  - `fr_FR-siwis-medium`: SIWIS dataset **CC BY 4.0** (datashare.is.ed.ac.uk/handle/10283/2353), Hi-Fi TTS base CC BY 4.0: credit both if you redistribute;
+  - `de_DE-thorsten-medium`: Thorsten-Voice, CC0, rdh base CC0;
+  - `pt_PT-tugão-medium`: CC0 dataset (OHF-Voice/voice-datasets), Hi-Fi TTS base CC BY 4.0;
+  - checked against the MODEL_CARDs only: terms for derived models and produced audio were not determined.
 
 ### Project icon
 

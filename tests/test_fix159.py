@@ -30,7 +30,7 @@ def test_client_confirm_e_voce():
     i = h.index('case "confirm": {')
     blk = h[i:i + 1500]
     assert "disabled = false" in blk and "25000" in blk
-    assert "u.onend = u.onerror = () => sayDone()" in h
+    assert "u.onend = u.onerror = finish" in h and "done = true; sayDone();" in h
 
 
 def test_app_android_scrive_i_cookie_su_disco():

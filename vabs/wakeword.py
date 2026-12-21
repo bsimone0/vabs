@@ -283,6 +283,7 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
             return 2
         ensure_model(data, out)
         conf.setdefault("phrase", DEFAULT_PHRASES[_lang()])
+        conf["workdir"] = str(workdir)   # al riavvio del servizio (cambio lingua/frase) si riusa la STESSA cartella di lavoro
         save_conf(data, conf)
         if other:
             argv = [osservice.python_for(home, windowless=True), "-m", "vabs.wakeword", "run", str(workdir)]

@@ -37,7 +37,7 @@ def test_lingua_di_sistema():
         for k, v in keep.items():
             if v is not None:
                 os.environ[k] = v
-    assert i18n.from_accept("it-IT,it;q=0.9,en;q=0.8") == "it" and i18n.from_accept("fr-FR") == "en" and i18n.from_accept("") == ""
+    assert i18n.from_accept("it-IT,it;q=0.9,en;q=0.8") == "it" and i18n.from_accept("fr-FR") == "fr" and i18n.from_accept("nl-NL") == "en" and i18n.from_accept("") == ""
 
 
 def test_risposte_dei_modelli_seguono_il_browser():

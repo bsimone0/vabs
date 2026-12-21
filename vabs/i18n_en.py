@@ -2065,6 +2065,7 @@ EN = {
 }
 
 WEB = {
+    "🌐 Lingua": "🌐 Language",
     "Elaboro": "Processing",
     "Rispondo": "Replying",
     "Parla ora": "Speak now",

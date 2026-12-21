@@ -16,6 +16,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
+import platform
 import re
 import shutil
 import subprocess
@@ -83,7 +85,14 @@ def _http(method: str, path: str, body: dict[str, Any] | None = None, timeout: f
 
 
 def gpu_vram(run: Callable[..., Any] = subprocess.run, which: Callable[[str], Any] = shutil.which) -> float:
-    """GB di memoria della GPU NVIDIA più grande (0 se non c'è o nvidia-smi manca)."""
+    """GB di memoria della GPU NVIDIA più grande (0 se non c'è o nvidia-smi manca). Mac Apple Silicon: la memoria è unificata,
+    la GPU ne usa circa i due terzi (simulato: nessun Mac vero per provarlo)."""
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        try:
+            r = run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5)
+            return round(int(r.stdout.strip()) / 2**30 * 0.65, 1)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return 0.0
     if not which("nvidia-smi"):
         return 0.0
     try:

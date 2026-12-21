@@ -20,9 +20,14 @@ from pathlib import Path
 from typing import Any
 
 LANGS = ("it", "en")
+# lingue AGGIUNTIVE: solo per la pagina web (catalogo i18n_web.py). Il resto (comandi, messaggi del server, voci Piper) resta
+# in inglese (la lingua «di base» del server è sempre it|en); ai modelli si chiede di rispondere nella lingua scelta.
+EXTRA = {"es": "Español", "fr": "Français", "de": "Deutsch", "pt": "Português"}
+EXTRA_NAME = {"es": "Spanish", "fr": "French", "de": "German", "pt": "Portuguese"}
 _override: str | None = None
 import contextvars
 _ctx: contextvars.ContextVar[str] = contextvars.ContextVar("vabs_lang", default="")
+_xctx: contextvars.ContextVar[str] = contextvars.ContextVar("vabs_xlang", default="")
 
 
 def use(code: str) -> None:
@@ -30,6 +35,10 @@ def use(code: str) -> None:
     code = (code or "").strip().lower()[:2]
     if code in LANGS:
         _ctx.set(code)
+        _xctx.set("")
+    elif code in EXTRA:   # lingua solo-web: il server resta in inglese, la pagina e i modelli usano la lingua scelta
+        _ctx.set("en")
+        _xctx.set(code)
 
 
 def _saved_file() -> Path:
@@ -53,7 +62,7 @@ def from_accept(header: str) -> str:
     """Lingua del browser/telefono (Accept-Language): la prima lingua nota; vuota se assente."""
     for part in (header or "").split(","):
         code = part.split(";")[0].strip().lower()[:2]
-        if code in LANGS:
+        if code in LANGS or code in EXTRA:
             return code
         if code:
             return "en"
@@ -75,6 +84,18 @@ def lang() -> str:
     except OSError:
         pass
     return _from_locale()
+
+
+def web_lang() -> str:
+    """Lingua della PAGINA web: una delle EXTRA scelte dal browser, altrimenti lang() (it|en)."""
+    if os.environ.get("VABS_LANG", "").strip().lower()[:2] in LANGS:
+        return lang()
+    return _xctx.get() or lang()
+
+
+def lang_key() -> str:
+    """Come lang() ma distingue anche le lingue aggiuntive (per capire se i prompt vanno rifatti)."""
+    return web_lang()
 
 
 def set_lang(code: str, save: bool = True) -> str:
@@ -469,6 +490,11 @@ def _deep(v: Any) -> Any:
 def web_catalog_json() -> str:
     """Catalogo per la pagina web (tradotta nel browser), sicuro dentro <script type="application/json">."""
     import json
+    wl = web_lang()
+    if wl in EXTRA:
+        from .i18n_en import WEB as EN_WEB
+        from .i18n_web import catalog
+        return json.dumps({**EN_WEB, **catalog(wl)}, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     if not is_en():
         return "{}"
     from .i18n_en import WEB
@@ -485,5 +511,9 @@ def reply_rule() -> str:
 
 def prompt_suffix() -> str:
     """Da aggiungere alle istruzioni dei modelli che rispondono all'utente: con l'inglese, rispondere in inglese."""
+    x = _xctx.get()
+    if x in EXTRA and not os.environ.get("VABS_LANG"):
+        return (f"\nIMPORTANT: the user chose {EXTRA_NAME[x]} as the interface language. Always reply to the user in "
+                f"{EXTRA_NAME[x]}, even where these instructions say to reply in Italian or English.")
     return ("\nIMPORTANT: the user interface is in English. Always reply to the user in English, "
             "even where these instructions say to reply in Italian.") if is_en() else ""

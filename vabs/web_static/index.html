@@ -18,8 +18,11 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
 body{display:flex;flex-direction:column;height:var(--ah,100dvh);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(#0d1626,#0a101c)}
 .reactor{width:26px;height:26px;border-radius:50%;border:3px solid var(--cy);box-shadow:0 0 12px var(--cy),inset 0 0 8px var(--cy);flex:none}
-.busy .reactor{animation:pulse 1.1s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 22px var(--cy),inset 0 0 14px var(--cy);transform:scale(1.08)}}
+.reactor{position:relative;will-change:transform}
+.reactor::after{content:"";position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 18px 2px var(--cy);opacity:0;will-change:opacity;pointer-events:none}
+.busy .reactor{animation:pulse 1.1s ease-in-out infinite}.busy .reactor::after{animation:halo 1.1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+@keyframes halo{50%{opacity:.9}}
 h1{font-size:17px;letter-spacing:3px;margin:0;font-weight:700}
 #sub{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow{flex:1;min-width:0}
@@ -37,8 +40,9 @@ button.ghost{background:none;border:none;padding:6px;font-size:18px}
 .ai pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;white-space:pre;font-size:13px}
 .ai code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#060b14;padding:1px 4px;border-radius:4px}
 .ai pre code{padding:0;background:none}
-.aspetto{margin-top:8px;text-align:center}.aspetto summary{cursor:pointer;color:var(--dim);font-size:13px;list-style:none;display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:16px}
-.aspetto summary::-webkit-details-marker{display:none}.aspetto[open] summary{margin-bottom:8px}
+.wakerow{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}.screen .wakerow input{width:auto;flex:none;margin:0;padding:0}
+html[data-theme=carta]::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#2b2520;z-index:99;pointer-events:none}   /* tema chiaro: le icone bianche della barra di stato restano leggibili */
+.aspbar{display:flex;gap:10px;justify-content:center;margin-top:10px}.aspbar button{color:var(--dim);font-size:13px;padding:6px 14px;border:1px solid var(--line);border-radius:16px}.aspbar button[aria-expanded=true]{color:var(--txt);border-color:var(--cy)}
 .sys.meta{text-align:left;align-self:flex-start;max-width:100%}
 .sys.meta .mbtn{background:none;border:1px solid var(--line);color:var(--dim);border-radius:50%;width:22px;height:22px;padding:0;font-size:12px;line-height:1;cursor:pointer}
 .sys.meta .mdet{display:none;margin-top:4px;font-size:12px;color:var(--dim);overflow-wrap:anywhere}.sys.meta.open .mdet{display:block}
@@ -171,7 +175,7 @@ textarea:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,
 #devs .dev,#usage .dev,#notes .dev{border-radius:14px}
 .screen input{border-radius:12px}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 /* home nuova, schermate scorrevoli (niente più fondo tagliato), icone SVG */
 .screen{overflow-y:auto;justify-content:flex-start;padding:max(24px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 .screen>:first-child{margin-top:auto}.screen>:last-child{margin-bottom:auto}
@@ -180,6 +184,7 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
 #gate{background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/22px 22px,radial-gradient(700px 420px at 50% 0%,rgba(34,211,238,.16),transparent 70%),radial-gradient(600px 400px at 100% 100%,rgba(99,102,241,.18),transparent 70%),var(--bg)}
 #gate .hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px}
 #gate .hero .reactor{width:92px;height:92px;border-width:4px;box-shadow:0 0 0 10px rgba(34,211,238,.06),0 0 0 22px rgba(34,211,238,.035),0 0 34px rgba(34,211,238,.55),inset 0 0 18px rgba(99,102,241,.55);animation:pulse 3.2s ease-in-out infinite}
+#gate .hero .reactor::after{inset:-8px;animation:halo 3.2s ease-in-out infinite}
 #gate h1{font-size:30px;letter-spacing:8px;margin-top:14px}
 #gate .tag{margin:0;color:var(--dim);font-size:13.5px;letter-spacing:.06em}
 #gate .doors{display:flex;flex-direction:column;gap:12px;width:min(360px,100%)}
@@ -201,7 +206,7 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
 #gate .feat div{flex:1;text-align:center;font-size:11.5px;color:var(--dim);padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.03)}
 #gate .feat div b{display:block;font-size:20px;margin-bottom:2px}
 #gate .door.main b{font-size:19px;color:#fff}
-#gate .langs{display:flex;gap:10px;margin-top:20px}
+#gate .langs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px;max-width:100%}#gate .langs[hidden]{display:none}
 #gate .langs button{padding:8px 14px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--dim)}
 #gate .langs button{display:inline-flex;align-items:center;gap:8px}
 #gate .themes{flex-wrap:wrap;justify-content:center;margin-top:10px}
@@ -229,13 +234,21 @@ html,body{background:var(--bg)!important;font-family:"Segoe UI",Roboto,"Helvetic
 header,footer,#sug,#tray{background:var(--bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-color:var(--line)!important}
 h1,#gate h1{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;-webkit-text-fill-color:currentColor;letter-spacing:.5px;font-weight:650}
 #gate h1{font-size:30px;letter-spacing:1px}
-.reactor,#gate .hero .reactor{box-shadow:none!important;animation:none!important;border-color:var(--acc)!important;background:var(--acc)}
+.reactor,#gate .hero .reactor{box-shadow:none!important;border-color:var(--acc)!important;background:var(--acc)}
+.reactor::after,#gate .hero .reactor::after{box-shadow:none!important;border:2px solid var(--acc);opacity:0}
+.reactor,#gate .hero .reactor{animation:pulse 4s ease-in-out infinite}
+.busy .reactor{animation-duration:1.4s}
+.reactor::after,#gate .hero .reactor::after{animation:ripple 4s ease-out infinite}.busy .reactor::after{animation-duration:1.4s}
+@keyframes ripple{0%{transform:scale(.9);opacity:.6}70%,100%{transform:scale(1.45);opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msg,.card{animation:rise .28s ease-out}
 #gate .hero .reactor{width:72px;height:72px;border:0!important}
 .dot.on{box-shadow:none}
 button{border-radius:12px;background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt);box-shadow:none!important;transition:background .12s}
 button:hover{filter:none;background:var(--line)!important}
 button.pri,#gate .door,#gate .door.main{background:var(--acc)!important;color:var(--acc-ink)!important;border-color:var(--acc)!important;box-shadow:none!important}
-button.pri:hover,#gate .door:hover{filter:brightness(.94);transform:none}
+button.pri:hover{filter:brightness(.94)}#gate .door:hover{filter:brightness(.94);transform:translateY(-2px)}
+#gate .door{transition:transform .15s,filter .15s,background .12s}
 button.ghost,button.ghost:hover{background:none!important;border:none!important}
 #gate .door b,#gate .door.main b{color:var(--acc-ink);letter-spacing:.3px;font-size:18px}
 #gate .door span:last-child{color:var(--acc-ink);opacity:.85}
@@ -259,7 +272,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 #hud::before,#hud::after{display:none!important}
 .hbar{letter-spacing:.5px;text-transform:none;color:var(--dim);font-size:13px}.hbar b{color:var(--txt)}
 #core .r{stroke:var(--acc)!important}#core .glow{filter:none!important}
-#core circle.spin,#core circle.spinr,#core circle.spinf{display:none}
+#core circle.spin,#core circle.spinr,#core circle.spinf{opacity:.4}
 #heart circle.r{fill:none;stroke-width:3}#heart circle:not(.r){fill:var(--acc)!important;fill-opacity:.22;stroke:var(--acc)!important}
 #hud.think #heart circle:not(.r){fill:var(--warn)!important;stroke:var(--warn)!important}
 #hud.think .r{stroke:var(--warn)!important}
@@ -272,6 +285,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 #hmsg{color:var(--warn)!important;border-color:var(--warn)!important}
 #gate .door b{text-transform:lowercase;display:block}#gate .door b::first-letter{text-transform:uppercase}
 .hfoot button{background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt)!important;font:14px "Segoe UI",Roboto,system-ui,sans-serif!important;letter-spacing:0!important}
+@media (prefers-reduced-motion:reduce){*,*::after{animation:none!important}}
 </style>
 </head>
 <body>
@@ -332,10 +346,9 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
     <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">tocca e parla con V.A.B.S</span></button>
     <button class="door" id="gAdmin"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><b>CONTROLLO</b><span>chat, comandi, dispositivi, spegnimento</span></button>
   </div>
-    <details id="aspetto" class="aspetto"><summary>🎨 Aspetto</summary>
-    <div class="langs" id="langs"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button></div>
-    <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
-    </details>
+    <div class="aspbar"><button type="button" id="bLang" aria-expanded="false" aria-controls="langs">🌐 Lingua</button><button type="button" id="bTheme" aria-expanded="false" aria-controls="themes">🎨 Aspetto</button></div>
+    <div class="langs" id="langs" hidden><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
+    <div class="langs themes" id="themes" aria-label="Tavolozza" hidden></div>
   <label id="gWakeRow" class="wakerow" style="display:none"><input type="checkbox" id="gWake"> <span id="gWakeTx"></span></label>
   <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
     <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
@@ -414,7 +427,10 @@ const FLAT = THEME !== "classico";
   document.getElementById("thflat").media = t ? "all" : "not all";
   document.documentElement.dataset.theme = THEME;
 })();
-const LANG = document.documentElement.lang === "en" ? "en" : "it", LOC = LANG === "en" ? "en-US" : "it-IT";
+const LOCS = {it: "it-IT", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", pt: "pt-PT"};
+const PAGE = LOCS[document.documentElement.lang] ? document.documentElement.lang : "it";
+const LANG = PAGE === "it" ? "it" : "en";   // base: «en» = pagina tradotta col catalogo #i18n (inglese o lingua aggiuntiva)
+const LOC = (navigator.language || "").toLowerCase().startsWith(PAGE + "-") ? navigator.language : LOCS[PAGE];
 const I18N = (() => { try { return LANG === "en" ? JSON.parse($("#i18n").textContent) : {}; } catch (e) { return {}; } })();
 const I18P = Object.keys(I18N).filter(k => /\{\d+\}/.test(k)).map(k => {
   const names = [], rx = k.split(/(\{\d+\})/).map(p => /^\{\d+\}$/.test(p) ? (names.push(p.slice(1, -1)), "(.+?)")
@@ -422,7 +438,7 @@ const I18P = Object.keys(I18N).filter(k => /\{\d+\}/.test(k)).map(k => {
   return [new RegExp("^" + rx + "$", "s"), names, I18N[k]];
 });
 function T(s) {
-  if (LANG !== "en" || typeof s !== "string" || !s.trim()) return s;
+  if (LANG === "it" || typeof s !== "string" || !s.trim()) return s;
   const core = s.trim(), lead = s.slice(0, s.indexOf(core)), tail = s.slice(s.indexOf(core) + core.length);
   let out = Object.prototype.hasOwnProperty.call(I18N, core) ? I18N[core] : undefined;
   if (out === undefined) for (const [rx, names, en] of I18P) {
@@ -433,7 +449,7 @@ function T(s) {
 }
 const TR_SKIP = ".msg, .think, textarea, input, script, style";
 function trTree(root) {
-  if (LANG !== "en" || !root) return;
+  if (LANG === "it" || !root) return;
   if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(TR_SKIP)) { const v = T(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
   if (root.nodeType !== 1 || root.closest(TR_SKIP)) return;
   const els = [root, ...root.querySelectorAll("[placeholder],[title],[aria-label]")];
@@ -487,8 +503,10 @@ function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto 
   setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) { followUp = true; $("#mic").click(); } else wakeStart(); }, 250);
 }
 let followUp = false;
-const VOICES = LANG === "en" ? {f: "en_US-ljspeech-medium", m: "en_US-norman-medium"} : {f: "it_IT-paola-medium", m: "it_IT-riccardo-x_low"};
+const VOICES = {it: {f: "it_IT-paola-medium", m: "it_IT-riccardo-x_low"}, en: {f: "en_US-ljspeech-medium", m: "en_US-norman-medium"}}[PAGE]
+  || {f: "", m: ""};   // lingue solo-web: una voce sola (la sceglie il PC)
 function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si fa sul telefono, senza modelli
+  if (!VOICES.m) return false;   // lingue solo-web: c'è una voce sola
   if (!/\b(cambia(re)?|altra|nuova|metti)\b.{0,12}\bvoce\b|\bvoce\s+(maschile|femminile|da\s+uomo|da\s+donna)\b|\b(change|switch)\s+(the\s+)?voice\b|\b(male|female)\s+voice\b/i.test(t)) return false;
   const cur = Object.values(VOICES).includes(localStorage.ttsVoice) ? localStorage.ttsVoice : VOICES.f;   // voce dell'altra lingua → predefinita
   const want = /maschil|uomo|\bmale\b/i.test(t) ? VOICES.m : /femminil|donna|female/i.test(t) ? VOICES.f : (cur === VOICES.f ? VOICES.m : VOICES.f);
@@ -537,18 +555,31 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
     } catch (e) { /* rete o audio bloccato */ }
     if (played) { sayDone(); return; }   // nulla riprodotto: voce del browser (mai silenzio)
   }
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) { if (hudOn) sayDone(); return; }   // nessuna voce: la risposta resta scritta, l'HUD va avanti
   const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " codice omesso ").replace(/[*`#|]/g, " ").slice(0, 1200));
   u.lang = LOC; speechSynthesis.cancel();
-  if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = () => sayDone(); }   // non ascoltare sé stesso; poi il microfono si riapre per la replica
+  let done = !hudOn, guard = 0;
+  const finish = () => { clearTimeout(guard); if (!done) { done = true; sayDone(); } };
+  if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = finish; }   // non ascoltare sé stesso; poi il microfono si riapre per la replica
+  if (hudOn) { u.onstart = () => clearTimeout(guard); guard = setTimeout(() => { if (!done) { speechSynthesis.cancel(); finish(); } }, 2500); }   // motore muto (nessun evento): non restare su «Rispondo»
   speechSynthesis.speak(u);
 }
 
 // ── Sì/No a voce: solo admin verificato + opzione accesa + richiesta idonea (la decide il server) ──
 let vc = null;   // {id, tries, timer}
-const VC_NO = new Set(["no", "annulla", "ferma", "stop", "basta", "mai", "negativo", "cancel", "nope", "dont", "don", "t", "abort"]);
-const VC_YES_CORE = new Set(["si", "certo", "conferma", "confermo", "procedi", "vai", "ok", "esegui", "fallo", "yes", "confirm", "proceed", "sure", "okay"]);
-const VC_YES_EXTRA = new Set(["pure", "grazie", "thanks", "please", "per", "favore", "go", "ahead", "do", "it", "lo", "faccio"]);
+const VC_NO = new Set(["no", "annulla", "ferma", "stop", "basta", "mai", "negativo", "cancel", "nope", "dont", "don", "t", "abort",   // il NO vale in tutte le lingue insieme
+  "annule", "arrete", "jamais", "cancela", "nunca", "alto", "pare", "nao", "nein", "abbrechen", "stopp", "nicht", "nie"]);
+// il SÌ vale SOLO nella lingua della pagina (mai un'unione: «si» in francese è anche «se»): [parole di assenso, parole di contorno]
+const VC_WORDS = {
+  it: ["si certo conferma confermo procedi vai ok esegui fallo yes confirm proceed sure okay", "pure grazie thanks please per favore go ahead do it lo faccio"],
+  es: ["si claro confirmo adelante vale ok hazlo", "por favor gracias"],
+  fr: ["oui confirme accord ok vas", "d y bien sur merci"],
+  de: ["ja bestatige ok okay klar mach", "bitte danke es das gerne"],
+  pt: ["sim confirmo avanca claro ok pode faz", "por favor obrigado obrigada isso"],
+};
+const VC_PAGE = typeof PAGE === "string" && VC_WORDS[PAGE] ? PAGE : "it";
+if (VC_PAGE === "fr") ["non", "pas"].forEach(x => VC_NO.add(x));   // solo in francese: in italiano «non lo so» è incerto, non un no
+const [VC_YES_CORE, VC_YES_EXTRA] = VC_WORDS[VC_PAGE === "en" ? "it" : VC_PAGE].map(x => new Set(x.split(" ")));   // it ed en: insieme di sempre
 function vcParse(t) {   // «sì» solo se TUTTA la frase è breve e fatta di parole di assenso; ogni «no» vince; il resto = incerto
   const w = normTxt(t).split(" ").filter(Boolean);
   if (!w.length || w.length > 4) return null;
@@ -620,8 +651,11 @@ async function loadRole() { const d = await api("/api/role"); if (d.status === 2
 function setAH() { const h = (window.visualViewport && visualViewport.height) || innerHeight; document.documentElement.style.setProperty("--ah", Math.round(h) + "px"); }
 setAH(); addEventListener("resize", setAH); if (window.visualViewport) visualViewport.addEventListener("resize", setAH);
 document.querySelectorAll("#langs button").forEach(b => {
-  if (b.dataset.l === LANG) b.classList.add("on");
+  if (b.dataset.l === PAGE) b.classList.add("on");
   b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
+});
+[["#bLang", "#langs", "#bTheme", "#themes"], ["#bTheme", "#themes", "#bLang", "#langs"]].forEach(([b, p, ob, op]) => {
+  $(b).onclick = () => { const open = $(p).hidden; $(p).hidden = !open; $(op).hidden = true; $(b).setAttribute("aria-expanded", open); $(ob).setAttribute("aria-expanded", false); };
 });
 const thBox = $("#themes");
 Object.entries(THEMES).forEach(([k, [nm, t]]) => {
@@ -635,8 +669,11 @@ if (FLAT) { $("#hst").textContent = "Pronto"; $("#hstop").textContent = "Ferma";
 function gate() {
   $("#gVoice").disabled = !role.voice;
   $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta (la accende il controllo)";
-  { const h = new Date().getHours(); const g = LANG === "en" ? ["Good night", "Good morning", "Good afternoon", "Good evening"] : ["Buonanotte", "Buongiorno", "Buon pomeriggio", "Buonasera"];
-    $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + (LANG === "en" ? " · your agent, on your PC" : " · il tuo agente, sul tuo PC"); }
+  { const h = new Date().getHours();
+    const g = {it: ["Buonanotte", "Buongiorno", "Buon pomeriggio", "Buonasera", "il tuo agente, sul tuo PC"], en: ["Good night", "Good morning", "Good afternoon", "Good evening", "your agent, on your PC"],
+      es: ["Buenas noches", "Buenos días", "Buenas tardes", "Buenas noches", "tu agente, en tu PC"], fr: ["Bonne nuit", "Bonjour", "Bon après-midi", "Bonsoir", "votre agent, sur votre PC"],
+      de: ["Gute Nacht", "Guten Morgen", "Guten Tag", "Guten Abend", "dein Agent, auf deinem PC"], pt: ["Boa noite", "Bom dia", "Boa tarde", "Boa noite", "o teu agente, no teu PC"]}[PAGE];
+    $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + " · " + g[4]; }
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
   $("#apw").classList.remove("show"); $("#gate").classList.add("show");
 }
@@ -974,7 +1011,8 @@ function handle(e) {
 }
 // metadati di turno (provider, costo, tempi, ripieghi) comprimibili dietro un «ⓘ»; gli avvisi veri restano visibili
 const META_RX = /^(↪|\s*\[?turno|.{0,40}(\$\s?\d|€\s?\d|\d+([.,]\d+)?\s?(s|sec|ms)\b|\btoken\b|\bcosto\b|\bmodello\b))/i;
-function isMeta(t) { t = String(t || ""); return t.length < 400 && !/^(⚠|⊘|🔔|🔑|📱|✗)/.test(t) && META_RX.test(t); }
+const WARN_RX = /⚠|⊘|✗|errore|error\b|rifiutat|fallit|failed|non (riuscit|disponibil|valid|raggiungibil)|unavailable|denied|negat|esaurit|exhausted|scadut|expired|blocc|limite/i;   // un avviso non si nasconde mai sotto ⓘ
+function isMeta(t) { t = String(t || ""); return t.length < 400 && !/^(⚠|⊘|🔔|🔑|📱|✗)/.test(t) && !WARN_RX.test(t) && META_RX.test(t); }
 function addMeta(t) {
   let el = log.lastElementChild;
   if (!el || !el.classList.contains("meta")) {
@@ -1217,7 +1255,7 @@ const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/
 function wakeStart() {
   if (!(wakeOn || hudOn) || !online || !role.voice || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
   if (hudOn && speaking()) return;
-  wrec = new SR(); wrec.lang = LOC; wrec.continuous = true; wrec.interimResults = true;   // frase di avvio nella lingua dell'interfaccia
+  wrec = new SR(); wrec.lang = LOC; if (wakePhrase === "agent wake up") wrec.lang = "en-US"; wrec.continuous = true; wrec.interimResults = true;   // frase di avvio nella lingua dell'interfaccia
   let fired = false;
   wrec.onresult = ev => {
     let t = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) t += " " + ev.results[i][0].transcript;
@@ -1287,9 +1325,11 @@ function autoParla(src) {
 // saluto a voce — chiamato a voce («agente svegliati»), V.A.B.S risponde con un breve saluto e, finito di parlare, si mette in ascolto
 // (say() → sayDone() riapre il microfono). Se la voce non parte, ascolta subito. Con gesto/tasto assistente nessun saluto: ascolto immediato.
 const WAKE_SRC = ["sveglia", "hash", "frase"];
-const GREETS = {it: ["Agli ordini.", "Dimmi pure.", "Sono qui, dimmi.", "Eccomi."], en: ["At your service.", "Yes? I'm listening.", "I'm here.", "Ready when you are."]};
+const GREETS = {it: ["Agli ordini.", "Dimmi pure.", "Sono qui, dimmi.", "Eccomi."], en: ["At your service.", "Yes? I'm listening.", "I'm here.", "Ready when you are."],
+  es: ["A tus órdenes.", "Dime.", "Aquí estoy.", "Te escucho."], fr: ["À vos ordres.", "Je vous écoute.", "Je suis là.", "Dites-moi."],
+  de: ["Zu Diensten.", "Ich höre.", "Ich bin da.", "Sag an."], pt: ["Às suas ordens.", "Diga.", "Estou aqui.", "Pode falar."]};
 async function greet() {
-  const g = (GREETS[LOC.slice(0, 2)] || GREETS.en); const t = g[Math.floor(Math.random() * g.length)];
+  const g = (GREETS[PAGE] || GREETS.en); const t = g[Math.floor(Math.random() * g.length)];
   try { await say(t); } catch (e) {}
   setTimeout(() => { if (hudOn && !rec && !busy) $("#core").click(); }, 1200);   // rete di sicurezza se sayDone non ha riaperto il microfono
 }

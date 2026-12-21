@@ -27,8 +27,12 @@ from typing import Any
 from .config import data_dir
 
 VOICES = {"it_IT-paola-medium": "femminile, naturale (predefinita)", "it_IT-riccardo-x_low": "maschile, leggera",
-          "en_US-ljspeech-medium": "femminile, naturale (predefinita in inglese)", "en_US-norman-medium": "maschile"}
-LANG_VOICES = {"it": ("it_IT-paola-medium", "it_IT-riccardo-x_low"), "en": ("en_US-ljspeech-medium", "en_US-norman-medium")}
+          "en_US-ljspeech-medium": "femminile, naturale (predefinita in inglese)", "en_US-norman-medium": "maschile",
+          "es_ES-davefx-medium": "spagnolo (app web)", "fr_FR-siwis-medium": "francese (app web)",
+          "de_DE-thorsten-medium": "tedesco (app web)", "pt_PT-tugão-medium": "portoghese (app web)"}
+LANG_VOICES = {"it": ("it_IT-paola-medium", "it_IT-riccardo-x_low"), "en": ("en_US-ljspeech-medium", "en_US-norman-medium"),
+               # lingue solo-web: una voce ciascuna, scaricata la prima volta che serve
+               "es": ("es_ES-davefx-medium",), "fr": ("fr_FR-siwis-medium",), "de": ("de_DE-thorsten-medium",), "pt": ("pt_PT-tugão-medium",)}
 DEFAULT = "it_IT-paola-medium"   # compatibilità: la predefinita vera dipende dalla lingua (default_voice)
 REV = "787e2bde51f316fdd6727dbe37b765f37c766413"   # revisione di rhasspy/piper-voices con cui sono state verificate
 BASE = f"https://huggingface.co/rhasspy/piper-voices/resolve/{REV}/"
@@ -41,6 +45,14 @@ FILES = {   # voce -> (percorso nel repository, SHA-256 del .onnx, SHA-256 del .
                               "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860"),
     "en_US-norman-medium": ("en/en_US/norman/medium/", "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71",
                             "6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d"),
+    "es_ES-davefx-medium": ("es/es_ES/davefx/medium/", "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07",
+                            "7d82d069eccca0f87963bd23c33166fe1ef6d24a6b231543931bfe692397f256"),
+    "fr_FR-siwis-medium": ("fr/fr_FR/siwis/medium/", "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef",
+                           "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43"),
+    "de_DE-thorsten-medium": ("de/de_DE/thorsten/medium/", "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f",
+                              "e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9"),
+    "pt_PT-tugão-medium": ("pt/pt_PT/tug%C3%A3o/medium/", "f90d87efaa88ba0d24018f7e74a0ea3feeddeb407bf46332322a3824e9451219",
+                           "511b014b3baeeb7dabc0c96b35ebdc1a039e9436f6912ec94cd85e6a7a6a533e"),
 }
 MAX_CHARS = 1200
 SPEED = 1.35   # l'utente la trovava lenta a 1.0; VABS_VOICE_SPEED cambia (0.7-2.0)
@@ -58,7 +70,7 @@ def speed() -> float:
 
 def default_voice() -> str:
     from . import i18n
-    return LANG_VOICES[i18n.lang()][0]
+    return LANG_VOICES[i18n.web_lang()][0]
 
 
 def voice_name() -> str:
@@ -123,7 +135,10 @@ def synth(text: str, voice: str | None = None) -> bytes | None:
     Una voce dell'altra lingua (rimasta salvata nel telefono) non si usa: parlerebbe con l'accento sbagliato."""
     from . import i18n
     t = clean(text)
-    voice = voice if voice in LANG_VOICES[i18n.lang()] and available(voice) else None
+    lang = i18n.web_lang()
+    voice = voice if voice in LANG_VOICES[lang] and available(voice) else None
+    if voice is None and lang in i18n.EXTRA:
+        voice = LANG_VOICES[lang][0]   # mai una voce italiana o inglese (VABS_VOICE) per leggere un'altra lingua
     if not t or not available(voice):
         return None
     with _LOCK:
@@ -161,7 +176,8 @@ def download(name: str = DEFAULT) -> Path:
         dest = voices_dir() / f"{name}{suffix}"
         if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == sha:
             continue
-        _fetch(BASE + folder + name + suffix, dest, sha)
+        from urllib.parse import quote
+        _fetch(BASE + folder + quote(name) + suffix, dest, sha)
     return _model(name)
 
 

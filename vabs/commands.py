@@ -149,7 +149,7 @@ def _restart_wake_other(wakeword: Any, osservice: Any, data: Any, run: Any) -> l
             kill_tree(int((d / "wake.pid").read_text().strip()), hard=True)
         except (OSError, ValueError):
             pass
-        wakeword.cli(["on"], Path(vabs_home()), d, Path.cwd(), run=run, out=buf.append)
+        wakeword.cli(["on"], Path(vabs_home()), d, Path(wakeword.load_conf(d).get("workdir") or Path.cwd()), run=run, out=buf.append)
         conf = wakeword.load_conf(d)
         return [i18n.tr("avvio vocale: ora ascolta «{0}»").format(wakeword.phrase_for(conf))]
     except Exception as e:   # mai bloccare il cambio lingua

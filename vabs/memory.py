@@ -101,7 +101,7 @@ def insert_note(old: str, note: str) -> str:
     return out + ("\n" + SECTION + "\n" + "\n".join(lines) + "\n" if SECTION in old else "")
 
 
-_REMEMBER = re.compile(r"^\s*(?:per favore\s+|ehi\s+)?(?:(?:ricorda(?:ti)?|memorizza|tieni a mente|segnati)\b\s*(?:che\b|:|,)?|remember\s*(?:that\b|:))\s*(.+)$",
+_REMEMBER = re.compile(r"^\s*(?:per favore\s+|ehi\s+)?(?:(?:ricorda(?:ti)?|memorizza|tieni a mente|segnati)\b\s*(?:che\b|:|,)?|remember\s*(?:that\b|:)|(?:recuerda|memoriza|apunta)\s*(?:que\b|:)|(?:souviens-toi|rappelle-toi|retiens|mémorise)\s*(?:que\b|qu[\x27’]|:)|(?:merke? dir|erinnere dich daran)\s*(?:,?\s*dass\b|:)|(?:lembra(?:-te)?|anota)\s*(?:de\s+)?(?:que\b|:))\s*(.+)$",
                        re.I | re.S)
 
 

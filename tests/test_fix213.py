@@ -58,7 +58,7 @@ oscompat.IS_WIN = True
 oscompat.kill_tree(123, hard=True, run=lambda c, **k: cmds.append(c))
 oscompat.IS_WIN = real_win
 check("kill_tree simulato Windows: taskkill /T /F", cmds and cmds[0][0] == "taskkill" and "/F" in cmds[0])
-check("requirements-voice: vosk ancora escluso su darwin (nessuna wheel macOS su PyPI)", "sys_platform != 'darwin'" in Path("requirements-voice.txt").read_text())
-check("setup_voice.sh spiega su Mac che la sveglia non c'è", "NON è disponibile su Mac" in Path("setup_voice.sh").read_text())
+check("requirements-voice: vosk ancora escluso su darwin (la versione bloccata non ha la wheel macOS)", "sys_platform != 'darwin'" in Path("requirements-voice.txt").read_text())
+check("setup_voice.sh spiega su Mac che la sveglia non c'è", "NON è ancora disponibile su Mac" in Path("setup_voice.sh").read_text())
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

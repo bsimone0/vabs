@@ -997,7 +997,7 @@ class WebServer:
                 ids = ", ".join(_h.escape(m) for m in sorted(provider_terms.guest_models()))
                 body = body.replace(b"<!--MODELLI-->", ids.encode())
             if name == "index.html":   # lingua: catalogo come DATI (non eseguibile: la CSP resta quella degli script)
-                body = body.replace(LANG_MARK, i18n.lang().encode()).replace(CAT_MARK, i18n.web_catalog_json().encode())
+                body = body.replace(LANG_MARK, i18n.web_lang().encode()).replace(CAT_MARK, i18n.web_catalog_json().encode())
             hdr = {"Content-Type": STATIC_FILES[name], "Cache-Control": "no-cache"}
             if name == "index.html":
                 hdr["Content-Security-Policy"] = csp_for(body)
@@ -1114,6 +1114,8 @@ class WebServer:
             wav = await asyncio.to_thread(tts.synth, str(body.get("text", "")), str(body.get("voice") or "") or None) \
                 if tts.available() else None
             if not wav:
+                if i18n.web_lang() in i18n.EXTRA:   # voce della lingua scelta non ancora scaricata: parte ora, intanto parla il browser
+                    tts.ensure_background(i18n.web_lang())
                 return self._json({"error": "voce locale non disponibile"}, "404 Not Found")
             return "200 OK", {"Content-Type": "audio/wav", "Cache-Control": "no-store"}, wav
         if p == "/api/job":   # risultato completo dell'ultima esecuzione di un lavoro (dalla notifica)

@@ -279,7 +279,7 @@ def test_voices_follow_language() -> None:
     html = (ROOT / "vabs" / "web_static" / "index.html").read_text(encoding="utf-8")
     assert '"en_US-ljspeech-medium"' in html and "wrec.lang = LOC" in html and 'wrec.lang = "it-IT"' not in html
     core = (ROOT / "vabs" / "core.py").read_text(encoding="utf-8")
-    assert "self._argv_lang = i18n.lang()" in core and '"_argv_lang", None) not in (None, i18n.lang())' in core
+    assert "self._argv_lang = i18n.lang_key()" in core and '"_argv_lang", None) not in (None, i18n.lang_key())' in core
     assert "voice.listen(rest or i18n.lang()" in (ROOT / "vabs" / "commands.py").read_text(encoding="utf-8")
 
 

@@ -282,6 +282,13 @@ piper-tts al primo uso: V.A.B.S non le include.
   - nessun obbligo di attribuzione; impronta del file `b9739443…`, scaricato da una revisione fissa del repository.
 - Le altre voci inglesi del repository sono state escluse per le licenze dei dati (CC BY-NC-SA non commerciale,
   «all rights reserved» oppure obblighi di attribuzione e condivisione allo stesso modo).
+- **Voci delle lingue solo-web** (spagnolo, francese, tedesco, portoghese), licenza del dataset dichiarata nel MODEL_CARD
+  alla revisione fissata, letta il 2026-12-21; nessuna è distribuita con il progetto (si scaricano al primo uso, con impronta):
+  - `es_ES-davefx-medium`: dataset CC0 (OHF-Voice/voice-datasets), base rdh CC0;
+  - `fr_FR-siwis-medium`: dataset SIWIS **CC BY 4.0** (datashare.is.ed.ac.uk/handle/10283/2353), base Hi-Fi TTS CC BY 4.0: citare entrambi se si ridistribuisce;
+  - `de_DE-thorsten-medium`: Thorsten-Voice, CC0, base rdh CC0;
+  - `pt_PT-tugão-medium`: dataset CC0 (OHF-Voice/voice-datasets), base Hi-Fi TTS CC BY 4.0;
+  - verifica limitata ai MODEL_CARD: i termini sui modelli derivati e sull'audio prodotto non sono stati accertati.
 
 ### Icona del progetto
 

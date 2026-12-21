@@ -68,7 +68,7 @@ if ! "$PY" -m pip install --quiet --require-hashes --no-deps -r "$HERE/requireme
 fi
 echo "     versioni provate, hash SHA-256 verificati (requirements-voice.lock)"
 if [[ "$(uname -s)" == "Darwin" ]]; then
-  echo "     NOTA macOS: la parola di sveglia («agente svegliati») NON è disponibile su Mac (vosk non ha pacchetti macOS)."
+  echo "     NOTA macOS: la parola di sveglia («agente svegliati») NON è ancora disponibile su Mac (la versione di vosk usata qui non ha il pacchetto macOS)."
   echo "     Usa il pulsante PARLA nell'app o il tasto/gesto di sistema; la trascrizione con faster-whisper funziona."
 fi
 

@@ -698,7 +698,8 @@ class VoiceApi:
             loop.call_soon_threadsafe(ev.set)
 
     def listen(self, lang: str = "it") -> None:
-        lang = "en" if str(lang).lower().startswith("en") else "it"
+        code = str(lang).lower()[:2]
+        lang = code if code in ("it", "en", "es", "fr", "de", "pt") else "en"   # es/fr/de/pt: niente Vosk, trascrive Whisper (multilingue)
         self._log(f"richiesta di ascolto ({lang})")
         if not self._busy.acquire(blocking=False):
             self._log("già in ascolto")
