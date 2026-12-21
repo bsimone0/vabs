@@ -25,6 +25,8 @@ check("interruttore opt-in sulla home solo dove c'e il riconoscimento continuo",
 check("android: onNewIntent chiama vabsAutoParla", "window.vabsAutoParla('assistente')" in j)
 check("android: avvio a freddo = ?voce=1", 'url + "?voce=1"' in j)
 check("suggerimento «agente svegliati» solo dove il riconoscimento continuo esiste", h.count("((wakeOn || hudOn) && SR ? `") == 2)
+check("autoParla: ruolo riletto prima di decidere, blocco fino a fine tentativo (revisione AI)", "await loadRole()" in h.split("function autoParla(")[1][:900] and "autoParlaOn = false; }, 900)" in h)
+check("wakeStart non ascolta senza permesso voce", "!online || !role.voice || document.hidden" in h)
 from vabs import i18n_en
 check("EN: etichetta interruttore", "👂 Ascolta la frase di avvio" in i18n_en.WEB)
 print(f"{ok}/{ok + fail}")

@@ -1176,7 +1176,7 @@ $("#mic").onclick = () => {
 let wakeOn = localStorage.wake === "1", wrec = null;
 const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean).join(" ");
 function wakeStart() {
-  if (!(wakeOn || hudOn) || !online || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
+  if (!(wakeOn || hudOn) || !online || !role.voice || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
   if (hudOn && speaking()) return;
   wrec = new SR(); wrec.lang = LOC; wrec.continuous = true; wrec.interimResults = true;   // frase di avvio nella lingua dell'interfaccia
   let fired = false;
@@ -1234,12 +1234,15 @@ if (isIOS) setTimeout(() => installHint(false), 6000);
 // window.vabsAutoParla() (app Android a processo vivo, desktop) e la frase «agente svegliati» sulla home.
 let autoParlaOn = false;
 function autoParla(src) {
-  if (autoParlaOn) return; autoParlaOn = true; setTimeout(() => { autoParlaOn = false; }, 3000);   // intent + frase insieme = un solo avvio
-  let n = 0; const t = setInterval(() => {
+  if (autoParlaOn) return; autoParlaOn = true;   // un solo avvio per volta: il blocco cade a fine tentativo
+  let n = 0;
+  const t = setInterval(async () => {
     if (!online && ++n <= 80) return;
-    clearInterval(t); if (!online || !role.voice) return;
+    clearInterval(t);
+    try { if (online) await loadRole(); } catch (e) {}   // il ruolo può arrivare dopo «online» (avvio a freddo lento)
+    if (!online || !role.voice) { autoParlaOn = false; return; }
     if (!hudOn) { const g = $("#gVoice"); if (g && !g.disabled) g.click(); }
-    setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) $("#core").click(); }, 900);
+    setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) $("#core").click(); autoParlaOn = false; }, 900);
   }, 250);
 }
 window.vabsAutoParla = autoParla;
