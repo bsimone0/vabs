@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # console Windows cp1252: senza, il riepilogo si rompe
 failed = []
 files = sorted((ROOT / "tests").glob("test_*.py"))
 for f in files:

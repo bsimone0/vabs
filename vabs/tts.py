@@ -57,6 +57,7 @@ FILES = {   # voce -> (percorso nel repository, SHA-256 del .onnx, SHA-256 del .
 MAX_CHARS = 1200
 SPEED = 1.35   # l'utente la trovava lenta a 1.0; VABS_VOICE_SPEED cambia (0.7-2.0)
 _LOCK = threading.Lock()
+_BUSY: set[str] = set()
 _CACHE: dict[str, Any] = {}
 
 
@@ -189,6 +190,10 @@ def ensure_background(lang: str, log: Any = None) -> bool:
     """Se Piper c'è e mancano voci della lingua, le scarica in un thread (non blocca l'avvio). True = scaricamento partito."""
     if os.getenv("VABS_TTS", "").lower() in ("off", "0", "no") or not _installed() or not missing(lang):
         return False
+    with _LOCK:   # un solo scaricamento per lingua (più richieste insieme scrivevano sullo stesso .part)
+        if lang in _BUSY:
+            return False
+        _BUSY.add(lang)
 
     def run() -> None:
         try:
@@ -198,6 +203,8 @@ def ensure_background(lang: str, log: Any = None) -> bool:
         except Exception as e:  # noqa: BLE001
             if log:
                 log(f"✗ voci non scaricate ({e}): resta la voce del browser")
+        finally:
+            _BUSY.discard(lang)
     threading.Thread(target=run, daemon=True, name="vabs-voices").start()
     return True
 

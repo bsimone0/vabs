@@ -567,7 +567,7 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
 
 // ── Sì/No a voce: solo admin verificato + opzione accesa + richiesta idonea (la decide il server) ──
 let vc = null;   // {id, tries, timer}
-const VC_NO = new Set(["no", "annulla", "ferma", "stop", "basta", "mai", "negativo", "cancel", "nope", "dont", "don", "t", "abort",   // il NO vale in tutte le lingue insieme
+const VC_NO = new Set(["no", "annulla", "ferma", "stop", "basta", "mai", "negativo", "cancel", "nope", "dont", "don", "abort",   // il NO vale in tutte le lingue insieme
   "annule", "arrete", "jamais", "cancela", "nunca", "alto", "pare", "nao", "nein", "abbrechen", "stopp", "nicht", "nie"]);
 // il SÌ vale SOLO nella lingua della pagina (mai un'unione: «si» in francese è anche «se»): [parole di assenso, parole di contorno]
 const VC_WORDS = {
