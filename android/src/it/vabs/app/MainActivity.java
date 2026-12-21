@@ -351,8 +351,10 @@ public class MainActivity extends Activity {
             if (dlUri == null) return false;
             dlName = safe;
             dlOut = getContentResolver().openOutputStream(dlUri);
-            return dlOut != null;
+            if (dlOut == null) { saveEnd(false); return false; }
+            return true;
         } catch (Exception e) {
+            saveEnd(false);   // niente voce vuota rimasta in Download
             return false;
         }
     }

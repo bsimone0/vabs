@@ -1146,7 +1146,7 @@ function nativeMic() {   // app Android (WebView senza SpeechRecognition): il ri
     onerror: c => { nativeErr = c; if (c !== "no-speech" && c !== "aborted") add("sys err", "🎤 " + c, true); },
     onend: () => { $("#mic").classList.remove("rec"); rec = null;
       // app Android: il riconoscitore di sistema spesso chiude senza aver sentito nulla (rumore, attesa troppo corta): in modalità voce riprova da solo, al massimo 3 volte
-      if (hudOn && !vc && !inp.value.trim() && /^(no-speech|error-(7|6|5))$/.test(nativeErr) && nativeTries < 3) { nativeTries++; nativeErr = ""; setTimeout(() => { if (hudOn && !rec && !busy) nativeMic(); }, 250); return; }
+      if (hudOn && !vc && !inp.value.trim() && /^no-speech$/.test(nativeErr) && nativeTries < 3) { nativeTries++; nativeErr = ""; setTimeout(() => { if (hudOn && !rec && !busy) nativeMic(); }, 250); return; }
       nativeTries = 0; nativeErr = ""; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
       if (hudOn) hudState(); wakeStart(); }
   };
