@@ -6,7 +6,8 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Voice     voce: Vosk + faster-whisper + Piper (hash verificati) e ffmpeg
 #
 # -ExecutionPolicy Bypass vale solo per questo processo: la politica del sistema non cambia.
-# Installa solo pacchetti con hash SHA-256 verificati (requirements-pip.lock, requirements.lock): mai senza hash.
+# Pacchetti Python: solo con hash SHA-256 verificati (requirements-pip.lock, requirements.lock): mai senza hash.
+# Fuori da pip (voce, opzionale): ffmpeg da winget (firmato dal gestore) e il modello Whisper da Hugging Face, senza hash nostro.
 [CmdletBinding()]
 param([switch]$Update, [switch]$Autostart, [switch]$Voice, [switch]$Client)
 $ErrorActionPreference = "Stop"

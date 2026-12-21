@@ -235,8 +235,8 @@ def start_backend(root: Path, port: int, workdir: Path, idle_min: float = 0) -> 
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     else:
         kw["start_new_session"] = True
-    log = open(logs / "desktop-backend.log", "ab")   # noqa: SIM115 - resta aperto finché vive il processo
-    return subprocess.Popen(argv, cwd=str(root), stdin=subprocess.DEVNULL, stdout=log, stderr=log, **kw)
+    with open(logs / "desktop-backend.log", "ab") as log:   # il figlio ne ha già la sua copia: qui lo chiudiamo (niente fd che si accumulano a ogni riavvio)
+        return subprocess.Popen(argv, cwd=str(root), stdin=subprocess.DEVNULL, stdout=log, stderr=log, **kw)
 
 
 def wait_ready(port: int, proc: subprocess.Popen[bytes] | None, timeout: float = READY_WAIT) -> bool:

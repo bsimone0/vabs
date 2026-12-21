@@ -57,5 +57,7 @@ check("aggiorna_lock.sh: una cartella temporanea tolta con trap", sh.count("mkte
 check("uv.lock ancora con hash", re.search(r"^uv==[\d.]+ \\\n\s+--hash=sha256:[0-9a-f]{64}", lock, re.M) is not None)
 ps = Path("install.ps1").read_text()
 check("install.ps1: anche requirements-app.lock prova uv", "$appDone" in ps and ps.count("-m uv pip install") >= 2)
+check("desktop: il log del backend non resta aperto nel genitore", 'with open(logs / "desktop-backend.log", "ab") as log' in Path("vabs/desktop.py").read_text())
+check("install.ps1: dichiara ffmpeg/modello voce fuori dall'hash", "senza hash nostro" in ps)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)
