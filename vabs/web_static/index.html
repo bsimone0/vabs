@@ -364,7 +364,7 @@ const $ = s => document.querySelector(s), log = $("#log");
 if (/; wv\)/.test(navigator.userAgent) && !window.VabsNative) (() => {
   let port = null, seq = 0; const wait = {};
   addEventListener("message", ev => {
-    if (ev.data !== "vabs-port" || ev.source !== window || ev.origin !== location.origin || !ev.ports || !ev.ports[0]) return;
+    if (ev.data !== "vabs-port" || window !== window.top || !ev.ports || !ev.ports[0]) return;   // postWebMessage: source/origin vuoti (lo garantisce l'app: solo frame principale, solo la nostra origine)
     port = ev.ports[0];
     port.onmessage = m => { try { const r = JSON.parse(m.data), f = wait[r.id]; if (f) { delete wait[r.id]; f(!!r.ok); } } catch (e) { /* ignorato */ } };
   });
@@ -1136,14 +1136,18 @@ $("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "
 // Voce: riconoscimento del browser (Chrome/Android, Safari/iOS). Serve HTTPS (tailscale serve).
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+let nativeErr = "", nativeTries = 0;
 function nativeMic() {   // app Android (WebView senza SpeechRecognition): il riconoscimento lo fa il sistema, il testo torna qui
   if (rec) { window.VabsNative.stop(); return; }
   const base = inp.value ? inp.value + " " : "";
   rec = {stop: () => window.VabsNative.stop()};
   window.vabsNative = {
     onresult: t => { inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; },
-    onerror: c => { if (c !== "no-speech" && c !== "aborted") add("sys err", "🎤 " + c, true); },
-    onend: () => { $("#mic").classList.remove("rec"); rec = null; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
+    onerror: c => { nativeErr = c; if (c !== "no-speech" && c !== "aborted") add("sys err", "🎤 " + c, true); },
+    onend: () => { $("#mic").classList.remove("rec"); rec = null;
+      // app Android: il riconoscitore di sistema spesso chiude senza aver sentito nulla (rumore, attesa troppo corta): in modalità voce riprova da solo, al massimo 3 volte
+      if (hudOn && !vc && !inp.value.trim() && /^(no-speech|error-(7|6|5))$/.test(nativeErr) && nativeTries < 3) { nativeTries++; nativeErr = ""; setTimeout(() => { if (hudOn && !rec && !busy) nativeMic(); }, 250); return; }
+      nativeTries = 0; nativeErr = ""; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
       if (hudOn) hudState(); wakeStart(); }
   };
   wakeStop(); $("#mic").classList.add("rec"); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");

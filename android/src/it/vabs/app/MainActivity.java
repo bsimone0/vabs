@@ -308,7 +308,7 @@ public class MainActivity extends Activity {
     }
 
     private void onPortMessage(String data) {
-        if (data == null || data.length() > 3_000_000 || !trusted()) return;
+        if (data == null || data.length() > 3_000_000 || !trusted()) { android.util.Log.w("VabsBridge", "messaggio scartato (len=" + (data == null ? -1 : data.length()) + ", trusted=" + trusted() + ")"); return; }
         try {
             final JSONObject o = new JSONObject(data);
             final String a = o.optString("a");
@@ -325,7 +325,7 @@ public class MainActivity extends Activity {
                     break;
                 default: break;
             }
-        } catch (Exception e) { /* messaggio non valido: ignorato */ }
+        } catch (Exception e) { android.util.Log.w("VabsBridge", "messaggio non valido: " + e); }
     }
 
     private void reply(int id, boolean ok) {
@@ -415,7 +415,13 @@ public class MainActivity extends Activity {
         });
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang == null || lang.isEmpty() ? Locale.getDefault().toLanguageTag() : lang);
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang == null || lang.isEmpty() ? Locale.getDefault().toLanguageTag() : lang)
+                // il riconoscitore di sistema chiude troppo presto (rumore = «inizio parlato», poi silenzio = niente): più pazienza e riconoscimento in rete
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                .putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 2200L)
+                .putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 1800L)
+                .putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 4000L);
         rec.startListening(i);
     }
 

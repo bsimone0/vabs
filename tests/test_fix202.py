@@ -63,6 +63,7 @@ check("install.ps1: dichiara ffmpeg/modello voce fuori dall'hash", "senza hash n
 j = Path("android/src/it/vabs/app/MainActivity.java").read_text()
 check("android: niente addJavascriptInterface, porta solo al frame principale", "web.addJavascriptInterface(" not in j and "postWebMessage" in j and "createWebMessageChannel" in j and "origin.equals(originOf(Uri.parse(String.valueOf(url))))" in j)
 check("android: messaggi solo se trusted()", "!trusted()" in j.split("private void onPortMessage")[1][:200])
-check("pagina: stub VabsNative via MessagePort con controllo di origine", 'ev.source !== window || ev.origin !== location.origin' in h2 and "await VabsNative.saveBegin" in h2)
+check("pagina: stub VabsNative via MessagePort solo nel frame principale", 'window !== window.top' in h2 and "await VabsNative.saveBegin" in h2)
+check("voce Android: pause di silenzio piu lunghe e nuovo tentativo su no-speech", "SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS" in j and "nativeTries" in h2 and "error-(7|6|5)" in h2)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)
