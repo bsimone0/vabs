@@ -325,6 +325,7 @@ def downloadable(rel: str, limit: int = MAX_DOWNLOAD) -> Path | None:
 SRC_LIMIT = 500 * 1024 * 1024   # un singolo file sorgente (si comprime in zip)
 ZIP_LIMIT = 200 * 1024 * 1024   # il pacchetto finale
 MAX_FILES = 20
+ZIP_SRC_TOTAL = 1024 * 1024 * 1024   # somma dei file da comprimere: oltre, nemmeno si comincia
 
 
 def plan_download(rels: list[str]) -> tuple[bool, str, list[Path]]:
@@ -354,6 +355,8 @@ def open_download(rels: list[str]) -> tuple[bool, str, Any, int]:
         return True, name, fh, os.fstat(fh.fileno()).st_size
     import tempfile
     import zipfile
+    if sum(f.stat().st_size for f in files) > ZIP_SRC_TOTAL:
+        return False, "i file scelti sono troppo grandi insieme: scegline meno", None, 0
     tmp = tempfile.TemporaryFile()
     try:
         used: set[str] = set()
@@ -364,6 +367,8 @@ def open_download(rels: list[str]) -> tuple[bool, str, Any, int]:
                     n, i = f"{f.stem}-{i}{f.suffix}", i + 1
                 used.add(n)
                 z.write(f, n)
+                if tmp.tell() > ZIP_LIMIT:   # ci si ferma appena il pacchetto supera il tetto (non a compressione finita)
+                    break
         size = tmp.tell()
         if size > ZIP_LIMIT:
             tmp.close()

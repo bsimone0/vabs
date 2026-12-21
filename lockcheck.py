@@ -8,6 +8,7 @@ Serve a chi aggiorna i lock (aggiorna_lock.sh): l'installazione (setup.sh, insta
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -49,6 +50,8 @@ def lock_entries(text: str) -> list[tuple[str, str, list[str]]]:
         if line.startswith("--hash="):
             if cur is None:
                 raise ValueError(f"hash senza pacchetto: {raw!r}")
+            if not re.fullmatch(r"--hash=sha256:[0-9a-f]{64}", line):
+                raise ValueError(f"hash non valido: {raw.strip()[:80]!r}")
             cur[2].append(line)
             continue
         req, _, marker = line.partition(";")
@@ -127,8 +130,8 @@ def main() -> int:
     vfailed = [x for x in check_structure(PROJECT / "requirements-voice.lock") if "py3.10" not in x]
     print("✓ requirements-voice.lock: hash e versioni coerenti" if not vfailed else "✗ " + "; ".join(vfailed))
     sfailed = check_structure(PROJECT / "requirements-app.lock")
-    if "--hash=sha256:" not in (PROJECT / "requirements-pip.lock").read_text():
-        sfailed.append("requirements-pip.lock senza hash")
+    if not re.search(r"^pip==[\d.]+ (--hash=sha256:[0-9a-f]{64} ?)+$", (PROJECT / "requirements-pip.lock").read_text(), re.M):
+        sfailed.append("requirements-pip.lock: riga pip==VERSIONE con hash sha256 validi mancante")
     print("✓ requirements-app.lock e requirements-pip.lock: hash e versioni coerenti" if not sfailed else "✗ " + "; ".join(sfailed))
     return 1 if (failed or vfailed or sfailed) else 0
 

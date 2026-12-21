@@ -81,5 +81,30 @@ check("sha apk a blocchi", "hashlib.sha256(apk.read_bytes())" not in src)
 
 lc = Path("lockcheck.py").read_text()
 check("lockcheck: tutti i lock", all(n in lc for n in ("requirements-voice.lock", "requirements-app.lock")))
+# ChatGPT 2026-12-21: tetto ZIP durante la creazione + hash validati
+import lockcheck
+try:
+    lockcheck.lock_entries("foo==1.0 \\\n    --hash=sha256:zz\n")
+    check("hash corto/non hex solleva", False)
+except ValueError:
+    check("hash corto/non hex solleva", True)
+check("lock veri validi", all(not lockcheck.check_structure(Path(n)) for n in ("requirements.lock", "requirements-voice.lock", "requirements-app.lock")))
+tmp2 = Path(tempfile.mkdtemp()); (tmp2 / "Documenti").mkdir()
+for n in ("a.bin", "b.bin"):
+    (tmp2 / "Documenti" / n).write_bytes(__import__("os").urandom(300_000))
+old_h, old_l, old_t = Path.home, A.ZIP_LIMIT, A.SRC_LIMIT
+Path.home = staticmethod(lambda: tmp2)
+try:
+    A.ZIP_LIMIT = 400_000   # dopo il 1° file (300 KB) ok, dopo il 2° (600 KB) si ferma
+    r = A.open_download(["Documenti/a.bin", "Documenti/b.bin"])
+    check("zip: fermo appena supera il tetto", not r[0] and "200 MB" in r[1] and r[2] is None)
+    A.ZIP_LIMIT = old_l
+    A.ZIP_SRC_TOTAL, old_tot = 500_000, A.ZIP_SRC_TOTAL
+    r = A.open_download(["Documenti/a.bin", "Documenti/b.bin"])
+    check("somma sorgenti oltre il tetto: non si comincia", not r[0] and "troppo grandi" in r[1])
+    A.ZIP_SRC_TOTAL = old_tot
+finally:
+    Path.home = old_h; A.ZIP_LIMIT = old_l
+
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)
