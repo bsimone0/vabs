@@ -89,7 +89,14 @@ if ($LASTEXITCODE -ne 0) { Die "requirements.lock non si installa: usa Python 3.
 
 # Finestra nativa dell'app (pywebview + WebView2, gia' in Windows 10/11): OPZIONALE, mai bloccante. Senza, l'app usa Edge/Chrome in modalita' app.
 if (Test-Path (Join-Path $Root "requirements-app.lock")) {
-    & $venvPy -m pip install --disable-pip-version-check --quiet --require-hashes --no-deps -r requirements-app.lock
+    $appDone = $false
+    if ($haveUv) {
+        & $venvPy -m uv pip install --quiet --python $venvPy --require-hashes --no-deps -r requirements-app.lock 2>$null
+        if ($LASTEXITCODE -eq 0) { $appDone = $true }
+    }
+    if (-not $appDone) {
+        & $venvPy -m pip install --disable-pip-version-check --quiet --require-hashes --no-deps -r requirements-app.lock
+    }
     if ($LASTEXITCODE -eq 0) { Info "finestra nativa dell'app pronta (pywebview, hash verificati)." }
     else { Warn "finestra nativa non installata: l'app usera' Edge/Chrome in modalita' app." }
 }

@@ -20,6 +20,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Android: anche `saveEnd` controlla l'origine fidata. SHA-1 usato solo per nomi/cache è marcato `usedforsecurity=False`.
 - Download e APK ora inviati a blocchi (mai tutti in memoria). `lockcheck.py` controlla anche i lock di voce e app. Codice pulito da pyflakes e bandit (medio+).
 - **Installazione più veloce**: `setup.sh` e `install.ps1` usano `uv` (fissato con SHA-256 in `requirements-uv.lock`) quando c'è, altrimenti pip con gli stessi lock e hash; con la cache calda l'installazione delle dipendenze passa da ~10 s a ~0,1 s.
+- **Controllo schermo più sicuro**: dopo la conferma, scrittura e tasti sono rifiutati se la finestra attiva è cambiata (o non è più leggibile) mentre decidevi; il lock di uv non contiene più percorsi locali e `install.ps1` installa con uv anche la finestra nativa.
 - **Aspetto dell'app**: stile più calmo e «umano» (colori caldi, pulsanti semplici, testi in minuscolo normale, niente neon o bagliori; chiaro e scuro seguono il sistema).
 - `screen_control`: legge il titolo della finestra attiva anche su Windows; dove il titolo non si legge (Wayland, errori) scrivere e premere tasti è rifiutato (mouse, scorrimento e foto restano con conferma).
 

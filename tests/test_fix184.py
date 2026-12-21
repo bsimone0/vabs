@@ -228,8 +228,8 @@ def test_pywebview_nei_lock_e_nelle_licenze():
     for f in ("setup.sh", "install.ps1", "update.sh"):
         t = (ROOT / f).read_text()
         assert "requirements-app.lock" in t and "--require-hashes" in t, f
-    ps = (ROOT / "install.ps1").read_text().split("requirements-app.lock", 1)[1][:400]
-    assert "Die" not in ps.split("}")[0] and "Warn" in ps                   # mai bloccante
+    ps = (ROOT / "install.ps1").read_text().split("requirements-app.lock", 1)[1][:900]
+    assert "Die" not in ps and "Warn" in ps                   # mai bloccante
     for f in ("docs/it/LICENZE-TERZE-PARTI.md", "docs/en/THIRD-PARTY-LICENSES.md"):
         path = next(q for q in (ROOT / "pubblico" / f, ROOT / f) if q.exists())     # privato: pubblico/docs/…; copia pubblica: docs/…
         t = path.read_text()

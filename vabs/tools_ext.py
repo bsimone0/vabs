@@ -417,8 +417,12 @@ class ExtTools:
             head, detail = "Aprire nel browser", n["url"]
         if not await self.confirm(f"Schermo — {head}", detail):   # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO l'azione sullo schermo (o non può darla da questo ingresso). Non ripetere.", False, refused=True, summary="rifiutato")
-        if a != "open_url" and screen.sensitive_title(await asyncio.to_thread(screen.active_title, be)):   # la finestra può cambiare mentre si decide
-            return ToolResult("RIFIUTATO: nel frattempo è comparsa una finestra di password o pagamenti.", False, refused=True, summary="finestra sensibile")
+        if a != "open_url":   # la finestra può cambiare mentre si decide (per tastiera il titolo deve esistere ed essere QUELLO mostrato nella conferma)
+            now = await asyncio.to_thread(screen.active_title, be)
+            if screen.sensitive_title(now):
+                return ToolResult("RIFIUTATO: nel frattempo è comparsa una finestra di password o pagamenti.", False, refused=True, summary="finestra sensibile")
+            if a in ("type", "key") and (not now or now != title):
+                return ToolResult("RIFIUTATO: la finestra attiva è cambiata (o non è più leggibile) mentre decidevi: non scrivo né premo tasti. Riprova.", False, refused=True, summary="finestra cambiata")
         if a == "screenshot":
             ok, msg, p = await asyncio.to_thread(screen.screenshot, be, self.data)
             if not ok or p is None:

@@ -19,4 +19,3 @@ uv==0.14.0 \
     --hash=sha256:f8931a38a233d76dcd5ce36056d53d5e9cd3d68b0eecbd8a4efdf059abdd731c \
     --hash=sha256:f995ddfbe13d7d9bd46ca922fba0166a983c322fba0b3ff3bdcf6e638eded0ac \
     --hash=sha256:facb765f1064d5831935155ff350e181a691aeb57671edac3df03e4fc19c43ee
-    # via -r /tmp/claude-1000/s/775020397962/scratchpad/uv.in
