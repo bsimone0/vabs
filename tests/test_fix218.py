@@ -2,10 +2,12 @@
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from tests import stubs  # noqa: F401
+from tests import run_all, stubs  # noqa: F401
 from vabs import local_models
 
 ok = fail = 0
@@ -36,5 +38,16 @@ finally:
     sys.platform, local_models.platform.machine = old
 w, c = Path("vabs/wakeword.py").read_text(), Path("vabs/commands.py").read_text()
 check("sveglia: cartella salvata e riusata", 'conf["workdir"] = str(workdir)' in w and 'load_conf(d).get("workdir")' in c)
+# runner della CI: un nipote che tiene aperto l'output non blocca il giro, e si vede dove era fermo il test
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "appeso.py").write_text("import subprocess, sys, time\n"
+                                    "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                                    "print('avviato', flush=True)\ntime.sleep(60)\n")
+    t0 = time.monotonic()
+    rc, out = run_all.run_one("appeso", timeout=3, cwd=d)
+    check("runner: test appeso chiuso in tempo", rc == 124 and time.monotonic() - t0 < 20)
+    check("runner: output e punto di blocco riportati", "avviato" in out and "appeso.py" in out and "tempo scaduto" in out)
+    Path(d, "rotto.py").write_text("import sys\nsys.exit(3)\n")
+    check("runner: codice di uscita conservato", run_all.run_one("rotto", timeout=30, cwd=d)[0] == 3)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

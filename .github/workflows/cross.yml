@@ -1,6 +1,12 @@
 name: cross-platform
 # Suite (con stub: niente rete, microfono o finestre) su macOS, Windows e Linux ARM. È un «eseguita in CI», non un «provato».
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: "solo questi test (es. test_fix17 test_fix26); vuoto = tutti"
+        required: false
 permissions:
   contents: read
 jobs:
@@ -25,3 +31,6 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: pip install -r requirements.txt
       - run: python tests/run_all.py
+        timeout-minutes: 35
+        env:
+          VABS_CI_TESTS: ${{ inputs.tests }}

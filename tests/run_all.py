@@ -1,23 +1,73 @@
-"""Esegue tutti i test su qualsiasi sistema (CI): uno per processo, con limite di tempo; riassume i falliti."""
+"""Esegue i test su qualsiasi sistema (CI): uno per processo, con limite di tempo; riassume i falliti.
+
+Senza argomenti li esegue tutti; con dei nomi (o VABS_CI_TESTS="test_a test_b") solo quelli."""
+import os
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # console Windows cp1252: senza, il riepilogo si rompe
-failed = []
-files = sorted((ROOT / "tests").glob("test_*.py"))
-for f in files:
+TIMEOUT = 120
+BUDGET = 30 * 60   # sotto il limite del job CI: meglio un riepilogo parziale che nessun log
+# prima di essere ucciso il test scrive dove è fermo (faulthandler)
+WRAP = ("import faulthandler,runpy,sys; faulthandler.dump_traceback_later(float(sys.argv[2])); "
+        "runpy.run_module(sys.argv[1], run_name='__main__', alter_sys=True)")
+
+
+def kill_tree(p):
+    """Il test e i suoi discendenti: un nipote rimasto vivo non deve fermare il giro."""
     try:
-        r = subprocess.run([sys.executable, "-X", "utf8", "-m", f"tests.{f.stem}"], cwd=ROOT, capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=240, stdin=subprocess.DEVNULL)
-        rc, out = r.returncode, (r.stdout + r.stderr)
-    except subprocess.TimeoutExpired:
-        rc, out = 124, "tempo scaduto"
-    if rc:
-        failed.append(f.stem)
-        print(f"FALLITO: {f.stem}\n" + "\n".join(out.strip().splitlines()[-8:]), flush=True)
-print(f"{len(files) - len(failed)}/{len(files)} file superati")
-if failed:
-    print("falliti:", " ".join(failed))
-sys.exit(1 if failed else 0)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=30)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def run_one(module, timeout=TIMEOUT, cwd=ROOT):
+    """(codice, output). Output su file e non su pipe: una pipe ereditata dai nipoti bloccherebbe la lettura."""
+    with tempfile.TemporaryFile() as log:
+        cmd = [sys.executable, "-X", "utf8", "-c", WRAP, module, str(max(timeout - 5, timeout * 0.8))]
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             start_new_session=True)
+        try:
+            rc, note = p.wait(timeout=timeout), ""
+        except subprocess.TimeoutExpired:
+            rc, note = 124, f"\ntempo scaduto ({timeout} s)"
+            kill_tree(p)
+        if os.name != "nt":
+            kill_tree(p)   # eventuali processi lasciati accesi dal test
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            note += "\nprocesso non terminato"
+        log.seek(0)
+        return rc, log.read().decode("utf-8", errors="replace") + note
+
+
+def main(names):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # console Windows cp1252: senza, il riepilogo si rompe
+    files = [Path(n).stem for n in names] or sorted(f.stem for f in (ROOT / "tests").glob("test_*.py"))
+    failed, start = [], time.monotonic()
+    for name in files:
+        if time.monotonic() - start > BUDGET:
+            failed.append(name)
+            print(f"NON ESEGUITO (tempo totale finito): {name}", flush=True)
+            continue
+        print(f"... {name} ({int(time.monotonic() - start)} s)", flush=True)
+        rc, out = run_one(f"tests.{name}")
+        if rc:
+            failed.append(name)
+            print(f"FALLITO: {name} (codice {rc})\n" + "\n".join(out.strip().splitlines()[-30:]), flush=True)
+    print(f"{len(files) - len(failed)}/{len(files)} file superati")
+    if failed:
+        print("falliti:", " ".join(failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:] or os.environ.get("VABS_CI_TESTS", "").split()))
