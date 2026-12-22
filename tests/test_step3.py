@@ -69,6 +69,7 @@ async def test_tools():
         r = await box.execute("run_bash", {"command": "rm -rf /"}); assert "BLOCCATO" in r.text
         n = len(conf.asked); conf.answer = False
         r = await box.execute("run_bash", {"command": "rm dup.txt"}); assert r.refused and (root / "dup.txt").exists() and len(conf.asked) == n + 1
+        conf.answer = os.name == "nt"   # su Windows ogni comando chiede Sì/No: qui serve che parta
         r = await box.execute("run_bash", {"command": "sleep 5", "timeout": 1}); assert not r.ok and "TIMEOUT" in r.text
         r = await box.execute("run_bash", {"command": "yes | head -c 3000000"}); assert "exit code" in r.text and len(r.text) < 12000
         assert not (await box.execute("nonesiste", {})).ok and not (await box.execute("read_file", {}, None)).ok

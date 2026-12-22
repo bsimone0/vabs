@@ -21,7 +21,7 @@ from tests.test_step11 import GROQ_KEY, env, run  # noqa: E402  (installa gli st
 from vabs import autostart, diagnostics  # noqa: E402
 from vabs.diagnostics import ERR, OK, WARN  # noqa: E402
 from tests import come_linux   # noqa: E402
-from tests import salta_su_windows   # noqa: E402
+from tests import salta_su_windows, solo_linux   # noqa: E402
 
 OLD_LAUNCHER = """#!/usr/bin/env bash
 # Generato da ./vabs.sh --autostart on — apre V.A.B.S nella cartella di lavoro scelta.
@@ -58,7 +58,7 @@ def _term(n: str):
 
 
 # ---------------------------------------------------------------------- autostart
-@salta_su_windows("lanciatore bash di Linux")
+@solo_linux("lanciatore bash di Linux; macOS usa launchd (test_fix137)")
 def test_launcher_always_starts_tui_and_is_valid_bash():
     tmp = Path(tempfile.mkdtemp())
     try:

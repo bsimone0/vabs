@@ -225,6 +225,20 @@ def test_a2_hook_config_regole_non_modificabili():
     assert (d / ".git" / "HEAD").exists()
 
 
+def test_fix231_git_funziona_ancora_nella_gabbia():
+    """Controllo positivo: proteggere hook e config non deve rompere git (su macOS sono regole, non mount)."""
+    if not ON:
+        print("SALTATO: gabbia assente")
+        return
+    d = _project(git=True)
+    tb, _ = _box(d, answer=True)
+    _run(tb, "echo ciao > nuovo.txt && git add nuovo.txt && git -c user.name=t -c user.email=t@example.invalid commit -qm prova")
+    log = subprocess.run(["git", "-C", str(d), "log", "--oneline", "-1"], capture_output=True, text=True).stdout
+    assert "prova" in log, log
+    _run(tb, "git init -q altro")
+    assert (d / "altro" / ".git" / "HEAD").exists()
+
+
 def test_a2_file_protetti_creati_vengono_tolti():
     if not ON:
         print("SALTATO: gabbia assente")

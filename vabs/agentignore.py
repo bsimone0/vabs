@@ -263,6 +263,8 @@ class AgentIgnore:
             drive = os.name == "nt" and re.match(r"[A-Za-z]:", part)   # «C:/…» passava senza avviso
             if not (part.startswith(("/", "~", "..")) or drive):
                 continue
+            if os.name == "nt" and part in ("/dev/null", "/dev/stdout", "/dev/stderr"):
+                continue   # in Git Bash non sono file su un disco (resolve li metteva sull'unità del progetto)
             cand = Path(os.path.expanduser(part))
             cand = cand if cand.is_absolute() else base / cand
             try:

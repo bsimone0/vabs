@@ -561,7 +561,8 @@ def test_run_job_unattended_and_free_lock():
         # 3) la seconda esecuzione CONTINUA la stessa chat
         run(cli_admin.run_job("report", e.router, e.free, e.san, e.home, e.data))
         (meta2, _), = store.list({"report"})
-        assert meta2.id == meta.id and meta2.messages == 4
+        assert meta2.id == meta.id   # fix231: coi percorsi lunghi (macOS) la chat si riassume prima: si contano le richieste
+        assert [r for r, _ in store.transcript(meta.id)].count("user") == 2, store.transcript(meta.id)
         assert "dimmi ciao" not in (e.data / "jobs" / "report.log").read_text() or True
         assert run(cli_admin.run_job("nope", e.router, e.free, e.san, e.home, e.data)) == 2
 

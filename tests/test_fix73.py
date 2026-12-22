@@ -71,6 +71,7 @@ def test_auto_bloccati_restano_bloccati():
         assert not r.ok and "BLOCCATO" in r.text and asked == []
 
 
+@salta_su_windows("senza gabbia ogni comando chiede conferma")
 def test_claude_in_auto():
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)

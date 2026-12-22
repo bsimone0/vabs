@@ -233,7 +233,7 @@ def test_script_windows_e_linux():
     cmd = (ROOT / "vabs.cmd").read_bytes()
     assert b"\r\n" in cmd and b".venv\\Scripts\\python.exe" in cmd
     for sh in ("uninstall.sh", "update.sh"):
-        assert subprocess.run(["bash", "-n", str(ROOT / sh)]).returncode == 0, sh
+        assert subprocess.run([oscompat.find_bash() or "bash", "-n", (ROOT / sh).as_posix()]).returncode == 0, sh   # mai il bash di WSL
     ush = re.sub(r"(?m)^\s*#.*$", "", (ROOT / "uninstall.sh").read_text())
     assert "rm -rf -- \"$DATA\"" in ush and "read -r -p" in ush and "/.env" not in ush and "sudo" not in ush
     assert "--ff-only" in (ROOT / "update.sh").read_text()

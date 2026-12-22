@@ -20,6 +20,54 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 @salta_su_windows("percorsi POSIX del profilo macOS")
+def test_fix231_profilo_mac_protegge_le_regole():
+    """CI macOS: `rm -f .agentignore` riusciva nella gabbia; su Linux quei file sono in sola lettura."""
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d).resolve() / "prog"
+        (root / ".git" / "hooks").mkdir(parents=True)
+        (root / ".git" / "config").write_text("")
+        (root / ".claude").mkdir()
+        (root / ".agentignore").write_text("")
+        for git_rw in (False, True):
+            p = sandbox_os.mac_profile(root, "/Users/u", git_rw=git_rw)
+            for name in (".agentignore", ".git/config", ".git/hooks", ".claude"):
+                line = f"(deny file-write* (subpath {sandbox_os._q(str(root / name))}))"
+                assert line in p, (git_rw, name)
+                assert p.index(line) > p.index(f"(allow file-write* (subpath {sandbox_os._q(str(root))}))")
+            assert ".envrc" not in p   # non esiste: crearlo è lecito, lo toglie enforce_protected (git init deve riuscire)
+        assert f"(deny file-write* (literal {sandbox_os._q(str(root / '.git'))}))" in p   # git_rw: .git non si sposta
+
+
+def test_fix231_ollama_riconosciuto_senza_proc():
+    from unittest import mock
+
+    from vabs import local_models as m
+
+    def fake(out):
+        return lambda *a, **k: mock.Mock(stdout=out, returncode=0)
+
+    for plat, good, bad in (("darwin", "ollama /tmp/x/srv.py serve\n", "/usr/bin/vim ollama serve.txt\n"),
+                            ("win32", '"ollama.exe","42","Console","1","10 K"\n', "INFO: nessuna attivita.\n")):
+        with mock.patch.object(sys, "platform", plat):
+            with mock.patch.object(m.subprocess, "run", fake(good)):
+                assert m._is_ollama_pid(42), plat
+            with mock.patch.object(m.subprocess, "run", fake(bad)):
+                assert not m._is_ollama_pid(42), plat
+
+
+def test_fix231_protetti_senza_badare_alle_maiuscole():
+    from unittest import mock
+
+    from vabs import sandbox
+    with tempfile.TemporaryDirectory() as d:
+        for plat, want in (("darwin", True), ("win32", True), ("linux", False)):   # su Linux sono file diversi
+            with mock.patch.object(sys, "platform", plat):
+                assert sandbox.is_protected(d, ".GIT/hooks/pre-commit") is want, plat
+                assert sandbox.is_protected(d, ".Claude/settings.json") is want, plat
+                assert sandbox.is_protected(d, ".git/config") and not sandbox.is_protected(d, "src/a.py")
+
+
+@salta_su_windows("percorsi POSIX del profilo macOS")
 def test_profilo_mac_blocca_home_scritture_rete():
     p = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", ["/Users/u/.cargo"], ["/Users/u/prog/.env"])
     lines = p.splitlines()
@@ -31,7 +79,7 @@ def test_profilo_mac_blocca_home_scritture_rete():
     assert '(deny file-write* (subpath "/"))' in lines and '(allow file-write* (subpath "/Users/u/prog"))' in lines
     assert '(deny file-write* (subpath "/Users/u/prog/.git"))' in lines
     p2 = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", net=True, git_rw=True)
-    assert "(deny network*)" not in p2 and ".git" not in p2
+    assert "(deny network*)" not in p2 and ".git" not in p2   # cartella inesistente: niente da proteggere
     p3 = sandbox_os.mac_profile("/Users/u", "/Users/u")    # --dir ~: la home è il progetto, non si nega tutto
     assert '(deny file-read* (subpath "/Users/u"))' not in p3
     assert sandbox_os._q('a"b\\c') == '"a\\"b\\\\c"'

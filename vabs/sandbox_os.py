@@ -55,8 +55,17 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
         out += [f"(allow file-read* (subpath {_q(_real(t))}))" for t in tools]
         out.append(f"(allow file-read* (subpath {_q(r)}))")
         out.append(f"(allow file-read* (literal {_q(h)}))")   # stat della home (molti programmi la cercano)
+    git = os.path.join(r, ".git")
     if not git_rw:
-        out.append(f"(deny file-write* (subpath {_q(os.path.join(r, '.git'))}))")
+        out.append(f"(deny file-write* (subpath {_q(git)}))")
+    elif os.path.isdir(git):
+        out.append(f"(deny file-write* (literal {_q(git)}))")   # scrivibile dentro, ma non si sposta né si toglie
+    from .sandbox import PROTECTED
+    for name in PROTECTED:   # come su Linux, i file usati FUORI dalla gabbia non si riscrivono. Solo quelli che
+        p = os.path.join(r, name)   # esistono: quelli creati li toglie enforce_protected (così «git init» riesce)
+        if os.path.lexists(p):
+            out += [f"(deny file-write* (subpath {_q(q)}))" for q in dict.fromkeys((p, _real(p)))
+                    if q == p or q.startswith(r + os.sep)]
     out += [f"(deny file-read* file-write* (subpath {_q(_real(p))}))" for p in hide]
     if not net:
         out.append("(deny network*)")

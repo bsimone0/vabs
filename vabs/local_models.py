@@ -320,10 +320,18 @@ def port_busy(host: str, port: int) -> bool:
 
 
 def _is_ollama_pid(pid: int) -> bool:
-    """Il processo pid è un `ollama serve`? (legge /proc: mai segnali a processi che non lo sono)."""
+    """Il processo pid è un `ollama serve`? (mai segnali a processi che non lo sono). /proc c'è solo su Linux."""
     try:
+        if sys.platform == "darwin":
+            r = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=10)
+            argv = r.stdout.split()
+            return bool(argv) and Path(argv[0]).name == "ollama" and "serve" in argv[1:]   # come su Linux
+        if sys.platform == "win32":   # tasklist dà solo il nome dell'eseguibile
+            r = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/FO", "CSV", "/NH"], capture_output=True,
+                               text=True, timeout=20)
+            return r.stdout.strip().lower().startswith('"ollama.exe"')
         argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         return False
     return bool(argv) and Path(argv[0].decode(errors="replace")).name == "ollama" and b"serve" in argv[1:]
 

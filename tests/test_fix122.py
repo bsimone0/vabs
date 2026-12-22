@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import salta_su_windows  # noqa: E402
+from tests import salta_su_windows, solo_linux  # noqa: E402
 from vabs import integrity, local_models  # noqa: E402
 
 FAKE = r'''
@@ -256,7 +256,7 @@ def test_missing_model_and_mode_choice():
         assert seen == ["utente", "sistema", "sistema"], seen
 
 
-@salta_su_windows("finto ollama in bash")
+@solo_linux("PR_SET_PDEATHSIG: se V.A.B.S è ucciso, su macOS e Windows il server resta acceso")
 def test_no_orphan_when_vabs_is_killed():
     """V.A.B.S ucciso con SIGKILL (atexit non gira): PR_SET_PDEATHSIG ferma comunque il server."""
     with tempfile.TemporaryDirectory() as d:
