@@ -9,6 +9,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ### Aggiunto
 - **Sicurezza su macOS**: `/cartella /etc` veniva accettata come cartella di lavoro (il percorso reale è `/private/etc`). Ora le cartelle di sistema sono rifiutate anche col percorso reale.
+- **Correzioni macOS/Windows trovate dalla CI** (simulate, non provate su macchine vere): su macOS i comandi nella gabbia ricevevano le variabili del desktop (agente SSH, D-Bus…) perché `sandbox-exec` non pulisce l'ambiente — ora entra solo lo stesso elenco di Linux; una regola di `.agentignore` come `private/` scattava anche sulle cartelle *sopra* il progetto (es. `/private/var/…`) e bloccava tutto; su Windows i comandi della voce perdevano le barre rovesciate e i percorsi relativi le mostravano.
 - **Sicurezza dei test**: lanciare i test su Windows o macOS poteva spegnere davvero il computer (un test sostituiva solo i comandi Linux). Corretto, e ora ogni test blocca spegnimento e riavvio veri.
 - **Correzione Windows**: per sapere se un altro processo di V.A.B.S era vivo si usava `os.kill(pid, 0)`, che su Windows manda un Ctrl+C alla console invece di controllare; ora lo chiede al sistema senza inviare nulla (trovato sistemando la CI, prova simulata).
 - **Parola di sveglia su macOS**: `./setup_voice.sh` ora installa Vosk 0.3.44 (l'ultima versione con il pacchetto macOS, hash verificati) e `--wake on` non viene più rifiutato. La CI controlla installazione e import; microfono e frase non sono ancora provati su un Mac vero.

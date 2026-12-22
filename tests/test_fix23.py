@@ -72,7 +72,7 @@ def make_core(tmp: Path) -> core.ClaudeCore:
 
 
 def test_core_argv_has_mcp_agents_and_safety():
-    c = core.ClaudeCore("/tmp", home=ROOT, binary="/bin/true", effort="low")
+    c = core.ClaudeCore("/tmp", home=ROOT, binary=sys.executable, effort="low")
     a = c.argv()
     assert a[a.index("--input-format") + 1] == "stream-json" and a[a.index("--model") + 1] == "sonnet"
     cfg = json.loads(a[a.index("--mcp-config") + 1])["mcpServers"]["vabs"]

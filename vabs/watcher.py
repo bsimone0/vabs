@@ -86,7 +86,7 @@ def scan(root: str | Path, max_files: int = MAX_FILES) -> tuple[Snapshot, bool]:
         except OSError:
             continue
         for e in entries:
-            rel = os.path.relpath(e.path, base)
+            rel = os.path.relpath(e.path, base).replace(os.sep, "/")
             try:
                 is_dir = e.is_dir(follow_symlinks=False)
                 if is_dir and e.name in SKIP_DIRS:
@@ -114,7 +114,7 @@ def diff_snapshots(old: Snapshot, new: Snapshot) -> dict[str, list[str]]:
 def _group(paths: list[str], limit: int) -> str:
     if len(paths) <= limit:
         return ", ".join(paths)
-    c = Counter(p.split(os.sep)[0] + (os.sep if os.sep in p else "") for p in paths)
+    c = Counter(p.split("/")[0] + ("/" if "/" in p else "") for p in paths)
     return ", ".join(f"{k} ({n})" for k, n in c.most_common(limit))
 
 

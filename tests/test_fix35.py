@@ -111,7 +111,7 @@ def test_set_model_line_and_core_switches_model_live():
 
     async def go():
         with env() as e:
-            c = core.ClaudeCore(e.work, data=e.data, binary="/bin/true")
+            c = core.ClaudeCore(e.work, data=e.data, binary=sys.executable)
             c.proc = Proc()
 
             async def fake_ask(text, ui, red):
@@ -146,7 +146,7 @@ def test_fix36_block_is_temporary_until_team_changes_or_expires():
 
 def test_fix36_brain_gets_only_vabs_skills():   # fix52: niente --plugin-dir, skill scelte per messaggio
     with env() as e:
-        a = core.ClaudeCore(e.work, data=e.data, binary="/bin/true").argv()
+        a = core.ClaudeCore(e.work, data=e.data, binary=sys.executable).argv()
         assert "--plugin-dir" not in a and "--disable-slash-commands" in a
         assert "Skill" not in a[a.index("--tools") + 1] and core.ISOLATION_ENV["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] == "1"
         names = sorted(p.parent.name for p in core.PLUGIN_DIR.glob("skills/*/SKILL.md"))

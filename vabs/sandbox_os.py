@@ -69,7 +69,15 @@ def mac_wrap(argv: list[str], root: str | Path, guard: Any = None, net: bool = F
     home = Path.home()
     files, dirs = sandbox.masks(rootp, guard)
     prof = mac_profile(rootp, home, sandbox.home_tools(home), [*files, *dirs], net, git_rw, [tempfile.gettempdir()])
-    return ["/usr/bin/sandbox-exec", "-p", prof, *argv]
+    # sandbox-exec non ripulisce l'ambiente (bwrap riceve jail_env): un lanciatore FUORI dalla gabbia lo filtra
+    launch = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(sandbox._INSTALL_DIR)!r}); "
+              "from vabs.sandbox_os import _mac_exec; _mac_exec(sys.argv[1:])"]
+    return [*launch, "/usr/bin/sandbox-exec", "-p", prof, *argv]
+
+
+def _mac_exec(argv: list[str]) -> None:
+    from . import sandbox
+    os.execve(argv[0], argv, sandbox.jail_env(os.environ))
 
 
 Runner = Callable[..., Any]

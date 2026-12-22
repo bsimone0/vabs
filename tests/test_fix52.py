@@ -252,7 +252,7 @@ def test_chiave_saves_or_rolls_back():
 
 def test_core_has_no_fixed_skills_or_opus_ban():
     with env() as e:
-        a = core.ClaudeCore(e.work, data=e.data, binary="/bin/true").argv()
+        a = core.ClaudeCore(e.work, data=e.data, binary=sys.executable).argv()
         assert "--plugin-dir" not in a and "Skill" not in a[a.index("--tools") + 1]
         assert "opus MAI" not in core.CORE_PROMPT and "Skill" in core.CORE_PROMPT
 

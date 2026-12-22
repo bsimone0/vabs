@@ -89,7 +89,7 @@ class Vad:
 def recorder_cmd() -> list[str]:
     custom = os.getenv("VABS_REC_CMD", "").strip()
     if custom:
-        return shlex.split(custom)
+        return oscompat.split_cmd(custom)
     from . import osservice   # macOS (avfoundation) e Windows (DirectShow) con ffmpeg
     if (os_name := osservice.current()) != "linux":
         cmd = osservice.recorder_cmd(RATE, os_name)
@@ -127,7 +127,7 @@ def stt_cmd(language: str = "it") -> list[str]:
         raise VoiceError(reason)
     custom = os.getenv("VABS_STT_CMD", "").strip()
     if custom:
-        return shlex.split(custom)
+        return oscompat.split_cmd(custom)
     model = os.getenv("VABS_WHISPER_MODEL", "").strip()
     if model and shutil.which("whisper-cli"):
         return ["whisper-cli", "-m", os.path.expanduser(model), "-f", "{wav}", "-l", "{lang}", "-nt", "-np"]

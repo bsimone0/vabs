@@ -12,6 +12,9 @@ from types import SimpleNamespace
 from tests import run_all, stubs  # noqa: F401
 from vabs import commands, local_models, oscompat, osservice
 
+assert oscompat.split_cmd(r'"C:\Program Files\py.exe" C:\x\rec.py', win=True) == [r"C:\Program Files\py.exe", r"C:\x\rec.py"]
+assert oscompat.split_cmd("rec -x 'a b'", win=False) == ["rec", "-x", "a b"]
+
 ok = fail = 0
 
 

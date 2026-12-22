@@ -39,6 +39,21 @@ def test_agentignore():
     print("agentignore OK")
 
 
+def test_cartella_genitore():
+    """fix224: le regole di .agentignore valgono DENTRO il progetto: un nome nel percorso sopra la cartella di lavoro
+    (macOS: /private/var/…) non deve bloccare tutto. I segreti di serie restano bloccati ovunque."""
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d) / "private" / "progetto"
+        (root / "src").mkdir(parents=True)
+        (root / "src" / "app.py").write_text("x")
+        (root / "private").mkdir()
+        (root / ".agentignore").write_text("private/\n")
+        g = AgentIgnore(root)
+        assert g.check("src/app.py").ok
+        assert not g.check("private/a.txt").ok and not g.check(".env").ok
+        assert not AgentIgnore(root, allow_outside_read=True).check(str(Path(d) / "altro" / ".env")).ok
+
+
 def test_truncation_and_view():
     big = "\n".join(f"def f{i}(x):\n    return x + {i}" for i in range(3000))
     out = view_file(big, max_tokens=1500)
@@ -99,4 +114,4 @@ async def test_context():
 
 
 if __name__ == "__main__":
-    test_agentignore(); test_truncation_and_view(); asyncio.run(test_context()); print("test_step2: 3/3")
+    test_agentignore(); test_cartella_genitore(); test_truncation_and_view(); asyncio.run(test_context()); print("test_step2: 3/3")

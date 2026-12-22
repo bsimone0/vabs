@@ -150,13 +150,14 @@ class AgentIgnore:
         rel = rel.strip("/")
         return bool(rel) and (self._hit(rel + "/") if is_dir else self._hit(rel))
 
-    def _hit(self, cand: str) -> bool:
+    def _hit(self, cand: str, own: bool = True) -> bool:
         # DEFAULT_DENY (nomi di segreti, tutti minuscoli) vale con qualsiasi maiuscola: «.ENV», «Id_RSA»,
         # «KEY.PEM». Le regole di .agentignore restano case-sensitive, tranne su un filesystem che non distingue le
         # maiuscole (lì «.Secret» E «.secret» sono lo stesso file).
         low = cand.lower()
-        return (self._base.match_file(cand) or self._base.match_file(low) or self._spec.match_file(cand)
-                or (self._ci and self._spec_ci.match_file(low)))
+        if self._base.match_file(cand) or self._base.match_file(low):
+            return True
+        return own and bool(self._spec.match_file(cand) or (self._ci and self._spec_ci.match_file(low)))
 
     def is_ignored(self, path: str | Path) -> bool:
         self._reload()
@@ -169,8 +170,12 @@ class AgentIgnore:
         except (OSError, RuntimeError):
             pass
         for v in variants:
-            for cand in self._candidates(v):
-                if cand and (self._hit(cand) or self._hit(cand + "/")):
+            inside = v == self.root or self.root in v.parents
+            for i, cand in enumerate(self._candidates(v)):
+                # dentro il progetto le regole di .agentignore guardano solo il percorso relativo (il primo):
+                # un «private/» non deve scattare su /private/var/… di macOS. I segreti di serie guardano tutti.
+                own = not inside or i == 0
+                if cand and (self._hit(cand, own) or self._hit(cand + "/", own)):
                     return True
         return False
 

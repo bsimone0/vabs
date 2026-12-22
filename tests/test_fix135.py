@@ -64,8 +64,25 @@ def test_prova_vera_spegne_una_gabbia_che_non_protegge():
 
 def test_fuori_da_mac_e_windows_resta_spento():
     sandbox_os._state.clear()
-    assert sandbox_os.mac_available() is False          # su Linux: mai acceso
+    if not sandbox_os.IS_MAC:
+        assert sandbox_os.mac_available() is False      # fuori dal Mac: mai acceso
     assert sandbox_os.win_available(ROOT) is False
+
+
+def test_mac_ambiente_del_desktop_fuori_dalla_gabbia():
+    """fix224: anche su macOS nella gabbia entra solo jail_env (niente SSH_AUTH_SOCK, DISPLAY, D-Bus)."""
+    import os
+    from unittest import mock
+    with tempfile.TemporaryDirectory() as d:
+        argv = sandbox_os.mac_wrap(["/bin/bash", "-c", "env"], d)
+    assert "/usr/bin/sandbox-exec" in argv and argv[0] == sys.executable
+    inner = argv[argv.index("/usr/bin/sandbox-exec"):]
+    with mock.patch.dict(os.environ, {"SSH_AUTH_SOCK": "/x", "DISPLAY": ":9", "API_KEY": "k", "LANG": "it_IT"}), \
+            mock.patch.object(sandbox_os.os, "execve") as ex:
+        sandbox_os._mac_exec(inner)
+    path, args, env = ex.call_args[0]
+    assert path == "/usr/bin/sandbox-exec" and args == inner and env["LANG"] == "it_IT"
+    assert not {"SSH_AUTH_SOCK", "DISPLAY", "API_KEY"} & set(env), env
 
 
 def test_windows_integrita_bassa_e_icacls_fallito():

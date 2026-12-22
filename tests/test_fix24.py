@@ -63,7 +63,7 @@ def test_decide_follows_vabs_rules():
 def test_permission_roundtrip_over_unix_socket():
     async def go():
         with env() as e:
-            c = core.ClaudeCore(e.work, binary="/bin/true")
+            c = core.ClaudeCore(e.work, binary=sys.executable)
             c.perms, asked = perms(e.work, answer=False)
             await c._serve_perms()
             assert oct(os.stat(os.path.dirname(c.sock_path)).st_mode & 0o777) == "0o700"
@@ -172,13 +172,13 @@ def test_cervello_command_and_state():
 def _test_cervello_command_and_state_impl():
     async def go():
         with env() as e:
-            c = core.ClaudeCore(e.work, data=e.data, binary="/bin/true", log_path=e.root / "c.jsonl")
+            c = core.ClaudeCore(e.work, data=e.data, binary=sys.executable, log_path=e.root / "c.jsonl")
             ag, fr, tb = _agent(e, c)
             cmds = Commands(ag, fr, tb, e.free, SessionStore(e.data), e.data, e.work)
             assert "ACCESO" in "\n".join((await cmds.run("cervello", "")).lines)
             await cmds.run("cervello", "off")
             assert not c.active and json.loads((e.data / "core.json").read_text()) == {"enabled": False}
-            assert not core.ClaudeCore(e.work, data=e.data, binary="/bin/true").enabled          # stato ricordato
+            assert not core.ClaudeCore(e.work, data=e.data, binary=sys.executable).enabled          # stato ricordato
             await cmds.run("cervello", "on")
             c.pause(1)
             assert "PAUSA" in "\n".join((await cmds.run("cervello", "")).lines) and not c.active

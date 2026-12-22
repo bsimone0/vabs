@@ -63,7 +63,7 @@ def main(names):
         rc, out = run_one(f"tests.{name}")
         if rc:
             failed.append(name)
-            print(f"FALLITO: {name} (codice {rc})\n" + "\n".join(out.strip().splitlines()[-30:]), flush=True)
+            print(f"FALLITO: {name} (codice {rc})\n" + "\n".join(out.strip().splitlines()[-200:]), flush=True)
     print(f"{len(files) - len(failed)}/{len(files)} file superati")
     if failed:
         print("falliti:", " ".join(failed))

@@ -42,7 +42,7 @@ def test_general_question_goes_to_free_models():
 def test_quota_command_shows_claude_quota():
     async def go():
         with env() as e:
-            c = core.ClaudeCore(e.work, data=e.data, binary="/bin/true", log_path=e.root / "c.jsonl")
+            c = core.ClaudeCore(e.work, data=e.data, binary=sys.executable, log_path=e.root / "c.jsonl")
             ag, fr, tb = _agent(e, c)
             fr.quota_text = lambda: ["gratuiti: ok"]
             cmds = Commands(ag, fr, tb, e.free, SessionStore(e.data), e.data, e.work)
@@ -104,7 +104,7 @@ def test_fix34_commands_cleaned_and_one_switch():
 def _test_fix34_commands_cleaned_and_one_switch_impl():
     async def go():
         with env() as e:
-            c = core.ClaudeCore(e.work, data=e.data, binary="/bin/true", log_path=e.root / "c.jsonl")
+            c = core.ClaudeCore(e.work, data=e.data, binary=sys.executable, log_path=e.root / "c.jsonl")
             ag, fr, tb = _agent(e, c)
             cmds = Commands(ag, fr, tb, e.free, SessionStore(e.data), e.data, e.work)
             for gone in ("orch", "fast", "smart", "long", "auto"):

@@ -17,6 +17,7 @@ import hmac
 import os
 import secrets
 import shutil
+import shlex
 import signal
 import subprocess
 from pathlib import Path
@@ -39,6 +40,13 @@ def data_base() -> Path:
     if IS_WIN:
         return Path(os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
     return Path(os.getenv("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+
+
+def split_cmd(command: str, win: bool | None = None) -> list[str]:
+    """Riga di comando scritta dall'utente → argv. Su Windows «\\» è il separatore dei percorsi, non un escape."""
+    if not (IS_WIN if win is None else win):
+        return shlex.split(command)
+    return [t[1:-1] if len(t) > 1 and t[0] == t[-1] and t[0] in "\"'" else t for t in shlex.split(command, posix=False)]
 
 
 def venv_bin(venv: str | Path) -> str:

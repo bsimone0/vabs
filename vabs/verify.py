@@ -236,7 +236,7 @@ def _limits() -> None:   # nel processo figlio: memoria massima come la suite
 
 
 async def _run_one(root: Path, t: Path, timeout: float, cache: str = "") -> tuple[str, bool, str]:
-    name = str(t.relative_to(root))
+    name = t.relative_to(root).as_posix()
     env = {**os.environ, "VABS_VERIFY": "off"}
     if cache:   # bytecode in una cartella nuova: un .pyc vecchio (stesso secondo, stessa lunghezza) non nasconde la modifica
         env["PYTHONPYCACHEPREFIX"] = cache
