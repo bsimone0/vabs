@@ -73,15 +73,19 @@ _URLCRED_RE = re.compile(r"(?<=://)[^/\s:@]+:([^/\s@]+)(?=@)")
 _ASSIGN_RE = re.compile(
     r"(?i)(?P<name>[A-Za-z0-9_.\-]*(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
     r"|access[_\-]?key|private[_\-]?key|credential)[A-Za-z0-9_.\-]*)"
-    r"(?P<sep>[\"']?\s*[=:]\s*)(?P<q>[\"']?)"
-    r"(?P<val>[^\s\"'#,;(){}\[\]<>]{6,})"
+    r"(?P<sep>[\"']?\s*[=:]\s*)(?P<q>[\"'])?"
+    # tra virgolette vale TUTTO fino alla virgoletta che chiude (spazi compresi)
+    r"(?P<val>(?<=[\"'])(?:\\.|(?!(?P=q))[^\\\r\n]){6,256}(?=(?P=q))|[^\s\"'#,;(){}\[\]<>]{6,})"
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 _IPV4_RE = re.compile(
     r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d)(?!\.\d)"
 )
 _IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}(?![\w:.])")
-_HOME_RE = re.compile(r"(?<=/home/)[A-Za-z0-9_.\-]+")
+# anche macOS (/Users) e Windows (\Users, anche raddoppiate nel JSON). Un nome con spazi solo se segue il separatore.
+# «/users/» minuscolo con la barra normale resta: sono gli indirizzi delle API.
+_HOME_RE = re.compile(r"(?:(?<=/home/)|(?<=/Users/)|(?<=(?i:\\users\\))|(?<=(?i:\\\\users\\\\)))"
+                      r"(?:[\w.\-]+(?: [\w.\-]+){0,3}(?=[\\/])|[\w.\-]+)")
 
 _ASSIGN_SKIP_PREFIX = ("os.", "process.", "env.", "self.", "config.", "settings.", "args.", "$", "<", "%", "{{")
 _ASSIGN_SKIP_VALUES = {"true", "false", "none", "null", "undefined", "required", "optional", "string"}

@@ -132,5 +132,20 @@ def main() -> int:
     return 1 if fails else 0
 
 
+def test_fix234_nome_utente_di_mac_e_windows_e_password_con_spazi():
+    """Revisione Grok: /Users/<nome> e C:\\Users\\<nome> partivano in chiaro; delle password con spazi solo la 1ª parola."""
+    from vabs.sanitizer import Sanitizer
+    for text in ("/home/alice/p/a.py", "/Users/alice/p/a.py", "C:\\Users\\alice\\p", "C:/Users/alice/p",
+                 'c:\\users\\alice', '{"p": "C:\\\\Users\\\\alice\\\\x"}', "C:\\Users\\Mario Alice\\Desktop\\x",
+                 'password="alice is the real secret"', "PASSWORD: 'x alice y z'", '{"api_key": "abc alice def"}'):
+        s = Sanitizer(env_files=())
+        red = s.redact(text)
+        assert "alice" not in red.lower() and s.restore(red) == text, (text, red)
+    s = Sanitizer(env_files=())
+    for text in ("GET /users/123/posts", "ls /home/ e poi", 'token = "$TOKEN_FROM_ENV"'):
+        assert s.redact(text) == text, s.redact(text)
+    assert s.redact("/home/bob and /tmp/x").endswith("] and /tmp/x")
+
+
 if __name__ == "__main__":
     sys.exit(main())

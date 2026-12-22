@@ -1008,7 +1008,7 @@ class WebServer:
         if req.method == "GET" and p == "/badge-96.png":   # icona monocromatica trasparente per la barra di stato (notifiche)
             return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, badge_png(96)
         if p == "/api/ping":
-            return self._json({"ok": True, "app": "vabs", "host": socket.gethostname()})
+            return self._json({"ok": True, "app": "vabs"})   # senza login, niente nome del PC
         if not p.startswith("/api/"):
             return "404 Not Found", {"Content-Type": "text/plain"}, b"non trovato"
         if req.method == "POST" and req.headers.get("x-vabs") != "1":
