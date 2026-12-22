@@ -129,6 +129,17 @@ def test_badge_notifiche_e_trasparente():
     assert 'badge: "/badge-96.png"' in sw and 'badge: "/icon-192.png"' not in sw
 
 
+def test_fix232_schermate_android_anche_in_inglese():
+    """Emulatore in inglese: la schermata di collegamento era solo in italiano."""
+    import re
+    j = next(Path(__file__).resolve().parent.parent.glob("android/src/**/MainActivity.java")).read_text()
+    shown = re.findall(r"(?:makeText\([^,]+,|setText\(|askAddress\()\s*(.*)", j)
+    assert shown and 'getLanguage()) ? it : en' in j
+    for code in shown:
+        if re.search(r'"[^"]*[a-zà-ù]{3} [a-zà-ù]', code):
+            assert "tr(" in code, code[:120]
+
+
 if __name__ == "__main__":
     ts = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     ok = 0

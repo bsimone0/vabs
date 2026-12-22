@@ -78,6 +78,9 @@ public class MainActivity extends Activity {
         return u;
     }
 
+    /** Italiano sui telefoni in italiano, inglese sugli altri. */
+    private static String tr(String it, String en) { return "it".equals(Locale.getDefault().getLanguage()) ? it : en; }
+
     private void askAddress(String err) {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -86,7 +89,8 @@ public class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setTextColor(Color.WHITE);
         t.setTextSize(18);
-        t.setText("V.A.B.S\nScrivi l'indirizzo https dell'app sul tuo PC (quello che apri nel browser, es. https://nome-pc.tailXXXX.ts.net).");
+        t.setText("V.A.B.S\n" + tr("Scrivi l'indirizzo https dell'app sul tuo PC (quello che apri nel browser, es. https://nome-pc.tailXXXX.ts.net).",
+                "Type the https address of the app on your PC (the one you open in the browser, e.g. https://pc-name.tailXXXX.ts.net)."));
         l.addView(t);
         final EditText e = new EditText(this);
         e.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
@@ -101,10 +105,10 @@ public class MainActivity extends Activity {
             l.addView(x);
         }
         Button go = new Button(this);
-        go.setText("Collega");
+        go.setText(tr("Collega", "Connect"));
         go.setOnClickListener(v -> {
             Uri u = validUrl(e.getText().toString());
-            if (u == null) { Toast.makeText(this, "Serve un indirizzo https://…", Toast.LENGTH_LONG).show(); return; }
+            if (u == null) { Toast.makeText(this, tr("Serve un indirizzo https://…", "An https:// address is required"), Toast.LENGTH_LONG).show(); return; }
             String clean = u.getScheme() + "://" + u.getAuthority() + "/";
             prefs.edit().putString("url", clean).apply();
             openWeb(clean);
@@ -161,13 +165,13 @@ public class MainActivity extends Activity {
                 // pagina vuota dopo 5 s → mostra l'ultimo errore sullo schermo
                 v.postDelayed(() -> v.evaluateJavascript("document.body?document.body.innerText.length:-1", r -> {
                     if (r != null && (r.equals("0") || r.equals("-1")))
-                        Toast.makeText(MainActivity.this, "Pagina vuota. " + (dbg.isEmpty() ? "nessun errore visto" : dbg), Toast.LENGTH_LONG).show();
+                        Toast.makeText(MainActivity.this, tr("Pagina vuota. ", "Empty page. ") + (dbg.isEmpty() ? tr("nessun errore visto", "no error seen") : dbg), Toast.LENGTH_LONG).show();
                 }), 5000);
             }
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError err) {
-                if (r.isForMainFrame()) askAddress("Il PC non risponde (acceso? Tailscale attivo?): " + err.getDescription());
+                if (r.isForMainFrame()) askAddress(tr("Il PC non risponde (acceso? Tailscale attivo?): ", "Your PC does not answer (is it on? Tailscale active?): ") + err.getDescription());
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -278,7 +282,7 @@ public class MainActivity extends Activity {
                     return true;
             }
         } catch (Exception ex) {
-            Toast.makeText(this, "Nessuna app per aprirlo", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, tr("Nessuna app per aprirlo", "No app can open this"), Toast.LENGTH_SHORT).show();
             return true;
         }
     }
@@ -390,7 +394,7 @@ public class MainActivity extends Activity {
             done = ok;
         } catch (Exception e) { /* chiusura fallita */ }
         if (!done) { try { getContentResolver().delete(dlUri, null, null); } catch (Exception e) { /* voce parziale */ } }
-        else { final String shown = dlName; runOnUiThread(() -> Toast.makeText(MainActivity.this, "Salvato in Download: " + shown, Toast.LENGTH_LONG).show()); }
+        else { final String shown = dlName; runOnUiThread(() -> Toast.makeText(MainActivity.this, tr("Salvato in Download: ", "Saved to Downloads: ") + shown, Toast.LENGTH_LONG).show()); }
         dlOut = null; dlUri = null; dlBytes = 0;
         return done;
     }

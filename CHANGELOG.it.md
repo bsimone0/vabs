@@ -9,6 +9,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ### Aggiunto
 - **Sicurezza su macOS**: `/cartella /etc` veniva accettata come cartella di lavoro (il percorso reale è `/private/etc`). Ora le cartelle di sistema sono rifiutate anche col percorso reale.
+- App Android: la schermata di collegamento e i suoi messaggi erano solo in italiano; sui telefoni non italiani ora sono in inglese.
 - **Sicurezza (macOS):** dentro la gabbia `sandbox-exec` un comando poteva riscrivere o cancellare `.agentignore`, hook e configurazione di git, `.claude/` e gli altri file usati *fuori* dalla gabbia (su Linux sono in sola lettura). Ora lo sono anche su macOS. Su macOS, inoltre, il server Ollama avviato da V.A.B.S viene di nuovo riconosciuto e quindi fermato all'uscita.
 - **Correzioni macOS/Windows trovate dalla CI** (simulate, non provate su macchine vere): su macOS i comandi nella gabbia ricevevano le variabili del desktop (agente SSH, D-Bus…) perché `sandbox-exec` non pulisce l'ambiente — ora entra solo lo stesso elenco di Linux; una regola di `.agentignore` come `private/` scattava anche sulle cartelle *sopra* il progetto (es. `/private/var/…`) e bloccava tutto; su Windows i comandi della voce perdevano le barre rovesciate, i percorsi relativi le mostravano e `/watch check` andava in errore (`os.getloadavg` lì non esiste).
 - Su Windows un percorso con lettera di unità fuori dalla cartella di lavoro (`C:/…`) ora viene riconosciuto e segnalato (il Sì/No era già obbligatorio).
