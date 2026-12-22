@@ -161,7 +161,7 @@ def test_lingua_command() -> None:
 
 
 def test_cli_help_in_english() -> None:
-    env = {**os.environ, "VABS_LANG": "en"}
+    env = {**os.environ, "VABS_LANG": "en", "PYTHONUTF8": "1"}
     out = subprocess.run([sys.executable, str(ROOT / "main.py"), "--help"], capture_output=True, text=True, env=env,
                          timeout=60, stdin=subprocess.DEVNULL).stdout
     assert "--diagnostics" in out and "--checks" in out and "Terminal AI agent on free APIs" in out, out[:500]

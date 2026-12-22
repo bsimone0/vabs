@@ -34,6 +34,10 @@ jobs:
         timeout-minutes: 35
         env:
           VABS_CI_TESTS: ${{ inputs.tests }}
+      - if: ${{ !cancelled() }}
+        name: avvio vero (controlli, diagnostica, app web su 127.0.0.1)
+        run: python tests/smoke.py
+        timeout-minutes: 10
       - if: runner.os == 'macOS' && !cancelled()
         name: voce su Mac (installazione con hash e import di Vosk; microfono e frase NON provati)
         run: |

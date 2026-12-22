@@ -62,7 +62,7 @@ def test_relativo_310():
             got = _as_310(lambda: automode.glob_hidden("sub/*"))
         finally:
             os.chdir(old)
-        assert sorted(got) == ["sub/.nascosto", "sub/b.txt"], got
+        assert sorted(g.replace("\\", "/") for g in got) == ["sub/.nascosto", "sub/b.txt"], got
 
 
 def test_unrecoverable_non_esplode_su_310():

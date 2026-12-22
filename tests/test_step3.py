@@ -6,6 +6,7 @@ from vabs.agentignore import AgentIgnore
 from vabs.safety import classify_command
 from vabs.sanitizer import Sanitizer
 from vabs.tools import ToolBox
+from tests import con_gabbia   # noqa: E402
 
 SAFETY = [
     ("ls -la src", "normal", "auto"), ("python3 -m pytest -q", "normal", "auto"), ("git status && git diff", "normal", "auto"),
@@ -21,6 +22,7 @@ SAFETY = [
     ("ls && sudo reboot", "normal", "confirm"), ("xargs rm < list", "normal", "confirm"), ("make test 2>&1 | tail -20", "normal", "auto"),
 ]
 
+@con_gabbia
 def test_safety():
     g = AgentIgnore(".")
     for cmd, mode, exp in SAFETY:

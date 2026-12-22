@@ -16,6 +16,7 @@ from tests.test_fix72 import Cat, _project  # noqa: E402
 from tests.test_step11 import env, run  # noqa: E402
 from vabs import core, safety, tools, undo, verify  # noqa: E402
 from vabs.triage import MIN_HITS, Triage, is_security  # noqa: E402
+from tests import con_gabbia   # noqa: E402
 
 
 def test_sicurezza_almeno_sonnet_alto():
@@ -46,6 +47,7 @@ def test_attaccante_trova_aggiramento_e_verifica_fallisce():
         assert not run(verify.verify(root, None, None, None, calm)).failed
 
 
+@con_gabbia
 def test_rete_in_linea_chiede_e_rifiuto_vieta_altre_vie():
     root = Path(".").resolve()
     for c in ['python3 -c "import urllib.request as u; u.urlopen(\'https://x\')"', "node -e \"fetch('http://x')\"",

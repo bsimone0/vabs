@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 from vabs import integrity, local_models  # noqa: E402
 
 FAKE = r'''
@@ -94,6 +95,7 @@ def test_model_found_in_user_store():
             assert local_models.user_models_dir() == Path.home() / ".ollama" / "models"
 
 
+@salta_su_windows("finto ollama in bash")
 def test_start_env_answer_repeat_and_stop():
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -135,6 +137,7 @@ def test_start_env_answer_repeat_and_stop():
             assert local_models.stop_user_server() is False   # seconda volta: niente da fermare
 
 
+@salta_su_windows("finto ollama in bash")
 def test_port_conflict_and_start_errors():
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -168,6 +171,7 @@ def test_port_conflict_and_start_errors():
             local_models.stop_user_server()
 
 
+@salta_su_windows("finto ollama in bash")
 def test_external_processes_are_never_touched():
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -213,6 +217,7 @@ def test_external_processes_are_never_touched():
             ext.wait(5)
 
 
+@salta_su_windows("finto ollama in bash")
 def test_missing_model_and_mode_choice():
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -251,6 +256,7 @@ def test_missing_model_and_mode_choice():
         assert seen == ["utente", "sistema", "sistema"], seen
 
 
+@salta_su_windows("finto ollama in bash")
 def test_no_orphan_when_vabs_is_killed():
     """V.A.B.S ucciso con SIGKILL (atexit non gira): PR_SET_PDEATHSIG ferma comunque il server."""
     with tempfile.TemporaryDirectory() as d:

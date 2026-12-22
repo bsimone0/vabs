@@ -23,6 +23,7 @@ from vabs.mcp_server import Team  # noqa: E402
 from vabs.sessions import SessionStore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
 from tests import posix_mode   # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 
 class Asked:
@@ -61,6 +62,7 @@ def test_decide_follows_vabs_rules():
     run(go())
 
 
+@salta_su_windows("su Windows il Bash di Claude è spento")
 def test_permission_roundtrip_over_unix_socket():
     async def go():
         with env() as e:

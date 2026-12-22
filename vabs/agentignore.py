@@ -112,6 +112,7 @@ class AgentIgnore:
         self._spec: GitIgnoreSpec = GitIgnoreSpec.from_lines(DEFAULT_DENY)
         self._ci = case_insensitive_fs(self.root)   # .ENV = .env su dischi FAT/NTFS, macOS, Windows
         self._spec_ci: GitIgnoreSpec = GitIgnoreSpec.from_lines([x.lower() for x in DEFAULT_DENY])
+        self._outer, self._outer_ci = self._spec, self._spec_ci
         self._base: GitIgnoreSpec = GitIgnoreSpec.from_lines(DEFAULT_DENY)   # mai annullabile da «!…» in .agentignore
         self._reload()
 
@@ -132,6 +133,17 @@ class AgentIgnore:
                 pass
         self._spec = GitIgnoreSpec.from_lines(lines)
         self._spec_ci = GitIgnoreSpec.from_lines([x.lower() for x in lines])
+        # per i percorsi dalla home e assoluti di ciò che sta NEL progetto valgono le stesse regole, tranne quelle
+        # che colpiscono già una cartella SOPRA il progetto (es. «private/» con /private/var/… di macOS): bloccherebbero tutto.
+        above = [c for c in self._candidates(self.root) if c and c != "."]
+
+        def hits_above(line: str) -> bool:
+            one = GitIgnoreSpec.from_lines([line.lower() if self._ci else line])
+            return any(one.match_file((c.lower() if self._ci else c) + "/") for c in above)
+
+        outer = lines[:len(DEFAULT_DENY)] + [x for x in lines[len(DEFAULT_DENY):] if not hits_above(x)]
+        self._outer = GitIgnoreSpec.from_lines(outer)
+        self._outer_ci = GitIgnoreSpec.from_lines([x.lower() for x in outer])
 
     def _candidates(self, p: Path) -> list[str]:
         """Stringhe contro cui confrontare le regole: relativa alla root, alla home, assoluta."""
@@ -157,7 +169,8 @@ class AgentIgnore:
         low = cand.lower()
         if self._base.match_file(cand) or self._base.match_file(low):
             return True
-        return own and bool(self._spec.match_file(cand) or (self._ci and self._spec_ci.match_file(low)))
+        spec, ci = (self._spec, self._spec_ci) if own else (self._outer, self._outer_ci)
+        return bool(spec.match_file(cand) or (self._ci and ci.match_file(low)))
 
     def is_ignored(self, path: str | Path) -> bool:
         self._reload()
@@ -172,8 +185,6 @@ class AgentIgnore:
         for v in variants:
             inside = v == self.root or self.root in v.parents
             for i, cand in enumerate(self._candidates(v)):
-                # dentro il progetto le regole di .agentignore guardano solo il percorso relativo (il primo):
-                # un «private/» non deve scattare su /private/var/… di macOS. I segreti di serie guardano tutti.
                 own = not inside or i == 0
                 if cand and (self._hit(cand, own) or self._hit(cand + "/", own)):
                     return True

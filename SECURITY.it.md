@@ -65,7 +65,7 @@ dell'autore non copre la colpa grave.
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
   architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file), e non è stato provato
   su ARM vero. Windows non ha una gabbia completa: i comandi girano a integrità bassa e ognuno chiede Sì/No (vedi sopra). macOS usa
-  `sandbox-exec` solo se una prova vera all'avvio riesce. Nessuno dei due è ancora provato su una macchina vera.
+  `sandbox-exec` solo se una prova vera all'avvio riesce. Nessuno dei due è ancora provato su una macchina vera. Su macOS e Windows un processo che un comando lascia in esecuzione in sottofondo sopravvive al comando (su Linux viene chiuso).
 - `view_image` manda l'immagine intera a un provider gratuito: un'immagine non si può oscurare come il testo, quindi
   non mostrargli screenshot con chiavi o dati personali. Vale `.agentignore`; senza internet usa solo i modelli locali.
 - `screen_control` (spento di serie, `/schermo on` solo dal PC) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o

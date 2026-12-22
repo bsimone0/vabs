@@ -18,6 +18,7 @@ from tests.test_fix32 import _srv  # noqa: E402
 from tests.test_fix20 import ahandle  # noqa: E402
 
 from vabs import roles, tts  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -116,6 +117,7 @@ def test_strict_blocks_delegated_writes():
         assert ok and not asked2.asked
 
 
+@salta_su_windows("notifica notify-send")
 def test_job_warns_on_pc_when_phone_unreachable():
     from vabs import cli_admin, push
     calls = []

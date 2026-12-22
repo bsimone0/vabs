@@ -54,6 +54,21 @@ def test_cartella_genitore():
         assert not AgentIgnore(root, allow_outside_read=True).check(str(Path(d) / "altro" / ".env")).ok
 
 
+def test_regole_assolute():
+    """fix227: le regole con percorso assoluto o dalla home restano valide dentro il progetto."""
+    from unittest import mock
+    with tempfile.TemporaryDirectory() as d:
+        home = Path(d).resolve()
+        root = home / "lavori" / "app"
+        for n in ("segreti", "chiavi", "src"):
+            (root / n).mkdir(parents=True)
+        (root / ".agentignore").write_text(f"/{root.as_posix().lstrip('/')}/segreti/\nlavori/app/chiavi/\n")
+        with mock.patch.object(Path, "home", classmethod(lambda cls: home)):
+            g = AgentIgnore(root)
+            assert not g.check("segreti/a.txt").ok and not g.check("chiavi/b.txt").ok
+            assert g.check("src/app.py").ok
+
+
 def test_truncation_and_view():
     big = "\n".join(f"def f{i}(x):\n    return x + {i}" for i in range(3000))
     out = view_file(big, max_tokens=1500)
@@ -114,4 +129,4 @@ async def test_context():
 
 
 if __name__ == "__main__":
-    test_agentignore(); test_cartella_genitore(); test_truncation_and_view(); asyncio.run(test_context()); print("test_step2: 3/3")
+    test_agentignore(); test_cartella_genitore(); test_regole_assolute(); test_truncation_and_view(); asyncio.run(test_context()); print("test_step2: 3/3")

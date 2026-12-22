@@ -64,7 +64,7 @@ negligence.
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
   architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and this has not
   been tested on real ARM hardware. Windows has no full sandbox: commands run at low integrity and each one asks Yes/No (see above). macOS uses
-  `sandbox-exec` only if a real self-test at startup passes. Neither is tested on a real machine yet.
+  `sandbox-exec` only if a real self-test at startup passes. Neither is tested on a real machine yet. On macOS and Windows a process that a command leaves running in the background survives the command (on Linux it is killed).
 - `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
   screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
 - `screen_control` (off by default, `/schermo on` from the PC only) can click and type anywhere on your screen, so it is the riskiest tool: a web page or

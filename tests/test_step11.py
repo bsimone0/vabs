@@ -691,7 +691,8 @@ def test_transcribe_kills_hung_process_and_reports_stage():
     run(cancelled())
     pid = int(pidf.read_text())
     try:
-        os.kill(pid, 0)
+        from vabs import oscompat
+        if not oscompat.pid_alive(pid): raise ProcessLookupError
         raise AssertionError("dopo Ctrl+C il figlio è rimasto vivo")
     except ProcessLookupError:
         pass

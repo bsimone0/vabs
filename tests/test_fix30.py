@@ -18,6 +18,7 @@ from tests.test_step11 import env, run  # noqa: E402  (installa gli stub)
 from vabs import core, integrity, rules  # noqa: E402
 from vabs.diagnostics import ERR, OK, WARN, Check  # noqa: E402
 from tests import posix_mode   # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -135,6 +136,7 @@ def test_ollama_dropin_limits_and_context():
     assert prov["ollama"]["max_input_tokens"] < ctx                    # quello che V.A.B.S manda ci sta nel contesto
 
 
+@salta_su_windows("PATH di un servizio systemd")
 def test_claude_found_outside_path_like_in_systemd_service():
     from unittest import mock
     from vabs import claude_access

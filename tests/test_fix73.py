@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vabs import automode, core  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 
 def _box(d: Path, answer):
@@ -41,6 +42,7 @@ def test_effetti_fuori():
         assert automode.outside_effect(c, d, g), c
 
 
+@salta_su_windows("senza gabbia ogni comando chiede conferma")
 def test_auto_nella_cartella_senza_domande():
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)

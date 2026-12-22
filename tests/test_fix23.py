@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_step11 import run  # noqa: E402  (installa anche gli stub)
 
 from vabs import core, mcp_server  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -87,6 +88,7 @@ def test_core_argv_has_mcp_agents_and_safety():
     assert "mcp__vabs__delega" in core.CORE_PROMPT and "smistamento" in core.CORE_PROMPT
 
 
+@salta_su_windows("finto claude con shebang")
 def test_core_session_persists_and_logs_usage():
     async def go():
         with tempfile.TemporaryDirectory() as d:
@@ -108,6 +110,7 @@ def test_core_session_persists_and_logs_usage():
     run(go())
 
 
+@salta_su_windows("finto claude con shebang")
 def test_core_restarts_with_resume_and_detects_limit():
     async def go():
         with tempfile.TemporaryDirectory() as d:

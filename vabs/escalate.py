@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from . import oscompat
+
 TOOL_NAME = "chiedi_a_claude"
 
 TOOL_SCHEMA: dict[str, Any] = {
@@ -80,7 +82,8 @@ def find_claude() -> str | None:
         return env
     if found := shutil.which("claude"):
         return found
-    for cand in (Path.home() / ".local" / "bin" / "claude", Path.home() / ".claude" / "local" / "claude"):
+    name = "claude.exe" if oscompat.IS_WIN else "claude"
+    for cand in (Path.home() / ".local" / "bin" / name, Path.home() / ".claude" / "local" / name):
         if cand.is_file() and os.access(cand, os.X_OK):
             return str(cand)
     return None

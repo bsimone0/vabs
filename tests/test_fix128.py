@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 __import__("tests.stubs")  # noqa: E402,F401
 from vabs import oscompat, vault  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 run = asyncio.run
 
@@ -82,6 +83,7 @@ def test_find_bash_windows_mai_wsl():
         assert oscompat.find_bash(lambda n: "/usr/bin/bash", {}, is_win=False) == "/usr/bin/bash"
 
 
+@salta_su_windows("simulazione pensata per girare fuori da Windows")
 def test_processi_e_cartelle_su_windows_simulato():
     calls = []
     with mock.patch.object(oscompat, "IS_WIN", True):

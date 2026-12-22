@@ -20,6 +20,7 @@ from vabs import core  # noqa: E402
 from vabs.claude_models import Catalog, parse_init  # noqa: E402
 from vabs.skills import SkillIndex  # noqa: E402
 from vabs.triage import Triage  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 INIT = {"account": {"subscriptionType": "Claude Max"}, "models": [
     {"value": "default", "displayName": "Default", "description": "Opus"},
@@ -54,6 +55,7 @@ def test_plan_catalog_from_cli():
         assert c.fit("fable") == "sonnet" and c.fit("opus") == "sonnet" and c.best(1) == "haiku"
 
 
+@salta_su_windows("finto CLI in shell")
 def test_catalog_refresh_reads_fake_cli():
     with env() as e:
         fake = e.root / "claude"

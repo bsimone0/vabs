@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vabs import backup, clicheck  # noqa: E402
 from tests import posix_mode   # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 
 def test_backup():
@@ -48,6 +49,7 @@ def test_backup():
             os.environ["VABS_BACKUP"] = "off"
 
 
+@salta_su_windows("finto CLI in shell")
 def test_clicheck_solo_al_cambio_di_versione():
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)

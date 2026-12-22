@@ -19,6 +19,7 @@ from tests.test_fix24 import FakeCore, _agent  # noqa: E402
 from tests.test_step11 import env, run  # noqa: E402
 from vabs import core, llm_router, tools_ext  # noqa: E402
 from tests import posix_mode   # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 MSGS = [{"role": "user", "content": "ciao zip " * 50}, {"role": "assistant", "content": "ok " * 200}]
 
@@ -371,6 +372,7 @@ def _stress_worker(d, w, sids, n):
             st.load(sid)
 
 
+@salta_su_windows("fork")
 def test_e_many_processes_same_chats_lose_nothing():
     """fix56e: 6 processi sulla stessa chat perdevano 438 righe su 1800 senza lucchetto."""
     import multiprocessing as mp

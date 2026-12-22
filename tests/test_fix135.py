@@ -14,10 +14,12 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vabs import sandbox_os  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@salta_su_windows("percorsi POSIX del profilo macOS")
 def test_profilo_mac_blocca_home_scritture_rete():
     p = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", ["/Users/u/.cargo"], ["/Users/u/prog/.env"])
     lines = p.splitlines()
@@ -49,6 +51,7 @@ class _FakeRun:
         return SimpleNamespace(returncode=r.returncode, stdout=r.stdout, stderr=r.stderr)
 
 
+@salta_su_windows("usa bash")
 def test_prova_vera_spegne_una_gabbia_che_non_protegge():
     with tempfile.TemporaryDirectory() as d:
         cmd = lambda bait, out: f"cat dentro.txt && echo s > scritto.txt; cat {bait} 2>&1; echo x > {out}"   # noqa: E731
@@ -114,6 +117,7 @@ def test_windows_integrita_bassa_e_icacls_fallito():
         assert not ok and "Accesso negato" in why and calls[0][0] == "icacls" and calls[0][-1] == "low"
 
 
+@salta_su_windows("usa bash")
 def test_collegamenti_sandbox_tools_setup():
     sb = (ROOT / "vabs" / "sandbox.py").read_text()
     assert "sandbox_os.mac_available()" in sb and "sandbox_os.mac_wrap(" in sb

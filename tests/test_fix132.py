@@ -51,7 +51,7 @@ def test_main_module_runs_and_fails() -> None:
 
 def test_project_venv_pytest_is_used() -> None:
     root = _proj(PYTEST_STYLE)
-    py = Path(verify.oscompat.venv_bin(root / ".venv")) / "python"
+    py = Path(verify.oscompat.venv_bin(root / ".venv")) / ("python.exe" if verify.oscompat.IS_WIN else "python")
     py.parent.mkdir(parents=True)
     py.symlink_to(sys.executable)
     verify._PYTEST_IN[str(py)] = True     # pytest presente nel .venv del progetto

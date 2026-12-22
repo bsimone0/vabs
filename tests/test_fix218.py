@@ -87,8 +87,11 @@ with tempfile.TemporaryDirectory() as d:
             blocked = True
         check(f"{name}: spegnimento vero bloccato nei test", blocked)
 # macOS: /etc dopo resolve() è /private/etc e deve restare vietata come cartella di lavoro
-check("mac: cartelle di sistema vietate anche col percorso reale",
-      all(commands.forbidden_workdir(Path(p)) for p in ("/private/etc", "/private/etc/ssh", "/private/var/db", "/private/var/root")))
+if oscompat.IS_WIN:
+    print("SALTATO: percorsi /private di macOS (Windows)")
+else:
+    check("mac: cartelle di sistema vietate anche col percorso reale",
+          all(commands.forbidden_workdir(Path(p)) for p in ("/private/etc", "/private/etc/ssh", "/private/var/db", "/private/var/root")))
 check("mac: la cartella temporanea resta usabile", not commands.forbidden_workdir(Path("/private/var/folders/x/T/progetto")))
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

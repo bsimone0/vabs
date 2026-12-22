@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import lockcheck as bu  # noqa: E402
 from vabs import diagnostics, voice, wakeword  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 BASE = (ROOT / "requirements.lock").read_text()
 VOICE = (ROOT / "requirements-voice.lock").read_text()
@@ -86,6 +87,7 @@ def _setup_voice(d: Path, version: str) -> tuple[subprocess.CompletedProcess, st
     return r, log.read_text() if log.exists() else ""
 
 
+@salta_su_windows("setup_voice.sh è per Linux/macOS")
 def test_setup_voice_si_ferma_su_310_prima_di_installare():
     """2. Su 3.10: uscita 3, messaggio chiaro, nessun pip, nessun apt."""
     with tempfile.TemporaryDirectory() as d:

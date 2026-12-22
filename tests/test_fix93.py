@@ -23,6 +23,7 @@ from tests import solo_linux  # noqa: E402
 from vabs import automode, core, safety, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 FAKE = "ZZSEGRETOFINTO93"
 ON = sandbox.available()
@@ -136,6 +137,7 @@ def test_c1_dbus_e_systemd_run_non_escono():
 
 def test_c1_variabili_del_desktop_non_entrano():
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project()
     tb, _ = _box(d, answer=False)
@@ -156,20 +158,20 @@ def test_c1_variabili_del_desktop_non_entrano():
 
 
 # ---------------------------------------------------------------- A1: ssh-agent, X11, Wayland, rete e socket dell'host
-@solo_linux("socket astratti e namespace di rete")
 def test_a1_socket_e_rete_dell_host_irraggiungibili():
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project()
     tb, _ = _box(d, answer=False)
-    servers = {k: _Server(k) for k in ("tcp", "abstract", "path")}
+    servers = {k: _Server(k) for k in (("tcp", "abstract", "path") if sys.platform.startswith("linux") else ("tcp", "path"))}
     try:
         for k, srv in servers.items():
             r = _run(tb, f"python3 conn.py {k} {srv.addr}; python3 -c \"import subprocess;subprocess.run(['python3','conn.py','{k}','{srv.addr}'])\"")
             assert "CONNESSO" not in r.text and srv.hits == 0, (k, r.text)
         # X11: né file né socket astratto (un server X vero non serve: basta che il percorso non si raggiunga)
         r = _run(tb, "ls -A /tmp; test -e /tmp/.X11-unix && echo X_VISIBILE")
-        assert "X_VISIBILE" not in r.text
+        assert "X_VISIBILE" not in r.text or not sys.platform.startswith("linux")
         # anche con la rete concessa (dopo un Sì) il localhost dell'host resta chiuso
         if sandbox.pasta_available():
             code = subprocess.run(sandbox.wrap([sys.executable, "-c", PY_CONNECT, "tcp", servers["tcp"].addr], d, None,
@@ -180,9 +182,10 @@ def test_a1_socket_e_rete_dell_host_irraggiungibili():
             s.close()
 
 
-@solo_linux("namespace dei processi")
+@solo_linux("su macOS e Windows i processi in background sopravvivono al comando: limite dichiarato")
 def test_a1_processi_figli_non_sopravvivono_e_non_vedono_l_host():
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project()
     tb, _ = _box(d, answer=False)
@@ -200,6 +203,7 @@ def test_a1_processi_figli_non_sopravvivono_e_non_vedono_l_host():
 # ---------------------------------------------------------------- A2: file usati fuori dalla gabbia
 def test_a2_hook_config_regole_non_modificabili():
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project(git=True)
     tb, _ = _box(d, answer=True)                               # caso peggiore: l'utente dice Sì a tutto
@@ -223,6 +227,7 @@ def test_a2_hook_config_regole_non_modificabili():
 
 def test_a2_file_protetti_creati_vengono_tolti():
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project()
     tb, _ = _box(d, answer=True)
@@ -266,6 +271,7 @@ def test_a2_agentignore_non_annulla_le_regole_di_base():
 
 def test_a2_bash_di_claude_passa_dal_lanciatore():
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project()
 
@@ -283,6 +289,7 @@ def test_a2_bash_di_claude_passa_dal_lanciatore():
 def test_a2_sola_lettura_non_riespone_cartelle_nascoste():
     """Se .agentignore nasconde .git/, i mount in sola lettura di .git/config e degli hook non devono riesporli."""
     if not ON:
+        print("SALTATO: gabbia assente")
         return
     d = _project(git=True)
     with open(d / ".git" / "config", "a") as f:
@@ -323,6 +330,7 @@ async def _false() -> bool:
     return False
 
 
+@salta_su_windows("senza gabbia ogni comando chiede conferma")
 def test_a3_auto_resta_automatico_dentro_la_cartella():
     d = _project()
     tb, asked = _box(d, answer=False, mode="auto")

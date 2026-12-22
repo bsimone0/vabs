@@ -281,7 +281,7 @@ class Commands:
         """/collega dalla chat del PC. Stessa procedura del telefono di --web-setup (webui.phone_link: codice
         usa-e-getta, mai il token); non crea né cambia il codice d'accesso. Nell'app web /collega resta quello dell'app
         (link pubblico a tempo, solo admin): il web non arriva mai qui (webui._command)."""
-        from . import oscompat, webui, websession
+        from . import webui, websession
         arg = rest.strip().lower()
         if arg in ("stato", "status"):
             return CmdResult(["Collegamento del telefono:", *("  " + x for x in webui.pair_state(self.data))])
@@ -300,11 +300,10 @@ class Commands:
                 return CmdResult(["uso: /collega [ORE da 0,25 a 72] · /collega stato · /collega annulla"])
         if not webui.token_path(self.data).is_file():
             return CmdResult(["✗ l'app web non è ancora configurata su questo PC (manca il codice d'accesso).",
-                              "  Esegui nel terminale:  ./vabs.sh --web-setup  (Linux; su Windows l'app web remota non c'è)"])
+                              "  Esegui nel terminale:  ./vabs.sh --web-setup"])
         url = await asyncio.to_thread(webui.public_url)
         if not url.startswith("https://"):
-            why = ("su Windows il collegamento remoto non è disponibile (serve systemd)." if oscompat.IS_WIN else
-                   "tailscale serve non è attivo (Tailscale spento, non installato, o --web-setup mai completato).")
+            why = "tailscale serve non è attivo (Tailscale spento, non installato, o --web-setup mai completato)."
             return CmdResult([f"✗ nessun indirizzo HTTPS per il telefono: {why}",
                               "  Esegui nel terminale:  ./vabs.sh --web-setup  e segui i punti «Da fare»; poi riprova /collega."])
         link, qr = await asyncio.to_thread(webui.phone_link, self.data, url, hours * 3600)

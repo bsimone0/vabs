@@ -52,6 +52,7 @@ if not hasattr(_os_service, "real_detached"):
 import functools as _functools   # noqa: E402
 import stat as _stat   # noqa: E402
 import sys as _sys   # noqa: E402
+from pathlib import Path   # noqa: E402
 
 from vabs import attachments as _attachments   # noqa: E402
 
@@ -101,3 +102,21 @@ def solo_linux(motivo: str):
             print(f"SALTATO: {fn.__name__} ({motivo})")
         return skip
     return deco
+
+if _os.name == "nt":
+    from vabs import oscompat as _oscompat
+    _real_data_base = _oscompat.data_base
+    _oscompat.data_base = lambda: Path(_os.environ["XDG_DATA_HOME"]) if _os.environ.get("XDG_DATA_HOME") else _real_data_base()
+
+
+def con_gabbia(fn):
+    """Sola CLASSIFICAZIONE dei comandi come se la gabbia ci fosse: i casi «blocked»/«confirm» si provano anche dove non c'è."""
+    from unittest import mock
+
+    from vabs import sandbox
+
+    @_functools.wraps(fn)
+    def run(*a, **k):
+        with mock.patch.dict(sandbox._state, {"ok": True}):
+            return fn(*a, **k)
+    return run
