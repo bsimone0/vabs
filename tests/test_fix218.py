@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tests import run_all, stubs  # noqa: F401
-from vabs import local_models, oscompat, osservice
+from vabs import commands, local_models, oscompat, osservice
 
 ok = fail = 0
 
@@ -70,7 +70,7 @@ try:
     check("win: os.kill mai chiamato", not killed)
 finally:
     os.kill = real_kill
-check("linux: il proprio processo è vivo, pid nullo no", oscompat.pid_alive(os.getpid(), win=False) and not oscompat.pid_alive(0))
+check("il proprio processo è vivo (percorso del sistema in uso), pid nullo no", oscompat.pid_alive(os.getpid()) and not oscompat.pid_alive(0))
 check("nessun os.kill(pid, 0) fuori da oscompat", not [p for p in Path("vabs").glob("*.py")
                                                       if p.name != "oscompat.py" and re.search(r"os\.kill\([^\n]*, 0\)", p.read_text())])
 # nessun test spegne davvero la macchina (su Mac/Windows lo spegnimento è un processo staccato)
@@ -83,5 +83,9 @@ with tempfile.TemporaryDirectory() as d:
         except RuntimeError:
             blocked = True
         check(f"{name}: spegnimento vero bloccato nei test", blocked)
+# macOS: /etc dopo resolve() è /private/etc e deve restare vietata come cartella di lavoro
+check("mac: cartelle di sistema vietate anche col percorso reale",
+      all(commands.forbidden_workdir(Path(p)) for p in ("/private/etc", "/private/etc/ssh", "/private/var/db", "/private/var/root")))
+check("mac: la cartella temporanea resta usabile", not commands.forbidden_workdir(Path("/private/var/folders/x/T/progetto")))
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

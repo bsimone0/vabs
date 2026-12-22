@@ -80,7 +80,8 @@ HELP_ROWS = [
 ]
 
 SYSTEM_DIRS = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys", "/usr",
-               "/System", "/Library", "/Applications")
+               "/System", "/Library", "/Applications",
+               "/private/etc", "/private/var/db", "/private/var/root")   # macOS: /etc → /private/etc dopo resolve()
 
 
 def forbidden_workdir(p: Path) -> bool:
