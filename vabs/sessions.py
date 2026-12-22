@@ -30,6 +30,7 @@ from typing import Any
 
 from . import aimark
 from .config import atomic_write
+from .oscompat import pid_alive
 
 __all__ = ["SessionStore", "SessionMeta", "pid_alive"]
 
@@ -109,18 +110,6 @@ class SessionMeta:
     origin: str = "interactive"
     messages: int = 0
     extra: dict[str, Any] = field(default_factory=dict)
-
-
-def pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 class SessionStore:

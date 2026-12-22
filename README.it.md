@@ -296,7 +296,7 @@ macOS e Windows: **non ancora provati**.
 | Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione, senza admin |
 | Avvio all'accesso, collegamento sul desktop | sì | sì (Terminale) | sì (Esecuzione automatica) |
 | Finestra dell'app desktop | finestra nativa pywebview (Chromium in modalità app come ripiego) | nativa (WKWebView), non ancora provata | nativa (WebView2), non ancora provata |
-| Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew); la parola di sveglia per ora non c'è su macOS (Vosk lì non è installato): usa il pulsante PARLA | `install.ps1 -Voice` (ffmpeg da winget) |
+| Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew); parola di sveglia con Vosk 0.3.44, non ancora provata su un Mac vero | `install.ps1 -Voice` (ffmpeg da winget) |
 | Servizio dell'app web (`--web-setup`) | porta in attesa, 0% CPU finché non ti colleghi | acceso dall'accesso, bassa priorità | acceso dall'accesso |
 | Link pubblico per qualche ora, spegnimento dal telefono, notifiche | sì | sì | sì |
 | I modelli gratuiti guardano le immagini, `/cartella` per cambiare cartella | sì | sì | sì |

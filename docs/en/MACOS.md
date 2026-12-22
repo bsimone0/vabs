@@ -56,7 +56,7 @@ Paste at least one free key into `.env` (README, section "Free API keys"), then:
 Scheduled jobs, web app service and autostart are launchd agents in `~/Library/LaunchAgents`
 (`com.vabs.*`, no sudo); the desktop launcher is `~/Desktop/V.A.B.S.command`. A job missed while the Mac sleeps runs
 at wake-up. Voice: `./setup_voice.sh` (installs ffmpeg with Homebrew; macOS asks for microphone access the first time).
-The voice wake phrase on macOS: Vosk is not installed there (`requirements-voice.txt`), so it is not available for now (check the CHANGELOG and PLATFORMS.md for updates); not yet tested. As a fallback use the TALK button in the app or the system gesture/key. The web app stays on at login with low priority (on Linux it is a dormant port). `cal:<…>` schedules and
+The voice wake phrase (`./vabs.sh --wake on`, after `./setup_voice.sh`) uses Vosk 0.3.44, the last release with a macOS package, and ffmpeg for the microphone: not yet tested on a real Mac. If it does not work, use the TALK button in the app or the system gesture/key. The web app stays on at login with low priority (on Linux it is a dormant port). `cal:<…>` schedules and
 `--ollama-permission` are Linux-only. **Not yet tested.**
 
 Desktop app: `python main.py --app-installa` creates `~/Applications/V.A.B.S.app` locally (nothing downloaded, so no Gatekeeper warning); the window is, by default, a native pywebview/WKWebView window (optional install with hashes, `requirements-app.lock`); without it, Chrome/Chromium/Edge in app mode; then the default browser (`VABS_APP_ENGINE` forces one). **Not yet tested on a real Mac.**

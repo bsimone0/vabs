@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import verify
+from . import oscompat, verify
 
 __all__ = ["Item", "catalog", "suite_names", "scripted_ids", "backup_project", "restore_project", "parse_results",
            "parse_theory", "Run", "run"]
@@ -449,12 +449,14 @@ async def cli(arg: str, root: Path, data: Path, make_agent: Callable[[Path], Any
         os.close(fd)
     except FileExistsError:
         try:
-            os.kill(int(lock.read_text() or 0), 0)
+            running = oscompat.pid_alive(int(lock.read_text() or 0))
+        except (ValueError, OSError):
+            running = False
+        if running:
             print("un autocollaudo è già in corso")
             return 1
-        except (ValueError, OSError):
-            lock.unlink(missing_ok=True)
-            return await cli(arg, root, data, make_agent, notify)
+        lock.unlink(missing_ok=True)
+        return await cli(arg, root, data, make_agent, notify)
     try:
         if parts[0] == "parallelo":
             try:

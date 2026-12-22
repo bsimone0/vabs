@@ -1,4 +1,6 @@
 """fix218: avvisi mai nascosti sotto ⓘ, memoria Apple Silicon per Ollama, cartella di lavoro della sveglia."""
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -8,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tests import run_all, stubs  # noqa: F401
-from vabs import local_models
+from vabs import local_models, oscompat
 
 ok = fail = 0
 
@@ -49,5 +51,27 @@ with tempfile.TemporaryDirectory() as d:
     check("runner: output e punto di blocco riportati", "avviato" in out and "appeso.py" in out and "tempo scaduto" in out)
     Path(d, "rotto.py").write_text("import sys\nsys.exit(3)\n")
     check("runner: codice di uscita conservato", run_all.run_one("rotto", timeout=30, cwd=d)[0] == 3)
+# Windows: la prova «è vivo?» non deve mai usare os.kill (il segnale 0 è CTRL_C_EVENT)
+def fake_k32(handle, code, err=0):
+    def get(h, ref):
+        ref._obj.value = code
+        return 1
+    fn = lambda *a: handle   # noqa: E731
+    return SimpleNamespace(OpenProcess=fn, GetExitCodeProcess=get, CloseHandle=lambda h: 1, GetLastError=lambda: err)
+
+
+real_kill, killed = os.kill, []
+os.kill = lambda *a: killed.append(a)
+try:
+    check("win: processo attivo", oscompat.pid_alive(4242, win=True, kernel32=fake_k32(7, 259)))
+    check("win: processo finito", not oscompat.pid_alive(4242, win=True, kernel32=fake_k32(7, 0)))
+    check("win: inesistente", not oscompat.pid_alive(4242, win=True, kernel32=fake_k32(None, 0, err=87)))
+    check("win: di un altro utente = vivo", oscompat.pid_alive(4242, win=True, kernel32=fake_k32(None, 0, err=5)))
+    check("win: os.kill mai chiamato", not killed)
+finally:
+    os.kill = real_kill
+check("linux: il proprio processo è vivo, pid nullo no", oscompat.pid_alive(os.getpid(), win=False) and not oscompat.pid_alive(0))
+check("nessun os.kill(pid, 0) fuori da oscompat", not [p for p in Path("vabs").glob("*.py")
+                                                      if p.name != "oscompat.py" and re.search(r"os\.kill\([^\n]*, 0\)", p.read_text())])
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

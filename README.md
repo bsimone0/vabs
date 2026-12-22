@@ -296,7 +296,7 @@ macOS and Windows: **not yet tested**.
 | Scheduled jobs (`--job-add`) | systemd timers | launchd agents | Task Scheduler, no admin |
 | Start at login, desktop launcher | yes | yes (Terminal) | yes (Startup folder) |
 | Desktop app window | native pywebview window (Chromium app mode as fallback) | native (WKWebView), not yet tested | native (WebView2), not yet tested |
-| Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew); the wake phrase is not available on macOS for now (Vosk is not installed there): use the TALK button | `install.ps1 -Voice` (ffmpeg from winget) |
+| Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew); wake phrase with Vosk 0.3.44, not yet tested on a real Mac | `install.ps1 -Voice` (ffmpeg from winget) |
 | Web app service (`--web-setup`) | dormant port, 0% CPU until you connect | on at login, low priority | on at login |
 | Public link for a few hours, power off from the phone, notifications | yes | yes | yes |
 | Free models look at images, `/cartella` to change folder | yes | yes | yes |

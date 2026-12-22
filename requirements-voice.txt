@@ -1,3 +1,4 @@
 # Opzionale: input vocale (./setup_voice.sh). Tutto locale e gratuito: nessuna API, il modello gira sul tuo PC.
 faster-whisper>=1.0,<2
-vosk>=0.3.45,<0.4 ; sys_platform != 'darwin'    # avvio vocale «agente svegliati»: vosk 0.3.45 ha wheel PyPI solo per Linux (x86_64/aarch64/armv7) e Windows amd64, NESSUNA per macOS (vabs/wakeword.py), offline
+vosk>=0.3.45,<0.4 ; sys_platform != 'darwin'    # avvio vocale «agente svegliati» (offline): wheel PyPI Linux (x86_64/aarch64/armv7) e Windows amd64
+vosk>=0.3.44,<0.3.45 ; sys_platform == 'darwin'         # macOS: ultima versione con wheel PyPI per Mac (universal2); la 0.3.45 non ne ha

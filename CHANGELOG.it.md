@@ -8,6 +8,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
+- **Correzione Windows**: per sapere se un altro processo di V.A.B.S era vivo si usava `os.kill(pid, 0)`, che su Windows manda un Ctrl+C alla console invece di controllare; ora lo chiede al sistema senza inviare nulla (trovato sistemando la CI, prova simulata).
+- **Parola di sveglia su macOS**: `./setup_voice.sh` ora installa Vosk 0.3.44 (l'ultima versione con il pacchetto macOS, hash verificati) e `--wake on` non viene più rifiutato. La CI controlla installazione e import; microfono e frase non sono ancora provati su un Mac vero.
 - Apple Silicon: budget dei modelli locali dalla memoria unificata (simulato). La CI esegue i test anche su macOS, Windows e Linux ARM.
 - Gli avvisi non finiscono mai sotto i dettagli ⓘ; il tema chiaro lascia leggibile la barra di stato del telefono; la sveglia riparte nella stessa cartella di lavoro.
 - Le lingue nuove parlano con una voce locale (Piper es/fr/de/pt), capiscono il Sì/No a voce e «ricorda che…» nella lingua, e nell'app PC le trascrive Whisper.

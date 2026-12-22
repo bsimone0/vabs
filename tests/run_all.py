@@ -32,8 +32,9 @@ def run_one(module, timeout=TIMEOUT, cwd=ROOT):
     """(codice, output). Output su file e non su pipe: una pipe ereditata dai nipoti bloccherebbe la lettura."""
     with tempfile.TemporaryFile() as log:
         cmd = [sys.executable, "-X", "utf8", "-c", WRAP, module, str(max(timeout - 5, timeout * 0.8))]
+        # Windows: console propria e nascosta, così un Ctrl+C mandato da un test non raggiunge il runner della CI
         p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             start_new_session=True)
+                             start_new_session=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         try:
             rc, note = p.wait(timeout=timeout), ""
         except subprocess.TimeoutExpired:

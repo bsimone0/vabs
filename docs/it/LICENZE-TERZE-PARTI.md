@@ -61,7 +61,7 @@ Pacchetti in più rispetto al programma base (quelli comuni sono nella tabella s
 - **Solo Python 3.10**: exceptiongroup 1.3.2, jiter 0.18.0, numpy 2.2.6, platformdirs 4.12.4, pycparser 3.11.
 - **Python 3.10 e macOS Intel**: onnxruntime 1.23.2 con coloredlogs, humanfriendly, mpmath e sympy.
 - **Solo macOS Intel**: cryptography 48.0.1 (altrove 51.0.0).
-- **Voce, non su macOS**: vosk, charset-normalizer, requests, urllib3, srt, websockets.
+- **Voce su macOS**: vosk 0.3.44 invece di 0.3.45 (l'ultima versione con il pacchetto macOS).
 - **Finestra dell'app desktop (opzionale, `requirements-app.lock`)**: pywebview, bottle, proxy-tools ovunque; PyGObject e pycairo solo su Linux (usano WebKitGTK di sistema); pythonnet e clr-loader solo su Windows (WebView2); pyobjc solo su macOS. V.A.B.S non li ridistribuisce: ogni utente li installa da PyPI con hash verificati; le librerie LGPL-2.1 restano pacchetti separati e sostituibili (collegamento dinamico).
 - Le versioni doppie (per esempio av 18.1.1 / 19.0.2, numpy 2.4.6 / 2.5.5) dipendono dalla versione di Python.
 

@@ -75,6 +75,35 @@ def session_kwargs() -> dict[str, Any]:
     return {"start_new_session": True}
 
 
+def pid_alive(pid: int, win: bool | None = None, kernel32: Any = None) -> bool:
+    """Il processo esiste ancora? Su Windows MAI os.kill(pid, 0): il segnale 0 è CTRL_C_EVENT e interrompe la console."""
+    if pid <= 0:
+        return False
+    if IS_WIN if win is None else win:
+        import ctypes
+        k = kernel32 or ctypes.WinDLL("kernel32", use_last_error=True)   # type: ignore[attr-defined]
+        k.OpenProcess.restype = ctypes.c_void_p   # HANDLE a 64 bit
+        handle = k.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            err = getattr(ctypes, "get_last_error", lambda: 0)() if kernel32 is None else k.GetLastError()
+            return err == 5   # accesso negato: esiste ma è di un altro utente
+        try:
+            code = ctypes.c_ulong()
+            ok = k.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
+            return not ok or code.value == 259   # STILL_ACTIVE
+        finally:
+            k.CloseHandle(ctypes.c_void_p(handle))
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (OSError, OverflowError):
+        return False
+    return True
+
+
 def kill_tree(pid: int, hard: bool = False, run: Callable[..., Any] = subprocess.run) -> None:
     """Ferma il processo e i suoi figli. Mai eccezioni."""
     try:

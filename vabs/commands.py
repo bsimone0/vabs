@@ -135,9 +135,6 @@ def _run_job_now(name: str, os_name: str | None = None, run: Any = None) -> tupl
 
 def _restart_wake_other(wakeword: Any, osservice: Any, data: Any, run: Any) -> list[str]:
     """macOS/Windows: il servizio di sveglia si riavvia con osservice (launchd / Esecuzione automatica), non con systemctl."""
-    reason = wakeword.unsupported_reason()
-    if reason:
-        return [i18n.tr(reason)]
     try:
         if data is None or not osservice.active("wake", run=run):
             return []

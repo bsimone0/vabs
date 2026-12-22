@@ -1,4 +1,4 @@
-"""fix213: parola di sveglia onesta su macOS, riavvio servizio/lavori con osservice su Mac/Windows, autotest senza killpg diretto."""
+"""fix213/220: parola di sveglia installabile anche su macOS, riavvio servizio/lavori con osservice su Mac/Windows, autotest senza killpg diretto."""
 import sys
 import tempfile
 from pathlib import Path
@@ -21,20 +21,15 @@ from vabs import commands, oscompat, osservice, wakeword  # noqa: E402
 real = osservice.current
 try:
     osservice.current = lambda: "mac"
-    check("mac: motivo onesto (niente vosk)", "macOS" in wakeword.unsupported_reason() and "PARLA" in wakeword.unsupported_reason())
-    msgs = []
+    calls0 = []
     with tempfile.TemporaryDirectory() as t:
-        rc = wakeword.cli(["on"], Path(t), Path(t), Path(t), run=lambda *a, **k: SimpleNamespace(returncode=0, stdout="", stderr=""), out=msgs.append)
-    check("mac: --wake on rifiuta con spiegazione, non «esegui setup_voice.sh»", rc == 2 and msgs and "macOS" in msgs[0] and "setup_voice" not in msgs[0])
-    with tempfile.TemporaryDirectory() as t:
-        res = commands._restart_wake_other(wakeword, osservice, Path(t), None)
-    check("mac: /lingua non promette il riavvio della sveglia", res and "macOS" in res[0])
+        res = commands._restart_wake_other(wakeword, osservice, Path(t), lambda c, **k: calls0.append(c) or SimpleNamespace(returncode=1, stdout="", stderr=""))
+    check("mac: sveglia non più esclusa (servizio spento = niente da riavviare)", res == [] and calls0 and calls0[0][0] == "launchctl")
     check("mac: /jobs run usa launchctl kickstart", True)
     calls = []
     ok1, _ = commands._run_job_now("x", "mac", lambda c, **k: calls.append(c) or SimpleNamespace(returncode=0, stdout="", stderr=""))
     check("mac: kickstart del lavoro", ok1 and calls[0][:2] == ["launchctl", "kickstart"] and calls[0][-1].endswith("com.vabs.job-x"))
     osservice.current = lambda: "win"
-    check("win: la sveglia è supportata", wakeword.unsupported_reason() == "")
     calls.clear()
     ok2, _ = commands._run_job_now("x", "win", lambda c, **k: calls.append(c) or SimpleNamespace(returncode=0, stdout="", stderr=""))
     check("win: schtasks /Run sul lavoro", ok2 and calls[0][:2] == ["schtasks", "/Run"] and calls[0][-1] == "VABS\\job-x")
@@ -58,7 +53,10 @@ oscompat.IS_WIN = True
 oscompat.kill_tree(123, hard=True, run=lambda c, **k: cmds.append(c))
 oscompat.IS_WIN = real_win
 check("kill_tree simulato Windows: taskkill /T /F", cmds and cmds[0][0] == "taskkill" and "/F" in cmds[0])
-check("requirements-voice: vosk ancora escluso su darwin (la versione bloccata non ha la wheel macOS)", "sys_platform != 'darwin'" in Path("requirements-voice.txt").read_text())
-check("setup_voice.sh spiega su Mac che la sveglia non c'è", "NON è ancora disponibile su Mac" in Path("setup_voice.sh").read_text())
+req, lock = Path("requirements-voice.txt").read_text(), Path("requirements-voice.lock").read_text()
+check("requirements-voice: vosk anche su Mac (0.3.44, ultima con wheel macOS)", "vosk>=0.3.44,<0.3.45 ; sys_platform == 'darwin'" in req and "vosk==0.3.44 ; sys_platform == 'darwin'" in lock)
+check("lock voce: le dipendenze di vosk non sono escluse su Mac",
+      all("darwin" not in line for line in lock.splitlines() if line.split("==")[0] in ("cffi", "requests", "srt", "websockets", "pycparser")))
+check("setup_voice.sh non dice più che su Mac la sveglia manca", "NON è ancora disponibile" not in Path("setup_voice.sh").read_text())
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)
