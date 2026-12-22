@@ -193,6 +193,7 @@ def test_windows_bash_di_claude_rifiutato():
 
 
 # ---------------------------------------------------------------- DPAPI (finto su Linux)
+@salta_su_windows("sul vero Windows DPAPI c'è")
 def test_vault_dpapi_senza_password():
     from vabs import dpapi
     assert not dpapi.available()

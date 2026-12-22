@@ -37,6 +37,8 @@ def test_inside_and_exempt_paths_stay_auto():
     g, root = _guard()
     (root / "a.txt").write_text("x")
     assert g.outside_paths(f"cat {root.as_posix()}/a.txt 2>/dev/null", root) == []
+    if os.name == "nt":   # fix230: i percorsi con lettera di unità escono dalla cartella
+        assert g.outside_paths("cat C:/Windows/win.ini", root) == ["C:/Windows/win.ini"]
     if os.name != "nt":   # su Windows non c'è gabbia: ogni comando chiede comunque conferma
         assert g.outside_paths("/usr/bin/python3 a.txt", root) == []
     if os.name == "nt":   # percorsi di Windows e di Git Bash fuori dal progetto: restano «fuori»

@@ -116,7 +116,7 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         {"source": {**_S, "description": "percorso del file video nella cartella, oppure URL http(s)"},
          "question": {**_S, "description": "cosa cercare nel video (es. «che errore compare?»)"},
          "frames": {"type": "integer", "description": f"fotogrammi da descrivere, 1-{video.MAX_FRAMES} (default {video.DEFAULT_FRAMES}); solo file"}}, ["source"]),
-    _fn("schedule_job", "Programma un lavoro ricorrente con systemd: a orari fissi esegue IN BACKGROUND, senza terminale, un PROMPT per l'agente (es. controlli, riassunti). NON serve per aprire programmi/terminali né per avviare V.A.B.S stesso (per quello l'utente usa: ./vabs.sh --autostart on). schedule: boot, hourly, daily HH:MM, weekly lun HH:MM, every 6h. Chiede conferma all'utente e poi gli fa scegliere SU QUALI DISPOSITIVI ricevere l'avviso (non chiederlo tu).",
+    _fn("schedule_job", "Programma un lavoro ricorrente col programmatore del sistema (systemd, launchd o Utilità di pianificazione): a orari fissi esegue IN BACKGROUND, senza terminale, un PROMPT per l'agente (es. controlli, riassunti). NON serve per aprire programmi/terminali né per avviare V.A.B.S stesso (per quello l'utente usa: ./vabs.sh --autostart on). schedule: boot, hourly, daily HH:MM, weekly lun HH:MM, every 6h. Chiede conferma all'utente e poi gli fa scegliere SU QUALI DISPOSITIVI ricevere l'avviso (non chiederlo tu).",
         {"name": _S, "schedule": _S, "prompt": _S, "directory": _S, "policy": {**_S, "description": "readonly (default) | write"}}, ["name", "schedule", "prompt"]),
 ]
 

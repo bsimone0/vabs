@@ -115,13 +115,21 @@ def remember_request(text: str) -> str | None:
     return note if 3 <= len(note) <= 300 else None
 
 
+def _clip(text: str, limit: int) -> str:
+    """Taglia a parola intera (in VABS.md restavano frasi mozzate a metà di una parola)."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    return (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;:(«") + "…"
+
+
 async def summarize(router: Any, text: str) -> str | None:
     res = await router.chat([{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
                             task="fast", max_tokens=200)
     out = " ".join(re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", str(res.get("text") or "")).split()).strip().strip('"«»')
     if not out or re.fullmatch(r"[A-Z\W]{1,12}", out) or re.fullmatch(r"\W*niente\W*", out, re.I) or out.upper().startswith("NIENTE"):
         return None
-    return out[:300]
+    return _clip(out, 300)
 
 
 async def memorize(router: Any, store: Any, cwd: Path | str, data: Path | str,
@@ -154,7 +162,7 @@ async def memorize(router: Any, store: Any, cwd: Path | str, data: Path | str,
                 summary = None
             if summary:
                 day = time.strftime("%Y-%m-%d", time.localtime(m.updated))
-                title = " ".join((m.title or "chat").split())[:50]
+                title = _clip(" ".join((m.title or "chat").split()), 50)
                 line = f"{day} «{title}»: {summary}"
                 from . import notes   # anche nella memoria lunga (prima, così l'import iniziale non la duplica)
                 notes.write_note(cwd, summary, "chat", title=title, when=m.updated)

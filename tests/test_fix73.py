@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vabs import automode, core  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
-from tests import con_gabbia, salta_su_windows   # noqa: E402
+from tests import salta_su_windows   # noqa: E402
 
 
 def _box(d: Path, answer):
@@ -53,7 +53,7 @@ def test_auto_nella_cartella_senza_domande():
         assert r.ok and asked == [] and not (d / "build").exists()
 
 
-@con_gabbia
+@salta_su_windows("su Windows l'auto chiede Sì/No a ogni comando, niente scelta a tre")
 def test_auto_fuori_cartella_opzioni():
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)

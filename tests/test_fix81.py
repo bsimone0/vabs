@@ -108,6 +108,35 @@ def test_spento_e_comando():
     assert any(c.startswith("/note") for c, _ in HELP_ROWS) and hasattr(Commands, "_c_note")
 
 
+def test_fix229_import_grande_non_sparisce():
+    """STATO.md oltre MAX_FILE veniva scartato in silenzio: né gratuiti né cervello sapevano più dove si era arrivati."""
+    from unittest import mock
+
+    from vabs import rules
+    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"VABS_RULES_GLOBAL": ""}):
+        d = Path(d)
+        (d / "CLAUDE.md").write_text("regole\n@STATO.md\n", encoding="utf-8")
+        (d / "altro.md").write_text("NON IMPORTARMI", encoding="utf-8")
+        (d / "STATO.md").write_text("riga vecchia\n" * 8000 + "@altro.md\nULTIMA RIGA NUOVA\n", encoding="utf-8")
+        assert (d / "STATO.md").stat().st_size > rules.MAX_FILE
+        for text in (rules.card(d), rules.load(d), rules.load(d, 600)):
+            assert "ULTIMA RIGA NUOVA" in text and "NON IMPORTARMI" not in text, text[-300:]
+        assert len(rules.load(d, 600)) <= 700
+        (d / "CLAUDE.md").write_text("x" * (rules.MAX_FILE + 1), encoding="utf-8")
+        assert rules.load(d) == "", "un CLAUDE.md enorme resta ignorato"
+
+
+def test_fix229_riassunto_chat_tagliato_a_parola_intera():
+    from vabs import memory
+
+    class R:
+        async def chat(self, *a, **k):
+            return {"text": "parola " * 100}
+
+    out = asyncio.run(memory.summarize(R(), "chat"))
+    assert len(out) <= 300 and out.endswith("parola…"), out[-20:]
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

@@ -47,13 +47,6 @@ TOOL_SCHEMA: dict[str, Any] = {
     },
 }
 
-APPEND_PROMPT = (
-    "Sei stato chiamato da V.A.B.S, un agente da terminale che usa modelli gratuiti, perché la richiesta era troppo difficile per lui. "
-    "Lavori nella cartella corrente con permessi pieni: puoi modificare file ed eseguire comandi e test. Regole: rispondi in italiano; "
-    "non leggere, stampare o modificare .env né file con chiavi o segreti né quelli elencati in .agentignore; niente sudo, niente "
-    "git push, niente comandi distruttivi fuori dalla cartella di lavoro. Verifica il lavoro (test, se esistono). "
-    "Alla fine scrivi un riepilogo di massimo 15 righe: cosa hai fatto, file toccati, test eseguiti ed esito, cosa resta da fare.")
-
 _SECRET_GLOBS = ("./.env", "**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/*.kdbx",
                  "**/id_rsa*", "**/id_ed25519*", "**/id_ecdsa*", "**/.ssh/**", "**/.gnupg/**", "**/.aws/**", "**/.netrc",
                  "**/.git-credentials", "**/.claude/.credentials.json")
@@ -241,4 +234,4 @@ def _kill(proc: asyncio.subprocess.Process) -> None:
             pass
 
 
-__all__ = ["ClaudeBridge", "Outcome", "is_hard", "child_env", "TOOL_NAME", "TOOL_SCHEMA", "APPEND_PROMPT", "DENY_TOOLS"]
+__all__ = ["ClaudeBridge", "Outcome", "is_hard", "child_env", "TOOL_NAME", "TOOL_SCHEMA", "DENY_TOOLS"]

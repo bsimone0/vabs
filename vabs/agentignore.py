@@ -236,7 +236,7 @@ class AgentIgnore:
             return []
         import tempfile
         base = Path(cwd) if cwd else self.root
-        free = [Path("/dev"), Path(tempfile.gettempdir()).resolve()]
+        free = [Path("/dev").resolve(), Path(tempfile.gettempdir()).resolve()]   # su Windows «/dev» è X:\dev
         command, subs = split_heredocs(command)   # il corpo di un heredoc è dato, non percorsi
         hits: list[str] = []
         for s in subs:
@@ -260,7 +260,8 @@ class AgentIgnore:
             tok = _REDIR_PREFIX.sub("", tok)
             part = tok.split("=", 1)[1] if tok.startswith("-") and "=" in tok else tok
             part = part.strip("\"'")
-            if not (part.startswith(("/", "~")) or part.startswith("..")):
+            drive = os.name == "nt" and re.match(r"[A-Za-z]:", part)   # «C:/…» passava senza avviso
+            if not (part.startswith(("/", "~", "..")) or drive):
                 continue
             cand = Path(os.path.expanduser(part))
             cand = cand if cand.is_absolute() else base / cand

@@ -21,7 +21,7 @@ from pathlib import Path
 TURN_LIMIT = 10
 WARN_FROM = 8                 # avviso alla 8ª e alla 9ª risposta
 MAX_CHARS = 9000              # regole in tutto (≈ 2600 token)
-MAX_FILE = 64_000             # file più grandi = ignorati (non sono istruzioni)
+MAX_FILE = 64_000             # CLAUDE.md più grandi = ignorati (non sono istruzioni); degli import si legge la FINE
 _IMPORT = re.compile(r"(?:(?<=\s)|^)@((?:~|\.{1,2})?/?[\w./-]+\.\w+)")
 
 
@@ -39,10 +39,22 @@ def project_files(cwd: str | Path) -> list[Path]:
     return list(reversed(found))
 
 
-def _read(p: Path) -> str:
+def _big(p: Path) -> bool:
+    try:
+        return p.stat().st_size > MAX_FILE
+    except OSError:
+        return False
+
+
+def _read(p: Path, tail: bool = False) -> str:
     try:
         if p.is_file() and p.stat().st_size <= MAX_FILE:
             return p.read_text(encoding="utf-8", errors="replace").strip()
+        if tail and p.is_file():   # un STATO.md cresciuto spariva in silenzio; il lavoro recente è in fondo
+            with p.open("rb") as fh:
+                fh.seek(-MAX_FILE, os.SEEK_END)
+                fh.readline()      # la prima riga è quasi sempre a metà
+                return fh.read().decode("utf-8", errors="replace").strip()
     except OSError:
         pass
     return ""
@@ -54,11 +66,11 @@ def _expand(p: Path, seen: set[Path], depth: int = 0) -> list[tuple[Path, str]]:
     if rp in seen:
         return []
     seen.add(rp)
-    text = _read(rp)
+    text = _read(rp, tail=depth > 0)
     if not text:
         return []
     out = [(rp, text)]
-    if depth < 2:
+    if depth < 2 and not _big(rp):   # nella coda di un file grande «@x» è storia, non un import
         for m in _IMPORT.finditer(text):
             ref = Path(m.group(1)).expanduser()
             out += _expand(ref if ref.is_absolute() else rp.parent / ref, seen, depth + 1)
@@ -87,7 +99,9 @@ def load(cwd: str | Path, max_chars: int = MAX_CHARS) -> str:
             parts.append(f"### (omesso per spazio: {f} — leggilo con read_file se serve)")
             continue
         room = left - len(head)
-        if len(text) > room:
+        if len(text) > room and label == "importato" and _big(f):   # di un file grande valgono le righe FINALI
+            text = f"[… troncato l'inizio: il resto è in {f}, leggilo se serve]\n" + text[-max(room - 90, 40):]
+        elif len(text) > room:
             text = text[: room - 70].rstrip() + f"\n[… troncato: il resto è in {f}, leggilo se serve]"
         parts.append(head + text)
         left -= len(head) + len(text)

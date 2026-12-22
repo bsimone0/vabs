@@ -60,7 +60,8 @@ async def test_tools():
         r = await box.execute("write_file", {"path": ".agentignore", "content": ""}); assert r.refused and "*.db" in (root / ".agentignore").read_text()
         # bash
         conf.answer = True
-        r = await box.execute("run_bash", {"command": ("python" if os.name == "nt" else "python3") + " src/app.py"}); assert r.ok and "3" in r.text and not conf.asked[1:]
+        r = await box.execute("run_bash", {"command": ("python" if os.name == "nt" else "python3") + " src/app.py"}); assert r.ok and "3" in r.text, r.text
+        assert os.name == "nt" or not conf.asked[1:]   # su Windows ogni comando chiede Sì/No
         r = await box.execute("run_bash", {"command": "ls nonesiste"}); assert not r.ok and "exit code" in r.text
         os.environ["FAKE_API_KEY"] = "supersegreto123"
         r = await box.execute("run_bash", {"command": "env | grep FAKE_API_KEY || echo assente"}); assert "supersegreto" not in r.text and "assente" in r.text
