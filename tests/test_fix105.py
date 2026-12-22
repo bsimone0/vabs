@@ -21,6 +21,7 @@ __import__("tests")  # noqa: E402,F401
 from tests.test_fix20 import make, req  # noqa: E402
 from tests.test_fix32 import ahandle  # noqa: E402
 from vabs import funnel, webui, websession  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 
 async def _raw(srv, path: str) -> tuple[str, dict[str, str], bytes]:
@@ -66,7 +67,7 @@ def test_pair_code_flow():
             srv.data = d
             code = websession.new_pair_code(d, 600)
             assert "tok123" not in code and len(code) >= 24
-            assert d.joinpath(websession.PAIR).stat().st_mode & 0o777 == 0o600
+            assert posix_mode(d.joinpath(websession.PAIR), 0o600) == 0o600
             assert code not in d.joinpath(websession.PAIR).read_text()            # si salva solo l'hash
             st, h, b = await srv.handle(req("GET", f"/?t={code}"))   # fix131: senza cookie del dispositivo → secondo
             assert st.startswith("200") and "Set-Cookie" not in h and f"/?t={code}&amp;b=1".encode() in b   # passaggio

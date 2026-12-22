@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 __import__("tests")  # noqa: E402,F401
 from vabs import diagnostics, sandbox, webui  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FAKE = "SEGRETO_FINTO_99"
@@ -126,7 +127,7 @@ def test_default_workdir_private():
     with Env() as e:
         p = webui.default_workdir()
         assert p == e.home / "progetti" and p.is_dir()
-        assert stat.S_IMODE(p.stat().st_mode) == 0o700 and p.stat().st_uid == os.getuid()
+        assert posix_mode(p, 0o700) == 0o700 and p.stat().st_uid == os.getuid()
         assert webui.default_workdir() == p   # idempotente
     src = (ROOT / "main.py").read_text(encoding="utf-8")
     assert "else webui.default_workdir()" in src and "else Path.home(), args.web_port" not in src

@@ -20,6 +20,7 @@ from tests.test_step11 import GROQ_KEY, env, run  # noqa: E402  (installa gli st
 
 from vabs import autostart, diagnostics  # noqa: E402
 from vabs.diagnostics import ERR, OK, WARN  # noqa: E402
+from tests import come_linux   # noqa: E402
 
 OLD_LAUNCHER = """#!/usr/bin/env bash
 # Generato da ./vabs.sh --autostart on — apre V.A.B.S nella cartella di lavoro scelta.
@@ -75,6 +76,7 @@ def test_launcher_always_starts_tui_and_is_valid_bash():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+@come_linux
 def test_launcher_fallback_without_textual_is_visible():
     tmp = Path(tempfile.mkdtemp())
     try:
@@ -89,6 +91,7 @@ def test_launcher_fallback_without_textual_is_visible():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+@come_linux
 def test_stale_launcher_from_old_version_is_repaired_keeping_workdir():
     """Il bug reale: autostart.sh generato prima del fix16 (senza --tui) → si apriva l'interfaccia classica."""
     tmp = Path(tempfile.mkdtemp())

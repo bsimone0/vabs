@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from vabs import desktop, desktop_start as ds, devices  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 LINUX = "Mozilla/5.0 (X11; Linux x86_64) Chrome/120"
 GOOD = "controlli d'integrità: 3 OK\n✓ OK         codice        81 moduli\n✓ OK         sicurezza     ok\n✓ OK         RAM           4000 MB liberi\n"
@@ -297,7 +298,7 @@ def test_codice_non_nella_riga_di_comando_del_browser():
         flat = " ".join(argv_seen[0])
         assert "SEGRETO" not in flat and "--app=file://" in flat and "--user-agent=" in flat
         page = next(Path(t, "desktop-profile").glob("apri-*.html"))
-        assert (page.stat().st_mode & 0o777) == 0o600 and "SEGRETO12345" in page.read_text()
+        assert posix_mode(page, 0o600) == 0o600 and "SEGRETO12345" in page.read_text()
         # indirizzi senza codice (client remoto, pagina di scelta) restano diretti
         argv_seen.clear()
         desktop.subprocess.Popen = P

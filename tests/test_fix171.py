@@ -6,10 +6,12 @@ from unittest import mock
 
 __import__("tests.stubs")  # noqa: F401
 from vabs import autostart
+from tests import come_linux   # noqa: E402
 
 PROJECT = Path(__file__).resolve().parent.parent
 
 
+@come_linux
 def test_da_servizio_usa_systemd_run():
     with tempfile.TemporaryDirectory() as d, \
          mock.patch.dict(os.environ, {"INVOCATION_ID": "x", "DISPLAY": ":0"}), \
@@ -22,6 +24,7 @@ def test_da_servizio_usa_systemd_run():
         assert c[0].endswith("systemd-run") and "Nice=0" in c and "--setenv=DISPLAY=:0" in c and "xterm" in c
 
 
+@come_linux
 def test_senza_servizio_nessun_systemd_run():
     with tempfile.TemporaryDirectory() as d, \
          mock.patch.dict(os.environ, {}, clear=False), \
@@ -33,6 +36,7 @@ def test_senza_servizio_nessun_systemd_run():
         assert po.call_args.args[0][0] == "xterm"
 
 
+@come_linux
 def test_con_schermo_si_apre_l_app_non_il_terminale():
     """fix192: «agente svegliati» apre l'APP (vabs.sh --app), anche dal servizio (systemd-run); VABS_UI=tui → terminale."""
     with tempfile.TemporaryDirectory() as d, \

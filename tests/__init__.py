@@ -47,3 +47,43 @@ if not hasattr(_os_service, "real_detached"):
         return _os_service.real_detached(argv, *a, **k)
 
     _os_service.detached = _safe_detached
+
+# fix225: CI su Windows/macOS. Ogni salto è DICHIARATO («SALTATO …», contato da tests/run_all.py), mai un successo finto.
+import functools as _functools   # noqa: E402
+import stat as _stat   # noqa: E402
+
+from vabs import attachments as _attachments   # noqa: E402
+
+if _os.name == "nt":   # Windows: le cartelle «conosciute» sono quelle VERE dell'utente anche con una home finta
+    _attachments._known_folder = lambda i: None
+
+
+def posix_mode(path, expected: int) -> int:
+    """Permessi del file; su Windows non esistono i permessi POSIX: la sola verifica viene saltata."""
+    if _os.name == "nt":
+        print("SALTATO: permessi POSIX (Windows)")
+        return expected
+    return _stat.S_IMODE(_os.stat(path).st_mode)
+
+
+def salta_su_windows(motivo: str):
+    def deco(fn):
+        if _os.name != "nt":
+            return fn
+
+        @_functools.wraps(fn)
+        def skip(*a, **k):
+            print(f"SALTATO: {fn.__name__} ({motivo})")
+        return skip
+    return deco
+
+
+def come_linux(fn):
+    """Test di systemd/.desktop: anche su macOS provano il ramo Linux (quello Mac è in test_fix137); su Windows saltati."""
+    from unittest import mock
+
+    @_functools.wraps(fn)
+    def run(*a, **k):
+        with mock.patch.object(_os_service, "current", lambda: "linux"):
+            return fn(*a, **k)
+    return salta_su_windows("systemd e shell POSIX")(run)

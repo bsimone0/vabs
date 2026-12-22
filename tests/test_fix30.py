@@ -17,6 +17,7 @@ from tests.test_step11 import env, run  # noqa: E402  (installa gli stub)
 
 from vabs import core, integrity, rules  # noqa: E402
 from vabs.diagnostics import ERR, OK, WARN, Check  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -95,7 +96,7 @@ def test_integrity_blocks_on_broken_code_and_unsafe_env():
         env_f.chmod(0o644)
         (e.home / "providers.json").write_text("{rotto", encoding="utf-8")
         cs = integrity.check_config(e.home)
-        assert oct(env_f.stat().st_mode & 0o777) == "0o600" and any(c.level == WARN for c in cs)
+        assert posix_mode(env_f, 0o600) == 0o600 and any(c.level == WARN for c in cs)
         assert any(c.level == ERR and "providers.json" in c.msg for c in cs)
         checks = [Check("codice", ERR, "x"), Check("RAM", ERR, "poca"), Check("slot", WARN, "y")]
         assert [c.area for c in integrity.blocking(checks)] == ["codice"]

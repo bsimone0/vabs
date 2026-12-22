@@ -18,6 +18,7 @@ from vabs.sessions import SessionStore  # noqa: E402
 from tests.test_fix24 import FakeCore, _agent  # noqa: E402
 from tests.test_step11 import env, run  # noqa: E402
 from vabs import core, llm_router, tools_ext  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 MSGS = [{"role": "user", "content": "ciao zip " * 50}, {"role": "assistant", "content": "ok " * 200}]
 
@@ -39,7 +40,7 @@ def test_release_archives_and_reads():
         st.release(meta.id)
         names = sorted(p.name for p in st.dir.iterdir() if p.name != ".lock")
         assert names == [f"{meta.id}.meta", f"{meta.id}.zip"], names
-        assert oct((st.dir / f"{meta.id}.zip").stat().st_mode & 0o777) == "0o600"
+        assert posix_mode((st.dir / f"{meta.id}.zip"), 0o600) == 0o600
         with zipfile.ZipFile(st.dir / f"{meta.id}.zip") as zf:
             assert sorted(zf.namelist()) == [f"{meta.id}.json", f"{meta.id}.transcript.jsonl"]
         assert st.list()[0][0].title.startswith("ciao zip")          # elenco dal .meta
@@ -386,7 +387,7 @@ def test_e_many_processes_same_chats_lose_nothing():
         got = {t for sid in sids for _, t in st.transcript(sid)}
         want = {f"w{w}-{i}" for w in range(4) for i in range(80)}
         assert want <= got, len(want - got)
-        assert all(st.load(x) is not None for x in sids) and oct((st.dir / ".lock").stat().st_mode & 0o777) == "0o600"
+        assert all(st.load(x) is not None for x in sids) and posix_mode((st.dir / ".lock"), 0o600) == 0o600
 
 
 def test_e_refresh_from_catalog_replaces_vanished_free_models():

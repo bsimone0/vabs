@@ -25,6 +25,7 @@ from vabs import usage  # noqa: E402
 from vabs.commands import Commands  # noqa: E402
 from vabs.llm_router import PERF_MIN, LLMRouter  # noqa: E402
 from vabs.skills import SkillIndex  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 GOOD = """---
 name: pdf-tidy
@@ -81,7 +82,7 @@ def test_install_local_and_index() -> None:
         assert dest == root / "pdf-tidy"
         mode = stat.S_IMODE((dest / "scripts" / "run.sh").stat().st_mode)
         assert mode == 0o644, oct(mode)                       # lo script NON resta eseguibile
-        assert stat.S_IMODE(root.stat().st_mode) == 0o700
+        assert posix_mode(root, 0o700) == 0o700
         man = si.load_manifest(root)["pdf-tidy"]
         assert set(man["files"]) == {"SKILL.md", "references/notes.md", "scripts/run.sh"} and man["commit"] == ""
         idx = _index(data)

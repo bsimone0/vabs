@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT))
 __import__("tests.stubs")  # noqa: E402,F401  (openai/httpx finti)
 from vabs import i18n  # noqa: E402
 from vabs.i18n_en import EN, WEB  # noqa: E402
+from tests import posix_mode   # noqa: E402
+from tests import come_linux   # noqa: E402
 
 IT_WORDS = re.compile(r"\b(della|delle|nella|sono|chiave|cartella|modelli|nessun[ao]?|perché|già|più|oppure|lavori)\b", re.I)
 
@@ -56,7 +58,7 @@ def test_choice_of_language() -> None:
             i18n._override = None
             assert i18n.lang() == "it", "la scelta deve restare per i prossimi avvii"
             saved = Path(d) / "vabs" / "lang"
-            assert saved.read_text().strip() == "it" and (saved.stat().st_mode & 0o777) == 0o600
+            assert saved.read_text().strip() == "it" and posix_mode(saved, 0o600) == 0o600
             assert i18n.set_lang("fr") == ""
             os.environ["VABS_LANG"] = "en"
             assert i18n.lang() == "en", "VABS_LANG vince su tutto"
@@ -215,6 +217,7 @@ def test_claude_reply_language() -> None:
     assert "CORE_PROMPT + i18n.prompt_suffix()" in src
 
 
+@come_linux
 def test_voices_follow_language() -> None:
     """Voce che risponde, avvio vocale, dettatura e app web nella lingua dell'interfaccia; /lingua cambia anche la voce."""
     import hashlib

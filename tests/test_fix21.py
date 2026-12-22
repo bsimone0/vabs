@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_step11 import run  # noqa: E402  (installa gli stub di openai/httpx)
 
 from vabs import autostart, webui, wakeword  # noqa: E402
+from tests import come_linux   # noqa: E402
 
 PROJECT = Path(__file__).resolve().parent.parent
 
@@ -62,6 +63,7 @@ def test_listen_launches_once_with_cooldown():
     assert launched == [1]                                   # seconda volta in cooldown, terza non corrisponde
 
 
+@come_linux
 @mock.patch("vabs.voice.unavailable_reason", lambda version=None: None)   # meccanica, non la politica 3.10 (test_fix114)
 def test_wake_cli_phrase_and_unit():
     with tempfile.TemporaryDirectory() as d:
@@ -91,6 +93,7 @@ def test_wakeword_is_free_and_offline():
         assert bad not in src
 
 
+@come_linux
 def test_desktop_shortcut():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -104,6 +107,7 @@ def test_desktop_shortcut():
         assert "--tui" in (d / "data" / "launcher.sh").read_text()
 
 
+@come_linux
 def test_launch_detached():
     with tempfile.TemporaryDirectory() as d:
         with mock.patch.object(autostart, "find_terminal", return_value=("xterm", "-e")), \

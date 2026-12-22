@@ -7,6 +7,7 @@ from pathlib import Path
 __import__("tests.stubs")  # noqa: F401
 from vabs import desktop, sandbox
 from vabs.agentignore import AgentIgnore
+from tests import posix_mode   # noqa: E402
 
 ok = fail = 0
 
@@ -54,8 +55,8 @@ check("niente testo riconosciuto nel log", "fine ascolto: {text!r}" not in d)
 lr = Path(tempfile.mkdtemp())
 desktop._log_app(lr, "prova")
 f = lr / "logs" / "desktop-app.log"
-check("log 0600", stat.S_IMODE(f.stat().st_mode) == 0o600)
-check("cartella 0700", stat.S_IMODE((lr / "logs").stat().st_mode) == 0o700)
+check("log 0600", posix_mode(f, 0o600) == 0o600)
+check("cartella 0700", posix_mode((lr / "logs"), 0o700) == 0o700)
 f.write_text("x" * 600_000)
 desktop._log_app(lr, "dopo")
 check("rotazione", (lr / "logs" / "desktop-app.log.1").exists() and f.stat().st_size < 1000)

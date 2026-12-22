@@ -20,6 +20,7 @@ from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.context import _msg_tokens  # noqa: E402
 from vabs.llm_router import DUMMY_THOUGHT_SIGNATURE, LLMRouter  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
+from tests import come_linux   # noqa: E402
 
 SIG = "SIGNATURE_" + "A" * 500
 
@@ -299,6 +300,7 @@ def test_orch_command_removed_learner_persisted():
         assert run(cm.run("/orch", "")) is None   # fix34: comando tolto, l'orchestratore resta automatico
 
 
+@come_linux
 def test_autostart_writes_desktop_file_and_launcher_and_removes_them():
     import os
     from unittest import mock

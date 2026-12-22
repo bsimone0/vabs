@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix20 import ahandle, make  # noqa: E402
 
 from vabs import devices, push, roles  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 A, B = "a1a1a1a1a1a1a1a1", "b2b2b2b2b2b2b2b2"
 
@@ -31,7 +32,7 @@ def test_devices_registro():
         did, new = devices.touch(d, "", "Mozilla (iPhone; CPU iPhone OS)")
         assert new and len(did) == 16 and devices.get(d, did)["kind"] == "telefono" and not devices.is_trusted(d, did)
         assert devices.touch(d, did)[1] is False
-        assert oct((d / devices.FILE).stat().st_mode & 0o777) == "0o600"
+        assert posix_mode((d / devices.FILE), 0o600) == 0o600
         assert devices.bootstrap(d, did) and devices.get(d, did)["primary"]
         devices.touch(d, B, "X11; Linux x86_64")
         assert not devices.bootstrap(d, B)                         # c'è già un fidato: niente scorciatoie

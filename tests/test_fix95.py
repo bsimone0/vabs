@@ -16,6 +16,7 @@ __import__("tests")  # noqa: E402,F401
 from tests.test_fix20 import make  # noqa: E402
 from tests.test_fix32 import ahandle  # noqa: E402
 from vabs import devices, funnel, push, roles, webui, websession  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 P, A = "b1b2c3d4e5f60708", "a1a1a1a1a1a1a1a1"
 
@@ -131,7 +132,7 @@ def test_m3_sessioni_scadute_rifiutate():
         assert not websession.check(d, "tok", t, "admin", now=1000.0 + websession.TRUST_DAYS * 86400 + 1)
         assert not websession.check(d, "tok", s, "admin") and not websession.check(d, "tok", a, "app")   # tipi separati
         raw = (d / websession.FILE).read_text()
-        assert s not in raw and a not in raw and oct((d / websession.FILE).stat().st_mode & 0o777) == "0o600"
+        assert s not in raw and a not in raw and posix_mode((d / websession.FILE), 0o600) == 0o600
 
 
 def test_rotazione_token_invalida_le_sessioni():

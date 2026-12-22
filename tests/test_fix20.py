@@ -22,6 +22,8 @@ from tests.test_step11 import run  # noqa: E402  (installa gli stub di openai/ht
 
 from vabs import webui  # noqa: E402
 from vabs.results import ToolResult  # noqa: E402
+from tests import posix_mode   # noqa: E402
+from tests import come_linux   # noqa: E402
 
 PROJECT = Path(__file__).resolve().parent.parent
 
@@ -75,7 +77,7 @@ def test_token_file_private_and_stable():
         t1 = webui.ensure_token(Path(d))
         t2 = webui.ensure_token(Path(d))
         assert t1 == t2 and len(t1) >= 24
-        assert oct(os.stat(webui.token_path(Path(d))).st_mode & 0o777) == "0o600"
+        assert posix_mode(webui.token_path(Path(d)), 0o600) == 0o600
 
 
 def test_icon_png_valid():
@@ -230,6 +232,7 @@ def test_real_socket_roundtrip():
     run(go())
 
 
+@come_linux
 def test_setup_writes_unit():
     calls = []
 
@@ -257,6 +260,7 @@ def test_setup_writes_unit():
         assert not any("enable" in c and "vabs-web.service" in c and "--now" in c and "disable" not in c for c in calls)
 
 
+@come_linux
 def test_setup_explains_operator_and_https():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)

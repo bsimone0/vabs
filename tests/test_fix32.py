@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix20 import ahandle, make  # noqa: E402
 
 from vabs import roles, webui  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 
 def _srv(d: Path, ask: bool = False):
@@ -34,7 +35,7 @@ def test_password_e_cookie():
         except ValueError:
             pass
         roles.set_password(d, "segreta123")
-        assert (d / roles.FILE).stat().st_mode & 0o777 == 0o600
+        assert posix_mode((d / roles.FILE), 0o600) == 0o600
         assert roles.check_password(d, "segreta123") and not roles.check_password(d, "segreta124")
         from vabs import websession    # fix95: sessioni admin lato server (prima: cookie firmato col token)
         v = websession.create(d, "tok", "admin", "a1a1a1a1a1a1a1a1", now=1000.0)

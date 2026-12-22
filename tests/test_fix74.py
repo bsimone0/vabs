@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vabs import backup, clicheck  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 
 def test_backup():
@@ -28,7 +29,7 @@ def test_backup():
         (d / "voices").mkdir()
         (d / "voices" / "v.onnx").write_text("voce")
         out = backup.make(d)
-        assert stat.S_IMODE(out.stat().st_mode) == 0o600
+        assert posix_mode(out, 0o600) == 0o600
         names = tarfile.open(out).getnames()
         assert "./sessions/a.zip" in names and "./admin.json" in names
         assert not any(n.startswith(("./undo", "./voices", "./backups")) or n.endswith(".env") for n in names)

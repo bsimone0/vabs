@@ -33,6 +33,8 @@ from vabs.llm_router import LLMRouter  # noqa: E402
 from vabs.sanitizer import Sanitizer  # noqa: E402
 from vabs.sessions import SessionStore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
+from tests import posix_mode   # noqa: E402
+from tests import come_linux   # noqa: E402
 
 KEYS = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "CEREBRAS_API_KEY",
         "GROQ_MODELS", "OPENROUTER_MODELS", "VABS_STT_CMD", "GROQ_API_KEYS", "GEMINI_API_KEYS", "SEARXNG_URL"]
@@ -117,7 +119,7 @@ def test_env_file_helpers():
     set_env_var(d, "ZZZ_API_KEY", "abc12345")
     txt = d.read_text()
     assert "CEREBRAS_API_KEY=newvalue123" in txt and txt.count("CEREBRAS") == 1 and "A=1" in txt and "# nota" in txt
-    assert stat.S_IMODE(d.stat().st_mode) == 0o600
+    assert posix_mode(d, 0o600) == 0o600
     for bad in ("with space", "q\"uote", "", "a#b"):
         try:
             set_env_var(d, "ZZZ_API_KEY", bad)
@@ -281,7 +283,7 @@ def test_add_provider_success():
         cfg = providers.load_config(e.home)
         assert cfg["providers"][0]["models"] == ["llama-a"]
         envf = e.home / ".env"
-        assert "CEREBRAS_API_KEY=csk-" in envf.read_text() and stat.S_IMODE(envf.stat().st_mode) == 0o600
+        assert "CEREBRAS_API_KEY=csk-" in envf.read_text() and posix_mode(envf, 0o600) == 0o600
         assert e.free.attestation_age("cerebras") is not None and e.free.refresh() == []
         assert [m for s, ms in e.router.active_providers() if s.name == "cerebras" for m in ms] == ["llama-a"]
         assert e.router.task_order["smart"][-1] == "cerebras"
@@ -391,7 +393,7 @@ def test_agent_audit_after_pip_command_and_session_roundtrip():
         meta = ag.session
         assert store.load(meta.id)[0].title == "saluta"
         assert [m["role"] for m in store.load(meta.id)[1]] == ["user", "assistant"]
-        assert stat.S_IMODE((store.dir / f"{meta.id}.json").stat().st_mode) == 0o600
+        assert posix_mode((store.dir / f"{meta.id}.json"), 0o600) == 0o600
         # riprendi in un nuovo agente
         ag2, fr2, _ = _agent(e, [{"text": "ripreso"}])
         ag2.restore(*store.load(meta.id))
@@ -502,6 +504,7 @@ def test_watcher_changes_and_ignore_rules():
         assert r.ok and "z.txt" in r.text, r.text
 
 
+@come_linux
 def test_scheduler_jobs_and_units():
     d = Path(tempfile.mkdtemp())
     store = scheduler.JobStore(d)
@@ -524,6 +527,7 @@ def test_scheduler_jobs_and_units():
     assert not (ud / "vabs-job-report.timer").exists()
 
 
+@come_linux
 def test_schedule_job_tool():
     with env(groq=False) as e:
         calls = []
@@ -537,6 +541,7 @@ def test_schedule_job_tool():
         assert run(_toolbox(e, confirm=no).execute("schedule_job", {"name": "x2", "schedule": "boot", "prompt": "y"})).refused
 
 
+@come_linux
 def test_run_job_unattended_and_free_lock():
     from vabs import cli_admin
     notes = []
@@ -670,8 +675,8 @@ def test_transcribe_kills_hung_process_and_reports_stage():
         assert "ferma dopo" in str(e) and "scarico" in str(e), str(e)
     pid = int(pidf.read_text())
     try:
-        os.kill(pid, 0)
-        raise AssertionError("il processo figlio è rimasto vivo")
+        from vabs import oscompat   # fix225: os.kill(pid, 0) su Windows non è una prova (manda Ctrl+C)
+        assert not oscompat.pid_alive(pid), "il processo figlio è rimasto vivo"
     except ProcessLookupError:
         pass
 

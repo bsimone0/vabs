@@ -22,6 +22,7 @@ from vabs.commands import Commands  # noqa: E402
 from vabs.mcp_server import Team  # noqa: E402
 from vabs.sessions import SessionStore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 
 class Asked:
@@ -66,7 +67,7 @@ def test_permission_roundtrip_over_unix_socket():
             c = core.ClaudeCore(e.work, binary=sys.executable)
             c.perms, asked = perms(e.work, answer=False)
             await c._serve_perms()
-            assert oct(os.stat(os.path.dirname(c.sock_path)).st_mode & 0o777) == "0o700"
+            assert posix_mode(os.path.dirname(c.sock_path), 0o700) == 0o700
             assert json.loads(c.argv()[c.argv().index("--mcp-config") + 1])["mcpServers"]["vabs"]["env"]["VABS_CORE_SOCK"] == c.sock_path
             os.environ["VABS_CORE_SOCK"] = c.sock_path
             try:

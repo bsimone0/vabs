@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_step11 import env, run  # noqa: E402
 from vabs import autotest, undo, verify  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -54,7 +55,7 @@ def test_backup_e_ripristino():
     with tempfile.TemporaryDirectory() as t1, tempfile.TemporaryDirectory() as t2:
         root, data = _repo(Path(t1)), Path(t2)
         arc = autotest.backup_project(root, data)
-        assert oct(arc.stat().st_mode & 0o777) == "0o600"
+        assert posix_mode(arc, 0o600) == 0o600
         import tarfile
         names = tarfile.open(arc).getnames()
         assert "a.py" in names and "b.py" in names and ".env" not in names and any(n.startswith(".git") for n in names)

@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from vabs import attachments as A
+from tests import posix_mode   # noqa: E402
 
 
 def test_nome_ripulito():
@@ -16,7 +17,7 @@ def test_salva_in_allegati_0600_senza_sovrascrivere():
     with tempfile.TemporaryDirectory() as d:
         ok, p = A.save(Path(d), "nota.txt", b"ciao")
         assert ok and p == "allegati/nota.txt" and (Path(d) / p).read_bytes() == b"ciao"
-        assert stat.S_IMODE((Path(d) / p).stat().st_mode) == 0o600
+        assert posix_mode((Path(d) / p), 0o600) == 0o600
         ok2, p2 = A.save(Path(d), "nota.txt", b"altro")
         assert ok2 and p2 != p and (Path(d) / p).read_bytes() == b"ciao"
         assert not (Path(d).parent / "passwd").exists()

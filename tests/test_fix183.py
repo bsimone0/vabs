@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from vabs import desktop, websession  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 
 @contextmanager
@@ -75,7 +76,7 @@ def test_configurazione_0600_e_validata():
         assert desktop.load_config(data) == {"mode": "local"}
         desktop.save_config(data, "remote", "https://pc.x.ts.net")
         assert desktop.load_config(data) == {"mode": "remote", "remote": "https://pc.x.ts.net"}
-        assert stat.S_IMODE(desktop.config_path(data).stat().st_mode) == 0o600
+        assert posix_mode(desktop.config_path(data), 0o600) == 0o600
         desktop.config_path(data).write_text(json.dumps({"mode": "remote", "remote": "http://evil.example"}))   # file manomesso
         assert desktop.load_config(data) == {}
         desktop.config_path(data).write_text("non json")
@@ -100,7 +101,7 @@ def test_browser_e_argv():
         argv = desktop.browser_argv("/usr/bin/chromium", "http://127.0.0.1:8765/?t=x", prof)
         assert argv[0] == "/usr/bin/chromium" and "--app=http://127.0.0.1:8765/?t=x" in argv and f"--user-data-dir={prof}" in argv
         assert "--no-first-run" in argv and not any(a.startswith("--remote-debugging") for a in argv)
-        assert stat.S_IMODE(desktop.profile_dir(Path(d)).stat().st_mode) == 0o700
+        assert posix_mode(desktop.profile_dir(Path(d)), 0o700) == 0o700
     old = desktop.PLATFORM
     try:
         desktop.PLATFORM = "win32"

@@ -160,7 +160,7 @@ def health_alerts() -> list[str]:
     try:
         if os.getloadavg()[0] > (os.cpu_count() or 1) * 2:
             alerts.append(f"carico CPU alto: {os.getloadavg()[0]:.1f}")
-    except OSError:
+    except (OSError, AttributeError):   # su Windows os.getloadavg non esiste
         pass
     if shutil.which("systemctl"):
         for scope in ([], ["--user"]):

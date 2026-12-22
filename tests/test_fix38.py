@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: E402
 
 from tests.test_fix20 import ahandle, make  # noqa: E402
 from vabs import push, roles, webui  # noqa: E402
+from tests import posix_mode   # noqa: E402
 
 FCM = "https://fcm.googleapis.com/fcm/send/abc123"
 
@@ -74,7 +75,7 @@ def test_encrypt_vapid_and_send():
         k, sub = phone()
         assert push.send_all(d, "x") == 0                                  # nessuna iscrizione: niente rete
         assert push.subscribe(d, sub) == ""
-        assert (d / "push.json").stat().st_mode & 0o777 == 0o600
+        assert posix_mode((d / "push.json"), 0o600) == 0o600
         svc = FakeService()
         assert push.send_all(d, "V.A.B.S chiede un Sì/No", "Eseguire rm?", tag="confirm", urgency="high", post=svc) == 1
         url, body, h = svc.calls[0]

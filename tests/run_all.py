@@ -53,7 +53,7 @@ def run_one(module, timeout=TIMEOUT, cwd=ROOT):
 def main(names):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # console Windows cp1252: senza, il riepilogo si rompe
     files = [Path(n).stem for n in names] or sorted(f.stem for f in (ROOT / "tests").glob("test_*.py"))
-    failed, start = [], time.monotonic()
+    failed, skipped, start = [], [], time.monotonic()
     for name in files:
         if time.monotonic() - start > BUDGET:
             failed.append(name)
@@ -61,10 +61,14 @@ def main(names):
             continue
         print(f"... {name} ({int(time.monotonic() - start)} s)", flush=True)
         rc, out = run_one(f"tests.{name}")
+        for line in dict.fromkeys(x for x in out.splitlines() if x.startswith("SALTATO")):
+            skipped.append(f"{name}: {line}")
         if rc:
             failed.append(name)
             print(f"FALLITO: {name} (codice {rc})\n" + "\n".join(out.strip().splitlines()[-200:]), flush=True)
     print(f"{len(files) - len(failed)}/{len(files)} file superati")
+    if skipped:
+        print(f"prove saltate ({len(skipped)}):\n  " + "\n  ".join(skipped))
     if failed:
         print("falliti:", " ".join(failed))
     return 1 if failed else 0

@@ -15,6 +15,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix20 import ahandle, make  # noqa: E402
 from vabs import devices, funnel, push, roles, webui  # noqa: E402
+from tests import come_linux   # noqa: E402
 
 A = "a1b2c3d4e5f60708"
 
@@ -42,6 +43,7 @@ def fake_run(log: list):
     return run
 
 
+@come_linux
 def test_on_off_timer():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
