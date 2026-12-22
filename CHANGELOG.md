@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- **Test suite safety**: running the tests on Windows or macOS could really shut the computer down (one test replaced only the Linux commands). Fixed, and every test now blocks real power-off/restart.
 - **Windows fix**: checking whether another V.A.B.S process was alive used `os.kill(pid, 0)`, which on Windows sends Ctrl+C to the console instead of checking; it now asks the system without sending anything (found while fixing CI, simulated test).
 - **Wake phrase on macOS**: `./setup_voice.sh` now installs Vosk 0.3.44 (last release with a macOS package, hashes verified), so `--wake on` is no longer refused. CI checks install and import; microphone and phrase are not yet tested on a real Mac.
 - Apple Silicon: local model budget from unified memory (simulated). CI now also runs the test suite on macOS, Windows and Linux ARM.

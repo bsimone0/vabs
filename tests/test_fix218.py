@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tests import run_all, stubs  # noqa: F401
-from vabs import local_models, oscompat
+from vabs import local_models, oscompat, osservice
 
 ok = fail = 0
 
@@ -73,5 +73,15 @@ finally:
 check("linux: il proprio processo è vivo, pid nullo no", oscompat.pid_alive(os.getpid(), win=False) and not oscompat.pid_alive(0))
 check("nessun os.kill(pid, 0) fuori da oscompat", not [p for p in Path("vabs").glob("*.py")
                                                       if p.name != "oscompat.py" and re.search(r"os\.kill\([^\n]*, 0\)", p.read_text())])
+# nessun test spegne davvero la macchina (su Mac/Windows lo spegnimento è un processo staccato)
+with tempfile.TemporaryDirectory() as d:
+    for name in ("mac", "win"):
+        try:
+            osservice.delayed("poweroff", 3600, osservice.poweroff_cmds(name), Path(d))
+            blocked = False
+            osservice.cancel_delayed("poweroff", Path(d))
+        except RuntimeError:
+            blocked = True
+        check(f"{name}: spegnimento vero bloccato nei test", blocked)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

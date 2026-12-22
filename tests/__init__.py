@@ -30,3 +30,20 @@ from vabs import provider_terms as _pt   # noqa: E402
 if not hasattr(_pt, "real_groq_ok"):
     _pt.real_groq_ok = _pt.groq_ok
     _pt.groq_ok = lambda data=None: True
+
+# fix222: NESSUN test può spegnere o riavviare la macchina. Su macOS/Windows lo spegnimento passa da un processo
+# staccato (non da systemctl): un test che sostituiva solo i comandi Linux spegneva davvero il PC.
+import json as _json   # noqa: E402
+
+from vabs import osservice as _os_service   # noqa: E402
+
+if not hasattr(_os_service, "real_detached"):
+    _os_service.real_detached = _os_service.detached
+
+    def _safe_detached(argv, *a, **k):
+        text = _json.dumps([str(x) for x in argv]).lower()
+        if any(word in text for word in ("shutdown", "shut down", "restart-computer", "stop-computer", "reboot")):
+            raise RuntimeError("test: spegnimento/riavvio vero bloccato")
+        return _os_service.real_detached(argv, *a, **k)
+
+    _os_service.detached = _safe_detached

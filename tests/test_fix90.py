@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix20 import ahandle, make  # noqa: E402
 from vabs import devices, power, push, roles, webui  # noqa: E402
 
+power._other = lambda: ""   # fix222: qui si prova il percorso Linux (systemd); Mac/Windows stanno in test_fix137
+
 
 def fake(can: str = "yes", active: bool = False, rc: int = 0, arm: bool = True):
     log: list = []
