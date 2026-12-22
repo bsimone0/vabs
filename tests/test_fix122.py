@@ -61,7 +61,10 @@ def _setup(tmp: Path) -> tuple[Path, Path, Path]:
     (tmp / "srv.py").write_text(FAKE)
     exe = tmp / "bin" / "ollama"
     exe.parent.mkdir()
-    exe.write_text(f'#!/bin/bash\nexec -a ollama {sys.executable} {tmp / "srv.py"} "$@"\n')
+    # fix231: il python «framework» di macOS si rilancia come Python.app e perde il nome dato da «exec -a»: si usa quello
+    app = Path(sys.base_prefix) / "Resources/Python.app/Contents/MacOS/Python"
+    py = app if sys.platform == "darwin" and app.exists() else sys.executable
+    exe.write_text(f'#!/bin/bash\nexec -a ollama {py} {tmp / "srv.py"} "$@"\n')
     exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
     store = tmp / "models"
     man = store / "manifests" / "registry.ollama.ai" / "library" / "qwen2.5"
