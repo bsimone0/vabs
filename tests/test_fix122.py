@@ -117,7 +117,8 @@ def test_start_env_answer_repeat_and_stop():
                 env = json.loads(envout.read_text())
                 assert env == {"OLLAMA_MODELS": str(store), "OLLAMA_HOST": f"127.0.0.1:{port}"}, env
                 pid = local_models._STARTED["proc"].pid
-                assert (data / local_models.USER_PID).read_text() == str(pid) and local_models._is_ollama_pid(pid)
+                assert (data / local_models.USER_PID).read_text() == str(pid) and local_models._is_ollama_pid(pid), \
+                    subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
                 # risposta del modello (stessa via OpenAI-compatibile del router: /v1/chat/completions)
                 req = urllib.request.Request(base + "/v1/chat/completions", method="POST",
                                              data=json.dumps({"model": "qwen2.5:1.5b", "messages": []}).encode())
