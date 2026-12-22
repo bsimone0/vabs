@@ -117,7 +117,7 @@ def glob_hidden(pat: str) -> list[str]:
             nxt += [os.path.join(base, n) for n in fnmatch.filter(names, part)]
         cur = nxt
     if not os.path.isabs(pat):
-        cur = [c[2:] if c.startswith("./") else c for c in cur]
+        cur = [c[2:] if c.startswith("." + os.sep) else c for c in cur]
     return cur
 
 

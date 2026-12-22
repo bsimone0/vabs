@@ -80,7 +80,7 @@ def test_install_local_and_index() -> None:
         assert any(lv == "medio" and f == "scripts/run.sh" and "1 script" in m for lv, f, m in plan.findings), plan.findings
         dest = si.commit(plan, root)
         assert dest == root / "pdf-tidy"
-        mode = stat.S_IMODE((dest / "scripts" / "run.sh").stat().st_mode)
+        mode = posix_mode(dest / "scripts" / "run.sh", 0o644)
         assert mode == 0o644, oct(mode)                       # lo script NON resta eseguibile
         assert posix_mode(root, 0o700) == 0o700
         man = si.load_manifest(root)["pdf-tidy"]

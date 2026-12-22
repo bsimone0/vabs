@@ -15,6 +15,8 @@ PORT = 8791
 
 
 def main() -> int:
+    for s in (sys.stdout, sys.stderr):   # console Windows cp1252: «→» non deve fermare la prova
+        s.reconfigure(encoding="utf-8", errors="replace")
     tmp = Path(tempfile.mkdtemp(prefix="vabs-smoke-"))
     env = {**os.environ, "XDG_DATA_HOME": str(tmp / "data"), "LOCALAPPDATA": str(tmp / "data"), "PYTHONUTF8": "1", "VABS_OFFLINE": "1",
            "OPENROUTER_API_KEY": "sk-or-finta-solo-per-la-prova-di-avvio"}   # mai usata: rete spenta

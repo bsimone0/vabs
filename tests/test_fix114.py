@@ -97,6 +97,7 @@ def test_setup_voice_si_ferma_su_310_prima_di_installare():
     assert "pip" not in log and "sudo" not in log
 
 
+@salta_su_windows("setup_voice.sh è per Linux/macOS")
 def test_setup_voice_installa_dal_lock_con_hash_su_312():
     with tempfile.TemporaryDirectory() as d:
         r, log = _setup_voice(Path(d), "3.12")
@@ -105,6 +106,7 @@ def test_setup_voice_installa_dal_lock_con_hash_su_312():
     assert "requirements-voice.txt" not in log
 
 
+@salta_su_windows("setup_voice.sh è per Linux/macOS")
 def test_setup_voice_senza_ripiego_senza_hash():
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "pip_fail").write_text("")

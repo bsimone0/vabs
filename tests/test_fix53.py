@@ -6,6 +6,7 @@ richiesta dell'utente, così «annulla l'ultima modifica» toglie TUTTO quello c
 """
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import traceback
@@ -36,8 +37,8 @@ def test_inside_and_exempt_paths_stay_auto():
     g, root = _guard()
     (root / "a.txt").write_text("x")
     assert g.outside_paths(f"cat {root.as_posix()}/a.txt 2>/dev/null", root) == []
-    assert g.outside_paths("/usr/bin/python3 a.txt", root) == []
-    import os
+    if os.name != "nt":   # su Windows non c'è gabbia: ogni comando chiede comunque conferma
+        assert g.outside_paths("/usr/bin/python3 a.txt", root) == []
     if os.name == "nt":   # percorsi di Windows e di Git Bash fuori dal progetto: restano «fuori»
         assert g.outside_paths('cat "C:\\Windows\\win.ini"', root) and g.outside_paths("cat /c/Users/x/segreto.txt", root)
     assert g.outside_paths(f"ls {tempfile.gettempdir()}", root) == []

@@ -240,6 +240,7 @@ def test_route_per_request_level_and_quota():
         assert ag.last_reply == "claude" and len(fc.prompts) == 2
 
 
+@salta_su_windows("il finto claude è uno script: Windows non lo avvia")
 def test_quota_from_rate_limit_event_and_stop_pauses_until_reset():
     now = time.time()
     q = {"windows": {"five_hour": {"utilization": 0.95, "resetsAt": now + 3600, "status": "allowed"},

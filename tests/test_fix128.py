@@ -124,12 +124,13 @@ def test_ponte_permessi_tcp_con_segreto_e_unix():
                 assert good == {"ok": True, "message": "Edit"} and bad["ok"] is False
             finally:
                 srv.close()
-            srv, addr, tok = await oscompat.perm_server(handle, d, use_tcp=False)
-            try:
-                assert tok == "" and addr.endswith("permessi.sock")
-                assert (await oscompat.perm_request(addr, {"tool_name": "Read"}, 5))["ok"] is True
-            finally:
-                srv.close()
+            if os.name != "nt":   # socket Unix: su Windows il ponte è solo TCP
+                srv, addr, tok = await oscompat.perm_server(handle, d, use_tcp=False)
+                try:
+                    assert tok == "" and addr.endswith("permessi.sock")
+                    assert (await oscompat.perm_request(addr, {"tool_name": "Read"}, 5))["ok"] is True
+                finally:
+                    srv.close()
         try:
             await oscompat.perm_request("tcp:10.0.0.1:80", {}, 1)
             raise AssertionError("indirizzo non locale accettato")
