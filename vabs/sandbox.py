@@ -315,7 +315,8 @@ def is_protected(root: str | Path, path: str | Path) -> bool:
             rel = cand.relative_to(root_p).as_posix()
         except ValueError:
             continue
-        if sys.platform in ("darwin", "win32"):   # lì il disco ignora le maiuscole: .GIT/hooks è .git/hooks
+        from .agentignore import case_insensitive_fs   #/233: macOS, Windows e dischi FAT: .GIT/hooks è .git/hooks
+        if case_insensitive_fs(root_p):
             rel = rel.lower()
         if any(rel == r or rel.startswith(r + "/") for r in PROTECTED):
             return True

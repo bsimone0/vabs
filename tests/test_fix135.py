@@ -65,6 +65,8 @@ def test_fix231_protetti_senza_badare_alle_maiuscole():
                 assert sandbox.is_protected(d, ".GIT/hooks/pre-commit") is want, plat
                 assert sandbox.is_protected(d, ".Claude/settings.json") is want, plat
                 assert sandbox.is_protected(d, ".git/config") and not sandbox.is_protected(d, "src/a.py")
+        with mock.patch("vabs.agentignore.case_insensitive_fs", lambda p: True):   # fix233: Linux su disco FAT/exFAT
+            assert sandbox.is_protected(d, ".AGENTIGNORE") and sandbox.is_protected(d, ".GIT/hooks/x")
 
 
 @salta_su_windows("percorsi POSIX del profilo macOS")
