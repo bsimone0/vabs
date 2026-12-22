@@ -4,6 +4,7 @@ import tempfile
 from types import SimpleNamespace
 
 __import__("tests.stubs")  # noqa: F401
+from tests import solo_linux
 from vabs import local_models as lm
 
 
@@ -17,6 +18,7 @@ def test_budget_follows_the_pc():
     assert lm.budget({"ram_total": 512.0, "ram_free": 500.0}) == lm.MAX_GB_CAP
 
 
+@solo_linux("ramo NVIDIA; Apple Silicon è in test_fix218")
 def test_gpu_raises_budget_and_is_detected():
     gpu = {"ram_total": 8.0, "ram_free": 4.0, "vram": 12.0}
     assert lm.budget(gpu) == 10.2                       # 85% della GPU, oltre la RAM libera

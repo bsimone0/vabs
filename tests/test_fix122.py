@@ -42,7 +42,10 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
         self._send({"model": req.get("model"), "choices": [{"message": {"role": "assistant", "content": "4"}}]})
-HTTPServer((host, int(port)), H).serve_forever()
+import socketserver
+class S(HTTPServer):
+    def server_bind(self): socketserver.TCPServer.server_bind(self)
+S((host, int(port)), H).serve_forever()
 '''
 
 

@@ -51,6 +51,7 @@ if not hasattr(_os_service, "real_detached"):
 # fix225: CI su Windows/macOS. Ogni salto è DICHIARATO («SALTATO …», contato da tests/run_all.py), mai un successo finto.
 import functools as _functools   # noqa: E402
 import stat as _stat   # noqa: E402
+import sys as _sys   # noqa: E402
 
 from vabs import attachments as _attachments   # noqa: E402
 
@@ -87,3 +88,16 @@ def come_linux(fn):
         with mock.patch.object(_os_service, "current", lambda: "linux"):
             return fn(*a, **k)
     return salta_su_windows("systemd e shell POSIX")(run)
+
+
+def solo_linux(motivo: str):
+    """Funzione che prova qualcosa che esiste solo nella gabbia/sistema Linux: altrove salto DICHIARATO."""
+    def deco(fn):
+        if _sys.platform.startswith("linux"):
+            return fn
+
+        @_functools.wraps(fn)
+        def skip(*a, **k):
+            print(f"SALTATO: {fn.__name__} ({motivo})")
+        return skip
+    return deco

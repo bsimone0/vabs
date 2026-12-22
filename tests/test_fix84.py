@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix81 import _Vault  # noqa: E402
+from tests import salta_su_windows  # noqa: E402
 from vabs import notes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,10 +42,11 @@ def test_rinomina_vecchi_e_indice():
         assert notes.fix_double_dates(v) == 0
 
 
+@salta_su_windows("socket Unix: su Windows il ponte è TCP")
 def test_socket_morti_tolti_vivi_no():
     import socket
     from vabs import core
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="s") as t:   # macOS: un socket Unix sta in ~104 byte
         dead, live = Path(t) / "vabs-core-dead", Path(t) / "vabs-core-live"
         dead.mkdir(), live.mkdir()
         (dead / "permessi.sock").write_text("")

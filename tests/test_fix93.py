@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 __import__("tests")  # noqa: E402,F401  (cartella temporanea dei test)
+from tests import solo_linux  # noqa: E402
 from vabs import automode, core, safety, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs.tools import ToolBox  # noqa: E402
@@ -155,6 +156,7 @@ def test_c1_variabili_del_desktop_non_entrano():
 
 
 # ---------------------------------------------------------------- A1: ssh-agent, X11, Wayland, rete e socket dell'host
+@solo_linux("socket astratti e namespace di rete")
 def test_a1_socket_e_rete_dell_host_irraggiungibili():
     if not ON:
         return
@@ -178,6 +180,7 @@ def test_a1_socket_e_rete_dell_host_irraggiungibili():
             s.close()
 
 
+@solo_linux("namespace dei processi")
 def test_a1_processi_figli_non_sopravvivono_e_non_vedono_l_host():
     if not ON:
         return

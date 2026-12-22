@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import solo_linux  # noqa: E402
 from vabs import automode  # noqa: E402
 
 
@@ -72,6 +73,7 @@ def test_unrecoverable_non_esplode_su_310():
         assert r and ".git" in r, r
 
 
+@solo_linux("pasta")
 def test_pasta_lancia_la_gabbia_tramite_env():
     """AppArmor di pasta esegue solo /usr/bin/** e /bin/**: l'interprete (pyenv, uv, venv in /tmp) passa da env."""
     from vabs import sandbox
