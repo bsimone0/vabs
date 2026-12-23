@@ -52,7 +52,10 @@ not pretend: on Windows it **fails closed**.
 
 ## How it was verified
 
-- Linux x86_64: full automatic test suite (2026-12-14); real installation from the lock with hashes on Python 3.10,
+- GitHub CI (2026-12-23): 153 of 153 test files pass on macOS (Apple Silicon and Intel), Linux ARM and Windows, with
+  platform-specific tests skipped (5 on macOS, 89 on Windows). They use fake models on virtual machines: this is not a test on
+  a real computer.
+- Linux x86_64: full automatic test suite (2026-12-23); real installation from the lock with hashes on Python 3.10,
   3.12 and 3.13 (2026-12-10).
 - Windows: **no real Windows computer was used**. The Windows adapters (`vabs/oscompat.py`, `vabs/dpapi.py`) are
   tested on Linux with the Windows branch forced and DPAPI replaced by a fake; `install.ps1`/`uninstall.ps1` are

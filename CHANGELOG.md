@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-23
+
 ### Security
 - The secret filter took quadratic time on long text without spaces (a minified or base64 file could freeze the agent for minutes); it is now linear.
 - **Security, commands without confirmation:** destructive commands hidden behind punctuation or shell keywords (`true;(rm -rf x)`, `if …; then rm …; fi`), git global options (`git -C . reset --hard`) and options that write files (`sort -o`) now ask Yes/No.

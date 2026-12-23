@@ -7,6 +7,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-23
+
 ### Sicurezza
 - Il filtro dei segreti impiegava un tempo quadratico su testi lunghi senza spazi (un file minificato o base64 poteva bloccare l'agente per minuti); ora è lineare.
 - **Sicurezza, comandi senza conferma:** i comandi distruttivi nascosti dietro punteggiatura o parole della shell (`true;(rm -rf x)`, `if …; then rm …; fi`), le opzioni globali di git (`git -C . reset --hard`) e le opzioni che scrivono file (`sort -o`) ora chiedono Sì/No.

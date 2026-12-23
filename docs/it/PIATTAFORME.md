@@ -56,7 +56,10 @@ finge: su Windows **chiude** (fail-closed).
 
 ## Come è stato verificato
 
-- Linux x86_64: suite di test automatica completa (2026-12-14); installazione vera dal lock con hash su Python 3.10,
+- GitHub CI (2026-12-23): 153 file di test su 153 passano su macOS (Apple Silicon e Intel), Linux ARM e Windows, con prove
+  saltate perché specifiche di altri sistemi (5 su macOS, 89 su Windows). Sono modelli finti su macchine virtuali: non è una
+  prova su un computer vero.
+- Linux x86_64: suite di test automatica completa (2026-12-23); installazione vera dal lock con hash su Python 3.10,
   3.12 e 3.13 (2026-12-10).
 - Windows: **nessun computer Windows vero è stato usato**. Gli adattatori Windows (`vabs/oscompat.py`,
   `vabs/dpapi.py`) sono provati su Linux forzando il ramo Windows e con un DPAPI finto; `install.ps1`/`uninstall.ps1`
