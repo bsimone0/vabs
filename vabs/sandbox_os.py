@@ -58,14 +58,22 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
     git = os.path.join(r, ".git")
     if not git_rw:
         out.append(f"(deny file-write* (subpath {_q(git)}))")
-    elif os.path.isdir(git):
+    elif os.path.lexists(git):
         out.append(f"(deny file-write* (literal {_q(git)}))")   # scrivibile dentro, ma non si sposta né si toglie
     from .sandbox import PROTECTED
-    for name in PROTECTED:   # come su Linux, i file usati FUORI dalla gabbia non si riscrivono. Solo quelli che
-        p = os.path.join(r, name)   # esistono: quelli creati li toglie enforce_protected (così «git init» riesce)
-        if os.path.lexists(p):
+    for name in PROTECTED:   # come su Linux, i file usati FUORI dalla gabbia non si riscrivono. Dentro .git solo
+        p = os.path.join(r, name)   # quelli che esistono (così «git init» riesce); gli altri nomi sempre, perché un
+        if os.path.lexists(p) or not name.startswith(".git/"):   # processo in sottofondo li creerebbe DOPO la pulizia
             out += [f"(deny file-write* (subpath {_q(q)}))" for q in dict.fromkeys((p, _real(p)))
                     if q == p or q.startswith(r + os.sep)]
+    keep: list[str] = []   # i divieti sono per percorso: rinominare una cartella antenata li aggirerebbe
+    for p in (*(_real(x) for x in hide), *(os.path.join(r, n) for n in PROTECTED if os.path.lexists(os.path.join(r, n)))):
+        d = os.path.dirname(p)
+        while d.startswith(r + os.sep):
+            keep.append(d)
+            d = os.path.dirname(d)
+    keep += [r] + [str(x) for x in Path(r).parents if str(x) != os.path.dirname(str(x))]
+    out += [f"(deny file-write-unlink (literal {_q(d)}))" for d in dict.fromkeys(keep)]
     out += [f"(deny file-read* file-write* (subpath {_q(_real(p))}))" for p in hide]
     if not net:
         out.append("(deny network*)")

@@ -95,6 +95,7 @@ def test_claude_fermo_al_tetto_di_spesa():
             assert any("costo stimato riportato da Claude Code: 1.2000 $" in x for x in lines)
             assert any("tetto Claude: 1.20 / 1 $" in x for x in lines)
         _write(c.log_path, [{"t": time.time() - 2 * 86400, "event": "CORE_TURN", "cost_usd": 5}])
+        budget._cache.clear()   # riscrittura in pochi ms con stessa dimensione = cache valida (il log vero cresce soltanto)
         assert c.budget_stop == ""                                                      # finestra di 24 ore scorsa
 
 

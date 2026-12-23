@@ -18,6 +18,8 @@ import os
 import re
 from pathlib import Path
 
+from .agentignore import AgentIgnore
+
 TURN_LIMIT = 10
 WARN_FROM = 8                 # avviso alla 8ª e alla 9ª risposta
 MAX_CHARS = 9000              # regole in tutto (≈ 2600 token)
@@ -60,7 +62,7 @@ def _read(p: Path, tail: bool = False) -> str:
     return ""
 
 
-def _expand(p: Path, seen: set[Path], depth: int = 0) -> list[tuple[Path, str]]:
+def _expand(p: Path, seen: set[Path], depth: int = 0, guard: AgentIgnore | None = None) -> list[tuple[Path, str]]:
     """[(file, testo)] del file e dei suoi import @file, in ordine."""
     rp = p.resolve()
     if rp in seen:
@@ -73,7 +75,10 @@ def _expand(p: Path, seen: set[Path], depth: int = 0) -> list[tuple[Path, str]]:
     if depth < 2 and not _big(rp):   # nella coda di un file grande «@x» è storia, non un import
         for m in _IMPORT.finditer(text):
             ref = Path(m.group(1)).expanduser()
-            out += _expand(ref if ref.is_absolute() else rp.parent / ref, seen, depth + 1)
+            ref = ref if ref.is_absolute() else rp.parent / ref
+            if guard is not None and guard.is_ignored(ref):   # «@.env» non deve portare segreti nel prompt
+                continue
+            out += _expand(ref, seen, depth + 1, guard)
     return out
 
 
@@ -81,11 +86,12 @@ def sources(cwd: str | Path) -> list[tuple[str, Path, str]]:
     """[(etichetta, file, testo)]: globali, poi progetto con i loro import."""
     seen: set[Path] = set()
     out: list[tuple[str, Path, str]] = []
+    guard = AgentIgnore(cwd)
     g = global_file()
     if g is not None:
-        out += [("globali" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(g, seen))]
+        out += [("globali" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(g, seen, guard=guard))]
     for pf in project_files(cwd):
-        out += [("progetto" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(pf, seen))]
+        out += [("progetto" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(pf, seen, guard=guard))]
     return out
 
 

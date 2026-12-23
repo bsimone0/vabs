@@ -8,6 +8,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
+- **Privacy:** ora vengono oscurate anche le password in JSON con virgolette raddoppiate, in `d["password"] = …`, nelle assegnazioni con tipo o prefisso, e i nomi utente Windows interi; codice e testi che nominano solo una password non vengono più alterati.
+- **Sicurezza (uscita dalla gabbia, Linux e macOS):** un comando eseguito senza conferma poteva far eseguire a git del codice fuori dalla gabbia (`.git/commondir`, `.git` come file), e la pulizia dopo il comando seguiva i link e poteva cancellare file fuori dalla cartella di lavoro. Corretto; nei repository nuovi restano solo poche impostazioni di git innocue. Gli `@file` nelle regole ora rispettano `.agentignore`.
 - **Sicurezza su macOS**: `/cartella /etc` veniva accettata come cartella di lavoro (il percorso reale è `/private/etc`). Ora le cartelle di sistema sono rifiutate anche col percorso reale.
 - App Android: la schermata di collegamento e i suoi messaggi erano solo in italiano; sui telefoni non italiani ora sono in inglese.
 - **Privacy:** il nome utente nei percorsi di macOS (`/Users/<nome>`) e Windows (`C:\Users\<nome>`) non veniva oscurato prima di mandare il testo ai modelli; di una password tra virgolette con spazi se ne oscurava solo una parte. `/api/ping` non restituisce più il nome del computer.

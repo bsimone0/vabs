@@ -34,7 +34,8 @@ def test_fix231_profilo_mac_protegge_le_regole():
                 line = f"(deny file-write* (subpath {sandbox_os._q(str(root / name))}))"
                 assert line in p, (git_rw, name)
                 assert p.index(line) > p.index(f"(allow file-write* (subpath {sandbox_os._q(str(root))}))")
-            assert ".envrc" not in p   # non esiste: crearlo è lecito, lo toglie enforce_protected (git init deve riuscire)
+            assert ".envrc" in p   # fix235: anche se non esiste (un processo in sottofondo lo creerebbe dopo la pulizia)
+            assert ".git/modules" not in p   # dentro .git solo gli esistenti: git init deve riuscire
         assert f"(deny file-write* (literal {sandbox_os._q(str(root / '.git'))}))" in p   # git_rw: .git non si sposta
 
 
@@ -61,7 +62,9 @@ def test_fix231_protetti_senza_badare_alle_maiuscole():
     from vabs import sandbox
     with tempfile.TemporaryDirectory() as d:
         for plat, want in (("darwin", True), ("win32", True), ("linux", False)):   # su Linux sono file diversi
-            with mock.patch.object(sys, "platform", plat):
+            # sul disco del runner Windows/macOS le maiuscole si confondono davvero: il caso «linux» va finto per intero
+            disco = mock.patch("vabs.agentignore.case_insensitive_fs", lambda p, ci=want: ci)
+            with mock.patch.object(sys, "platform", plat), disco:
                 assert sandbox.is_protected(d, ".GIT/hooks/pre-commit") is want, plat
                 assert sandbox.is_protected(d, ".Claude/settings.json") is want, plat
                 assert sandbox.is_protected(d, ".git/config") and not sandbox.is_protected(d, "src/a.py")
@@ -81,7 +84,7 @@ def test_profilo_mac_blocca_home_scritture_rete():
     assert '(deny file-write* (subpath "/"))' in lines and '(allow file-write* (subpath "/Users/u/prog"))' in lines
     assert '(deny file-write* (subpath "/Users/u/prog/.git"))' in lines
     p2 = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", net=True, git_rw=True)
-    assert "(deny network*)" not in p2 and ".git" not in p2   # cartella inesistente: niente da proteggere
+    assert "(deny network*)" not in p2 and ".git/" not in p2   # cartella inesistente: niente dentro .git
     p3 = sandbox_os.mac_profile("/Users/u", "/Users/u")    # --dir ~: la home è il progetto, non si nega tutto
     assert '(deny file-read* (subpath "/Users/u"))' not in p3
     assert sandbox_os._q('a"b\\c') == '"a\\"b\\\\c"'
@@ -178,6 +181,98 @@ def test_collegamenti_sandbox_tools_setup():
     assert subprocess.run(["bash", "-n", str(ROOT / "setup.sh")]).returncode == 0
     mn = (ROOT / "main.py").read_text()
     assert 'not sys.platform.startswith("linux") and (bad := oscompat.linux_only(args))' in mn
+
+
+@salta_su_windows("link simbolici")
+def test_fix235_pulizia_non_segue_i_link_e_git_non_si_dirotta():
+    import os
+
+    from vabs import sandbox
+    with tempfile.TemporaryDirectory() as d:
+        fuori = Path(d) / "fuori"
+        (fuori / "sub").mkdir(parents=True)
+        (fuori / "importante.txt").write_text("x")
+        cfg_fuori = Path(d) / "gitconfig"
+        cfg_fuori.write_text("[alias]\n\tst = status\n")
+
+        def prova(crea):
+            root = Path(tempfile.mkdtemp(dir=d))
+            before = sandbox.protected_state(root)
+            crea(root)
+            sandbox.enforce_protected(root, before)
+            assert (fuori / "importante.txt").exists() and (fuori / "sub").is_dir()
+            assert "alias" in cfg_fuori.read_text()
+            return root
+
+        def hooks_link(r):
+            (r / ".git").mkdir()
+            os.symlink(fuori, r / ".git/hooks")
+            os.symlink(cfg_fuori, r / ".git/config")
+        r = prova(hooks_link)
+        assert not (r / ".git/hooks").is_symlink() and not (r / ".git/config").is_symlink()
+
+        altro = Path(d) / "altro"
+        (altro / "hooks").mkdir(parents=True)
+        (altro / "hooks/pre-commit").write_text("#!/bin/sh\n")
+        r = prova(lambda r: os.symlink(altro, r / ".git"))
+        assert (altro / "hooks/pre-commit").exists() and not (r / ".git").is_symlink()
+
+        r = prova(lambda r: (r / ".git").write_text("gitdir: e\n"))
+        assert not (r / ".git").exists()
+
+        def nuovo_repo(r):
+            subprocess.run(["git", "init", "-q", str(r)], check=True)
+            for k, v in (("merge.x.driver", "x"), ("filter.a b.clean", "x"), ("credential.https://h.helper", "x"),
+                         ("remote.origin.url", "https://example.org/r.git")):
+                subprocess.run(["git", "-C", str(r), "config", k, v], check=True)
+            (r / ".git/commondir").write_text("../e\n")
+            (r / ".git/config.worktree").write_text("[core]\n\tfsmonitor = x\n")
+        r = prova(nuovo_repo)
+        assert not (r / ".git/commondir").exists() and not (r / ".git/config.worktree").exists()
+        keys = subprocess.run(["git", "config", "--file", str(r / ".git/config"), "--name-only", "--list"],
+                              capture_output=True, text=True).stdout.splitlines()
+        assert "remote.origin.url" in keys and "core.bare" in keys
+        assert not [k for k in keys if k.startswith(("merge.", "filter.", "credential."))], keys
+
+        def commondir_in_repo_esistente(r):
+            (r / ".git/commondir").write_text("../e\n")
+        root = Path(tempfile.mkdtemp(dir=d))
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        before = sandbox.protected_state(root)
+        commondir_in_repo_esistente(root)
+        sandbox.enforce_protected(root, before)
+        assert not (root / ".git/commondir").exists()
+        assert sandbox.is_protected(root, ".git/commondir") and sandbox.is_protected(root, ".git/config.worktree")
+
+
+def test_fix235_import_delle_regole_rispetta_agentignore():
+    from vabs import rules
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / ".env.local").write_text("SEGRETO_FINTO=abc123")
+        (Path(d) / "note.md").write_text("nota lecita")
+        (Path(d) / "CLAUDE.md").write_text("regole\n@./.env.local\n@note.md\n")
+        text = rules.load(d)
+        assert "nota lecita" in text and "abc123" not in text
+
+
+def test_fix236_filtro_segreti():
+    from vabs.sanitizer import Sanitizer
+    san = Sanitizer(env_files=())
+    hidden = ('{"c": "password = \\"Sup3rSecretValue\\"\\n"}', '\\"password\\": \\"Sup3rSecretValue\\"',
+              'd["password"] = "Sup3rSecretValue"', 'password: str = "Sup3rSecretValue"', 'password = b"Sup3rSecretValue"',
+              'password = """Sup3rSecretValue"""', '"db password": "Sup3rSecretValue"', 'password = "Sup3r Secret Value"',
+              'password:\n  Sup3rSecretValue\n', '"password":\n  "Sup3rSecretValue"', 'PASSWORD=Sup3rSecretValue')
+    for t in hidden:
+        out = san.redact(t)
+        assert "Sup3r" not in out and "SecretValue" not in out, (t, out)
+        assert san.restore(out) == t, t
+    for t in ('print("password:", value, "end")', '"token: " + name + " mancante"', 'log("api_key: ", style="red")',
+              '"chiede password": "asks for the password",', 'if not password:\n    return None', 'tokens = command.split()',
+              'password = ""\nprint("ciao a tutti")'):
+        assert san.redact(t) == t, (t, san.redact(t))
+    for t in ("C:\\Users\\Mario Rossi", "C:\\Users\\O'Brien\\x", "C:\\Users\\Jean (PC)", r"C:\\\\Users\\\\Mario\\\\x"):
+        out = san.redact(t)
+        assert not any(n in out for n in ("Mario", "Rossi", "Brien", "Jean")), (t, out)
 
 
 def main() -> int:

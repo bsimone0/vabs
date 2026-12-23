@@ -34,7 +34,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .agentignore import AgentIgnore
@@ -79,17 +79,18 @@ HOME_TOOLS = (".local/bin", ".local/lib", ".cargo", ".rustup", ".nvm", ".npm-glo
               # di ~/.config/git solo i file di configurazione (mai la cartella: dentro c'è `credentials`)
               ".config/git/config", ".config/git/ignore", ".config/git/attributes")
 # file del progetto che vengono USATI o ESEGUITI fuori dalla gabbia (git, editor, direnv, Claude Code, regole di V.A.B.S)
-PROTECTED = (".agentignore", ".git/config", ".git/hooks", ".git/info", ".git/modules", ".claude", ".vscode", ".idea",
+PROTECTED = (".agentignore", ".git/config", ".git/commondir", ".git/config.worktree", ".git/hooks", ".git/info", ".git/modules", ".claude", ".vscode", ".idea",
              ".envrc", ".direnv", ".pre-commit-config.yaml", ".husky", ".gitmodules", ".devcontainer", ".mcp.json")
 # variabili che portano a socket del desktop o a credenziali di sessione
 DESKTOP_ENV = ("DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "GPG_AGENT_INFO",
                "DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "XDG_RUNTIME_DIR", "SESSION_MANAGER",
                "GNOME_KEYRING_CONTROL", "PULSE_SERVER", "PIPEWIRE_REMOTE", "KRB5CCNAME", "XDG_SESSION_ID",
                "DESKTOP_STARTUP_ID", "XDG_ACTIVATION_TOKEN", "TMUX", "STY", "VABS_CORE_SOCK")
-# chiavi di .git/config che eseguono comandi (si tolgono da un repository CREATO dentro la gabbia)
-_GIT_EXEC_KEYS = ("core.fsmonitor", "core.hookspath", "core.sshcommand", "core.pager", "core.editor", "core.askpass",
-                  "core.gitproxy", "sequence.editor", "gpg.program", "gpg.ssh.program", "credential.helper",
-                  "diff.external", "uploadpack.packobjectshook", "include.path")
+# uniche chiavi che restano in un repository creato nella gabbia (una lista nera si aggira: merge.x.driver…)
+_GIT_SAFE_KEYS = re.compile(
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf)"
+    r"|user\.(name|email)|init\.defaultbranch|extensions\.objectformat|pull\.rebase"
+    r"|remote\..*\.(url|pushurl|fetch|mirror|tagopt)|branch\..*\.(remote|merge|rebase)|submodule\..*\.(url|active|branch)", re.S)
 # ambiente della gabbia = SOLO questa allowlist (filtrata da _jail all'exec di bwrap). Prima passava tutto l'ambiente del
 # chiamante: col Bash di Claude Code entravano CLAUDE_CODE_MESSAGING_TOKEN, CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY…
 # Servono solo percorsi, lingua, terminale e cartelle delle toolchain: nessun valore segreto. Il protocollo di Claude Code
@@ -323,17 +324,31 @@ def is_protected(root: str | Path, path: str | Path) -> bool:
     return False
 
 
-def protected_state(root: str | Path) -> dict[str, bool]:
+def protected_state(root: str | Path) -> dict[str, Any]:
     """Quali PROTECTED esistono prima del comando (per accorgersi di quelli creati)."""
     root_p = Path(root)
-    st = {r: os.path.lexists(root_p / r) for r in PROTECTED}
+    st: dict[str, Any] = {r: os.path.lexists(root_p / r) for r in PROTECTED}
     st[".git"] = os.path.lexists(root_p / ".git")
+    st[".git-link"] = os.readlink(root_p / ".git") if (root_p / ".git").is_symlink() else None
     return st
+
+
+def _git_keys(cfg: Path) -> list[str] | None:
+    r = subprocess.run(["git", "config", "--file", str(cfg), "-z", "--name-only", "--list"], capture_output=True)
+    return None if r.returncode else [k for k in r.stdout.decode("utf-8", "surrogateescape").split("\0") if k]
 
 
 def _sanitize_new_git(gitdir: Path) -> list[str]:
     """Repository creato dentro la gabbia (es. git init): via hook eseguibili e chiavi di config che lanciano comandi."""
     fixed: list[str] = []
+    for name in ("hooks", "config", "info", "modules"):   # un link porterebbe la pulizia FUORI: si toglie il link
+        if (gitdir / name).is_symlink():
+            _remove(gitdir / name)
+            fixed.append(f".git/{name}")
+    for name in ("commondir", "config.worktree"):   # spostano config e hook dove la pulizia non guarda
+        if os.path.lexists(gitdir / name):
+            _remove(gitdir / name)
+            fixed.append(f".git/{name}")
     hooks = gitdir / "hooks"
     if hooks.is_dir():
         for h in hooks.iterdir():
@@ -342,13 +357,17 @@ def _sanitize_new_git(gitdir: Path) -> list[str]:
                 fixed.append(f".git/hooks/{h.name}")
     cfg = gitdir / "config"
     if cfg.is_file():
-        r = subprocess.run(["git", "config", "--file", str(cfg), "--name-only", "--list"], capture_output=True, text=True)
-        for key in sorted(set(r.stdout.split())):
-            k = key.lower()
-            if (k in _GIT_EXEC_KEYS or k.startswith(("filter.", "alias.")) or k.endswith((".textconv", ".command"))
-                    or (k.startswith("includeif.") and k.endswith(".path"))):
-                subprocess.run(["git", "config", "--file", str(cfg), "--unset-all", key], capture_output=True)
-                fixed.append(f".git/config:{key}")
+        bad = [k for k in sorted(set(_git_keys(cfg) or ())) if not _GIT_SAFE_KEYS.fullmatch(k)]
+        for key in bad:
+            subprocess.run(["git", "config", "--file", str(cfg), "--unset-all", key], capture_output=True)
+            fixed.append(f".git/config:{key}")
+        left = _git_keys(cfg)
+        if left is None or any(not _GIT_SAFE_KEYS.fullmatch(k) for k in left):   # non ripulibile: si toglie tutta
+            _remove(cfg)
+            fixed.append(".git/config")
+    elif os.path.lexists(cfg):
+        _remove(cfg)
+        fixed.append(".git/config")
     return fixed
 
 
@@ -366,14 +385,26 @@ def enforce_protected(root: str | Path, before: dict[str, bool]) -> list[str]:
     """Dopo il comando: toglie i PROTECTED creati dentro la gabbia (gli esistenti erano in sola lettura)."""
     root_p = Path(root)
     undone: list[str] = []
-    new_repo = not before.get(".git") and (root_p / ".git").is_dir()
+    git = root_p / ".git"
+    link = before.get(".git-link")
+    if link is not None:   # .git era un link: se il comando l'ha sostituito, torna com'era
+        if not git.is_symlink() or os.readlink(git) != link:
+            _remove(git)
+            os.symlink(link, git)
+            undone.append(".git")
+    elif not before.get(".git") and os.path.lexists(git) and (git.is_symlink() or not git.is_dir()):
+        _remove(git)   # «.git» file o link creato dal comando: porta git dove nessuno controlla
+        undone.append(".git")
+    new_repo = not before.get(".git") and git.is_dir()
     if new_repo:
-        undone += _sanitize_new_git(root_p / ".git")
+        undone += _sanitize_new_git(git)
     for r in PROTECTED:
         if before.get(r) or not os.path.lexists(root_p / r):
             continue
         if new_repo and r.startswith(".git/"):
             continue   # git init legittimo: già ripulito sopra
+        if r.startswith(".git/") and git.is_symlink():
+            continue   # mai cancellare attraverso un link
         _remove(root_p / r)
         undone.append(r)
     return undone
@@ -590,6 +621,8 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
     if git.is_dir() and not git.is_symlink() and os.path.realpath(git) not in dirs:
         # .git diventa un punto di mount: non si può rinominare e sostituire; scrivibile solo per i comandi git
         a += ["--bind" if git_rw else "--ro-bind", str(git), str(git)]
+    elif git.is_file() and not git.is_symlink():   # «gitdir: …» (worktree, submodule) non si riscrive
+        a += ["--ro-bind", str(git), str(git)]
     for d in dirs:
         a += ["--tmpfs", d]
     for f in files:

@@ -73,9 +73,19 @@ _URLCRED_RE = re.compile(r"(?<=://)[^/\s:@]+:([^/\s@]+)(?=@)")
 _ASSIGN_RE = re.compile(
     r"(?i)(?P<name>[A-Za-z0-9_.\-]*(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
     r"|access[_\-]?key|private[_\-]?key|credential)[A-Za-z0-9_.\-]*)"
-    r"(?P<sep>[\"']?\s*[=:]\s*)(?P<q>[\"'])?"
+    # chiave tra virgolette anche con \" (JSON nel JSON) e d["password"]; annotazione «: str =». A capo solo se
+    # segue una virgoletta o un valore solo sulla riga (prima «if not password:\n    return» diventava segreto)
+    r"(?P<sep>(?:\\*[\"'])?\]?(?:[ \t]*:[ \t]*(?:str|bytes|Optional\[str\]|str \| None)[ \t]*=[ \t]*"
+    r"|[ \t]*[=:][ \t]*(?:\r?\n[ \t]*(?=\\*[\"'])|\r?\n[ \t]+(?=[^\s\"'():]{6,}[ \t]*(?:\r?\n|$)))?))"
+    r"(?:(?<![A-Za-z])[fFbBrRuU]{1,2}(?=[\"']))?"
+    r"(?P<bs>\\+(?=[\"']))?(?P<q>[\"'])?(?:(?P=q){2})?"
     # tra virgolette vale TUTTO fino alla virgoletta che chiude (spazi compresi)
-    r"(?P<val>(?<=[\"'])(?:\\.|(?!(?P=q))[^\\\r\n]){6,256}(?=(?P=q))|[^\s\"'#,;(){}\[\]<>]{6,})"
+    r"(?P<val>"
+    r"(?(bs)(?<=[\"'])(?:(?!\\*(?P=q))[^\r\n]){6,256}?(?=\\*(?P=q))"
+    # «"password:", value» è codice: la virgoletta CHIUDEVA la stringa
+    r"|(?<=[\"'])(?!\s*[,+)\]}](?:\s|$))(?:\\.|(?!(?P=q))[^\\\r\n]){6,256}(?=(?P=q)))"
+    # «tokens = command.split» è una chiamata, non un segreto
+    r"|(?![A-Za-z_]\w*(?:\.\w+)+\()[^\s\"'#,;(){}\[\]<>\\]{6,})"
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 _IPV4_RE = re.compile(
@@ -84,11 +94,24 @@ _IPV4_RE = re.compile(
 _IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}(?![\w:.])")
 # anche macOS (/Users) e Windows (\Users, anche raddoppiate nel JSON). Un nome con spazi solo se segue il separatore.
 # «/users/» minuscolo con la barra normale resta: sono gli indirizzi delle API.
-_HOME_RE = re.compile(r"(?:(?<=/home/)|(?<=/Users/)|(?<=(?i:\\users\\))|(?<=(?i:\\\\users\\\\)))"
-                      r"(?:[\w.\-]+(?: [\w.\-]+){0,3}(?=[\\/])|[\w.\-]+)")
+_HOME_RE = re.compile(r"(?:(?<=/home/)|(?<=/Users/)|(?<=(?i:\\users\\))|(?<=(?i:\\\\users\\\\))|(?<=(?i:\\\\\\\\users\\\\\\\\)))"
+                      r"(?:[\w.\-]+(?:'\w+)*(?: [\w.\-]+(?:'\w+)*){0,3}(?=[\\/])"
+                      # «Mario Rossi», «O'Brien», «Jean (PC)» anche a fine riga
+                      r"|[\w.\-]+(?:'\w+)*(?: (?:[A-Z][\w.\-]*(?:'\w+)*|\([\w.\-]+\))){0,3}(?=[\"\r\n]|'(?!\w)|$)"
+                      r"|[\w.\-]+(?:'\w+)*)")
 
 _ASSIGN_SKIP_PREFIX = ("os.", "process.", "env.", "self.", "config.", "settings.", "args.", "$", "<", "%", "{{")
-_ASSIGN_SKIP_VALUES = {"true", "false", "none", "null", "undefined", "required", "optional", "string"}
+_ASSIGN_SKIP_VALUES = {"true", "false", "none", "null", "undefined", "required", "optional", "string", "continue", "return", "raise"}
+
+
+def _is_ui_text(m: re.Match[str]) -> bool:
+    """«"chiede password": "asks for the password"» è un testo d'interfaccia: chiave E valore sono frasi."""
+    quote = m.group("sep")[:1]
+    if quote not in "\"'" or " " not in m.group("val"):
+        return False
+    before = m.string[m.string.rfind("\n", 0, m.start()) + 1:m.start()]
+    i = before.rfind(quote)
+    return i >= 0 and " " in before[i + 1:] + m.group("name")
 
 
 class Sanitizer:
@@ -163,12 +186,13 @@ class Sanitizer:
         text: str,
         pattern: re.Pattern[str],
         kind: str | Callable[[re.Match[str]], str],
-        group: int = 0,
+        group: int | str = 0,
         skip: Callable[[str], bool] | None = None,
+        skip_match: Callable[[re.Match[str]], bool] | None = None,
     ) -> str:
         def repl(m: re.Match[str]) -> str:
             target = m.group(group)
-            if not target or _MARK in target or (skip and skip(target)):
+            if not target or _MARK in target or (skip and skip(target)) or (skip_match and skip_match(m)):
                 return m.group(0)
             k = kind(m) if callable(kind) else kind
             ph = self._placeholder(k, target)
@@ -195,7 +219,7 @@ class Sanitizer:
         text = self._sub(text, _BEARER_RE, "TOKEN", group=1)
         text = self._sub(text, _TOKEN_RE, "KEY")
         text = self._sub(text, _JWT_RE, "TOKEN")
-        text = self._sub(text, _ASSIGN_RE, self._assign_kind, group=4, skip=self._assign_skip)
+        text = self._sub(text, _ASSIGN_RE, self._assign_kind, group="val", skip=self._assign_skip, skip_match=_is_ui_text)
         text = self._sub(text, _EMAIL_RE, "EMAIL", skip=lambda s: s.lower().startswith("git@"))
         text = self._sub(text, _IPV4_RE, "IP", skip=lambda s: s.startswith("127.") or s in ("0.0.0.0", "255.255.255.255"))  # nosec B104 - schema di testo da oscurare, non un bind
         text = self._sub(text, _IPV6_RE, "IP")
