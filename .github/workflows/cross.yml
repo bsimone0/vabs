@@ -2,6 +2,7 @@ name: cross-platform
 # Suite (con stub: niente rete, microfono o finestre) su macOS, Windows e Linux ARM. È un «eseguita in CI», non un «provato».
 on:
   push:
+    branches: [main]   # non anche sul tag: a ogni release raddoppiava i job Mac, poi annullati («not acquired»)
   workflow_dispatch:
     inputs:
       tests:
@@ -9,6 +10,9 @@ on:
         required: false
 permissions:
   contents: read
+concurrency:
+  group: cross-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     if: github.repository == 'bsimone0/vabs'   # solo la copia pubblica (runner gratuiti)

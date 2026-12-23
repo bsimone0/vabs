@@ -249,6 +249,23 @@ def test_normal_non_chiede_di_piu():
         assert _lv(c) == "auto", (c, safety.classify_command(c, "normal", ROOT).reasons)
 
 
+def test_variabili_che_cambiano_cosa_si_esegue():
+    _chiedono(["PATH=./bin; ls", "PATH=./bin ls", "export PATH=./bin:$PATH; ls", "env PATH=./bin ls", "PATH=$(pwd):$PATH ls",
+               "PATH+=.; ls", "unset PATH; ls", "for PATH in ./bin; do ls; done", "read PATH < f; ls", "printf -v PATH ./bin; ls",
+               "mapfile PATH < f", "declare -n r=PATH; r=./bin; ls", ": ${PATH:=./bin}; ls", "hash -p ./x ls; ls",
+               "enable -f ./x.so x", "LD_DEBUG_OUTPUT=x LD_DEBUG=all ls", "DYLD_LIBRARY_PATH=./x ls",
+               "PYTHONPATH=./x python3 --version", "PYTHONSTARTUP=./x ls", "NODE_OPTIONS='--require ./x.js' node --version",
+               "PERL5OPT=-Mx ls", "RUBYOPT=-rx ls", "SHELLOPTS=xtrace ls", "PS4='$(x)' ls", "PROMPT_COMMAND=x ls",
+               "HOME=./x git status", "XDG_CONFIG_HOME=./x git status", "GIT_DIR=./x git status", "EDITOR=./x git commit",
+               "LESSOPEN='|./x %s' less f", "env 'BASH_FUNC_ls%%=() { x; }' ls", "IFS=/; ls"])
+    _auto(["export PATH=$PATH:./bin; ls", 'PATH="${PATH}:x" ls', "PATH+=:x; ls", "PYTHONPATH=. ls", "PYTHONPATH=$PWD ls",
+           "NODE_OPTIONS=--max-old-space-size=4096 ls", "EDITOR=true git status", "LANG=C ls", "for f in a; do ls; done",
+           "read riga < f", "printf -v x %s a", "printf '%s' -v PATH"])
+    for c in ("for f in a b; do ls; done", "for f in *; do cat \"$f\"; done"):
+        assert not any("variabile" in r for r in safety.classify_command(c, "strict", ROOT).reasons), c
+
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     ok = 0

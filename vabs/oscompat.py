@@ -31,7 +31,7 @@ CLAUDE_BASH_REFUSED = ("su Windows il Bash di Claude è spento (nessun isolament
                        "o la squadra gratuita (strumento delega)")
 
 __all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
-           "kill_tree", "session_kwargs", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
+           "kill_tree", "session_kwargs", "job_for", "close_job", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
            "linux_only"]
 
 
@@ -122,6 +122,50 @@ def kill_tree(pid: int, hard: bool = False, run: Callable[..., Any] = subprocess
             os.killpg(pid, signal.SIGKILL if hard else signal.SIGTERM)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def job_for(pid: int, kernel32: Any = None) -> Any:
+    """Windows: mette il processo in un Job Object che, chiuso, termina lui e TUTTI i discendenti (anche quelli rimasti
+    in sottofondo dopo di lui, che taskkill /T non trova più). None se non riesce. I figli nati prima dell'assegnazione
+    (pochi millisecondi) restano fuori."""
+    import ctypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", ctypes.c_uint32), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", ctypes.c_uint32),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", ctypes.c_uint32), ("SchedulingClass", ctypes.c_uint32)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+    try:
+        k = kernel32 or ctypes.WinDLL("kernel32", use_last_error=True)   # type: ignore[attr-defined]
+        k.CreateJobObjectW.restype = ctypes.c_void_p
+        k.OpenProcess.restype = ctypes.c_void_p
+        job = k.CreateJobObjectW(None, None)
+        if not job:
+            return None
+        info = Extended()
+        info.basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        ok = k.SetInformationJobObject(ctypes.c_void_p(job), 9, ctypes.byref(info), ctypes.sizeof(info))
+        process = k.OpenProcess(0x0101, False, pid) if ok else None   # SET_QUOTA | TERMINATE
+        if process:
+            ok = k.AssignProcessToJobObject(ctypes.c_void_p(job), ctypes.c_void_p(process))
+            k.CloseHandle(ctypes.c_void_p(process))
+        if not process or not ok:
+            k.CloseHandle(ctypes.c_void_p(job))
+            return None
+        return job
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def close_job(job: Any, kernel32: Any = None) -> None:
+    if not job:
+        return
+    import ctypes
+    k = kernel32 or ctypes.WinDLL("kernel32", use_last_error=True)   # type: ignore[attr-defined]
+    k.CloseHandle(ctypes.c_void_p(job))
 
 
 # parità. Lavori programmati, avvio all'accesso, voce, app web, link pubblico, spegnimento e autocollaudo

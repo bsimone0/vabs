@@ -5,15 +5,22 @@ Esecuzione:   python -m tests.test_fix135
 """
 from __future__ import annotations
 
+import asyncio
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from vabs import sandbox_os  # noqa: E402
+__import__("tests")  # noqa: E402,F401
+from vabs import oscompat, sandbox, sandbox_os  # noqa: E402
+from vabs.agentignore import AgentIgnore  # noqa: E402
+from vabs.tools import ToolBox  # noqa: E402
 from tests import salta_su_windows   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -143,8 +150,8 @@ def test_mac_ambiente_del_desktop_fuori_dalla_gabbia():
 
 def test_windows_integrita_bassa_e_icacls_fallito():
     argv = sandbox_os.win_wrap(["C:\\Git\\bin\\bash.exe", "-c", "echo ciao > a.txt"])
-    assert argv[0].endswith("cmd.exe") and argv[1:4] == ["/d", "/s", "/c"]
-    assert argv[4].startswith('"') and "bash.exe" in argv[4] and '"echo ciao > a.txt"' in argv[4]
+    assert argv[0].endswith("cmd.exe") and argv[1:4] == ["/d", "/c", "call"] and argv[4].endswith("bash.exe")
+    assert Path(argv[5]).read_text(encoding="utf-8") == "echo ciao > a.txt"
     calls = []
 
     def run(a, **kw):
@@ -275,6 +282,141 @@ def test_fix236_filtro_segreti():
         assert not any(n in out for n in ("Mario", "Rossi", "Brien", "Jean")), (t, out)
 
 
+Q3 = '"' * 3   # triple virgolette costruite: il filtro non deve scattare su questo file
+A3 = "'" * 3
+
+
+def _nascosto(testo, segreti, atteso=None):
+    """Il segreto sparisce da testo nudo, vista di read_file e argomenti JSON dei tool; il ripristino è esatto."""
+    import json
+
+    from vabs.context import view_file
+    from vabs.sanitizer import Sanitizer
+    for t in (testo, view_file(testo)):
+        san = Sanitizer(env_files=())
+        out = san.redact(t)
+        assert not [s for s in segreti if s in out], (t, out)
+        assert san.restore(out) == t, (t, out)
+        assert san.redact(out) == out, (t, out)
+    if atteso is not None:
+        assert Sanitizer(env_files=()).redact(testo) == atteso, Sanitizer(env_files=()).redact(testo)
+    san = Sanitizer(env_files=())
+    args = {"path": "c.py", "content": testo}
+    msg = [{"role": "assistant", "tool_calls": [{"function": {"name": "write_file", "arguments": json.dumps(args)}}]}]
+    out = san.redact_messages(msg)[0]["tool_calls"][0]["function"]["arguments"]
+    assert not [s for s in segreti if s in out], out
+    assert san.restore_obj(json.loads(out)) == args, out
+
+
+def test_fix248_stringhe_su_piu_righe():
+    righe = ("primaRigaFinta9", "seconda riga finta", "terza#Finta")
+    corpo = "\n".join(righe)
+    for testo in ("password = " + Q3 + corpo + Q3, "PASSWORD = " + Q3 + "\n" + corpo + "\n" + Q3 + "\nx = 1\n",
+                  "api_key = " + A3 + "\n  " + corpo + "\n" + A3, "password: str = rb" + Q3 + "\n" + corpo + Q3,
+                  '"client_secret": ' + Q3 + "\n" + corpo + "\n" + Q3):
+        _nascosto(testo, righe)
+    _nascosto("password = " + Q3 + "\nabcdFinta1\n  efghFinta2\n" + Q3 + "\nx = 1", ("abcdFinta1", "efghFinta2"),
+              "password = " + Q3 + "\n[REDACTED_PASSWORD_1]\n  [REDACTED_PASSWORD_2]\n" + Q3 + "\nx = 1")
+    _nascosto("password = " + Q3 + "\n" + corpo, righe)                          # lettura parziale: non chiusa
+    _nascosto("token = " + Q3 + "\ngsk_" + "a1B2" * 7 + "\nrestoFinto77\n" + Q3, ("a1B2a1B2", "restoFinto77"))
+
+
+def test_fix248_blocchi_yaml():
+    righe = ("primaRigaFinta9", "seconda riga finta")
+    for testo in ("password: |\n  primaRigaFinta9\n\n  seconda riga finta\nuser: mario\n",
+                  "  db_password: >-   # nota\n    primaRigaFinta9\n    seconda riga finta\n  porta: 5432\n",
+                  "lista:\n  - secret: |2+\n      primaRigaFinta9\n      seconda riga finta\n    nome: x\n",
+                  '"api_key": >\n  primaRigaFinta9\n  seconda riga finta'):
+        _nascosto(testo, righe)
+    _nascosto("password: |\n  abcdFinta1\nnome: mario", ("abcdFinta1",),
+              "password: |\n  [REDACTED_PASSWORD_1]\nnome: mario")
+
+
+def test_fix248_chiocciola_in_url():
+    _nascosto("postgres://mario:Zq@rT7@db.example.com:5432/app", ("Zq", "rT7"),
+              "postgres://mario:[REDACTED_PASSWORD_1]@db.example.com:5432/app")
+    _nascosto("amqp://mario:Kw#1@@Lm9@host/v", ("Kw", "Lm9"), "amqp://mario:[REDACTED_PASSWORD_1]@host/v")
+    from vabs.sanitizer import Sanitizer
+    out = Sanitizer(env_files=()).redact('["http://u:Zq8rT2vL@h","x@example.com"] http://u:Zq8rT2vL@h?m=a@example.com')
+    assert out == ('["http://u:[REDACTED_PASSWORD_1]@h","[REDACTED_EMAIL_1]"] '
+                   'http://u:[REDACTED_PASSWORD_1]@h?m=[REDACTED_EMAIL_2]'), out
+
+
+def test_fix248_url_negli_argomenti_json_non_scavalca_la_riga():
+    import json
+
+    from vabs.sanitizer import Sanitizer
+    san = Sanitizer(env_files=())
+    args = {"content": "HTTP_PROXY=http://u:Zq8rT2vL@proxy:8080\nADMIN=a@example.com"}
+    msg = [{"role": "assistant", "tool_calls": [{"function": {"name": "write_file", "arguments": json.dumps(args)}}]}]
+    out = san.redact_messages(msg)[0]["tool_calls"][0]["function"]["arguments"]
+    assert "Zq8rT2vL" not in out and "@proxy:8080" in out and "ADMIN=" in out, out
+    assert san.restore_obj(json.loads(out)) == args, out
+
+
+def test_fix248_cancelletto_senza_virgolette():
+    for val in ("abc#Zq8rT2", "Zq8rT2vL#m9", "a#b#c#d#e", "#Zq8rT2vLm9", "1234#Zq8rT2"):
+        _nascosto("DB_PASSWORD=" + val + "\n", (val,), "DB_PASSWORD=[REDACTED_PASSWORD_1]\n")
+    _nascosto("password: ab#Zq8rT2  # commento", ("ab#Zq8rT2",), "password: [REDACTED_PASSWORD_1]  # commento")
+
+
+def test_fix248_codice_normale_intatto():
+    from vabs.sanitizer import Sanitizer
+    san = Sanitizer(env_files=())
+    for t in ("class TokenStore:\n    " + Q3 + "Un deposito.\n    Seconda riga." + Q3 + "\n",
+              "def reset_password(self):\n    " + Q3 + "Azzera\n    tutto." + Q3, "password: str | None = None",
+              "| campo | password: |\n| altro | x |", "password=None#x", "token=true#commento", "max_tokens=4096#limite",
+              "const token = this.#token;", "tokenColor: #ff0000", "secret=#abc", "password: # da compilare",
+              "s = 'password = " + Q3 + "'\nx = 1\n",
+              "d = " + Q3 + "Scrivi la password: " + Q3 + "\nx = 1\ny = " + Q3 + "a" + Q3,
+              "password: |\nuser: mario\n", "secrets: |\n  ${{ secrets.NOME }}\n"):
+        assert san.redact(t) == t, (t, san.redact(t))
+
+
+def test_fix248_registro_dei_cambi_di_strategia():
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from vabs.agent import Agent
+    from vabs.sanitizer import Sanitizer
+    log = Path(tempfile.mkdtemp()) / "pivot.jsonl"
+    finto = SimpleNamespace(pivot_log=log, pivots=1, router=SimpleNamespace(san=Sanitizer()))
+    Agent._log_pivot(finto, 'scrive: password = """\nsegretissima-riga-uno\n"""')
+    testo = log.read_text()
+    assert "segretissima" not in testo and "AGENT_PIVOT" in testo, testo
+
+
+def test_fix248_url_senza_utente():
+    from vabs.sanitizer import Sanitizer
+    out = Sanitizer().redact("REDIS=redis://:Zq8rT2vLm9@cache.example.com:6379/0")
+    assert "Zq8rT2vLm9" not in out, out
+
+
+def test_testo_lungo_senza_spazi_non_blocca():
+    import time
+    from vabs.sanitizer import Sanitizer
+    san = Sanitizer()
+    casi = (lambda n: "x" * (10 * n), lambda n: "token" * n, lambda n: "a." * (5 * n),
+            lambda n: ("password = " + Q3) * (n // 3), lambda n: ("password = " + Q3 + "\n") * (n // 3),
+            lambda n: ("password = " + A3 + "x\n") * (n // 3), lambda n: "password = " + Q3 + "\n" * (10 * n),
+            lambda n: "password: |\n" * n, lambda n: " password: |\n" * n, lambda n: "password: |\n" + "  riga\n" * (4 * n),
+            lambda n: "password: |\n" + "\n" * (10 * n), lambda n: "://a:" + "@" * (8 * n),
+            lambda n: "://a:b@" * n, lambda n: "://a:" + "b@" * (4 * n) + " ", lambda n: "password=" + "a#" * (4 * n),
+            lambda n: "password=" + "a." * (4 * n) + "#", lambda n: "password=#" * n, lambda n: " " * (10 * n) + "#")
+    for i, caso in enumerate(casi):
+        tempi = []
+        for n in (8000, 16000):
+            testo = caso(n)
+            t0 = time.monotonic()
+            san.redact(testo)
+            tempi.append(time.monotonic() - t0)
+        assert tempi[1] < 5 and tempi[1] < 3.5 * tempi[0] + 0.3, (i, tempi)
+    for nome in ("password", "x" * 300 + "_password", "db_" + "y" * 90 + "_secret_key"):
+        out = san.redact(nome + " = Zq8rT2vLm9Kp4w")
+        assert "Zq8rT2vLm9Kp4w" not in out, nome[-30:]
+
+
+
 def main() -> int:
     tests = [v for k, v in globals().items() if k.startswith("test_")]
     ok = 0
@@ -290,17 +432,156 @@ def main() -> int:
     return 0 if ok == len(tests) else 1
 
 
-def test_testo_lungo_senza_spazi_non_blocca():
-    import time
-    from vabs.sanitizer import Sanitizer
-    san = Sanitizer()
-    for testo in ("x" * 60000, "token" * 8000, "a." * 30000):
-        t0 = time.monotonic()
-        san.redact(testo)
-        assert time.monotonic() - t0 < 5, (testo[:10], time.monotonic() - t0)
-    for nome in ("password", "x" * 300 + "_password", "db_" + "y" * 90 + "_secret_key"):
-        out = san.redact(nome + " = Zq8rT2vLm9Kp4w")
-        assert "Zq8rT2vLm9Kp4w" not in out, nome[-30:]
+def test_mac_niente_open_osascript_launchctl():
+    p = sandbox_os.mac_profile("/Users/u/prog", "/Users/u")
+    for b in ("/usr/bin/open", "/usr/bin/osascript", "/bin/launchctl"):
+        assert f'(literal "{b}")' in p.split("(deny process-exec", 1)[1], b
+    assert "lsopen" not in p                                   # i divieti meno sicuri solo se la prova li accetta
+    full = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", extra=True)
+    assert all(x in full for x in ("(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)"))
+    provati = []
+
+    def probe(wrap_fn, *_a, **_k):   # il Mac non conosce un'operazione: si ripiega sul profilo di base
+        provati.append(sandbox_os._state.get("mac_extra"))
+        return (not sandbox_os._state.get("mac_extra")), "profilo rifiutato"
+    with mock.patch.object(sandbox_os, "IS_MAC", True), mock.patch.object(sandbox_os, "_probe", probe), \
+            mock.patch.object(sandbox_os.os.path, "exists", lambda _p: True), mock.patch.dict(sandbox_os._state, clear=True):
+        assert sandbox_os.mac_available() and provati == [True, False] and not sandbox_os._state["mac_extra"]
+
+
+def test_mac_vero_in_ci():
+    if sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").exists():
+        print("SALTATO: serve un Mac vero (CI)")
+        return
+    assert sandbox_os.mac_available(), sandbox_os.why_not()
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        for c in ("/usr/bin/open -h", "/usr/bin/osascript -e 1", "/bin/launchctl list"):
+            r = subprocess.run(sandbox_os.mac_wrap(["/bin/bash", "-c", c], d), cwd=d, capture_output=True, text=True,
+                               timeout=30)
+            assert r.returncode != 0 and "not permitted" in (r.stdout + r.stderr).lower(), (c, r.stdout, r.stderr)
+
+
+@salta_su_windows("gruppi di processi POSIX")
+def test_mac_niente_processi_in_sottofondo_dopo_il_comando():
+    """Simulato su qualunque POSIX: gabbia sostituita dall'identità, KILL_GROUP come su Mac."""
+    d = Path(tempfile.mkdtemp(prefix="sec135bg-"))
+
+    async def si(*_a):
+        return True
+    cmd = "sleep 30 >/dev/null 2>&1 & echo $! > pid"
+    with mock.patch.object(sandbox, "KILL_GROUP", True), mock.patch.object(sandbox, "available", lambda: True), \
+            mock.patch.object(sandbox, "wrap", lambda argv, *a, **k: argv):
+        here = os.getcwd()
+        os.chdir(d)
+        try:
+            assert sandbox.run(cmd, d)[0] == 0
+        finally:
+            os.chdir(here)
+        _morto(int((d / "pid").read_text()))
+        box = ToolBox(d, AgentIgnore(d), confirm=si, mode="auto")
+        box.snapshots = False
+        assert asyncio.run(box._t_run_bash(cmd)).ok
+        _morto(int((d / "pid").read_text()))
+
+
+def _morto(pid: int) -> None:
+    for _ in range(100):
+        try:
+            if Path(f"/proc/{pid}/stat").read_text().split(") ")[1][0] == "Z":
+                return
+        except OSError:
+            if not oscompat.pid_alive(pid):
+                return
+        time.sleep(0.05)
+    os.kill(pid, 9)
+    raise AssertionError(f"il processo {pid} è sopravvissuto")
+
+
+class _FakeKernel:
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        def f(*a):
+            self.calls.append((name, a))
+            return 7
+        object.__setattr__(self, name, f)
+        return f
+
+
+def test_windows_job_chiude_i_processi():
+    k = _FakeKernel()
+    job = oscompat.job_for(1234, k)
+    names = [c[0] for c in k.calls]
+    assert job == 7 and names[:2] == ["CreateJobObjectW", "SetInformationJobObject"] and "AssignProcessToJobObject" in names
+    info = dict(k.calls)["SetInformationJobObject"]
+    assert info[1] == 9 and info[3] == 144 and info[2]._obj.basic.LimitFlags == 0x2000
+    oscompat.close_job(job, k)
+    assert k.calls[-1][0] == "CloseHandle"
+
+
+@salta_su_windows("qui Windows è simulato su un sistema POSIX")
+def test_windows_run_bash_usa_il_job():
+    """Ogni comando su Windows chiede Sì/No (host): il job si usa lo stesso, salvo per ciò che deve uscire (sudo, push)."""
+    d = Path(tempfile.mkdtemp(prefix="sec135job-"))
+    seen: list = []
+
+    async def si(*_a):
+        return True
+    with mock.patch.object(oscompat, "IS_WIN", True), mock.patch.object(sandbox, "available", lambda: False), \
+            mock.patch.object(sandbox_os, "win_available", lambda _r: False), \
+            mock.patch.object(oscompat, "session_kwargs", lambda: {"start_new_session": True}), \
+            mock.patch.object(oscompat, "job_for", lambda pid: seen.append(pid) or 5), \
+            mock.patch.object(oscompat, "close_job", lambda job: seen.append(("chiuso", job))):
+        box = ToolBox(d, AgentIgnore(d), confirm=si, mode="normal")
+        box.snapshots = False
+        assert asyncio.run(box._t_run_bash("true")).ok
+    assert len(seen) == 2 and seen[1] == ("chiuso", 5), seen
+
+
+def test_windows_copia_di_cmd_riscritta_viene_rifatta():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "Windows" / "System32"
+        src.mkdir(parents=True)
+        (src / "cmd.exe").write_bytes(b"MZ vero")
+        calls = []
+
+        def run(a, **kw):
+            calls.append(a)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        with mock.patch.object(sandbox_os, "_lowil_dir", lambda: Path(d) / "lowil"), \
+                mock.patch.dict(os.environ, {"SystemRoot": str(Path(d) / "Windows")}), \
+                mock.patch.object(sandbox_os, "IS_WIN", True), \
+                mock.patch.dict(sandbox_os._state, {"win:" + str(Path(d).resolve()): True}):
+            assert sandbox_os.win_available(d, run)
+            dst = sandbox_os.win_low_cmd()
+            assert dst.read_bytes() == b"MZ vero"
+            dst.write_bytes(b"MZ cattivo")
+            calls.clear()
+            assert sandbox_os.win_available(d, run) and dst.read_bytes() == b"MZ vero"
+            assert calls and calls[0][-1] == "low"
+            dst.write_bytes(b"MZ cattivo")
+            assert not sandbox_os.win_available(d, lambda *a, **k: SimpleNamespace(returncode=5, stdout="no", stderr=""))
+
+
+def test_windows_niente_virgolette_sulla_riga_di_cmd():
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(sandbox_os, "_lowil_dir", lambda: Path(d) / "low il"):
+        cattivo = 'echo "a\\" & del /q *" ; echo %PATH% ^ fine'
+        argv = sandbox_os.win_wrap([r"C:\Program Files\Git\bin\bash.exe", "-c", cattivo])
+        line = subprocess.list2cmdline(argv)
+        assert '\\"' not in line and "del /q" not in line and line.count('"') == 6, line
+        assert Path(argv[-1]).read_text(encoding="utf-8") == cattivo
+        probe = sandbox_os.win_wrap(["cmd", "/d", "/c", 'echo x> "C:\\fuori.txt"'])
+        assert probe[1:4] == ["/d", "/c", "call"] and '\\"' not in subprocess.list2cmdline(probe)
+        assert 'echo x> "C:\\fuori.txt"' in Path(probe[4]).read_text()
+        for bad in (["prog.exe", 'a"b'], ["prog.exe", "a&b"], ["prog.exe", "%X%"]):
+            try:
+                sandbox_os.win_wrap(bad)
+            except OSError:
+                pass
+            else:
+                raise AssertionError(bad)
+
 
 
 if __name__ == "__main__":

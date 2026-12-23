@@ -7,6 +7,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Security
+- Secrets spread over several lines (triple-quoted strings, YAML `|`/`>` blocks), passwords containing `@` in URLs (also without a user name) and unquoted values containing `#` are now redacted.
+- `PATH=…` and similar variables that change what gets executed now ask Yes/No. In `normal` mode, editing `CLAUDE.md` and imported rule files asks Yes/No (scripts run in a command containing `git` can still rewrite them).
+- Linux sandbox: pre-existing links and hard links to protected files are covered; excluded files stay hidden under mounts added later; clean-up resumes if the launcher was killed.
+- macOS (simulated tests, not tried on a real Mac): `open`, `osascript`, `launchctl` are denied inside the sandbox and background processes are closed. Windows (simulated): background processes are closed with a Job Object.
+- Web: sessions are written under a lock; after a device is blocked, push subscriptions without a device id receive nothing; DNS resolution has a deadline.
+
+### Fixed
+- Groq retries count towards the quota; tool names written as `functions.name` are understood; tool preloading also understands Spanish, French, German and Portuguese; the context budget follows the model that can really answer.
+
+
 ## [0.7.0] — 2026-12-23
 
 ### Security

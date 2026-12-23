@@ -8,7 +8,7 @@ import json
 import re
 from typing import Any
 
-__all__ = ["SMALL_LIMIT", "ALTRI", "PRELOADABLE", "MAX_CHOSEN", "compact", "load", "chosen", "extra_from", "hidden_call"]
+__all__ = ["SMALL_LIMIT", "ALTRI", "PRELOADABLE", "MAX_CHOSEN", "bare", "compact", "load", "chosen", "extra_from", "hidden_call"]
 
 SMALL_LIMIT = 12_000      # sotto questi token di ingresso il modello è «piccolo»
 ALTRI = "altri_strumenti"
@@ -45,18 +45,33 @@ HINTS = {
 
 
 # Parole che precaricano lo strumento: il 3B locale spesso non pensa a chiederlo (prova vera: 4 casi su 5 persi)
-TRIGGERS = {
-    "view_image": r"immagin|\bfoto|screenshot|\.(png|jpe?g|gif|webp)\b|\bimage|picture",
-    "offer_file": r"\b(mandami|inviami|passami|send me)\b|sul telefono|scaricar",
-    "check_changes": r"cambiat|\bcommit|\bdiff\b|git status|modifiche|changed",
-    "phone_action": r"\bchiama|telefona|\bsms\b|whatsapp|\bcall\b",
-    "analyze_video": r"video|youtube|\.(mp4|mkv|webm|mov)\b",
-    "schedule_job": r"ogni (giorno|ora|settimana|mese|mattina|sera|\d)|programma (un|il) lavoro|ricorrente|schedul|every (day|hour|week)",
-    "screen_control": r"schermo|clicca|finestra|\bscreen\b",
-    "export_file": r"esporta|scrivania|scaricati|documenti|export",
-    "analyze_binary": r"binari|eseguibile|\.(exe|dll|so|apk|elf|bin)\b",
-    "list_providers": r"provider",
-    "add_provider": r"(aggiungi|add)\b.*provider|api key",
+TRIGGERS = {   # IT, EN, ES, FR, DE, PT; l'ordine conta: se ne precarica uno solo
+    "view_image": r"immagin|\bfoto|screenshot|\.(png|jpe?g|gif|webp)\b|\bimage|picture"
+                  r"|captura de (pantalla|tela)|capture d.écran|\bbild(er|schirmfoto)?\b",
+    "offer_file": r"\b(mandami|inviami|passami|send me)\b|sul telefono|scaricar"
+                  r"|\b(env[ií]ame|m[áa]ndame|p[áa]same)\b|descargar|\benvo(ie|yez)[- ]moi\b|télécharger"
+                  r"|\b(schicke?|sende) mir\b|aufs handy|herunterladen|\bme (envi[ae]|manda)\b|\b(envia|manda)-me\b|\bbaixar\b",
+    "check_changes": r"cambiat|\bcommit|\bdiff\b|git status|modifiche|changed"
+                     r"|cambi[óo]\b|cambiad|\bcambios\b|modificaciones|changements?\b|modifications|geändert|änderungen"
+                     r"|\bmudou\b|mudanças|alterações",
+    "phone_action": r"\bchiama|telefona|\bsms\b|whatsapp|\bcall\b"
+                    r"|\bll[áa]mame\b|\bllamar\b|\bllama al? (número|\+?\d|mi )|\bappelle[rz]? (le |au |mon |ma )?(numéro|\+?\d)"
+                    r"|téléphone[rz]? (à|au)\b|\banruf(en)?\b|\brufe? [^.\n]{0,40}\ban\b|\bliga(r)? (para|pro|pra)\b",
+    "analyze_video": r"v[ií]deo|vidéo|youtube|\.(mp4|mkv|webm|mov)\b",
+    "schedule_job": r"ogni (giorno|ora|settimana|mese|mattina|sera|\d)|programma (un|il) lavoro|ricorrente|schedul|every (day|hour|week)"
+                    r"|\bcada (d[ií]a|hora|semana|mes|mañana|noche)\b|todos los d[ií]as|programa una tarea"
+                    r"|\b(chaque|tous les|toutes les) (jours?|heures?|semaines?|mois|matins?|soirs?)\b|planifie"
+                    r"|\bjede[nrs]? (tag|stunde|woche|monat|morgen|abend)|täglich|stündlich|wöchentlich"
+                    r"|\b(cada|todo|toda|todos os|todas as) (dias?|horas?|semanas?|mês|manhãs?|noites?)\b|diariamente|\bagende\b",
+    "screen_control": r"schermo|clicca|finestra|\bscreen\b"
+                      r"|pantalla|\bhaz clic\b|ventana|\bécran|\bclique|fenêtre|bildschirm|\bklick|\bfenster\b|\btela\b|ecrã|janela",
+    "export_file": r"esporta|scrivania|scaricati|documenti|export"
+                   r"|\bescritorio\b|mis documentos|\bbureau\b|téléchargements|mes documents|schreibtisch|meine dokumente"
+                   r"|área de trabalho|meus documentos",
+    "analyze_binary": r"bin[aá]ri|eseguibile|\.(exe|dll|so|apk|elf|bin)\b|binaire|binär|ejecutable|exécutable|ausführbare|executável",
+    "list_providers": r"provider|proveedor|fournisseur|\banbieter|provedor|fornecedor",
+    "add_provider": r"(aggiungi|add)\b.*provider|(añade|agrega)\b.*proveedor|ajoute.*fournisseur|füge\b.*anbieter"
+                    r"|adicion[ae]\b.*(provedor|fornecedor)|api key|clave (de )?api|clé api|api-schlüssel|chave (de |da )?api",
 }
 MAX_PRELOAD = 1          # il contesto piccolo è stretto: gli altri si chiedono con altri_strumenti
 MAX_LOADED = 2           # strumenti già usati che restano allegati (un compito può usarne due)
@@ -66,6 +81,14 @@ SHORT_REPLY = 40         # «sì, fallo», «riprova»: vale la richiesta di pri
 # vietati senza presidio; offer_file/phone_action: nessun dispositivo collegato).
 PRELOADABLE = ("view_image", "analyze_video", "analyze_binary", "check_changes", "list_providers")
 MAX_CHOSEN = 2           # la coppia più pesante aggiunge ~600 token stimati agli slot da 6000: tre stringono il compito
+
+
+def bare(name: Any, allowed: Any) -> Any:
+    """gpt-oss a volte scrive `functions.nome`: si toglie il prefisso SOLO se il nome che resta è tra quelli ammessi,
+    così non diventa chiamabile nulla che non lo fosse già (permessi e conferme vedono il nome vero)."""
+    if isinstance(name, str) and name.startswith("functions.") and name[10:] in allowed:
+        return name[10:]
+    return name
 
 
 def _short(schema: dict[str, Any], description: str) -> dict[str, Any]:
@@ -97,6 +120,7 @@ def compact(tools: list[dict[str, Any]] | None, extra: str | set[str] | None) ->
 def load(tools: list[dict[str, Any]] | None, name: Any) -> tuple[str | None, str]:
     """(nome da caricare o None, risposta per il modello)."""
     names = [t["function"]["name"] for t in tools or []]
+    name = bare(name, names)
     if name in names:
         return name, f"Strumento {name} caricato: chiamalo adesso."
     return None, "ERRORE: strumento non disponibile. Disponibili: " + ", ".join(_deferred(tools or []))
@@ -104,7 +128,8 @@ def load(tools: list[dict[str, Any]] | None, name: Any) -> tuple[str | None, str
 
 def hidden_call(exc: Exception, sent: list[dict[str, Any]] | None, tools: list[dict[str, Any]] | None) -> str | None:
     """Groq rifiuta (400 tool_use_failed) la chiamata a uno strumento non allegato. Nome da allegare e riprovare,
-    solo se NON era tra quelli mandati ed È nell'elenco già filtrato del turno; altrimenti None (errore normale)."""
+    solo se NON era tra quelli mandati ed È nell'elenco già filtrato del turno; altrimenti None (errore normale).
+    `functions.nome`: vale anche se lo strumento era già allegato (rifiutato è il nome, non l'elenco): si riprova."""
     body = getattr(exc, "body", None)
     body = body if isinstance(body, dict) else {}
     body = body["error"] if isinstance(body.get("error"), dict) else body
@@ -116,7 +141,11 @@ def hidden_call(exc: Exception, sent: list[dict[str, Any]] | None, tools: list[d
     except (ValueError, TypeError, KeyError):
         hit = re.search(r"attempted to call tool '([\w.-]+)'", text)
         name = hit.group(1) if hit else None
-    allowed = {t["function"]["name"] for t in tools or []} - {t["function"]["name"] for t in sent or []}
+    allowed = {t["function"]["name"] for t in tools or []}
+    real = bare(name, allowed)
+    if real != name:
+        return real
+    allowed -= {t["function"]["name"] for t in sent or []}
     return name if isinstance(name, str) and name in allowed else None
 
 
@@ -140,7 +169,7 @@ def extra_from(messages: list[dict[str, Any]], preload: tuple[str, ...] = ()) ->
             name = f.get("name")
             if name == ALTRI:
                 try:
-                    name = json.loads(f.get("arguments") or "{}").get("nome")
+                    name = bare(json.loads(f.get("arguments") or "{}").get("nome"), HINTS)
                 except (ValueError, AttributeError):
                     continue
             if isinstance(name, str) and name in HINTS and len(used) < MAX_LOADED:

@@ -51,7 +51,7 @@ from openai import (
     RateLimitError,
 )
 
-from .lean_tools import SMALL_LIMIT, compact, extra_from, hidden_call
+from .lean_tools import ALTRI, SMALL_LIMIT, bare, compact, extra_from, hidden_call
 from .config import vabs_home
 from .freeguard import FreeGuard
 from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
@@ -308,6 +308,15 @@ class LLMRouter:
         """agli slot piccoli si mandano gli strumenti ridotti, quindi la richiesta pesa meno."""
         return est_small if est_small is not None and s.provider.max_input_tokens < SMALL_LIMIT else est
 
+    def _allowed(self, s: Slot) -> bool:
+        """Condizioni del provider ed esclusioni del turno (ospiti)."""
+        return (
+            self._terms_ok(s.provider.name)
+            and not any(m.startswith("model:") and m[6:] in s.model.lower() for m in EXCLUDE.get())   # modelli esclusi (Gemma per gli ospiti)
+            and not (any(m.startswith("allow:") for m in EXCLUDE.get()) and "allow:" + s.model not in EXCLUDE.get())   # ospiti = solo modelli dell'allowlist (ID esatto)
+            and not (s.local and "local" in EXCLUDE.get())   # niente modelli sul PC per gli ospiti
+        )
+
     def _pick(self, task: str, est_tokens: int, tried: set[int], need_tools: bool, local_only: bool = False,
               est_small: int | None = None) -> Slot | None:
         now = time.monotonic()
@@ -319,10 +328,7 @@ class LLMRouter:
             if id(s) not in tried and s.available(now)
             and not (s.too_big_at and self._est(s, est_tokens, est_small) >= s.too_big_at)
             and not (need_tools and (s.no_tools or not s.provider.supports_tools))
-            and self._terms_ok(s.provider.name)
-            and not any(m.startswith("model:") and m[6:] in s.model.lower() for m in EXCLUDE.get())   # modelli esclusi (Gemma per gli ospiti)
-            and not (any(m.startswith("allow:") for m in EXCLUDE.get()) and "allow:" + s.model not in EXCLUDE.get())   # ospiti = solo modelli dell'allowlist (ID esatto)
-            and not (s.local and "local" in EXCLUDE.get())   # niente modelli sul PC per gli ospiti
+            and self._allowed(s)
         ]
         fit = [s for s in pool if self._est(s, est_tokens, est_small) <= s.provider.max_input_tokens]
         if not local_only:
@@ -351,20 +357,31 @@ class LLMRouter:
                  and not (need_tools and (s.no_tools or not s.provider.supports_tools))]
         return min(waits) if waits else None
 
-    def _min_wait(self, est_tokens: int = 0, est_small: int | None = None) -> float | None:
+    def _min_wait(self, est_tokens: int = 0, est_small: int | None = None, need_tools: bool = False,
+                  local_only: bool = False) -> float | None:
+        """Secondi prima che si liberi uno slot che `_pick` potrebbe scegliere (altrimenti si attenderebbe a vuoto)."""
         now = time.monotonic()
         waits = [max(0.0, s.cooldown_until - now) for s in self.slots
-                 if not s.dead and not (s.too_big_at and self._est(s, est_tokens, est_small) >= s.too_big_at)]
+                 if not s.dead and not (s.too_big_at and self._est(s, est_tokens, est_small) >= s.too_big_at)
+                 and (s.local or not local_only) and self._allowed(s)
+                 and not (need_tools and (s.no_tools or not s.provider.supports_tools))]
         return min(waits) if waits else None
 
     def context_budget(self, task: str = "smart") -> int:
-        """Token di input prudenti del primo slot disponibile (per il context manager)."""
+        """Token di input prudenti per il context manager: quelli del modello che risponderà (stesso insieme di `_pick`).
+        Se c'è un remoto grande utilizzabile va a lui anche quando il primo in ordine è piccolo: non si comprime."""
         now = time.monotonic()
-        for p in self._order(task):
-            for s in self._by_provider[p]:
-                if s.available(now):
-                    return s.provider.max_input_tokens
-        return min((p.max_input_tokens for p in self.providers.values()), default=7_000)
+        ordered = [s for p in self._order(task) for s in self._by_provider[p]]
+        local_only = self.offline or bool(tetti.free_over(self.log_path))
+        if local_only:
+            ordered = [s for s in ordered if s.local] + [s for s in self.slots if s.local and s not in ordered]
+        usable = [s for s in ordered if s.available(now) and self._allowed(s)]
+        if not usable:
+            return min((p.max_input_tokens for p in self.providers.values()), default=7_000)
+        big = None if local_only else next(
+            (s for s in usable if not s.local and s.provider.max_input_tokens >= SMALL_LIMIT
+             and not s.no_tools and s.provider.supports_tools), None)
+        return (big or usable[0]).provider.max_input_tokens
 
     # ------------------------------------------------------------------ gestione errori
     @staticmethod
@@ -496,6 +513,8 @@ class LLMRouter:
         again: Slot | None = None      # stesso slot, una volta sola, con lo strumento chiamato ma non allegato
         recovered = False
         offline = not await asyncio.to_thread(netcheck.online)
+        went_offline = offline and not self.offline   # il contesto può essere stato dimensionato per un remoto grande
+        big_tried = False
         if offline != self.offline:
             self.offline = offline
             yield {"type": "notice", "message": OFFLINE_ON if offline else OFFLINE_OFF}
@@ -506,7 +525,7 @@ class LLMRouter:
             slot, again = again or self._pick(task, est, tried, bool(tools), local_only=offline or local_budget_only,
                                               est_small=est_small), None
             if slot is None:
-                wait = self._min_wait(est, est_small)
+                wait = self._min_wait(est, est_small, bool(tools), offline or local_budget_only)
                 budget = MAX_TOTAL_WAIT if getattr(self, "wait_budget", None) is None else self.wait_budget  # type: ignore[attr-defined]
                 if wait is not None and wait <= MAX_AUTO_WAIT and waited_total + wait <= budget:
                     # limiti a breve scadenza (TPM): conviene aspettare e riprovare, più volte, invece di arrendersi
@@ -529,6 +548,15 @@ class LLMRouter:
             tried.add(id(slot))
             small = est_small is not None and slot.provider.max_input_tokens < SMALL_LIMIT
             slot_tools, slot_est = (lean, est_small) if small else (tools, est)
+            limit = slot.provider.max_input_tokens
+            if limit >= SMALL_LIMIT:
+                big_tried = True
+            elif (big_tried or went_offline) and slot_est > limit * NEAR_FIT:
+                # contesto preparato per un modello grande che non risponde: al piccolo non si manda (413, e Ollama
+                # lo taglierebbe in silenzio); l'agente lo ricomprime e riprova
+                slot.too_big_at = min(slot.too_big_at or slot_est, slot_est)
+                errors.append(f"- {slot.label}: contesto troppo grande per questo slot")
+                continue
             yield {"type": "provider", "provider": slot.provider.name, "model": slot.model}
             cap = slot.provider.max_output_tokens
             slot_max = min(max_tokens, cap) if cap else max_tokens
@@ -542,6 +570,10 @@ class LLMRouter:
                         out_chars += len(ev["delta"])
                     elif ev["type"] == "done":
                         usage = ev.get("usage")
+                    elif ev["type"] == "tool_calls":   # `functions.nome` (gpt-oss): solo verso gli strumenti del turno
+                        names = {t["function"]["name"] for t in tools or []} | ({ALTRI} if tools else set())
+                        for c in ev["calls"]:
+                            c["name"] = bare(c["name"], names)
                     yield ev
                 self._on_success(slot)
                 api = bool(usage and usage.get("prompt"))
@@ -791,7 +823,10 @@ class LLMRouter:
             a = agg.setdefault((r.get("slot", ""), r.get("key", "")), {"req": 0, "tok": 0, "fail": 0, "mreq": 0, "mtok": 0,
                                                                        "tin": 0, "tout": 0, "api": 0})
             recent = wall - self._epoch(ts) <= 60
-            if r.get("event") == "ok":
+            if r.get("event") == "tool_retry":   # richiesta rifiutata e ritentata: per il provider conta (RPD)
+                a["req"] += 1
+                a["mreq"] += recent
+            elif r.get("event") == "ok":
                 a["req"] += 1
                 a["tok"] += int(r.get("tokens") or 0)
                 a["tin"] += int(r.get("tin") or 0)      # entrata/uscita separate (righe vecchie: 0)

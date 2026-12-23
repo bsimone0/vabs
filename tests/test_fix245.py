@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import os
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -190,6 +192,24 @@ def test_cerca_web_refuses_private_data():
             assert seen == ["documentazione asyncio"], seen
     finally:
         webtools.search = orig
+
+
+def test_deadline_slow_dns_and_exit():
+    """DNS che non risponde: la fetch rispetta la scadenza totale e l'interprete esce senza aspettarlo."""
+    code = ("import socket, time\n"
+            "from tests.stubs import install; install()\n"
+            "from vabs import webtools\n"
+            "socket.getaddrinfo = lambda *a, **k: time.sleep(60)\n"
+            "webtools.TOTAL_TIMEOUT = 1.0\n"
+            "t0 = time.monotonic()\n"
+            "try:\n    webtools.fetch('http://pub.test/')\n"
+            "except webtools.WebError as e:\n    print(time.monotonic() - t0 < 2.5, e)\n")
+    try:
+        r = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parent.parent,
+                           capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        raise AssertionError("bloccata dal DNS") from None
+    assert r.stdout.startswith("True") and "tempo scaduto" in r.stdout, (r.stdout, r.stderr[-300:])
 
 
 def test_new_messages_translated():

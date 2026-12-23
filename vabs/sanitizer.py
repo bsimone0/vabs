@@ -14,6 +14,7 @@ Cosa oscura:
   - token noti (OpenAI/OpenRouter sk-, Groq gsk_, Google AIza, GitHub ghp_/github_pat_, Slack, AWS, HF, GitLab, npm)
   - JWT, header "Bearer ...", password dentro URL (scheme://user:PASS@host)
   - assegnazioni tipo password=..., "api_key": "...", TOKEN: ... (.env, YAML, JSON, shell)
+  - gli stessi nomi con valore su più righe (triple virgolette, blocchi YAML «|» e «>»)
   - valori letterali delle variabili d'ambiente sensibili e dei file .env
   - email, indirizzi IPv4 (privati e pubblici; loopback/0.0.0.0 esclusi) e IPv6 in forma estesa
   - /home/<utente> e il nome utente locale
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import copy
 import getpass
+import json
 import os
 import re
 from collections import Counter
@@ -69,11 +71,15 @@ _PEM_RE = re.compile(
 )
 _JWT_RE = re.compile(_B + r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}")
 _BEARER_RE = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9\-._~+/]{16,}=*)")
-_URLCRED_RE = re.compile(r"(?<=://)[^/\s:@]+:([^/\s@]+)(?=@)")
-_ASSIGN_RE = re.compile(
+# la password può contenere @ (vale l'ultima); virgolette e separatori fermano, per non invadere il testo vicino
+_URLCRED_RE = re.compile(r"""(?<=://)[^/\s:@]*:([^/\s@]+(?:@[^/\s@"'`<>?,;)\]}\\]*)*)(?=@)""")
+_SECRET_NAME = (
     # il nome si legge una volta sola, dal suo inizio: cercare la parola da ogni posizione dava tempo quadratico
-    r"(?i)(?<![A-Za-z0-9_.\-])(?=[A-Za-z0-9_.\-]*?(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
+    r"(?=[A-Za-z0-9_.\-]*?(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
     r"|access[_\-]?key|private[_\-]?key|credential))(?P<name>[A-Za-z0-9_.\-]+)"
+)
+_ASSIGN_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_.\-])" + _SECRET_NAME +
     # chiave tra virgolette anche con \" (JSON nel JSON) e d["password"]; annotazione «: str =». A capo solo se
     # segue una virgoletta o un valore solo sulla riga (prima «if not password:\n    return» diventava segreto)
     r"(?P<sep>(?:\\*[\"'])?\]?(?:[ \t]*:[ \t]*(?:str|bytes|Optional\[str\]|str \| None)[ \t]*=[ \t]*"
@@ -86,8 +92,28 @@ _ASSIGN_RE = re.compile(
     # «"password:", value» è codice: la virgoletta CHIUDEVA la stringa
     r"|(?<=[\"'])(?!\s*[,+)\]}](?:\s|$))(?:\\.|(?!(?P=q))[^\\\r\n]){6,256}(?=(?P=q)))"
     # «tokens = command.split» è una chiamata, non un segreto
-    r"|(?![A-Za-z_]\w*(?:\.\w+)+\()[^\s\"'#,;(){}\[\]<>\\]{6,})"
+    # # dentro il valore ne fa parte (un commento ha uno spazio prima); in testa solo «=#…» e non un colore.
+    # «this.#campo» è un campo privato JavaScript
+    r"|(?![A-Za-z_]\w*(?:\.\w+)+\()(?![A-Za-z_$][\w$]*(?:\.[\w$]+)*\.#)"
+    r"(?:[^\s\"'#,;(){}\[\]<>\\]|(?<==)#(?!(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![A-Za-z0-9_])))"
+    r"[^\s\"',;(){}\[\]<>\\]{5,})"
 )
+# valori su più righe. Si cerca solo l'intestazione, poi si scorre in avanti (niente tempo quadratico).
+# Triple virgolette: solo sulla stessa riga di «=» o di «"chiave":» (una docstring sotto «class Token:» non è un valore)
+_TRIPLE_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_.\-])" + _SECRET_NAME +
+    r"(?:(?:\\*[\"'])?\]?[ \t]*(?::[ \t]*(?:str|bytes|Optional\[str\]|str \| None)[ \t]*)?=|\\*[\"']\]?[ \t]*:)"
+    r"[ \t]*[fFbBrRuU]{0,2}(?P<q>\"{3}|'{3})(?![\"'),])"
+)
+# Blocco YAML «chiave: |» o «>», anche dentro la vista numerata di read_file (NNN<TAB>)
+_YAML_RE = re.compile(
+    r"(?im)^(?P<num>[ \t]*\d+\t)?(?P<ind>[ \t]*)(?:-[ \t]+)?(?P<kq>[\"']?)" + _SECRET_NAME +
+    r"(?P=kq)[ \t]*:[ \t]*[|>][+\-0-9]{0,3}(?:[ \t]+#[^\r\n]*)?[ \t]*\r?\n"
+)
+_NUM_RE = re.compile(r"[ \t]*\d+\t")
+_REF_RE = re.compile(r"\$\{\{[^}]*\}\}|\$\{?\w+\}?|\{[\w.\[\]]*\}|\\")   # riferimenti, non segreti
+_PH_SPLIT_RE = re.compile(f"({_PH_RE.pattern})")
+_OPEN_LINES = 100   # stringa non chiusa (lettura parziale): quante righe oscurare al massimo
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]{1,128}@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 _IPV4_RE = re.compile(
     r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d)(?!\.\d)"
@@ -216,11 +242,12 @@ class Sanitizer:
                 lambda m: self._placeholder(self._literals[m.group(0)], m.group(0)), text
             )
         text = self._sub(text, _PEM_RE, "PRIVKEY")
+        text = self._redact_blocks(text)
         text = self._sub(text, _URLCRED_RE, "PASSWORD", group=1)
         text = self._sub(text, _BEARER_RE, "TOKEN", group=1)
         text = self._sub(text, _TOKEN_RE, "KEY")
         text = self._sub(text, _JWT_RE, "TOKEN")
-        text = self._sub(text, _ASSIGN_RE, self._assign_kind, group="val", skip=self._assign_skip, skip_match=_is_ui_text)
+        text = self._sub(text, _ASSIGN_RE, self._assign_kind, group="val", skip=self._assign_skip, skip_match=self._assign_skip_match)
         text = self._sub(text, _EMAIL_RE, "EMAIL", skip=lambda s: s.lower().startswith("git@"))
         text = self._sub(text, _IPV4_RE, "IP", skip=lambda s: s.startswith("127.") or s in ("0.0.0.0", "255.255.255.255"))  # nosec B104 - schema di testo da oscurare, non un bind
         text = self._sub(text, _IPV6_RE, "IP")
@@ -232,10 +259,121 @@ class Sanitizer:
         n = m.group("name").lower()
         return "PASSWORD" if any(w in n for w in ("pass", "pwd")) else "KEY"
 
+    @classmethod
+    def _assign_skip_match(cls, m: re.Match[str]) -> bool:
+        # «max_tokens=4096#limite» è un numero con un commento attaccato; una password «1234#…» resta segreta
+        head, mark, _ = m.group("val").partition("#")
+        return _is_ui_text(m) or bool(mark and head.isdigit() and cls._assign_kind(m) != "PASSWORD")
+
     @staticmethod
     def _assign_skip(val: str) -> bool:
         v = val.lower()
+        if "#" in v and v.split("#", 1)[0] in _ASSIGN_SKIP_VALUES:
+            return True
         return v.isdigit() or v in _ASSIGN_SKIP_VALUES or v.startswith(_ASSIGN_SKIP_PREFIX)
+
+    def _redact_blocks(self, text: str) -> str:
+        """stringhe tra triple virgolette e blocchi YAML sotto una chiave segreta. Un segnaposto per riga:
+        numeri di riga e rientri restano fuori, così il ripristino non li riscrive nei file."""
+        text = self._redact_triple(text)
+        return self._redact_yaml(text)
+
+    def _redact_triple(self, text: str) -> str:
+        out, done = [], 0
+        for m in _TRIPLE_RE.finditer(text):
+            if m.start() < done:
+                continue
+            start = m.end()
+            end = text.find(m.group("q"), start)
+            if end < 0:   # non chiusa: fino al segno di taglio di read_file, con un tetto di righe
+                end = start
+                for _ in range(_OPEN_LINES):
+                    nl = text.find("\n", end)
+                    end = len(text) if nl < 0 else nl + 1
+                    if nl < 0 or text.startswith("[", end) or text.startswith("--- ", end):
+                        break
+            body = text[start:end]
+            if "\n" not in body:   # su una riga ci pensa _ASSIGN_RE
+                continue
+            numbered = bool(_NUM_RE.match(text, text.rfind("\n", 0, m.start()) + 1))
+            out += [text[done:start], self._hide_lines(body, m.group("name"), numbered, first_numbered=False)]
+            done = end
+        return "".join(out) + text[done:] if out else text
+
+    def _redact_yaml(self, text: str) -> str:
+        out, done = [], 0
+        for m in _YAML_RE.finditer(text):
+            if m.start() < done:
+                continue
+            numbered, base = m.group("num") is not None, len(m.group("ind"))
+            pos = end = m.end()
+            first = 0
+            while pos < len(text):
+                nl = text.find("\n", pos)
+                nxt = len(text) if nl < 0 else nl + 1
+                line = text[pos:nxt]
+                num = _NUM_RE.match(line) if numbered else None
+                if numbered and not num:
+                    break
+                line = line[num.end():] if num else line
+                if line.strip():
+                    ind = len(line) - len(line.lstrip(" \t"))
+                    first = first or ind
+                    if ind <= base or ind < first:
+                        break
+                    end = nxt
+                pos = nxt
+            if end > m.end():
+                out += [text[done:m.end()], self._hide_lines(text[m.end():end], m.group("name"), numbered)]
+                done = end
+        return "".join(out) + text[done:] if out else text
+
+    def _hide_lines(self, body: str, name: str, numbered: bool, first_numbered: bool = True) -> str:
+        lines = []   # (prefisso, contenuto, coda)
+        for i, line in enumerate(body.split("\n")):
+            num = _NUM_RE.match(line) if numbered and (i or first_numbered) else None
+            head = num.group(0) if num else ""
+            rest = line[len(head):]
+            core = rest.strip()
+            head += rest[: len(rest) - len(rest.lstrip())]
+            lines.append((head, core, line[len(head) + len(core):]))
+        if sum(len(c) for _, c, _ in lines) < 6:
+            return body
+        kind = "PASSWORD" if any(w in name.lower() for w in ("pass", "pwd")) else "KEY"
+
+        def hide(core: str) -> str:
+            parts = _PH_SPLIT_RE.split(core)   # posizioni dispari: segnaposto già messi
+            for i in range(0, len(parts), 2):
+                value = parts[i].strip()
+                if value and not _REF_RE.fullmatch(value):
+                    parts[i] = parts[i].replace(value, self._placeholder(kind, value))
+            return "".join(parts)
+
+        return "\n".join(head + hide(core) + tail for head, core, tail in lines)
+
+    def _redact_arguments(self, arguments: str) -> str:
+        """negli argomenti dei tool (JSON) gli a capo sono «\\n»: i blocchi si cercano nei testi decodificati."""
+        if not self.enabled or "\\n" not in arguments:
+            return arguments
+        changed = False
+
+        def walk(obj: Any) -> Any:
+            nonlocal changed
+            if isinstance(obj, str):
+                new = self._redact_blocks(obj)
+                changed = changed or new != obj
+                return new
+            if isinstance(obj, list):
+                return [walk(x) for x in obj]
+            if isinstance(obj, dict):
+                return {k: walk(v) for k, v in obj.items()}
+            return obj
+
+        try:
+            obj = walk(json.loads(arguments))
+        except (ValueError, RecursionError):
+            return arguments
+        return json.dumps(obj, ensure_ascii=False) if changed else arguments
 
     def redact_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Copia profonda di una lista di messaggi formato OpenAI, con ogni testo oscurato."""
@@ -251,7 +389,7 @@ class Sanitizer:
             for tc in msg.get("tool_calls") or []:
                 fn = tc.get("function") or {}
                 if isinstance(fn.get("arguments"), str):
-                    fn["arguments"] = self.redact(fn["arguments"])
+                    fn["arguments"] = self.redact(self._redact_arguments(fn["arguments"]))
         return out
 
     # ------------------------------------------------------------------ ripristino (dall'LLM)

@@ -373,6 +373,7 @@ def set_blocked(data: Path, did: str, on: bool, *, from_pc: bool = False) -> boo
         dev = d["devices"].get(did)
         if not dev or (dev.get("primary") and not from_pc):
             return False
+        was = dev.get("blocked")
         dev["blocked"] = bool(on)
         if on:
             _close_bootstrap(d, dev)
@@ -381,6 +382,9 @@ def set_blocked(data: Path, did: str, on: bool, *, from_pc: bool = False) -> boo
     if on:   # il blocco chiude SUBITO ogni sessione del dispositivo (anche i cookie copiati altrove)
         from . import websession
         websession.revoke_device(data, did)
+    if on or was:   # anche allo sblocco: le iscrizioni senza id rimaste nel file non tornano a ricevere
+        from . import push
+        push.drop_unbound(data, did)
     return True
 
 
@@ -430,8 +434,10 @@ def remove(data: Path, did: str, *, from_pc: bool = False) -> bool:
         _close_bootstrap(d, dev)
         del d["devices"][did]
         _save(data, d)
-    from . import websession
+    from . import push, websession
     websession.revoke_device(data, did)
+    if dev.get("blocked"):
+        push.drop_unbound(data, did)
     return True
 
 

@@ -266,15 +266,16 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
         # senza gabbia (macOS, Linux senza bwrap) il comando ereditava le credenziali di Claude/Anthropic
         # (CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY…). Su POSIX passa dal lanciatore --host che le toglie.
         if os.name == "posix":
-            return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd)}
+            return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd, root=perms.root)}
         return ok, why, None
     if risk.host:   # fuori dalla gabbia per decisione dell'utente, ma senza le credenziali di Claude
-        return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd)}
+        return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd, root=perms.root)}
     # lanciatore fuori dalla gabbia (python -m vabs.sandbox): isola, dà la rete solo se decisa, poi toglie i file
     # protetti creati dal comando (hook git, .claude/…)
     from .safety import uses_git
     return ok, why, {**inp, "command": sandbox.wrap_shell(cmd, perms.root, perms.guard, net=risk.net,
-                                                          git_rw=uses_git(cmd))}   # .git ro se non è git
+                                                          git_rw=uses_git(cmd),   # .git ro se non è git
+                                                          keep_rules=sandbox.keeps_rules(perms.mode, risk.level, cmd))}
 
 
 async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[bool, str]:
@@ -305,7 +306,9 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         from . import sandbox
         # sovrascrivere un file che «annulla» non recupera (ignorato, escluso, istantanee spente) chiede
         lost = Path(target).exists() and not await asyncio.to_thread(undo.covered, perms.root, target)
-        if perms.mode == "strict" or Path(target).name == ".agentignore" or sandbox.is_protected(perms.root, target) or lost:
+        from .rules import is_rule_file
+        if (perms.mode == "strict" or Path(target).name == ".agentignore" or sandbox.is_protected(perms.root, target) or lost
+                or (perms.mode == "normal" and is_rule_file(perms.root, target))):
             ok = await perms.confirm(f"Claude vuole modificare {target}" + (" (⚠ NON recuperabile con «annulla»)" if lost else ""),
                                      _short(inp))   # anche hook git, .claude/…
             if ok:

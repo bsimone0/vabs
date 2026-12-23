@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import oscompat, sandbox_os
+from . import oscompat, rules, sandbox_os
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
@@ -230,7 +230,8 @@ class ToolBox(ExtTools):
             pass
 
     def _needs_confirm(self, p: Path) -> bool:   # l'agente non può indebolire da solo le proprie protezioni
-        return self.mode == "strict" or p.name == ".agentignore" or sandbox.is_protected(self.root, p)   # hook git, .claude…
+        return (self.mode == "strict" or p.name == ".agentignore" or sandbox.is_protected(self.root, p)   # hook git, .claude…
+                or (self.mode == "normal" and rules.is_rule_file(self.root, p)))
 
     async def _t_write_file(self, path: str, content: str) -> ToolResult:
         p = self.guard.require(path, "write")
@@ -316,6 +317,7 @@ class ToolBox(ExtTools):
         risk = classify_command(command, self.mode, self.root, self.guard)
         if risk.level == "blocked":
             return ToolResult("BLOCCATO: " + "; ".join(risk.reasons) + ". Non eseguirò questo comando: scegli un'alternativa sicura.", False, summary="bloccato")
+        leaves_box = risk.host   # prima della riga sotto: su Windows ogni comando diventa «host» solo per chiedere
         if oscompat.IS_WIN:   # senza gabbia ogni comando chiede Sì/No, anche in auto (fail-closed)
             risk.escalate("confirm", oscompat.NO_SANDBOX, host=True)
         if risk.level == "confirm" and self.mode == "auto" and not oscompat.IS_WIN:   # niente Sì/No; opzioni solo se esce dalla cartella
@@ -354,19 +356,32 @@ class ToolBox(ExtTools):
         argv = [bash, "-c", command]
         boxed = sandbox.available() and not risk.host
         before: dict = {}
+        journal = None
+        recovered = await asyncio.to_thread(sandbox.recover, self.root)   # comando ucciso prima della pulizia
         if boxed:   #/93: isolamento vero; rete solo se il comando la chiede ed è stato deciso
             try:
                 before = await asyncio.to_thread(sandbox.protected_state, self.root)
-                argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command))
+                journal = sandbox.arm(self.root, before)
+                argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command),
+                                               sandbox.keeps_rules(self.mode, risk.level, command))
             except sandbox.SandboxIncomplete as e:   # fail-closed: protezione incompleta = comando rifiutato
+                sandbox.disarm(journal)
                 return ToolResult("ERRORE: " + str(e), False, summary="sandbox incompleta")
         elif oscompat.IS_WIN and not risk.host and await asyncio.to_thread(sandbox_os.win_available, self.root):
-            argv = sandbox_os.win_wrap(argv, self.root)   # integrità bassa, niente scritture fuori dalla cartella
-        proc = await asyncio.create_subprocess_exec(
-            *argv, cwd=self.root, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=self._clean_env(), **oscompat.session_kwargs())
+            try:
+                argv = sandbox_os.win_wrap(argv, self.root)   # integrità bassa, niente scritture fuori dalla cartella
+            except OSError as e:
+                return ToolResult(f"ERRORE: comando non eseguito: {e}", False, summary="integrità bassa")
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv, cwd=self.root, stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=self._clean_env(), **oscompat.session_kwargs())
+        except OSError:
+            sandbox.disarm(journal)   # non è partito: niente da recuperare
+            raise
         buf = bytearray()
         overflow = False
+        job = oscompat.job_for(proc.pid) if oscompat.IS_WIN and not leaves_box else None
 
         async def pump() -> None:
             nonlocal overflow
@@ -378,6 +393,9 @@ class ToolBox(ExtTools):
                     return
 
         def kill() -> None:
+            nonlocal job
+            oscompat.close_job(job)
+            job = None
             try:
                 if hasattr(os, "killpg"):
                     os.killpg(proc.pid, signal.SIGKILL)
@@ -410,8 +428,12 @@ class ToolBox(ExtTools):
             if boxed:   # anche se l'utente ferma il comando, ciò che ha creato va tolto (dopo, sarebbe «di prima»)
                 await proc.wait()
                 sandbox.enforce_protected(self.root, before)
+                sandbox.disarm(journal)
             raise
         rc = proc.returncode
+        if boxed and sandbox.KILL_GROUP:   # Mac: niente resta in sottofondo, e prima della pulizia
+            kill()
+        oscompat.close_job(job)   # Windows: idem per il comando a integrità bassa
         text = truncate_tool_output(buf.decode("utf-8", errors="replace").rstrip(), self.output_tokens)
         notes = []
         if timed_out:
@@ -420,6 +442,9 @@ class ToolBox(ExtTools):
             notes.append("[output oltre 1 MB: comando interrotto]")
         notes.append(f"[exit code {rc}]")
         undone = await asyncio.to_thread(sandbox.enforce_protected, self.root, before) if boxed else []
+        sandbox.disarm(journal)
+        if recovered:
+            notes.append("[" + sandbox._recovered(recovered) + "]")
         if undone:   # file usati fuori dalla gabbia creati dal comando → tolti
             notes.append("[" + sandbox._notice(undone) + "]")
         ok = rc == 0 and not timed_out and not overflow and not undone

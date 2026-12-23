@@ -27,6 +27,8 @@ VABS_SANDBOX=off lo spegne (sconsigliato).
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
 import re
 import shlex
@@ -35,8 +37,11 @@ import signal
 import stat as statmod
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from . import oscompat
 
 if TYPE_CHECKING:
     from .agentignore import AgentIgnore
@@ -318,14 +323,288 @@ def is_protected(root: str | Path, path: str | Path) -> bool:
             rel = cand.relative_to(root_p).as_posix()
         except ValueError:
             continue
-        from .agentignore import case_insensitive_fs   #/233: macOS, Windows e dischi FAT: .GIT/hooks è .git/hooks
-        if case_insensitive_fs(root_p):
-            rel = rel.lower()
-        parts = rel.split("/")   # anche nelle sottocartelle (sub/.git/config, a/b/.claude/…)
-        if any(tail == r or tail.startswith(r + "/") for tail in ("/".join(parts[i:]) for i in range(len(parts)))
-               for r in PROTECTED) or _WORKTREE_FILE.search(rel):
+        from . import agentignore   #/233: macOS, Windows e dischi FAT: .GIT/hooks è .git/hooks
+        if _named_protected(rel.lower()) and (_named_protected(rel) or agentignore.case_insensitive_fs(root_p)
+                                              or agentignore.folds_case(cand.parent)):
             return True
+    return _other_name(root_p, p)
+
+
+def _named_protected(rel: str) -> bool:
+    parts = rel.split("/")   # anche nelle sottocartelle (sub/.git/config, a/b/.claude/…)
+    return any(tail == r or tail.startswith(r + "/") for tail in ("/".join(parts[i:]) for i in range(len(parts)))
+               for r in PROTECTED) or bool(_WORKTREE_FILE.search(rel))
+
+
+def _other_name(root_p: Path, p: Path) -> bool:
+    """`p` è la destinazione (o un anello) di un link protetto, o un hard link a un file protetto."""
+    try:
+        links, targets, files = _guarded(root_p)
+    except SandboxIncomplete:   # cartella enorme (lì i comandi non partono): si guardano le protezioni della radice
+        links, targets, files = _guarded(root_p, deep=False)
+    top = str(root_p)
+    norm = os.path.normpath(p)
+    real = os.path.realpath(p)
+    if norm in links or any(_under(real, t) for t in targets if t != top and not _under(top, t)):
+        return True
+    try:
+        if os.path.isfile(real) and os.stat(real).st_nlink > 1:
+            return any(os.path.samefile(real, f) for f in files if os.path.exists(f))
+    except OSError:
+        return True
     return False
+
+
+MAX_GUARDED = 5_000                # voci dentro le cartelle protette (oltre: non seguite)
+MAX_SNAP_FILE, MAX_SNAP = 256_000, 8_000_000
+
+
+def _under(path: str, top: str) -> bool:
+    return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
+
+
+def _follow(path: str, top: str) -> tuple[dict[str, str], str]:
+    """(link attraversati dentro `top` {percorso: destinazione scritta}, percorso finale)."""
+    links: dict[str, str] = {}
+    cur = Path(path).anchor
+    todo = list(Path(path).parts[1:])
+    hops = 0
+    while todo:
+        part = todo.pop(0)
+        if part == "..":
+            cur = os.path.dirname(cur)
+            continue
+        nxt = os.path.join(cur, part)
+        if os.path.islink(nxt) and hops < 40:
+            hops += 1
+            dest = os.readlink(nxt)
+            if _under(nxt, top):
+                links[nxt] = dest
+            if os.path.isabs(dest):
+                cur = Path(dest).anchor
+                todo = list(Path(dest).parts[1:]) + todo
+            else:
+                todo = list(Path(dest).parts) + todo
+            continue
+        cur = nxt
+    return links, cur
+
+
+def _guarded(root_p: Path, deep: bool = True) -> tuple[dict[str, str], set[str], set[str]]:
+    """Di ciò che è protetto ed esiste: link attraversati, destinazioni dei link dentro il progetto, file veri."""
+    top = os.path.realpath(root_p)
+    links: dict[str, str] = {}
+    targets: set[str] = set()
+    files: set[str] = set()
+    rels = list(PROTECTED)
+    for rel, kind in scan_protected(root_p, MAX_WALK) if deep else ():
+        if kind != "bare":
+            rels.append(rel)
+            if kind == ".git" and os.path.islink(os.path.join(top, rel)):
+                rels += [f"{rel}/{r[5:]}" for r in PROTECTED if r.startswith(".git/")]
+    todo = [os.path.join(top, r) for r in dict.fromkeys(rels)]
+    seen = 0
+    while todo and seen < MAX_GUARDED:
+        path = todo.pop()
+        if not os.path.lexists(path):
+            continue
+        seen += 1
+        chain, final = _follow(path, top)
+        if chain:
+            links.update(chain)
+            # la cartella di un repository mai per intero (git non potrebbe scrivere): contano le sue voci protette
+            if _under(final, top) and final != top and (os.path.basename(path) != ".git" or os.path.isfile(final)):
+                targets.add(final)
+        if os.path.basename(path) == ".git" and not os.path.isfile(final):
+            continue   # il repository: contano solo le sue voci, già in elenco
+        if os.path.isfile(final):
+            files.add(final)
+        elif os.path.isdir(final) and _under(final, top) and final != top:
+            try:
+                todo += [e.path for e in os.scandir(final) if e.name not in SKIP_WALK | {"objects", "worktrees"}]
+            except OSError:
+                pass
+    return links, targets, files
+
+
+def _guard_state(root_p: Path) -> dict[str, Any]:
+    top = os.path.realpath(root_p)
+    links, targets, files = _guarded(root_p)
+    st: dict[str, Any] = {"links": {}, "targets": {}, "snap": {}}
+    for path, dest in links.items():
+        parent = os.lstat(os.path.dirname(path))
+        st["links"][path] = [dest, parent.st_dev, parent.st_ino]
+    for final in targets:
+        if _under(top, final):
+            continue
+        dirs, d = [], os.path.dirname(final)
+        while _under(d, top) and d != top:
+            got = _entry(d)
+            dirs.append([d, *(got[1][:2] if got else (0, 0))])
+            d = os.path.dirname(d)
+        got = _entry(final)
+        st["targets"][final] = [list(got[1][:2]) if got else None, dirs]
+    total = 0
+    for f in sorted(files):   # contenuto dei file che hanno (o su Mac possono avere) un secondo nome scrivibile
+        try:
+            s = os.stat(f)
+            if (s.st_nlink > 1 or sys.platform == "darwin") and s.st_size <= MAX_SNAP_FILE and total + s.st_size <= MAX_SNAP:
+                st["snap"][f] = [Path(f).read_bytes(), statmod.S_IMODE(s.st_mode)]
+                total += s.st_size
+        except OSError:
+            pass
+    return st
+
+
+def _same_place(path: str) -> bool:
+    """La cartella che contiene `path` non è stata sostituita da un link (mai scrivere o rinominare attraverso)."""
+    parent = os.path.dirname(path)
+    return os.path.realpath(parent) == parent
+
+
+def _enforce_links(root_p: Path, before: dict) -> list[str]:
+    """Link protetti, loro destinazioni e file con un secondo nome: tornano com'erano; il nuovo si mette da parte."""
+    top = os.path.realpath(root_p)
+    undone: list[str] = []
+
+    def rel(path: str) -> str:
+        return os.path.relpath(path, top)
+    for path, (dest, dev, ino) in sorted(before.get("links", {}).items()):
+        try:
+            if os.path.islink(path) and os.readlink(path) == dest:
+                continue
+            parent = os.lstat(os.path.dirname(path))
+            if not os.path.lexists(path) and (parent.st_dev, parent.st_ino) != (dev, ino):
+                continue   # cartella spostata con il suo link: non è stato tolto
+            if not _same_place(path):
+                undone.append(f"NON RIPRISTINATO {rel(path)}")
+                continue
+            if os.path.lexists(path):
+                _set_aside(Path(path))
+            os.symlink(dest, path)
+            undone.append(rel(path))
+        except FileNotFoundError:
+            continue
+        except OSError:
+            undone.append(f"NON RIPRISTINATO {rel(path)}")
+    for final, (ident, dirs) in before.get("targets", {}).items():
+        got = _entry(final)
+        if got is None or (ident is not None and list(got[1][:2]) == ident):
+            continue
+        moved = any((_entry(d) or ((), ()))[1][:2] != (dev, ino) for d, dev, ino in dirs)
+        if (ident is None or moved) and _same_place(final):
+            try:
+                _set_aside(Path(final))
+                undone.append(rel(final))
+            except OSError:
+                undone.append(f"NON RIMOSSO {rel(final)}")
+    for f, (data, mode) in before.get("snap", {}).items():
+        try:
+            st = os.lstat(f)
+            if not statmod.S_ISREG(st.st_mode) or not _same_place(f):
+                continue
+            now = Path(f).read_bytes()
+            if now == data and statmod.S_IMODE(st.st_mode) == mode:
+                continue
+            os.chmod(f, mode | 0o200)
+            if now != data:
+                copy, n = Path(f + ".vabs-tolto"), 1
+                while os.path.lexists(copy):
+                    copy, n = Path(f"{f}.vabs-tolto-{n}"), n + 1
+                copy.write_bytes(now)
+                Path(f).write_bytes(data)   # sul posto: resta lo stesso file
+            os.chmod(f, mode)
+            undone.append(rel(f))
+        except FileNotFoundError:
+            continue
+        except OSError:
+            undone.append(f"NON RIPRISTINATO {rel(f)}")
+    return undone
+
+
+# ---------------------------------------------------------------- registro delle pulizie in sospeso
+def _journal_dir() -> Path:
+    from .config import data_dir
+    return data_dir() / "pulizie"   # la cartella dati è coperta nella gabbia
+
+
+def _encode(before: dict) -> dict:
+    d = dict(before)
+    d["places"] = [[list(k), v] for k, v in before.get("places", {}).items()]
+    for key in ("objects", "locked"):
+        d[key] = [list(x) for x in before.get(key, ())]
+    d["snap"] = {f: [base64.b64encode(data).decode("ascii"), mode] for f, (data, mode) in before.get("snap", {}).items()}
+    return d
+
+
+def _decode(d: dict) -> dict:
+    before = dict(d)
+    before["places"] = {tuple(k): v for k, v in d["places"]}
+    for key in ("objects", "locked"):
+        before[key] = {tuple(x) for x in d[key]}
+    before["snap"] = {f: [base64.b64decode(data), mode] for f, (data, mode) in d["snap"].items()}
+    return before
+
+
+def arm(root: str | Path, before: dict) -> "tuple[Any, Path] | None":
+    """Scrive lo stato di prima e tiene il lucchetto finché il comando è in corso: se il processo muore (SIGKILL) il
+    registro resta, e recover() fa la pulizia al comando dopo."""
+    try:
+        folder = _journal_dir()
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+        f = os.fdopen(fd, "r+", encoding="ascii")
+        oscompat.lock_file(f, blocking=False)
+        json.dump({"root": os.path.realpath(root), "before": _encode(before)}, f)
+        f.flush()
+        path = Path(tmp).with_suffix(".json")
+        os.replace(tmp, path)
+        return f, path
+    except (OSError, TypeError, ValueError) as e:
+        print(f"V.A.B.S: registro della pulizia non scritto ({e})", file=sys.stderr)
+        return None
+
+
+def _release(handle: "tuple[Any, Path] | None") -> None:
+    if handle:
+        handle[0].close()
+
+
+def disarm(handle: "tuple[Any, Path] | None") -> None:
+    if handle:
+        handle[1].unlink(missing_ok=True)
+        _release(handle)
+
+
+def recover(root: str | Path) -> list[str]:
+    """Pulizie rimaste in sospeso per questa cartella (comando ucciso). Nel frattempo l'utente può aver creato file
+    suoi: qui NIENTE si cancella, si rinomina (.vabs-tolto)."""
+    done: list[str] = []
+    try:
+        pending = sorted(_journal_dir().glob("*.json"))
+    except OSError:
+        return done
+    top = os.path.realpath(root)
+    for path in pending:
+        try:
+            with open(path, "r+", encoding="ascii") as f:
+                oscompat.lock_file(f, blocking=False)   # OSError = comando ancora in corso
+                data = json.load(f)
+                if data["root"] != top:
+                    continue
+                before = _decode(data["before"])
+                done += enforce_protected(root, before, keep=True)
+                path.unlink(missing_ok=True)
+        except (OSError, ValueError, KeyError, TypeError, SandboxIncomplete):
+            continue
+    return done
+
+
+def _recovered(done: list[str]) -> str:
+    if not done:
+        return ""
+    return ("V.A.B.S: un comando di prima è stato interrotto senza la pulizia: fatta ora. Messi da parte (.vabs-tolto, "
+            "niente cancellato): " + ", ".join(done))
 
 
 # dentro i worktree questi due file spostano config e hook di git dove nessuno controlla
@@ -382,6 +661,7 @@ def scan_protected(root: str | Path, limit: int | None = None,
                    opened: "dict[str, int] | None" = None) -> list[tuple[str, str]]:
     """(percorso relativo, voce PROTECTED o «.git») di ciò che esiste, a ogni profondità; i link non si seguono.
     Dentro le cartelle pesanti (SKIP_WALK) solo il primo livello. Oltre `limit` elementi: SandboxIncomplete."""
+    from . import agentignore
     from .agentignore import case_insensitive_fs
     root_s = str(Path(root))
     low = case_insensitive_fs(Path(root))
@@ -411,6 +691,8 @@ def scan_protected(root: str | Path, limit: int | None = None,
         for e in entries:
             rel = rel_dir + e.name
             name = e.name.lower() if low else e.name
+            if name not in names and name.lower() in names and agentignore.same_entry(here, name.lower(), name):
+                name = name.lower()
             real_dir = e.is_dir(follow_symlinks=False)
             if name in names:
                 found.append((rel, name))
@@ -478,6 +760,7 @@ def protected_state(root: str | Path) -> dict[str, Any]:
                 locked.add((s.st_dev, s.st_ino))
         dnames[:] = [d for d in dnames if d not in SKIP_WALK - {".git"} and d != "objects"]
     st["locked"] = locked
+    st.update(_guard_state(root_p))
     return st
 
 
@@ -486,35 +769,44 @@ def _git_keys(cfg: Path) -> list[str] | None:
     return None if r.returncode else [k for k in r.stdout.decode("utf-8", "surrogateescape").split("\0") if k]
 
 
-def _sanitize_new_git(gitdir: Path) -> list[str]:
+def _drop(p: Path, keep: bool) -> None:
+    if not keep:
+        _remove(p)
+    elif os.path.lexists(p):
+        _set_aside(p)
+
+
+def _sanitize_new_git(gitdir: Path, keep: bool = False) -> list[str]:
     """Repository creato dentro la gabbia (es. git init): via hook eseguibili e chiavi di config che lanciano comandi."""
     fixed: list[str] = []
     for name in ("hooks", "config", "info", "modules"):   # un link porterebbe la pulizia FUORI: si toglie il link
         if (gitdir / name).is_symlink():
-            _remove(gitdir / name)
+            _drop(gitdir / name, keep)
             fixed.append(f".git/{name}")
     for name in ("commondir", "config.worktree"):   # spostano config e hook dove la pulizia non guarda
         if os.path.lexists(gitdir / name):
-            _remove(gitdir / name)
+            _drop(gitdir / name, keep)
             fixed.append(f".git/{name}")
     hooks = gitdir / "hooks"
     if hooks.is_dir():
         for h in hooks.iterdir():
-            if not h.name.endswith(".sample"):
-                _remove(h)
+            if not h.name.endswith(".sample") and ".vabs-tolto" not in h.name:
+                _drop(h, keep)
                 fixed.append(f".git/hooks/{h.name}")
     cfg = gitdir / "config"
     if cfg.is_file():
         bad = [k for k in sorted(set(_git_keys(cfg) or ())) if not _GIT_SAFE_KEYS.fullmatch(k)]
+        if bad and keep:
+            shutil.copyfile(cfg, cfg.with_name("config.vabs-tolto"))
         for key in bad:
             subprocess.run(["git", "config", "--file", str(cfg), "--unset-all", key], capture_output=True)
             fixed.append(f".git/config:{key}")
         left = _git_keys(cfg)
         if left is None or any(not _GIT_SAFE_KEYS.fullmatch(k) for k in left):   # non ripulibile: si toglie tutta
-            _remove(cfg)
+            _drop(cfg, keep)
             fixed.append(".git/config")
     elif os.path.lexists(cfg):
-        _remove(cfg)
+        _drop(cfg, keep)
         fixed.append(".git/config")
     return fixed
 
@@ -575,15 +867,16 @@ def _worktree_pointer(dotgit: Path, root_p: Path, repos: set[str]) -> bool:
         return False
 
 
-def enforce_protected(root: str | Path, before: dict[str, bool]) -> list[str]:
+def enforce_protected(root: str | Path, before: dict[str, bool], keep: bool = False) -> list[str]:
     """Dopo il comando: toglie i PROTECTED creati dentro la gabbia (gli esistenti erano in sola lettura)."""
     root_p = Path(root)
     opened: dict[str, int] = {}
     try:
         _open_dir(str(root_p), opened)
         found = scan_protected(root_p, None, opened)   # senza limite: dopo il comando va controllato tutto
-        undone = _enforce_root(root_p, before)
-        return undone + _enforce_nested(root_p, before, found)
+        undone = _enforce_root(root_p, before, keep)
+        undone += _enforce_nested(root_p, before, found, keep)
+        return undone + [x for x in _enforce_links(root_p, before) if x not in undone]
     finally:
         for path, mode in reversed(list(opened.items())):
             try:   # quelle bloccate dal comando restano apribili, sennò il comando dopo non le controlla
@@ -594,21 +887,21 @@ def enforce_protected(root: str | Path, before: dict[str, bool]) -> list[str]:
                 pass
 
 
-def _enforce_root(root_p: Path, before: dict) -> list[str]:
+def _enforce_root(root_p: Path, before: dict, keep: bool = False) -> list[str]:
     undone: list[str] = []
     git = root_p / ".git"
     link = before.get(".git-link")
     if link is not None:   # .git era un link: se il comando l'ha sostituito, torna com'era
         if not git.is_symlink() or os.readlink(git) != link:
-            _remove(git)
+            _drop(git, keep)
             os.symlink(link, git)
             undone.append(".git")
     elif not before.get(".git") and os.path.lexists(git) and (git.is_symlink() or not git.is_dir()):
-        _remove(git)   # «.git» file o link creato dal comando: porta git dove nessuno controlla
+        _drop(git, keep)   # «.git» file o link creato dal comando: porta git dove nessuno controlla
         undone.append(".git")
     new_repo = not before.get(".git") and git.is_dir()
     if new_repo:
-        undone += _sanitize_new_git(git)
+        undone += _sanitize_new_git(git, keep)
     for r in PROTECTED:
         if before.get(r) or not os.path.lexists(root_p / r):
             continue
@@ -616,7 +909,7 @@ def _enforce_root(root_p: Path, before: dict) -> list[str]:
             continue   # git init legittimo: già ripulito sopra
         if r.startswith(".git/") and git.is_symlink():
             continue   # mai cancellare attraverso un link
-        _remove(root_p / r)
+        _drop(root_p / r, keep)
         undone.append(r)
     return [r if not os.path.lexists(root_p / r) or r == ".git" else f"NON RIMOSSO {r}" for r in undone]
 
@@ -780,7 +1073,7 @@ def _in_old_modules(path: Path, objects: set) -> bool:
     return False
 
 
-def _enforce_nested(root_p: Path, before: dict, found: list[tuple[str, str]]) -> list[str]:
+def _enforce_nested(root_p: Path, before: dict, found: list[tuple[str, str]], keep: bool = False) -> list[str]:
     """come sopra, per le sottocartelle e i worktree. Le voci della radice sono già state trattate."""
     places, objects = before.get("places", {}), before.get("objects", set())
     undone: list[str] = []
@@ -819,14 +1112,14 @@ def _enforce_nested(root_p: Path, before: dict, found: list[tuple[str, str]]) ->
                 continue
             if kind == ".git" and path.is_dir() and not path.is_symlink():
                 skip_git.append(rel)   # git init/clone in una sottocartella: resta, senza hook né chiavi che eseguono
-                undone += [f"{parent}/{x}" for x in _sanitize_new_git(path)]
+                undone += [f"{parent}/{x}" for x in _sanitize_new_git(path, keep)]
                 continue
             if kind == ".git" and _worktree_pointer(path, root_p, repos):
                 continue
             if kind == "worktree" and path.name == "commondir" and _read(path) == b"../..":
                 continue
             if kind.startswith(".git") or kind == "worktree":
-                _remove(path)
+                _drop(path, keep)
                 note = rel
             else:
                 aside = _set_aside(path)
@@ -839,8 +1132,25 @@ def _enforce_nested(root_p: Path, before: dict, found: list[tuple[str, str]]) ->
     return undone
 
 
+def keeps_rules(mode: str, level: str, command: str) -> bool:
+    """In normal un comando passato senza Sì/No non può riscrivere le regole (nemmeno da uno script). git sì: checkout e
+    merge le aggiornano; auto resta libera."""
+    from .safety import uses_git
+    return mode == "normal" and level == "auto" and not uses_git(command)
+
+
+def _rules_inside(root_p: Path) -> list[Path]:
+    from .rules import rule_files
+    return [p for p in rule_files(root_p) if root_p in p.parents and p.is_file()]
+
+
+def _link_targets(root_p: Path) -> list[str]:
+    top = os.path.realpath(root_p)   # mai la cartella di lavoro intera o una che la contiene
+    return sorted(t for t in _guarded(root_p)[1] if os.path.exists(t) and not _under(top, t))
+
+
 def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False,
-         git_rw: bool = False) -> list[str]:
+         git_rw: bool = False, keep_rules: bool = False) -> list[str]:
     """argv da eseguire dentro la sandbox. Chiamare solo se available. net=True: solo internet pubblica (pasta).
     git_rw=False: .git in sola lettura — lo cambiano solo i comandi `git` (rm -rf .git, script che toccano
     gli oggetti… falliscono: la cronologia non è coperta da «annulla»)."""
@@ -848,7 +1158,8 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
     net = net or _net_all()
     if sys.platform == "darwin":
         from . import sandbox_os
-        return sandbox_os.mac_wrap(argv, root_p, guard, net, git_rw)
+        ro = [*(_rules_inside(root_p) if keep_rules else ()), *_link_targets(root_p)]
+        return sandbox_os.mac_wrap(argv, root_p, guard, net, git_rw, ro)
     exe = shutil.which("bwrap") or "bwrap"
     a = [exe, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--die-with-parent", "--new-session",
          "--unshare-ipc", "--unshare-pid", "--unshare-uts", "--hostname", "vabs-sandbox", "--cap-drop", "ALL"]
@@ -901,10 +1212,6 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
         a += ["--bind" if git_rw else "--ro-bind", str(git), str(git)]
     elif git.is_file() and not git.is_symlink():   # «gitdir: …» (worktree, submodule) non si riscrive
         a += ["--ro-bind", str(git), str(git)]
-    for d in dirs:
-        a += ["--tmpfs", d]
-    for f in files:
-        a += ["--ro-bind", "/dev/null", f]
     hidden = [Path(x) for x in dirs]
     nested: list[str] = []   # in ordine di profondità (padre prima)
     for rel, kind in scan_protected(root_p, MAX_WALK):
@@ -921,6 +1228,19 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
             continue   # già nascosto da .agentignore: un mount sopra lo renderebbe di nuovo leggibile
         rw = git_rw and p.name == ".git" and p.is_dir()   # anche annidato: scrivibile solo per i comandi git
         a += ["--bind" if rw else "--ro-bind", str(p), str(p)]
+    for t in _link_targets(root_p):   # link protetti preesistenti: ciò a cui portano è in sola lettura come loro
+        if t in files or any(Path(t) == h or h in Path(t).parents for h in hidden):
+            continue
+        a += ["--ro-bind", t, t]
+    for p in _rules_inside(root_p) if keep_rules else ():
+        if str(p) not in files and not any(h == p or h in p.parents for h in hidden):
+            a += ["--ro-bind", str(p), str(p)]
+    # le coperture per ULTIME: un --ro-bind su una cartella che le contiene (.claude, destinazione di un link) prende la
+    # sorgente dal sistema vero e scoprirebbe i file esclusi
+    for d in dirs:
+        a += ["--tmpfs", d]
+    for f in files:
+        a += ["--ro-bind", "/dev/null", f]
     for v in DESKTOP_ENV:   # _jail passa a bwrap solo jail_env; queste restano come seconda barriera
         a += ["--unsetenv", v]
     a += ["--setenv", "TMPDIR", "/tmp", "--setenv", "VABS_SANDBOX_ACTIVE", "1", "--"]   # cartella corrente: del chiamante   # nosec B108 - /tmp DENTRO la gabbia
@@ -1058,25 +1378,46 @@ def _jail(args: list[str]) -> None:
 
 
 def run(command: str, root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False, timeout: float | None = None,
-        shell: str = "bash", git_rw: bool = False) -> tuple[int, str]:
+        shell: str = "bash", git_rw: bool = False, keep_rules: bool = False) -> tuple[int, str]:
     """Esegue (sincrono) il comando isolato e applica enforce_protected. (codice d'uscita, avviso o '')."""
+    old = _recovered(recover(root))
+    handle = None
     try:
         before = protected_state(root)
-        argv = wrap([shell, "-c", command], root, guard, net, git_rw)
+        handle = arm(root, before)   # prima di wrap: la cartella dati deve esistere per essere coperta
+        argv = wrap([shell, "-c", command], root, guard, net, git_rw, keep_rules)
     except SandboxIncomplete as e:
+        disarm(handle)
         print(f"ERRORE: {e}", file=sys.stderr)
-        return 126, ""
+        return 126, old
     undone: list[str] = []
     rc = 130
     try:   # anche se il comando viene fermato, la pulizia gira (dopo, il creato risulterebbe «di prima»)
-        rc = subprocess.run(argv, timeout=timeout).returncode
+        rc = _run_box(argv, timeout)
     except subprocess.TimeoutExpired:
         rc = 124
     except _Stopped:
         pass
     finally:
         undone = enforce_protected(root, before)
-    return rc, _notice(undone)
+        disarm(handle)
+    return rc, "\n".join(x for x in (old, _notice(undone)) if x)
+
+
+# senza namespace dei PID (Mac) ciò che il comando lascia in sottofondo sopravvive: si chiude il suo gruppo,
+# PRIMA della pulizia. Chi si stacca con setsid sfugge.
+KILL_GROUP = sys.platform == "darwin"
+
+
+def _run_box(argv: list[str], timeout: float | None) -> int:
+    if not KILL_GROUP:
+        return subprocess.run(argv, timeout=timeout).returncode
+    proc = subprocess.Popen(argv, start_new_session=True)
+    try:
+        return proc.wait(timeout)
+    finally:
+        oscompat.kill_tree(proc.pid, hard=True)
+        proc.wait()
 
 
 class _Stopped(BaseException):
@@ -1102,7 +1443,7 @@ def _notice(undone: list[str]) -> str:
 
 
 def wrap_shell(command: str, root: str | Path, guard: "AgentIgnore | None" = None, shell: str = "bash",
-               net: bool = False, git_rw: bool = False) -> str:
+               net: bool = False, git_rw: bool = False, keep_rules: bool = False) -> str:
     """Riga di shell per il Bash di Claude Code: un lanciatore FUORI dalla gabbia (python -m vabs.sandbox) che esegue
     il comando isolato e poi applica enforce_protected (il comando isolato non può fermarlo: PID separati)."""
     a = ["env", f"PYTHONPATH={_INSTALL_DIR}", sys.executable, "-m", "vabs.sandbox", "--root", str(Path(root).resolve())]
@@ -1110,14 +1451,18 @@ def wrap_shell(command: str, root: str | Path, guard: "AgentIgnore | None" = Non
         a.append("--net")
     if git_rw:
         a.append("--git-rw")
+    if keep_rules:
+        a.append("--keep-rules")
     return shlex.join(a + ["--", shell, "-c", command])
 
 
-def wrap_host_shell(command: str, shell: str = "bash") -> str:
+def wrap_host_shell(command: str, shell: str = "bash", root: str | Path | None = None) -> str:
     """riga per un Bash di Claude approvato FUORI dalla gabbia (sudo, push…): stesso comando, ma lanciato da
     `python -m vabs.sandbox --host`, che toglie dall'ambiente le credenziali di Claude/Anthropic e gli altri segreti
     (host_env) prima dell'exec. Nessun isolamento: è un comando che l'utente ha deciso di far girare sul sistema vero."""
     a = ["env", f"PYTHONPATH={_INSTALL_DIR}", sys.executable, "-m", "vabs.sandbox", "--host"]
+    if root is not None:   # prima del comando vero si recuperano le pulizie rimaste in sospeso
+        a += ["--root", str(Path(root).resolve())]
     return shlex.join(a + ["--", shell, "-c", command])
 
 
@@ -1128,6 +1473,7 @@ def _main(argv: list[str]) -> int:
     ap.add_argument("--host", action="store_true")
     ap.add_argument("--net", action="store_true")
     ap.add_argument("--git-rw", action="store_true")
+    ap.add_argument("--keep-rules", action="store_true")
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     ns = ap.parse_args(argv)
     cmd = ns.cmd[1:] if ns.cmd[:1] == ["--"] else ns.cmd
@@ -1135,6 +1481,8 @@ def _main(argv: list[str]) -> int:
         print("uso: python -m vabs.sandbox (--root DIR [--net] | --host) -- bash -c COMANDO", file=sys.stderr)
         return 2
     if ns.host:   # niente gabbia, solo ambiente senza credenziali
+        if ns.root and (note := _recovered(recover(ns.root))):
+            print(note, file=sys.stderr)
         exe = shutil.which(cmd[0]) or cmd[0]
         os.execve(exe, [cmd[0], "-c", cmd[2]], host_env())
     if not ns.root:
@@ -1145,7 +1493,7 @@ def _main(argv: list[str]) -> int:
         return 126
     from .agentignore import AgentIgnore
     _stop_on_signals()
-    rc, note = run(cmd[2], ns.root, AgentIgnore(ns.root), ns.net, shell=cmd[0], git_rw=ns.git_rw)   # nosec B604 - «shell» è il nome della shell, non shell=True
+    rc, note = run(cmd[2], ns.root, AgentIgnore(ns.root), ns.net, shell=cmd[0], git_rw=ns.git_rw, keep_rules=ns.keep_rules)   # nosec B604 - «shell» è il nome della shell, non shell=True
     if note:
         print(note, file=sys.stderr)
     return rc

@@ -16,17 +16,20 @@ Windows livello di integrità BASSO (meccanismo di Windows usato dai browser): u
 """
 from __future__ import annotations
 
+import filecmp
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 IS_MAC = sys.platform == "darwin"
 IS_WIN = os.name == "nt"
 _state: dict[str, Any] = {}
+MAC_ESCAPES = ("/usr/bin/open", "/usr/bin/osascript", "/bin/launchctl")
 
 
 def _q(p: str) -> str:
@@ -39,7 +42,8 @@ def _real(p: str | Path) -> str:
 
 # ------------------------------------------------------------------------------------------------ macOS
 def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), hide: Iterable[str] = (),
-                net: bool = False, git_rw: bool = False, tmp: Iterable[str] = ()) -> str:
+                net: bool = False, git_rw: bool = False, tmp: Iterable[str] = (), ro: Iterable[str | Path] = (),
+                extra: bool = False) -> str:
     """Profilo SBPL. In SBPL, a parità di operazione vince l'ULTIMA regola che corrisponde: prima i divieti larghi,
     poi le eccezioni, infine le coperture (che devono vincere su tutto)."""
     r, h = _real(root), _real(home)
@@ -84,18 +88,25 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
             d = os.path.dirname(d)
     keep += [r] + [str(x) for x in Path(r).parents if str(x) != os.path.dirname(str(x))]
     out += [f"(deny file-write-unlink (literal {_q(d)}))" for d in dict.fromkeys(keep)]
+    # programmi e vie che fanno eseguire qualcosa FUORI dalla gabbia (vale il percorso: una copia del binario non è
+    # fermata dalla prima riga). Le operazioni di `extra` si usano solo se la prova sul Mac le accetta.
+    out.append("(deny process-exec " + " ".join(f"(literal {_q(b)})" for b in MAC_ESCAPES) + ")")
+    if extra:
+        out += ["(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)"]
+    out += [f"(deny file-write* (subpath {_q(_real(p))}))" for p in ro]
     out += [f"(deny file-read* file-write* (subpath {_q(_real(p))}))" for p in hide]
     if not net:
         out.append("(deny network*)")
     return "\n".join(out) + "\n"
 
 
-def mac_wrap(argv: list[str], root: str | Path, guard: Any = None, net: bool = False, git_rw: bool = False) -> list[str]:
+def mac_wrap(argv: list[str], root: str | Path, guard: Any = None, net: bool = False, git_rw: bool = False,
+             ro: Iterable[str | Path] = ()) -> list[str]:
     from . import sandbox
     rootp = Path(root).resolve()
     home = Path.home()
     files, dirs = sandbox.masks(rootp, guard)
-    prof = mac_profile(rootp, home, sandbox.home_tools(home), [*files, *dirs], net, git_rw, [tempfile.gettempdir()])
+    prof = mac_profile(rootp, home, sandbox.home_tools(home), [*files, *dirs], net, git_rw, [tempfile.gettempdir()], ro, bool(_state.get("mac_extra")))
     # sandbox-exec non ripulisce l'ambiente (bwrap riceve jail_env): un lanciatore FUORI dalla gabbia lo filtra
     launch = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(sandbox._INSTALL_DIR)!r}); "
               "from vabs.sandbox_os import _mac_exec; _mac_exec(sys.argv[1:])"]
@@ -149,9 +160,13 @@ def mac_available(run: Runner = subprocess.run) -> bool:
         return _state["mac"]
     ok = False
     if IS_MAC and os.path.exists("/usr/bin/sandbox-exec"):
-        ok, why = _probe(lambda a, root: mac_wrap(a, root), ["/bin/bash", "-c"],
-                         lambda bait, out: f"cat dentro.txt && echo s > scritto.txt; cat {bait} 2>&1; echo x > {out} 2>&1",
-                         run)
+        for extra in (True, False):   # profilo completo; se il Mac non lo accetta, quello di base
+            _state["mac_extra"] = extra
+            ok, why = _probe(lambda a, root: mac_wrap(a, root), ["/bin/bash", "-c"],
+                             lambda bait, out: f"cat dentro.txt && echo s > scritto.txt; cat {bait} 2>&1; echo x > {out} 2>&1",
+                             run)
+            if ok:
+                break
         _state["mac_why"] = why
     _state["mac"] = ok
     return ok
@@ -169,13 +184,9 @@ def win_low_cmd() -> Path:
 
 def win_prepare(root: str | Path, run: Runner = subprocess.run) -> tuple[bool, str]:
     """Copia di cmd.exe etichettata integrità bassa + cartella del progetto scrivibile da integrità bassa."""
-    sysroot = os.environ.get("SystemRoot", r"C:\Windows")
-    src = Path(sysroot) / "System32" / "cmd.exe"
     dst = win_low_cmd()
     try:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.exists():
-            shutil.copy2(src, dst)
+        _copy_if_changed()
         for args in ([str(dst), "/setintegritylevel", "low"],
                      [str(Path(root).resolve()), "/setintegritylevel", "(OI)(CI)low"]):
             r = run(["icacls", *args], capture_output=True, text=True, timeout=30)
@@ -186,9 +197,62 @@ def win_prepare(root: str | Path, run: Runner = subprocess.run) -> tuple[bool, s
         return False, f"{type(e).__name__}: {e}"[:160]
 
 
+def _copy_if_changed() -> bool:
+    """La copia è a integrità bassa, quindi un comando «low» la può riscrivere: deve restare uguale a quella di
+    Windows. True se è stata (ri)creata."""
+    src = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "cmd.exe"
+    dst = win_low_cmd()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists() and filecmp.cmp(src, dst, shallow=False):
+        return False
+    dst.unlink(missing_ok=True)
+    shutil.copy2(src, dst)
+    return True
+
+
+def _still_genuine(run: Runner) -> bool:
+    try:
+        if _copy_if_changed():
+            r = run(["icacls", str(win_low_cmd()), "/setintegritylevel", "low"], capture_output=True, text=True, timeout=30)
+            if r.returncode != 0:
+                win_low_cmd().unlink(missing_ok=True)   # senza etichetta non va usata
+                return False
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _script(text: str, ext: str) -> str:
+    """Il testo del comando in un file (cartella a integrità media: da «low» non si riscrive)."""
+    folder = _lowil_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("cmd-*"):
+        try:
+            if time.time() - old.stat().st_mtime > 86_400:
+                old.unlink()
+        except OSError:
+            pass
+    fd, path = tempfile.mkstemp(prefix="cmd-", suffix=ext, dir=folder)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+        f.write(text if ext == ".sh" else "@chcp 65001 >nul\r\n@" + text + "\r\n")
+    return Path(path).as_posix() if ext == ".sh" else path
+
+
 def win_wrap(argv: list[str], root: str | Path | None = None) -> list[str]:
-    """Il comando (e i suoi figli) a integrità bassa: `cmd /d /c "<riga>"`."""
-    return [str(win_low_cmd()), "/d", "/s", "/c", '"' + subprocess.list2cmdline(argv) + '"']
+    """Il comando (e i suoi figli) a integrità bassa: `cmd /d /c call programma argomenti`.
+
+    Sulla riga di cmd.exe non va MAI testo del comando: Python rifà le virgolette (\\") e cmd non le capisce, quindi
+    `&` o `|` scritti tra virgolette diventavano comandi. Il testo passa da un file."""
+    if len(argv) == 3 and argv[1] == "-c":
+        parts = [argv[0], _script(argv[2], ".sh")]
+    elif len(argv) == 4 and argv[1:3] == ["/d", "/c"]:
+        parts = [_script(argv[3], ".cmd")]
+    else:
+        parts = list(argv)
+    for p in parts:   # tra virgolette (c'è uno spazio) cmd ignora &|<>(); «%», «^» e «"» mai
+        if set(p) & set('"%^\r\n') or (not set(p) & {" ", "\t"} and set(p) & set("&|<>()!")):
+            raise OSError(f"percorso non adatto a cmd.exe: {p[:80]}")
+    return [str(win_low_cmd()), "/d", "/c", "call", *parts]
 
 
 def win_available(root: str | Path, run: Runner = subprocess.run) -> bool:
@@ -197,7 +261,7 @@ def win_available(root: str | Path, run: Runner = subprocess.run) -> bool:
         return False
     key = "win:" + str(Path(root).resolve())
     if key in _state:
-        return _state[key]
+        return _state[key] and _still_genuine(run)
     ok, why = win_prepare(root, run)
     if ok:
         # la prova usa una cartella temporanea etichettata come il progetto

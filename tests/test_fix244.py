@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from tests import posix_mode  # noqa: E402
 from tests.test_fix20 import make  # noqa: E402,F401
-from vabs import devices, funnel, push, roles, vault, webui  # noqa: E402
+from vabs import devices, funnel, push, roles, vault, webui, websession  # noqa: E402
 
 UA_APP = "Android; wv)"
 
@@ -170,6 +170,93 @@ def test_non_ascii_non_solleva():
         srv2 = _server(d)
         srv2.data = None
         assert not srv2.authed(webui.Request("GET", "/", {"cookie": f"{webui.COOKIE}=è"}, b""))
+
+
+# limiti chiusi dopo fix247: web_sessions.json senza lock
+def test_sessioni_concorrenti_nessuna_persa_e_revoca_non_annullata():
+    with _tmp() as t:
+        d = Path(t)
+        orig = websession._load
+
+        def slow(p: Path):
+            r = orig(p)
+            time.sleep(0.05)
+            return r
+        old = websession.create(d, "tk", "app", "a")
+        sids: list[str] = []
+        with mock.patch.object(websession, "_load", slow):
+            ts = [threading.Thread(target=lambda: sids.append(websession.create(d, "tk", "app", "a"))) for _ in range(6)]
+            ts.append(threading.Thread(target=websession.revoke, args=(d, old)))
+            [x.start() for x in ts]
+            [x.join() for x in ts]
+        assert sum(1 for x in sids if websession.check(d, "tk", x, "app")) == 6
+        assert websession.check(d, "tk", old, "app") is None
+        codes: list[str] = []
+        orig_pair = websession._pair_load
+
+        def slow_pair(p: Path, now: float):
+            r = orig_pair(p, now)
+            time.sleep(0.05)
+            return r
+        with mock.patch.object(websession, "_pair_load", slow_pair):
+            ts = [threading.Thread(target=lambda: codes.append(websession.new_pair_code(d, 60))) for _ in range(6)]
+            [x.start() for x in ts]
+            [x.join() for x in ts]
+        assert websession.pending_pair_codes(d) == 6
+
+
+def test_rinnovo_non_resuscita_una_sessione_revocata():
+    with _tmp() as t:
+        d = Path(t)
+        old = time.time() - websession.ttl("app") * 0.75   # oltre metà vita: check la allunga
+        sid = websession.create(d, "tk", "app", "a", now=old)
+        orig, procs = websession._load, []
+
+        def load(p: Path):
+            r = orig(p)
+            if not procs:   # un ALTRO processo revoca mentre questo ha già letto il file
+                procs.append(subprocess.Popen(
+                    [sys.executable, "-c", "import sys; from pathlib import Path; from vabs import websession; "
+                     "websession.revoke(Path(sys.argv[1]), sys.argv[2])", str(d), sid], cwd=ROOT))
+                try:
+                    procs[0].wait(3)
+                except subprocess.TimeoutExpired:
+                    pass
+            return r
+        with mock.patch.object(websession, "_load", load):
+            websession.check(d, "tk", sid, "app")
+        assert procs[0].wait(30) == 0
+        assert websession.check(d, "tk", sid, "app") is None
+
+
+# limiti chiusi dopo fix247: iscrizioni push senza id dopo un blocco
+def test_dopo_un_blocco_le_iscrizioni_senza_dispositivo_non_ricevono():
+    with _tmp() as t:
+        d = Path(t)
+        a, _ = devices.touch(d, "", UA_APP)
+        assert devices.bootstrap(d, a)
+        b, _ = devices.touch(d, "", "x")
+        assert push.subscribe(d, _sub("vecchia", _point())) == ""
+        assert push.subscribe(d, _sub("principale", _point()), a) == ""
+        sent: list[str] = []
+
+        def send() -> list[str]:
+            sent.clear()
+            push.send_all(d, "t", post=lambda u, h, x: sent.append(u.rsplit("/", 1)[1]) or 201)
+            return sorted(sent)
+        assert send() == ["principale", "vecchia"]
+        assert devices.set_blocked(d, b, True)
+        assert send() == ["principale"]
+        for undo in (lambda: devices.set_blocked(d, b, False), lambda: devices.remove(d, b)):
+            assert undo() and send() == ["principale"]   # sbloccare o togliere non la risuscita
+        # blocco fatto prima di questa correzione: l'iscrizione senza id è ancora nel file
+        c, _ = devices.touch(d, "", "y")
+        devices.set_blocked(d, c, True)
+        for undo in (lambda: devices.set_blocked(d, c, False), lambda: devices.remove(d, c)):
+            devices.set_blocked(d, c, True)
+            assert push.subscribe(d, _sub("rimasta", _point())) == ""
+            assert send() == ["principale"]
+            assert undo() and send() == ["principale"]
 
 
 # 9

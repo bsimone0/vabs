@@ -280,6 +280,8 @@ def _judge(words: list[str], prev_op: str | None, risk: Risk, mode: str, root: P
     """Giudica un comando semplice già ripulito da redirezioni, assegnazioni e wrapper."""
     cmd, args = _norm_cmd(words[0]), words[1:]
     flags = {a for a in args if a.startswith("-")}
+    if mode == "normal":
+        _check_rules(cmd, args, risk, root)
 
     if prev_op in ("|", "|&") and cmd in PIPE_EXEC:
         risk.escalate("confirm", f"esegue codice ricevuto da una pipe (| {cmd})")
@@ -442,6 +444,28 @@ _EXEC_VARS = {"GIT_EXTERNAL_DIFF", "GIT_SSH", "GIT_SSH_COMMAND", "GIT_PAGER", "G
               "BASH_ENV", "ENV", "PAGER", "DYLD_INSERT_LIBRARIES"}
 
 
+# variabili che cambiano QUALE programma viene eseguito, o che cosa carica: chiedono anche in modalità normal
+_RUN_VARS = {"PATH", "IFS", "HOME", "XDG_CONFIG_HOME", "SHELLOPTS", "BASHOPTS", "PS4", "PROMPT_COMMAND", "GCONV_PATH",
+             "GIT_DIR", "GIT_COMMON_DIR", "GIT_TEMPLATE_DIR", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME", "NODE_OPTIONS",
+             "NODE_PATH", "PERL5LIB", "PERL5OPT", "RUBYOPT", "RUBYLIB", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "EDITOR",
+             "VISUAL", "MANPAGER", "LESSOPEN", "LESSCLOSE"}
+_RUN_PREFIXES = ("LD_", "DYLD_", "BASH_FUNC_")
+_PATH_APPEND_RX = re.compile(r"\$(PATH|\{PATH\}):")   # in coda: i programmi già presenti restano gli stessi
+_ASSIGN_DEFAULT_RX = re.compile(r"\$\{(PATH|IFS|LD_\w+|DYLD_\w+|BASH_ENV):?=")
+
+
+def _harmless_value(var: str, value: str) -> bool:
+    if var == "PATH":
+        return bool(_PATH_APPEND_RX.match(value))
+    if var == "PYTHONPATH":
+        return value in ("", ".", "$PWD", "${PWD}")
+    if var in ("EDITOR", "VISUAL", "MANPAGER"):
+        return value in ("", "cat", "true", ":")
+    if var == "NODE_OPTIONS":
+        return bool(re.fullmatch(r"(--max[-_]old[-_]space[-_]size=\d+)?", value))
+    return False
+
+
 # opzioni lunghe senza valore conosciute; una sconosciuta chiede conferma
 _WRAP_PLAIN_LONG = ("--ignore-environment", "--null", "--debug", "--preserve-status", "--foreground", "--verbose",
                     "--no-run-if-empty", "--interactive", "--exit", "--wait", "--fork", "--ctty", "--nonblock", "--shared",
@@ -466,6 +490,8 @@ def _check_var(var: str, value: str | None, risk: Risk, mode: str, seen: set[str
     elif var in _EXEC_VARS or var.startswith("GIT_CONFIG"):
         if not (var.endswith("PAGER") and value in ("", "cat")):
             risk.escalate("confirm", f"la variabile {var} può far eseguire programmi")
+    elif (var in _RUN_VARS or var.startswith(_RUN_PREFIXES)) and not (value is not None and _harmless_value(var, value)):
+        risk.escalate("confirm", f"la variabile {var} cambia quali programmi vengono eseguiti")
     elif mode == "strict" and not (var in ("LANG", "TZ", "NO_COLOR") or var.startswith("LC_")
                                    or (var == "GIT_PAGER" and value == "cat")):
         risk.escalate("confirm", f"modalità strict: variabile {var} cambiata")
@@ -475,17 +501,45 @@ def _no_brackets(cmd: str, risk: Risk) -> None:
     risk.escalate("confirm", f"«[[» in {cmd}: non è un test, i comandi dentro vengono eseguiti")
 
 
+def _check_named(var: str, risk: Risk, mode: str, seen: set[str]) -> None:
+    """Variabile cambiata da for, read, printf -v…: conta solo se è di quelle che cambiano cosa si esegue."""
+    if var in _RUN_VARS | _EXEC_VARS or var.startswith((*_RUN_PREFIXES, "GIT_CONFIG")):
+        _check_var(var, None, risk, mode, seen)
+
+
+def _assigned(word: str, risk: Risk, mode: str, seen: set[str]) -> None:
+    """«X=v», «X+=v», «X[0]=v»."""
+    var, value = word.split("=", 1)
+    var = var.split("[")[0]
+    if var.endswith("+"):   # in coda al valore di prima
+        var = var[:-1]
+        value = f"${var}{value}"
+    _check_var(var, value, risk, mode, seen)
+
+
+def _named_target(cmd: str, args: list[Word]) -> list[str]:
+    """Variabili che read, printf -v, mapfile, getopts e unset cambiano senza «=»."""
+    plain = [str(a) for a in args if not a.startswith(("-", "<", ">"))]
+    if cmd == "printf":
+        return [str(args[1])] if len(args) > 1 and args[0] == "-v" else []
+    if cmd in ("read", "mapfile", "readarray", "unset"):
+        return plain
+    return plain[1:2] if cmd == "getopts" else []
+
+
 def _declared(cmd: str, args: list[Word], risk: Risk, mode: str, seen: set[str]) -> None:
     """«export X=…», «declare -x X=…»: gli argomenti sono assegnazioni."""
     # con export/readonly «-p "$X"» assegna lo stesso
     printing = cmd in ("declare", "typeset", "local") and any(a.startswith("-") and "p" in a for a in args)
+    nameref = cmd in ("declare", "typeset", "local") and any(a.startswith("-") and "n" in a for a in args)
     for a in args:
         if a.startswith(("-", "+")):
             continue
         m = _ANY_ASSIGN_RE.match(a)
         if m:
-            var, value = a.split("=", 1)
-            _check_var(var.split("[")[0].rstrip("+"), value, risk, mode, seen)
+            _assigned(a, risk, mode, seen)
+            if nameref:   # «declare -n r=PATH»: poi «r=…» cambia PATH
+                _check_var(a.split("=", 1)[1], None, risk, mode, seen)
         elif not printing:
             if a.dyn:
                 risk.escalate("confirm", "nome di variabile non scritto per esteso")
@@ -495,6 +549,9 @@ def _declared(cmd: str, args: list[Word], risk: Risk, mode: str, seen: set[str])
 
 def _second_pass(command: str, risk: Risk, mode: str, root: Path, guard: "AgentIgnore | None", depth: int) -> None:
     seen: set[str] = set()
+    m = _ASSIGN_DEFAULT_RX.search(command)
+    if m:
+        _check_var(m.group(1), None, risk, mode, seen)
     segments, broken = scan(command)
     if broken:
         risk.escalate("confirm", "comando non analizzabile (virgolette, parentesi o annidamento non riconosciuti)")
@@ -529,14 +586,15 @@ def _second_words(words: list[Word], prev_op: str | None, risk: Risk, mode: str,
         elif w == "function":
             words = words[2:]
         elif _ANY_ASSIGN_RE.match(w) or (after_env and "=" in w and not w.startswith("-")):
-            var, value = w.split("=", 1)
-            _check_var(var.split("[")[0].rstrip("+"), value, risk, mode, seen)
+            _assigned(w, risk, mode, seen)
             words = words[1:]
         elif name in _WRAP_OPTS:
             after_env = after_env or name == "env"
             words = _unwrap(name, words[1:], risk, mode, root, guard, depth)
         else:
             break
+    if len(words) > 1 and words[0] in ("for", "select"):
+        _check_named(str(words[1]), risk, mode, seen)
     if not words or words[0] in ("for", "select", "case", "fi", "done", "esac", "}") or words[0].startswith("(("):
         return
     first = words[0]
@@ -547,6 +605,10 @@ def _second_words(words: list[Word], prev_op: str | None, risk: Risk, mode: str,
         seen.add("sh")
     if cmd in _DECLARE:
         _declared(cmd, args, risk, mode, seen)
+    for var in _named_target(cmd, args):
+        _check_named(var, risk, mode, seen)
+    if (cmd == "hash" and "-p" in args) or (cmd == "enable" and "-f" in args):
+        risk.escalate("confirm", f"{cmd}: cambia quale programma viene eseguito")
     # sh/dash/fish non hanno «[[»: lì «&&» e «||» dentro separano comandi veri
     if (cmd in (_ENV_SHELLS - {"ksh", "mksh"}) | {"fish"}) and any(_BRACKETS_RX.search(a) for a in args):
         _no_brackets(cmd, risk)
@@ -769,6 +831,35 @@ def _check_redirects(targets: list[str], risk: Risk, mode: str, root: Path) -> N
             risk.escalate("confirm", f"redirezione fuori dalla cartella di lavoro: {t}")
         elif mode == "strict":
             risk.escalate("confirm", f"modalità strict: scrittura su file ({t})")
+        elif mode == "normal" and _rule_target(root, real):
+            risk.escalate("confirm", f"modifica le regole del progetto ({t})")
+
+
+# programmi che scrivono sui file nominati (sed e perl solo con -i)
+_FILE_WRITERS = {"tee", "cp", "mv", "ln", "install", "dd", "touch", "truncate", "rsync", "patch", "shred", "rm", "ed", "ex",
+                 "vi", "vim", "nvim", "nano", "emacs", "split", "csplit", "unlink"}
+
+
+def _rule_target(root: Path, path: str | Path) -> bool:
+    from .rules import is_rule_file
+    try:
+        return is_rule_file(root, path)
+    except (OSError, ValueError, RuntimeError):
+        return True   # non verificabile: si chiede
+
+
+def _check_rules(cmd: str, args: list[str], risk: Risk, root: Path) -> None:
+    """Un comando che scrive su CLAUDE.md o su un file @importato. Gli script li ferma la gabbia (sola lettura)."""
+    writes = cmd in _FILE_WRITERS or (cmd in READONLY and _writes_file(cmd, args)) or cmd in INTERPRETERS
+    if cmd in ("sed", "perl"):
+        writes = any(a.startswith(("-i", "--in-place")) or _short_opt(a, "i", "ef") for a in args)
+    if not writes:
+        return
+    for a in args:
+        name = a.split("=", 1)[-1]
+        if name and not name.startswith("-") and len(name) < 512 and "\n" not in name \
+                and _rule_target(root, os.path.expanduser(name)):
+            risk.escalate("confirm", f"modifica le regole del progetto ({name})")
 
 
 _SPLIT_RX = re.compile(r"\s*(?:&&|\|\||;|\n)\s*")

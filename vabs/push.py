@@ -128,6 +128,19 @@ def unsubscribe(data: Path, endpoint: str) -> bool:
         return False
 
 
+def drop_unbound(data: Path, did: str) -> None:
+    """Dispositivo bloccato: via le sue iscrizioni e quelle senza id (potrebbero essere sue). Le altre app si
+    riscrivono da sole al prossimo avvio."""
+    if not _path(data).exists():
+        return
+    with locked(_path(data)):
+        d = _load(data)
+        keep = [s for s in d.get("subs", []) if s.get("device") and s.get("device") != did]
+        if len(keep) != len(d.get("subs", [])):
+            d["subs"] = keep
+            _save(data, d)
+
+
 def count(data: Path) -> int:
     return len(_load(data).get("subs", []))
 
@@ -187,13 +200,16 @@ def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
 
 def _targets(data: Path, subs: list[dict[str, Any]], only: set[str] | None) -> list[dict[str, Any]]:
     """G9: solo i dispositivi FIDATI (devices.json) ricevono le notifiche; only = sottoinsieme scelto (es. un lavoro).
-    Iscrizioni di prima (senza dispositivo) = del telefono principale: valgono finché non vengono ri-legate."""
+    Iscrizioni di prima (senza dispositivo) = del telefono principale: valgono finché non vengono ri-legate,
+    ma mai se c'è un dispositivo bloccato (potrebbero essere sue)."""
     from . import devices
     if not (data / devices.FILE).exists():
         return subs if only is None else []
-    trusted = {k for k, v in devices.all_devices(data).items() if v.get("trusted")}
+    devs = devices.all_devices(data)
+    trusted = {k for k, v in devs.items() if v.get("trusted")}
+    unbound = only is None and not any(v.get("blocked") for v in devs.values())
     want = trusted if only is None else trusted & set(only)
-    return [s for s in subs if (s.get("device") in want) or (not s.get("device") and only is None)]
+    return [s for s in subs if (s.get("device") in want) or (not s.get("device") and unbound)]
 
 
 def send_all(data: Path, title: str, body: str = "", *, tag: str = "", url: str = "/", urgency: str = "normal",

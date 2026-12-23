@@ -94,6 +94,8 @@ def free_stats(router: Any, days: float = 1.0, now: float | None = None) -> dict
                 p["_ms"].append(r["ms"])
         elif r.get("event") in ("failure", "PIVOT"):
             p["fail"] += 1
+        elif r.get("event") == "tool_retry":   # richiesta rifiutata e ritentata: conta nella quota del provider
+            p["req"] += 1
     perf = getattr(router, "perf", None)
     for name, p in prov.items():   # latenza (mediana e 90° percentile) e salute recente usata dal router
         ms = sorted(p.pop("_ms"))
@@ -124,7 +126,7 @@ def daily(core_log: Path | str | None, router_log: Path | str | None, days: int 
                 d["haiku"] += 1
     for r in _rows(router_log):
         d = out.get(time.strftime("%Y-%m-%d", time.localtime(_epoch(r))))
-        if d is not None and r.get("event") == "ok":
+        if d is not None and r.get("event") in ("ok", "tool_retry"):
             local = str(r.get("slot", "")).split("/", 1)[0] in (local_names or set())
             d["local" if local else "free"] += 1
     return list(out.values())

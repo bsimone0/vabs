@@ -219,6 +219,7 @@ def text_tool_call(text: str, allowed: set[str]) -> dict[str, Any] | None:
             args = json.loads(args)
         except ValueError:
             return None
+    name = lean_tools.bare(name, allowed)
     if name not in allowed or not isinstance(args, dict) or set(d) - {"name", "arguments", "parameters"}:
         return None
     return {"id": "txt-" + str(abs(hash(t)) % 10**8), "name": name, "arguments": args,
@@ -686,6 +687,8 @@ class Agent:
                     if type(exc).__name__ != "AllProvidersFailed" or retried_small:
                         raise
                     retried_small = True
+                    # il prompt era dimensionato sul modello grande: ora che risponde un piccolo memoria e regole si accorciano
+                    self.ctx.system_prompt = self._system_text(chat=self.is_chat(user_text))
                     self.ui.notice("provider grandi non disponibili: comprimo il contesto per quelli piccoli e riprovo")
                     continue
                 if shown := strip.flush():
@@ -1032,7 +1035,7 @@ class Agent:
     def _log_pivot(self, attempts: str) -> None:
         try:
             self.pivot_log.parent.mkdir(parents=True, exist_ok=True)
-            rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "AGENT_PIVOT", "pivot": self.pivots, "attempts": attempts}
+            rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "AGENT_PIVOT", "pivot": self.pivots, "attempts": self.router.san.redact(attempts)}   # prima del JSON: lì gli a capo sono «\\n»
             line = self.router.san.redact(json.dumps(rec, ensure_ascii=False))
             with self.pivot_log.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")

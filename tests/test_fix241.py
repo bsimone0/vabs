@@ -124,6 +124,70 @@ def test_invalid_names_do_not_take_a_slot():
     assert lean_tools.extra_from(msgs) == {"offer_file", "view_image"}
 
 
+def test_rejected_request_counts_in_daily_quota():
+    """Groq conta nei 100 RPD anche la richiesta rifiutata e ritentata."""
+    from vabs import usage
+    seen, undo = _script(_err("offer_file"), "fatto")
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            r = _small_only(d)
+
+            async def main():
+                async for _ in r.stream(MSGS, TOOL_SCHEMAS):
+                    pass
+
+            run(main())
+            row = next(x for x in r.quota_text() if x.startswith("piccolo/s"))
+            assert "2 ric" in row and "err" not in row, row
+            assert usage.free_stats(r)["providers"]["piccolo"]["req"] == 2, usage.free_stats(r)
+            day = usage.daily(None, r.log_path)[-1]
+            assert day["free"] == 2, day
+    finally:
+        undo()
+
+
+def test_functions_prefix_on_rejected_call():
+    for name in ("offer_file", "read_file"):     # non allegato, oppure già allegato: un solo nuovo tentativo
+        seen, events, failed, *_ = _go([_err("functions." + name), "fatto"])
+        assert not failed and len(seen) == 2 and name in seen[1][1], (name, seen)
+    reduced = [t for t in TOOL_SCHEMAS if t["function"]["name"] != "screen_control"]
+    for name in ("functions.screen_control", "functions.inventato", "functions.functions.offer_file"):
+        seen, _e, failed, *_ = _go([_err(name), "mai"], reduced)
+        assert failed and len(seen) == 1, (name, seen)
+
+
+def test_functions_prefix_is_normalized_only_for_offered_tools():
+    from types import SimpleNamespace as NS
+    from openai import AsyncOpenAI
+    completions = type(AsyncOpenAI().chat.completions)
+    orig = completions.create
+    names = ["functions.read_file", "functions.offer_file", "functions.screen_control", "functions.altri_strumenti"]
+
+    async def create(self, **kw):
+        async def gen():
+            calls = [NS(index=i, id=f"c{i}", function=NS(name=n, arguments="{}")) for i, n in enumerate(names)]
+            yield NS(usage=None, choices=[NS(delta=NS(content=None, tool_calls=calls))])
+        return gen()
+
+    completions.create = create
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            r = _small_only(d)
+            reduced = [t for t in TOOL_SCHEMAS if t["function"]["name"] != "screen_control"]
+            got = [c["name"] for c in run(r.chat(MSGS, reduced))["tool_calls"]]
+            assert got == ["read_file", "offer_file", "functions.screen_control", lean_tools.ALTRI], got
+    finally:
+        completions.create = orig
+    name, _msg = lean_tools.load(TOOL_SCHEMAS, "functions.view_image")
+    assert name == "view_image", name
+    assert lean_tools.load(reduced, "functions.screen_control")[0] is None
+    assert "view_image" in lean_tools.extra_from(MSGS + [_call(lean_tools.ALTRI, {"nome": "functions.view_image"})])
+    from vabs.agent import text_tool_call
+    tc = text_tool_call('{"name": "functions.read_file", "arguments": {}}', {"read_file"})
+    assert tc and tc["name"] == "read_file", tc
+    assert text_tool_call('{"name": "functions.run_bash", "arguments": {}}', {"read_file"}) is None
+
+
 if __name__ == "__main__":
     ok = total = 0
     for name, fn in list(globals().items()):

@@ -18,7 +18,7 @@ import os
 import re
 from pathlib import Path
 
-from .agentignore import AgentIgnore
+from .agentignore import AgentIgnore, case_insensitive_fs
 
 TURN_LIMIT = 10
 WARN_FROM = 8                 # avviso alla 8ª e alla 9ª risposta
@@ -95,6 +95,42 @@ def sources(cwd: str | Path) -> list[tuple[str, Path, str]]:
     return out
 
 
+_AUTO_NOTES = {"stato.md", "vabs.md"}   # li scrive V.A.B.S a fine risposta: restano automatici
+_RULE_NAMES = {"claude.md", "claude.local.md"}
+
+
+def rule_files(cwd: str | Path) -> list[Path]:
+    """Percorsi che finiscono nelle regole: i file letti oggi e gli @import non ancora creati (senza le note)."""
+    found: dict[Path, None] = {}
+    for _label, f, text in sources(cwd):
+        found[f] = None
+        for m in _IMPORT.finditer(text):
+            ref = Path(m.group(1)).expanduser()
+            found[(ref if ref.is_absolute() else f.parent / ref).resolve()] = None
+    found.update(dict.fromkeys((Path(cwd).resolve() / "CLAUDE.md",)))
+    return [p for p in found if p.name.lower() not in _AUTO_NOTES]
+
+
+def is_rule_file(cwd: str | Path, path: str | Path, known: "list[Path] | None" = None) -> bool:
+    """Scrivere qui cambia le istruzioni del modello? CLAUDE.md a ogni profondità e i file @importati (link compresi).
+    In modalità normal serve il Sì/No."""
+    p = Path(path)
+    p = p if p.is_absolute() else Path(cwd) / p
+    real = p.resolve()
+    if p.name.lower() in _RULE_NAMES or real.name.lower() in _RULE_NAMES:
+        return True
+    ci = case_insensitive_fs(Path(cwd))
+    for r in rule_files(cwd) if known is None else known:
+        if real == r or (ci and str(real).lower() == str(r).lower()):
+            return True
+        try:
+            if os.path.samefile(p, r):   # hard link
+                return True
+        except OSError:
+            pass
+    return False
+
+
 def load(cwd: str | Path, max_chars: int = MAX_CHARS) -> str:
     """Testo delle regole (vuoto se non ci sono CLAUDE.md). Troncato a max_chars con l'indicazione del file."""
     parts: list[str] = []
@@ -166,4 +202,4 @@ def turn_banner(n: int, limit: int = TURN_LIMIT) -> str:
     return f"[Turno {n}/{limit}]"
 
 
-__all__ = ["TURN_LIMIT", "WARN_FROM", "MAX_CHARS", "global_file", "project_files", "sources", "load", "card", "turn_note", "turn_banner"]
+__all__ = ["TURN_LIMIT", "WARN_FROM", "MAX_CHARS", "global_file", "project_files", "sources", "rule_files", "is_rule_file", "load", "card", "turn_note", "turn_banner"]

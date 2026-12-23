@@ -84,6 +84,34 @@ def case_insensitive_fs(path: Path) -> bool:
     return False
 
 
+def same_entry(here: str | Path, a: str, b: str) -> bool:
+    """I due nomi nella cartella `here` sono la stessa voce? (disco che non distingue le maiuscole, anche se montato
+    DENTRO il progetto: la prova sulla sola cartella di lavoro non lo vede)."""
+    try:
+        return os.path.samefile(os.path.join(here, a), os.path.join(here, b))
+    except OSError:
+        return False
+
+
+def folds_case(path: str | Path) -> bool:
+    """Il disco della cartella esistente più vicina a `path` confonde maiuscole e minuscole? Si prova con una sua voce;
+    se è vuota si sale restando sullo stesso disco. Se non si può provare: sì."""
+    p = Path(path)
+    while not os.path.isdir(p) and p != p.parent:
+        p = p.parent
+    while True:
+        try:
+            with os.scandir(p) as entries:
+                for e in entries:
+                    if e.name.swapcase() != e.name and not e.is_symlink():
+                        return same_entry(p, e.name, e.name.swapcase())
+            if p == p.parent or os.stat(p).st_dev != os.stat(p.parent).st_dev:
+                return True
+        except OSError:
+            return True
+        p = p.parent
+
+
 class AccessDenied(PermissionError):
     """Accesso negato da .agentignore o dalla policy di sandbox."""
 
@@ -170,7 +198,9 @@ class AgentIgnore:
         if self._base.match_file(cand) or self._base.match_file(low):
             return True
         spec, ci = (self._spec, self._spec_ci) if own else (self._outer, self._outer_ci)
-        return bool(spec.match_file(cand) or (self._ci and ci.match_file(low)))
+        if spec.match_file(cand):
+            return True
+        return bool(ci.match_file(low) and (self._ci or (own and low != cand and folds_case((self.root / cand).parent))))
 
     def is_ignored(self, path: str | Path) -> bool:
         self._reload()

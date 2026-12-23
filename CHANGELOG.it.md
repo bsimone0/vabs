@@ -7,6 +7,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Sicurezza
+- Ora vengono oscurati i segreti su più righe (triple virgolette, blocchi YAML `|`/`>`), le password con `@` negli URL (anche senza nome utente) e i valori senza virgolette che contengono `#`.
+- `PATH=…` e le variabili simili che cambiano cosa viene eseguito chiedono Sì/No. In `normal` la modifica di `CLAUDE.md` e dei file di regole importati chiede Sì/No (gli script di un comando che contiene `git` possono ancora riscriverli).
+- Gabbia Linux: coperti i link preesistenti e gli hard link verso file protetti; i file esclusi restano nascosti sotto i mount aggiunti; la pulizia riprende se il lanciatore è stato ucciso.
+- macOS (prove simulate, mai su un Mac vero): `open`, `osascript`, `launchctl` negati nella gabbia e processi in sottofondo chiusi. Windows (simulato): processi in sottofondo chiusi con un Job Object.
+- Web: sessioni scritte sotto lock; dopo il blocco di un dispositivo le iscrizioni push senza id non ricevono nulla; la risoluzione DNS ha una scadenza.
+
+### Correzioni
+- I nuovi tentativi su Groq contano nella quota; i nomi `functions.nome` vengono capiti; il precarico degli strumenti capisce anche spagnolo, francese, tedesco e portoghese; il budget di contesto segue il modello che può davvero rispondere.
+
+
 ## [0.7.0] — 2026-12-23
 
 ### Sicurezza

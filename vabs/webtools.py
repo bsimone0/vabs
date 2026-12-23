@@ -8,7 +8,7 @@ SICUREZZA
   * Solo http/https. Il DNS viene risolto da noi e la connessione si fa verso l'IP verificato (nessun DNS-rebinding):
     è ammesso solo un indirizzo pubblico (niente privati, loopback, link-local, CGNAT/Tailscale, multicast,
     metadati cloud), anche dopo un redirect. SEARXNG_URL privato vale solo per quella coppia host:porta.
-  * Scadenza totale su tutti i redirect (la risoluzione DNS non è interrompibile).
+  * Scadenza totale su tutti i redirect, DNS compreso (getaddrinfo in un thread daemon abbandonato allo scadere).
   * Download limitato (1,5 MB), niente cookie, niente autenticazione, redirect manuali (max 4) e ri-controllati.
   * Il contenuto è NON FIDATO: viene sempre preceduto da un avviso al modello (prompt injection).
 """
@@ -49,9 +49,30 @@ def _check_ip(ip: str) -> None:
         raise WebError("indirizzo non pubblico rifiutato")   # senza l'IP: rivelerebbe la rete interna
 
 
-def _resolve(host: str, port: int, allow_private: bool) -> str:
+def _lookup(host: str, port: int, deadline: "_Deadline") -> list:
+    """getaddrinfo non è interrompibile: gira in un thread daemon (non blocca l'uscita) e lo si aspetta solo
+    fino alla scadenza."""
+    out: list = []
+
+    def run() -> None:
+        try:
+            out.append((socket.getaddrinfo(host, port, type=socket.SOCK_STREAM), None))
+        except Exception as e:  # noqa: BLE001 — rilanciata nel chiamante
+            out.append((None, e))
+    t = threading.Thread(target=run, daemon=True, name="vabs-dns")
+    t.start()
+    t.join(deadline.left())
+    if not out:
+        raise deadline.error()
+    infos, err = out[0]
+    if err is not None:
+        raise err
+    return infos
+
+
+def _resolve(host: str, port: int, allow_private: bool, deadline: "_Deadline") -> str:
     try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        infos = _lookup(host, port, deadline)
     except socket.gaierror as e:
         raise WebError(f"DNS non risolto: {host}") from e
     ips = [i[4][0] for i in infos]
@@ -116,7 +137,7 @@ def fetch(url: str, method: str = "GET", data: dict[str, str] | None = None, hea
                 raise WebError("URL con credenziali rifiutato")
             port = u.port or (443 if u.scheme == "https" else 80)
             origin = origin or (u.hostname, port)
-            ip = _resolve(u.hostname, port, allow_private and (u.hostname, port) == origin)
+            ip = _resolve(u.hostname, port, allow_private and (u.hostname, port) == origin, deadline)
             sock = None
             try:
                 sock = socket.create_connection((ip, port), timeout=min(timeout, deadline.left()))

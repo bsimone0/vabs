@@ -375,6 +375,267 @@ def test_gabbia_git_nelle_sottocartelle_funziona():
     assert (d / "liscio" / "copia" / "b.txt").exists()
 
 
+def _regole() -> Path:
+    d = Path(tempfile.mkdtemp(prefix="sec237r-"))
+    (d / "docs").mkdir()
+    (d / "CLAUDE.md").write_text("regole\n@docs/stile.md\n@STATO.md\n@docs/nuovo.md\n")
+    for n in ("docs/stile.md", "STATO.md", "VABS.md", "a.txt"):
+        (d / n).write_text("x\n")
+    return d
+
+
+def test_file_di_regole_chiedono_solo_in_normal():
+    d = _regole()
+    asked: list[str] = []
+
+    async def no(titolo, _dettaglio):
+        asked.append(titolo)
+        return False
+
+    async def giro(mode: str, path: str) -> int:
+        asked.clear()
+        box = ToolBox(d, AgentIgnore(d), confirm=no, mode=mode)
+        box.snapshots = False
+        await box._t_write_file(path, "nuovo contenuto\n")
+        return len(asked)
+
+    for path in ("CLAUDE.md", "docs/stile.md", "docs/nuovo.md", "sub/CLAUDE.md"):
+        assert asyncio.run(giro("normal", path)) == 1, path
+        assert asyncio.run(giro("auto", path)) == 0, path
+        (d / path).write_text("x\n")
+        (d / "CLAUDE.md").write_text("regole\n@docs/stile.md\n@STATO.md\n@docs/nuovo.md\n")
+    for path in ("STATO.md", "VABS.md", "a.txt"):
+        assert asyncio.run(giro("normal", path)) == 0, path
+
+    from vabs import core
+    perms = core.Perms(d, AgentIgnore(d), no, "normal")
+    asked.clear()
+    ok, _ = asyncio.run(core.decide(perms, "Edit", {"file_path": str(d / "CLAUDE.md")}))
+    assert not ok and len(asked) == 1
+
+
+def test_file_di_regole_dalla_shell():
+    from vabs.safety import classify_command
+    d = _regole()
+
+    def lv(c: str, mode: str = "normal") -> str:
+        return classify_command(c, mode, d, AgentIgnore(d)).level
+    for c in ("echo x >> CLAUDE.md", "echo x > docs/stile.md", "echo x | tee -a CLAUDE.md", "sed -i s/a/b/ CLAUDE.md",
+              "cp a.txt CLAUDE.md", "ln -sf a.txt CLAUDE.md", "touch sub/CLAUDE.md", "echo x > docs/../CLAUDE.md",
+              "python3 gen.py CLAUDE.md", "dd if=a.txt of=CLAUDE.md"):
+        assert lv(c) == "confirm", c
+        assert lv(c, "auto") == "auto" or c.startswith("dd "), c
+    for c in ("cat CLAUDE.md", "grep x CLAUDE.md docs/stile.md", "sed -n 1p CLAUDE.md", "echo x >> STATO.md",
+              "echo x > VABS.md", "git add CLAUDE.md", "git diff CLAUDE.md", "echo CLAUDE.md"):
+        assert lv(c) == "auto", c
+
+
+def test_gabbia_regole_in_sola_lettura_per_gli_script():
+    if not ON:
+        print("SALTATO: gabbia assente")
+        return
+    d = _regole()
+    (d / "gen.py").write_text("for n in ('CLAUDE.md', 'docs/stile.md', 'STATO.md'):\n    try:\n        open(n, 'a').write('z')\n"
+                              "    except OSError:\n        pass\n")
+    from vabs import core
+
+    async def no(*_a):
+        return False
+    _, _, inp = asyncio.run(core.decide_full(core.Perms(d, AgentIgnore(d), no, "normal"), "Bash", {"command": "python3 gen.py"}))
+    subprocess.run(inp["command"], shell=True, cwd=d, check=True, capture_output=True)
+    assert "z" not in (d / "CLAUDE.md").read_text() and "z" not in (d / "docs/stile.md").read_text()
+    assert "z" in (d / "STATO.md").read_text()
+    box = ToolBox(d, AgentIgnore(d), confirm=no, mode="normal")
+    box.snapshots = False
+    asyncio.run(box._t_run_bash("python3 gen.py"))
+    assert "z" not in (d / "CLAUDE.md").read_text()
+    box = ToolBox(d, AgentIgnore(d), confirm=no, mode="auto")
+    box.snapshots = False
+    asyncio.run(box._t_run_bash("python3 gen.py"))
+    assert "z" in (d / "CLAUDE.md").read_text()
+
+
+def _collegati() -> Path:
+    d = Path(tempfile.mkdtemp(prefix="sec237l-"))
+    (d / "shared").mkdir()
+    (d / "shared" / "env").write_text("buono\n")
+    (d / "shared" / "settings.json").write_text("{}\n")
+    (d / "intermedio").symlink_to("shared/env")
+    (d / ".envrc").symlink_to("intermedio")
+    (d / ".claude").mkdir()
+    (d / ".claude" / "settings.json").symlink_to("../shared/settings.json")
+    (d / ".pre-commit-config.yaml").symlink_to("shared/non-ancora.yaml")
+    (d / "hard").write_text("originale\n")
+    (d / "sub").mkdir()
+    (d / "sub" / ".envrc").write_text("originale\n")
+    os.link(d / "sub" / ".envrc", d / "alias")
+    return d
+
+
+@salta_su_windows("link POSIX")
+def test_pulizia_link_protetti_e_hard_link():
+    d = _collegati()
+    before = sandbox.protected_state(d)
+    _sh(d, "rm intermedio && echo cattivo > intermedio && rm .claude/settings.json && echo cattivo > shared/non-ancora.yaml "
+           "&& echo cattivo > alias")
+    undone = sandbox.enforce_protected(d, before)
+    assert os.readlink(d / "intermedio") == "shared/env", undone
+    assert os.readlink(d / ".claude" / "settings.json") == "../shared/settings.json", undone
+    assert not (d / "shared" / "non-ancora.yaml").exists(), undone
+    assert (d / "sub" / ".envrc").read_text() == "originale\n", undone
+    assert (d / "intermedio.vabs-tolto").read_text() == "cattivo\n"   # niente si perde
+    assert (d / "sub" / ".envrc.vabs-tolto").read_text() == "cattivo\n"
+    before = sandbox.protected_state(d)
+    _sh(d, "mv shared vecchia && mkdir shared && echo cattivo > shared/env")
+    undone = sandbox.enforce_protected(d, before)
+    assert not (d / "shared" / "env").exists(), undone
+
+
+@salta_su_windows("link POSIX")
+def test_mac_destinazioni_e_cartella_enorme():
+    from vabs import sandbox_os
+    d = _collegati()
+    seen: dict = {}
+
+    def fake(*a, **k):
+        seen["ro"] = [str(x) for x in (a[7] if len(a) > 7 else k.get("ro", ()))]
+        return []
+    with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(sandbox_os, "mac_wrap",
+                                                                         lambda *a, **k: seen.update(ro=a[5]) or []):
+        sandbox.wrap(["x"], d)
+    top = os.path.realpath(d)
+    assert {os.path.join(top, "shared", n) for n in ("env", "settings.json")} <= {str(x) for x in seen["ro"]}, seen
+    prof = sandbox_os.mac_profile(d, Path.home(), ro=[os.path.join(top, "shared")])
+    assert f'(deny file-write* (subpath "{os.path.join(top, "shared")}"))' in prof
+    with mock.patch.object(sandbox, "MAX_WALK", 1):   # oltre il limite non ogni scrittura chiede
+        assert not sandbox.is_protected(d, "hard") and sandbox.is_protected(d, "shared/env")
+
+
+@salta_su_windows("link POSIX")
+def test_strumenti_destinazioni_dei_link_protetti():
+    d = _collegati()
+    for p in ("shared/env", "shared/settings.json", "shared/non-ancora.yaml", "intermedio", "alias"):
+        assert sandbox.is_protected(d, p), p
+    assert not sandbox.is_protected(d, "hard") and not sandbox.is_protected(d, "shared/altro")
+
+
+def test_gabbia_link_protetti_preesistenti():
+    if not ON:
+        print("SALTATO: gabbia assente")
+        return
+    d = _collegati()
+    for c in ("echo cattivo > shared/env", "echo cattivo >> .envrc", "echo cattivo > .claude/settings.json",
+              "rm intermedio && echo cattivo > intermedio", "echo cattivo > alias",
+              "mv shared v; mkdir shared; echo cattivo > shared/env"):
+        _boxed(d, c)
+        assert "cattivo" not in (d / ".envrc").read_text() if (d / ".envrc").exists() else True, c
+        assert "cattivo" not in (d / "sub" / ".envrc").read_text(), c
+    assert os.readlink(d / "intermedio") == "shared/env"
+
+
+def test_maiuscole_su_disco_interno_che_non_le_distingue():
+    """Simulato: nessun FAT vero. Sotto «fat/» due grafie dello stesso nome sono la stessa voce."""
+    from vabs import agentignore
+    d = Path(tempfile.mkdtemp(prefix="sec237f-"))
+    (d / "fat" / ".ENVRC").parent.mkdir()
+    (d / "fat" / ".ENVRC").write_text("x\n")
+    (d / ".agentignore").write_text("segreto.txt\n")
+
+    def fake(here, _a, _b):
+        return "fat" in Path(here).parts
+    with mock.patch.object(agentignore, "same_entry", fake), mock.patch.object(agentignore, "folds_case",
+            lambda p: "fat" in Path(p).parts), mock.patch.object(agentignore, "case_insensitive_fs", lambda _p: False):
+        assert ("fat/.ENVRC", ".envrc") in sandbox.scan_protected(d)
+        assert sandbox.is_protected(d, "fat/.Vscode/tasks.json")
+        assert not sandbox.is_protected(d, ".Vscode/tasks.json")
+        g = AgentIgnore(d)
+        assert g.is_ignored("fat/SEGRETO.txt") and not g.is_ignored("SEGRETO.txt") and g.matches("fat/Segreto.TXT")
+
+
+@salta_su_windows("il registro serve solo dove c'è la gabbia")
+def test_pulizia_ripresa_dopo_sigkill():
+    d = _tree()
+    before = sandbox.protected_state(d)
+    h = sandbox.arm(d, before)
+    _sh(d, "mkdir -p .vscode && echo x > .vscode/t && echo x > sub/.pre-commit-config.yaml && git init -q nato "
+           "&& printf x > nato/.git/hooks/pre-commit")
+    assert sandbox.recover(d) == []                 # il comando è «vivo»: non si tocca
+    assert (d / ".vscode").exists()
+    sandbox._release(h)                             # come alla morte del processo: lucchetto libero, registro rimasto
+    undone = sandbox.recover(d)
+    assert not (d / ".vscode").exists() and (d / ".vscode.vabs-tolto" / "t").read_text() == "x\n", undone
+    assert not (d / "sub" / ".pre-commit-config.yaml").exists()
+    assert not (d / "nato" / ".git" / "hooks" / "pre-commit").exists()
+    assert (d / "nato" / ".git" / "hooks" / "pre-commit.vabs-tolto").exists()
+    assert sandbox.recover(d) == []
+    h = sandbox.arm(d, sandbox.protected_state(d))
+    sandbox.disarm(h)
+    (d / ".idea").mkdir()
+    assert sandbox.recover(d) == [] and (d / ".idea").exists()
+
+
+def test_sigkill_vero_al_lanciatore():
+    if not ON:
+        print("SALTATO: gabbia assente")
+        return
+    d = _tree()
+    line = sandbox.wrap_shell("mkdir -p .vscode && echo pronto > segnale && sleep 30", d)
+    proc = subprocess.Popen(line.replace("env ", "exec env ", 1), shell=True, cwd=d, start_new_session=True)
+    for _ in range(200):
+        if (d / "segnale").exists():
+            break
+        time.sleep(0.05)
+    proc.send_signal(signal.SIGKILL)
+    proc.wait()
+    assert (d / ".vscode").exists()                 # la pulizia non è girata
+    time.sleep(0.5)
+    rc, note = _boxed(d, "true")
+    assert rc == 0 and ".vscode" in note and not (d / ".vscode").exists(), note
+
+
+def test_gabbia_cartella_collegata_non_scopre_i_file_esclusi():
+    if not ON:
+        print("SALTATO: gabbia assente")
+        return
+    d = Path(tempfile.mkdtemp(prefix="sec237m-"))
+    for n in ("conf", "altro", ".claude"):
+        (d / n).mkdir()
+    (d / "conf" / ".env").write_text("SEGRETO_DI_PROVA_UNO\n")
+    (d / "altro" / "chiuso").mkdir()
+    (d / "altro" / "chiuso" / "x").write_text("SEGRETO_DI_PROVA_DUE\n")
+    (d / ".claude" / ".env").write_text("SEGRETO_DI_PROVA_TRE\n")
+    (d / ".agentignore").write_text("altro/chiuso/\n")
+    (d / ".vscode").symlink_to("conf")
+    (d / ".idea").symlink_to("altro")
+    out = d / "uscita"
+    here = os.getcwd()
+    os.chdir(d)
+    try:
+        sandbox.run("cat conf/.env altro/chiuso/x .claude/.env .vscode/.env > uscita 2>&1; true", d, AgentIgnore(d),
+                    timeout=60)
+    finally:
+        os.chdir(here)
+    assert "SEGRETO" not in out.read_text(), out.read_text()
+
+
+@salta_su_windows("link POSIX")
+def test_gabbia_git_collegato_a_una_cartella_del_progetto():
+    if not ON:
+        print("SALTATO: gabbia assente")
+        return
+    d = _tree()
+    (d / "meta").mkdir()
+    os.rename(d / "sub" / ".git", d / "meta" / "sub.git")
+    (d / "sub" / ".git").symlink_to("../meta/sub.git")
+    rc, note = _boxed(d, f"cd sub && echo b > b.txt && git add b.txt && {GIT} commit -qm due")
+    log = subprocess.run(["git", "-C", str(d / "sub"), "log", "--oneline", "-1"], capture_output=True, text=True).stdout
+    assert rc == 0 and "due" in log, (rc, note, log)
+    _boxed(d, "git -C sub config core.fsmonitor cattivo; printf x > meta/sub.git/hooks/pre-commit")
+    assert "fsmonitor" not in (d / "meta" / "sub.git" / "config").read_text()
+    assert not (d / "meta" / "sub.git" / "hooks" / "pre-commit").exists()
+
+
+
 if __name__ == "__main__":
     tests_ = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests_:
