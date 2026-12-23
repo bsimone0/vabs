@@ -71,7 +71,7 @@ case "$*" in
 esac
 """)
     py.chmod(0o755)
-    for tool in ("arecord", "sudo"):   # niente apt vero: arecord c'è, sudo registra e basta
+    for tool in ("arecord", "sudo", "brew"):   # niente apt né brew veri (su Mac brew scaricava ffmpeg: oltre 60 s)
         t = d / tool
         t.write_text(f"#!/bin/sh\necho {tool} \"$@\" >> {log}\n")
         t.chmod(0o755)

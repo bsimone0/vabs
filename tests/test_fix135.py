@@ -290,5 +290,18 @@ def main() -> int:
     return 0 if ok == len(tests) else 1
 
 
+def test_testo_lungo_senza_spazi_non_blocca():
+    import time
+    from vabs.sanitizer import Sanitizer
+    san = Sanitizer()
+    for testo in ("x" * 60000, "token" * 8000, "a." * 30000):
+        t0 = time.monotonic()
+        san.redact(testo)
+        assert time.monotonic() - t0 < 5, (testo[:10], time.monotonic() - t0)
+    for nome in ("password", "x" * 300 + "_password", "db_" + "y" * 90 + "_secret_key"):
+        out = san.redact(nome + " = Zq8rT2vLm9Kp4w")
+        assert "Zq8rT2vLm9Kp4w" not in out, nome[-30:]
+
+
 if __name__ == "__main__":
     sys.exit(main())

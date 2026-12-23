@@ -11,7 +11,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 from vabs import safety  # noqa: E402
+
+_GABBIA = salta_su_windows("senza gabbia questi comandi chiedono, giustamente")
 
 ROOT = Path(tempfile.mkdtemp()).resolve()
 
@@ -147,6 +150,7 @@ def test_fix246_heredoc_di_interpreti():
     assert r.level == "blocked", r.reasons
 
 
+@_GABBIA
 def test_fix246_casi_dalla_revisione():
     for c in ("source .venv/bin/activate && python3 - <<'EOF'\nprint(format(3.14, '.2f'))\nEOF",
               "grep -rn x . ; python3 - <<'EOF'\nformat(1)\nEOF", "env A=1 python3 - <<'EOF'\nformat(1)\nEOF"):
@@ -168,6 +172,7 @@ def test_fix246_export_declare():
                'export "$X"', "v=LD_PRELOAD; export $v=./x", "export GIT_PAGER=./p; git log", "f() { local LD_PRELOAD=./x; ls; }"])
 
 
+@_GABBIA
 def test_fix246_doppie_quadre():
     _auto(["[[ $a == x && $b == y ]]", "[[ $v =~ ^(a|b)$ ]] && echo ok", "if [[ -n $a || ( -z $b && $c > d ) ]]; then ls; fi",
            "while [[ $i < 3 && $j != 0 ]]; do echo $i; done", "[[ $a == \"]]\" && $b ]]", "! [[ $a && $b ]]",
@@ -224,6 +229,7 @@ SOLA_LETTURA = [
 ]
 
 
+@_GABBIA
 def test_sola_lettura_senza_conferma():
     for mode in ("normal", "strict"):
         chiesti = [c for c in SOLA_LETTURA if _lv(c, mode) != "auto"]

@@ -71,8 +71,9 @@ _JWT_RE = re.compile(_B + r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-
 _BEARER_RE = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9\-._~+/]{16,}=*)")
 _URLCRED_RE = re.compile(r"(?<=://)[^/\s:@]+:([^/\s@]+)(?=@)")
 _ASSIGN_RE = re.compile(
-    r"(?i)(?P<name>[A-Za-z0-9_.\-]*(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
-    r"|access[_\-]?key|private[_\-]?key|credential)[A-Za-z0-9_.\-]*)"
+    # il nome si legge una volta sola, dal suo inizio: cercare la parola da ogni posizione dava tempo quadratico
+    r"(?i)(?<![A-Za-z0-9_.\-])(?=[A-Za-z0-9_.\-]*?(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|apikey"
+    r"|access[_\-]?key|private[_\-]?key|credential))(?P<name>[A-Za-z0-9_.\-]+)"
     # chiave tra virgolette anche con \" (JSON nel JSON) e d["password"]; annotazione «: str =». A capo solo se
     # segue una virgoletta o un valore solo sulla riga (prima «if not password:\n    return» diventava segreto)
     r"(?P<sep>(?:\\*[\"'])?\]?(?:[ \t]*:[ \t]*(?:str|bytes|Optional\[str\]|str \| None)[ \t]*=[ \t]*"
@@ -87,7 +88,7 @@ _ASSIGN_RE = re.compile(
     # «tokens = command.split» è una chiamata, non un segreto
     r"|(?![A-Za-z_]\w*(?:\.\w+)+\()[^\s\"'#,;(){}\[\]<>\\]{6,})"
 )
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]{1,128}@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 _IPV4_RE = re.compile(
     r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d)(?!\.\d)"
 )
