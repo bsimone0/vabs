@@ -75,7 +75,7 @@ def test_download_tool_always_asks_and_is_offered():
             ok, _ = await core.decide(p, "mcp__vabs__scarica_modello_locale", {"modello": "qwen2.5:1.5b"})
             assert not ok and a.asked
             assert not (await core.decide(None, "mcp__vabs__scarica_modello_locale", {}))[0]   # senza utente: mai
-            assert "scarica_modello_locale" in core.CORE_PROMPT and "DELEGA sempre" in core.CORE_PROMPT
+            assert "scarica_modello_locale" in core.CORE_PROMPT and "DELEGA sempre" not in core.CORE_PROMPT
     run(go())
 
 

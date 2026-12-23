@@ -51,7 +51,7 @@ from openai import (
     RateLimitError,
 )
 
-from .lean_tools import SMALL_LIMIT, compact, extra_from
+from .lean_tools import SMALL_LIMIT, compact, extra_from, hidden_call
 from .config import vabs_home
 from .freeguard import FreeGuard
 from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
@@ -476,6 +476,7 @@ class LLMRouter:
         task: str = "smart",
         temperature: float | None = 0.2,
         max_tokens: int = 4096,
+        preload: tuple[str, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         if self.guard is not None:
             self.guard.assert_ok()  # SOLO GRATUITO: se qualcosa non lo è, nessuna richiesta parte
@@ -487,11 +488,13 @@ class LLMRouter:
         local_budget_only = bool(over)             # restano solo i modelli sul PC (senza quote)
         safe = self.san.redact_messages(messages)
         est = estimate_tokens(safe, tools)
-        lean = compact(tools, extra_from(messages))   # strumenti ridotti per gli slot piccoli
+        lean = compact(tools, extra_from(messages, preload))   # strumenti ridotti per gli slot piccoli
         est_small = estimate_tokens(safe, lean) if lean else None
         tried: set[int] = set()
         waited_total = 0.0
         errors: list[str] = []
+        again: Slot | None = None      # stesso slot, una volta sola, con lo strumento chiamato ma non allegato
+        recovered = False
         offline = not await asyncio.to_thread(netcheck.online)
         if offline != self.offline:
             self.offline = offline
@@ -500,7 +503,8 @@ class LLMRouter:
             raise AllProvidersFailed(OFFLINE_NONE)
 
         while True:
-            slot = self._pick(task, est, tried, bool(tools), local_only=offline or local_budget_only, est_small=est_small)
+            slot, again = again or self._pick(task, est, tried, bool(tools), local_only=offline or local_budget_only,
+                                              est_small=est_small), None
             if slot is None:
                 wait = self._min_wait(est, est_small)
                 budget = MAX_TOTAL_WAIT if getattr(self, "wait_budget", None) is None else self.wait_budget  # type: ignore[attr-defined]
@@ -548,6 +552,16 @@ class LLMRouter:
                 self._note_perf(slot.provider.name, True, ms)
                 return
             except Exception as exc:  # GeneratorExit/CancelledError non vengono catturati (BaseException)
+                name = hidden_call(exc, slot_tools, tools) if small and not recovered else None
+                if name:
+                    wider = compact(tools, extra_from(messages, preload) | {name})
+                    size = estimate_tokens(safe, wider)
+                    if size < slot.provider.max_input_tokens:
+                        lean, est_small, again, recovered = wider, size, slot, True
+                        self._log("tool_retry", slot, tool=name)
+                        if emitted:
+                            yield {"type": "reset"}
+                        continue
                 reason = self._on_failure(slot, exc)
                 if not re.search(r"429|contesto troppo grande|tool non supportati", reason):   # non è «salute»
                     self._note_perf(slot.provider.name, False, 0)

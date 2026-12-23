@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- `delega` accepts an optional `strumenti` list: the Claude brain can say which tools a small free model should receive at once (at most 2, never more permissions than before).
+- The Claude brain now delegates only large reads and long or repetitive tasks to the free models, and does the rest itself.
+- **Fix, small cloud models (Groq):** a tool that was not attached to the request made the call fail (400 `tool_use_failed`); it is now attached and the same model is retried once, and the last 2 tools used stay loaded.
 - **Small models:** models under 12,000 input tokens (local Ollama, small free tiers) now receive a short set of essential tools and load the others with `altri_strumenti` or from the words of the request (every tool stays available, but a very small model may not think of asking for one if you phrase the request unusually);  a large model, when available, still gets the request with every tool. The Ollama server started by V.A.B.S now uses an 8192 context (it was 4096: requests with tools could fail).
 - **Security (subfolders):** git repositories, `.claude/`, `.vscode/`, `.envrc` and the other protected files inside **subfolders** of the working folder now get the same protection as those at its root; new ones found in subfolders are renamed `.vabs-tolto`, not deleted. Also closed: clean-up evaded by removing permissions (`chmod`), and the `commondir` of an existing git worktree could be rewritten.
 - **Privacy:** passwords inside JSON with escaped quotes, in `d["password"] = …` and typed or prefixed assignments, and full Windows user names are now redacted; code and interface texts that merely mention a password are no longer mangled.

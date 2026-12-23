@@ -8,6 +8,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
+- `delega` accetta un elenco facoltativo `strumenti`: il cervello Claude può indicare quali strumenti dare subito a un modello gratuito piccolo (al massimo 2, nessun permesso in più).
+- Il cervello Claude ora delega ai modelli gratuiti solo le letture grandi e i compiti lunghi o ripetitivi; il resto lo fa da sé.
+- **Correzione, modelli cloud piccoli (Groq):** uno strumento non allegato faceva fallire la chiamata (400 `tool_use_failed`); ora viene allegato e lo stesso modello riprova una volta, e gli ultimi 2 strumenti usati restano caricati.
 - **Modelli piccoli:** i modelli sotto i 12.000 token di ingresso (Ollama locale, piani gratuiti piccoli) ricevono pochi strumenti essenziali in breve e caricano gli altri con `altri_strumenti` o dalle parole della richiesta (ogni strumento resta disponibile, ma un modello molto piccolo può non pensare a chiederlo se la richiesta è formulata in modo insolito); se c’è un modello grande libero, la richiesta va a lui con tutti gli strumenti. Il server Ollama avviato da V.A.B.S usa ora un contesto di 8192 (era 4096: le richieste con strumenti potevano fallire).
 - **Sicurezza (sottocartelle):** repository git, `.claude/`, `.vscode/`, `.envrc` e gli altri file protetti dentro le **sottocartelle** della cartella di lavoro hanno ora la stessa protezione di quelli alla radice; quelli nuovi trovati nelle sottocartelle vengono rinominati `.vabs-tolto`, non cancellati. Chiusi anche: pulizia aggirabile togliendo i permessi (`chmod`), e `commondir` di un worktree git esistente riscrivibile.
 - **Privacy:** ora vengono oscurate anche le password in JSON con virgolette raddoppiate, in `d["password"] = …`, nelle assegnazioni con tipo o prefisso, e i nomi utente Windows interi; codice e testi che nominano solo una password non vengono più alterati.

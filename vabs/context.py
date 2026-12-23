@@ -224,14 +224,15 @@ class ContextManager:
             out.append(f"{role.upper()}: {c[:1200]}")
         return "\n".join(out)
 
-    async def fit(self, router: _Router, task: str = "smart", tools: list[dict[str, Any]] | None = None) -> FitReport:
+    async def fit(self, router: _Router, task: str = "smart", tools: list[dict[str, Any]] | None = None,
+                  preload: tuple[str, ...] = ()) -> FitReport:
         # (collaudo B10/F4): max_input_tokens dei provider è GIÀ solo ingresso (Groq: 5000 + 1000 di uscita = TPM 6000;
         # Ollama: 6000 su 8192). Prima si toglievano altri 4096 → budget 1500, meno del prompt di sistema: OGNI turno
         # riassumeva tutta la chat (e il riassunto della richiesta interrotta finiva nella risposta a «ciao»).
         # Ora: ingresso − schemi degli strumenti inviati (pesano ~2200 token) − un margine.
         room = router.context_budget(task)
         if room < SMALL_LIMIT:   # allo slot piccolo vanno gli strumenti ridotti
-            tools = compact(tools, extra_from(self.messages)) or tools
+            tools = compact(tools, extra_from(self.messages, preload)) or tools
         tools_tok = len(json.dumps(tools, ensure_ascii=False)) // 3 if tools else 0
         budget = max(room - tools_tok - self.reserve_output, 1500)
         report = FitReport(self.total_tokens(), 0)

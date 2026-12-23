@@ -234,6 +234,7 @@ class Agent:
         self.router = router
         self.guest = guest                             # G9: chat ospite (dispositivo non fidato): solo web, niente PC
         self.delegated = False                         # agente di una delega MCP: niente nuova richiesta per «annulla»
+        self.preload: tuple[str, ...] = ()             # strumenti scelti da Claude in `delega` (slot piccoli)
         if guest:
             toolbox.guest = True
             unattended, claude, core, store, session = False, None, None, None, None
@@ -629,8 +630,9 @@ class Agent:
                 # «ciao» faceva 16 chiamate (leggeva/modificava STATO.md per le regole): 32 s.
                 # Una chiacchiera ai gratuiti = una risposta sola, senza strumenti.
                 tools = None
+            pre: dict[str, Any] = {"preload": self.preload} if self.preload else {}
             for _ in range(self.max_steps):
-                rep = await self.ctx.fit(self.router, self.turn_task, tools)
+                rep = await self.ctx.fit(self.router, self.turn_task, tools, **pre)
                 if rep.summarized_messages:
                     self.ui.notice(f"contesto compresso: {rep.summarized_messages} messaggi riassunti")
                 if rep.dropped_messages:
@@ -644,7 +646,7 @@ class Agent:
                     self.router.wait_budget = CLAUDE_WAIT_BUDGET if self._claude_on() and not self._core_failed else None
                 except AttributeError:
                     pass
-                stream = self.router.stream(self.ctx.build(), tools=tools, task=self.turn_task)
+                stream = self.router.stream(self.ctx.build(), tools=tools, task=self.turn_task, **pre)
                 try:
                     async for ev in stream:
                         t = ev["type"]

@@ -27,6 +27,8 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from . import lean_tools
+
 PROTOCOL = "2025-06-18"
 SERVER_INFO = {"name": "vabs", "version": "2.0"}
 LEVELS = ("auto", "fast", "smart", "long")
@@ -42,15 +44,18 @@ def _tool(name: str, desc: str, props: dict[str, Any], required: list[str]) -> d
 TOOLS: list[dict[str, Any]] = [
     _tool("delega",
           "Fa eseguire un compito ai modelli GRATUITI di V.A.B.S (Gemini/Groq…) con i loro strumenti (leggere/cercare file, bash, web). "
-          "USALO PER PRIMO per: leggere e riassumere file o log, cercare nel codice, ricerche, bozze di testo, modifiche semplici e "
-          "circoscritte. Sono modelli più deboli: dai un compito preciso (file, cosa cercare, formato e lunghezza della risposta) "
+          "Usalo SOLO per letture grandi (file >400 righe, log, molti file) e compiti lunghi o ripetitivi; il resto fallo tu. "
+          "Sono modelli più deboli: dai un compito preciso (file, cosa cercare, formato e lunghezza della risposta) "
           "e verifica il risultato. Nessuno può confermare azioni rischiose: vengono rifiutate.",
           {"compito": {"type": "string", "description": "istruzioni complete e autosufficienti (il modello non vede la tua conversazione). Un pezzo per volta (un file o "
                                   "una sezione); per il codice chiedi estratti «file:riga: testo», non file interi"},
            "livello": {"type": "string", "enum": list(LEVELS),
                        "description": "fast = banale/veloce · smart = normale · long = contesto lungo · auto = sceglie l'orchestratore"},
            "permessi": {"type": "string", "enum": ["lettura", "modifica"],
-                        "description": "lettura (predefinito) = solo lettura; modifica = può scrivere file nella cartella"}},
+                        "description": "lettura (predefinito) = solo lettura; modifica = può scrivere file nella cartella"},
+           "strumenti": {"type": "array", "items": {"type": "string"},
+                         "description": f"facoltativo, max {lean_tools.MAX_CHOSEN}: strumenti extra da caricare subito se il compito li richiede: "
+                                        + ", ".join(f"{n} ({lean_tools.HINTS[n]})" for n in lean_tools.PRELOADABLE)}},
           ["compito"]),
     _tool("cerca_web", "Ricerca sul web (DuckDuckGo), gratuita e senza LLM: titoli, link e frammenti.",
           {"query": {"type": "string"}, "n": {"type": "integer", "minimum": 1, "maximum": 10}}, ["query"]),
@@ -149,7 +154,7 @@ class Team:
         return self.san.redact(s) if self.san is not None else s
 
     # ------------------------------------------------------------------ strumenti
-    async def delega(self, compito: str, livello: str = "auto", permessi: str = "lettura") -> str:
+    async def delega(self, compito: str, livello: str = "auto", permessi: str = "lettura", strumenti: Any = None) -> str:
         from .agent import Agent
         from .agentignore import AgentIgnore
         from .sessions import SessionStore
@@ -176,6 +181,7 @@ class Team:
         agent = Agent(self.router, toolbox, ui, self.workdir, free=self.free, store=store, session=meta, unattended=True,  # type: ignore[arg-type]
                       pivot_log=self.home / "logs" / "agent_pivots.jsonl")
         agent.delegated = True   # le modifiche restano nella richiesta dell'utente (annulla la toglie tutta)
+        agent.preload = lean_tools.chosen(strumenti)   # sull'agente, mai sul router (condiviso fra deleghe)
         if livello != "auto":
             agent.set_task(livello)
         t0 = time.monotonic()
@@ -359,7 +365,7 @@ class Server:
             if method == "initialize":
                 result: Any = {"protocolVersion": params.get("protocolVersion") or PROTOCOL,
                                "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO,
-                               "instructions": "Squadra gratuita di V.A.B.S: delega qui lettura, ricerca, riassunti e bozze."}
+                               "instructions": "Squadra gratuita di V.A.B.S: delega qui letture grandi e compiti lunghi o ripetitivi."}
             elif method == "ping":
                 result = {}
             elif method == "tools/list":

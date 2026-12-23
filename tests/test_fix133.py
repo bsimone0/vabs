@@ -90,8 +90,8 @@ def test_core_prompt_meno_lavoro_inutile():
     assert "SOLO SE la richiesta tocca CODICE DI SICUREZZA" in p and "pensa da attaccante" in p
     assert "file GRANDI (>400 righe)" in p and "una delega costa più di quanto risparmia" in p
     assert "test solo quelli pertinenti" in p and "scrivi un test per ciascuno" not in p
-    # le domande generali restano ai gratuiti (è lì che V.A.B.S risparmia davvero)
-    assert "NON rispondere di tua conoscenza, DELEGA sempre" in p
+    # fix239: niente più «delega sempre» per le domande generali
+    assert "DELEGA sempre" not in p and "delega SOLO letture grandi e compiti lunghi o ripetitivi" in p
 
 
 def main() -> int:

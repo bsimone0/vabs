@@ -8,7 +8,7 @@ import json
 import re
 from typing import Any
 
-__all__ = ["SMALL_LIMIT", "ALTRI", "compact", "load", "extra_from"]
+__all__ = ["SMALL_LIMIT", "ALTRI", "PRELOADABLE", "MAX_CHOSEN", "compact", "load", "chosen", "extra_from", "hidden_call"]
 
 SMALL_LIMIT = 12_000      # sotto questi token di ingresso il modello è «piccolo»
 ALTRI = "altri_strumenti"
@@ -59,7 +59,13 @@ TRIGGERS = {
     "add_provider": r"(aggiungi|add)\b.*provider|api key",
 }
 MAX_PRELOAD = 1          # il contesto piccolo è stretto: gli altri si chiedono con altri_strumenti
+MAX_LOADED = 2           # strumenti già usati che restano allegati (un compito può usarne due)
 SHORT_REPLY = 40         # «sì, fallo», «riprova»: vale la richiesta di prima
+# scelta di Claude in `delega`. Solo gli strumenti che in una delega funzionano senza Sì/No anche in sola
+# lettura; fuori gli altri di HINTS (export_file/screen_control: conferma sempre negata; add_provider/schedule_job:
+# vietati senza presidio; offer_file/phone_action: nessun dispositivo collegato).
+PRELOADABLE = ("view_image", "analyze_video", "analyze_binary", "check_changes", "list_providers")
+MAX_CHOSEN = 2           # la coppia più pesante aggiunge ~600 token stimati agli slot da 6000: tre stringono il compito
 
 
 def _short(schema: dict[str, Any], description: str) -> dict[str, Any]:
@@ -96,21 +102,52 @@ def load(tools: list[dict[str, Any]] | None, name: Any) -> tuple[str | None, str
     return None, "ERRORE: strumento non disponibile. Disponibili: " + ", ".join(_deferred(tools or []))
 
 
-def extra_from(messages: list[dict[str, Any]]) -> set[str]:
-    """Strumenti da aggiungere, letti dalla cronologia (nessuno stato condiviso tra agenti): l'ultimo chiesto con
-    altri_strumenti e quelli richiamati dalle parole dell'ultima richiesta. compact() li include solo se sono
-    nell'elenco filtrato: un nome inventato non aggiunge niente."""
-    out: set[str] = set()
+def hidden_call(exc: Exception, sent: list[dict[str, Any]] | None, tools: list[dict[str, Any]] | None) -> str | None:
+    """Groq rifiuta (400 tool_use_failed) la chiamata a uno strumento non allegato. Nome da allegare e riprovare,
+    solo se NON era tra quelli mandati ed È nell'elenco già filtrato del turno; altrimenti None (errore normale)."""
+    body = getattr(exc, "body", None)
+    body = body if isinstance(body, dict) else {}
+    body = body["error"] if isinstance(body.get("error"), dict) else body
+    text = str(exc)
+    if body.get("code") != "tool_use_failed" and "tool_use_failed" not in text:
+        return None
+    try:
+        name = json.loads(body.get("failed_generation") or "")["name"]
+    except (ValueError, TypeError, KeyError):
+        hit = re.search(r"attempted to call tool '([\w.-]+)'", text)
+        name = hit.group(1) if hit else None
+    allowed = {t["function"]["name"] for t in tools or []} - {t["function"]["name"] for t in sent or []}
+    return name if isinstance(name, str) and name in allowed else None
+
+
+def chosen(names: Any) -> tuple[str, ...]:
+    """nomi validi fra quelli passati a `delega`, al massimo MAX_CHOSEN; input malformato = niente."""
+    if not isinstance(names, list):
+        return ()
+    valid = dict.fromkeys(n for n in names if isinstance(n, str) and n in PRELOADABLE)
+    return tuple(valid)[:MAX_CHOSEN]
+
+
+def extra_from(messages: list[dict[str, Any]], preload: tuple[str, ...] = ()) -> set[str]:
+    """Strumenti da aggiungere, letti dalla cronologia (nessuno stato condiviso tra agenti): gli ultimi usati
+    (chiesti con altri_strumenti o chiamati) e quelli richiamati dalle parole dell'ultima richiesta. compact li include solo se sono
+    nell'elenco filtrato: un nome inventato non aggiunge niente.
+    `preload` = scelta di Claude: se c'è, sostituisce le parole chiave (gli ultimi usati restano)."""
+    used: dict[str, None] = {}          # chiesti con altri_strumenti O chiamati direttamente, dal più recente
     for m in reversed(messages):
         for c in reversed(m.get("tool_calls") or []):
             f = c.get("function") or {}
-            if f.get("name") == ALTRI and not out:
+            name = f.get("name")
+            if name == ALTRI:
                 try:
                     name = json.loads(f.get("arguments") or "{}").get("nome")
                 except (ValueError, AttributeError):
                     continue
-                if isinstance(name, str):
-                    out.add(name)
+            if isinstance(name, str) and name in HINTS and len(used) < MAX_LOADED:
+                used[name] = None
+    out = set(used)
+    if preload:
+        return out | set(preload)
     for m in reversed(messages):
         text = str(m.get("content") or "")
         if m.get("role") != "user" or text.startswith(("NOTA DI SISTEMA", "(La tua risposta si è interrotta")):

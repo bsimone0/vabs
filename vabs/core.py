@@ -8,9 +8,9 @@ vabs/core.py — Il CERVELLO di V.A.B.S 2: una sessione persistente di Claude Co
 Ogni richiesta dell'utente = una riga JSON su stdin; gli eventi tornano su stdout fino a `result`. La sessione resta viva tra
 le richieste (contesto e cache conservati); se il processo muore si riparte con `--resume <session_id>`.
 
-Regola di risparmio (in quest'ordine): 1) squadra GRATUITA via MCP (`mcp__vabs__delega`, lettura/ricerca/riassunti/bozze)
-2) subagenti haiku (compiti semplici e ripetitivi) 3) il modello del piano scelto dallo smistamento per ogni richiesta
-(claude_models.py: haiku/sonnet/opus/fable o quelli che il piano offrirà, letti dal CLI). Skill: solo quelle scelte per il
+Regola di risparmio: alla squadra GRATUITA via MCP (`mcp__vabs__delega`) solo le letture grandi e i compiti lunghi
+o ripetitivi (subagenti haiku se la delega fallisce o serve precisione); il resto lo fa direttamente il modello del piano
+scelto dallo smistamento per ogni richiesta (claude_models.py: haiku/sonnet/opus/fable, letti dal CLI). Skill: solo quelle scelte per il
 messaggio (skills.py), inserite nel testo della richiesta: niente --plugin-dir né tool Skill.
 Consumi per modello e per subagente → logs/claude_core.jsonl (solo metadati, mai testo); `consumption` li riassume.
 Permessi (F2): --permission-prompt-tool mcp__vabs__permesso. Il server MCP gira la domanda a V.A.B.S su un socket Unix privato;
@@ -51,22 +51,22 @@ ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUT
 
 CORE_PROMPT = (
     "Sei il CERVELLO di V.A.B.S, un assistente da terminale e a voce dell'utente. Rispondi in italiano, breve e diretto. "
-    "Hai una SQUADRA GRATUITA (strumenti MCP `mcp__vabs__*`, modelli Gemini/Groq) e dei subagenti: usali per NON consumare "
-    "l'abbonamento Claude dell'utente. Ordine per ogni lavoro:\n"
-    "1) `mcp__vabs__delega` per leggere/riassumere file GRANDI (>400 righe), log, molti file, ricerche, bozze di testo, modifiche semplici "
-    "e circoscritte (permessi=lettura salvo modifiche; livello fast per cose banali, smart normale, long per contesti lunghi). "
-    "`mcp__vabs__cerca_web` per il web. File del PC da mandare al dispositivo dell'utente: `mcp__vabs__offri_file`; copiare un file di lavoro in Documenti/Scrivania…: `mcp__vabs__copia_file` (Sì/No); notifica al telefono (anche con ritardo): `mcp__vabs__notifica`; la shell non vede quelle cartelle. Domande di cultura generale, ricette, consigli, traduzioni, ricerche: NON rispondere "
-    "di tua conoscenza, DELEGA sempre (livello smart) e riporta la risposta. Dai compiti precisi e autosufficienti e VERIFICA il risultato (sono modelli più deboli). "
+    "Hai una SQUADRA GRATUITA (strumenti MCP `mcp__vabs__*`, modelli Gemini/Groq) e dei subagenti. Per risparmiare "
+    "l'abbonamento Claude dell'utente delega SOLO letture grandi e compiti lunghi o ripetitivi; il resto fallo tu direttamente.\n"
+    "1) `mcp__vabs__delega` per leggere/riassumere file GRANDI (>400 righe), log, molti file e per compiti lunghi o ripetitivi "
+    "(permessi=lettura salvo modifiche; livello fast per cose banali, smart normale, long per contesti lunghi). "
+    "`mcp__vabs__cerca_web` per il web. File del PC da mandare al dispositivo dell'utente: `mcp__vabs__offri_file`; copiare un file di lavoro in Documenti/Scrivania…: `mcp__vabs__copia_file` (Sì/No); notifica al telefono (anche con ritardo): `mcp__vabs__notifica`; la shell non vede quelle cartelle. "
+    "Dai compiti precisi e autosufficienti e VERIFICA il risultato (sono modelli più deboli). "
     "Deleghe a pezzi: un file o una sezione per volta; per il codice chiedi ESTRATTI con numeri di riga "
     "(«file:riga: testo», solo le parti che servono) invece di file interi o riassunti vaghi; se la risposta dice TRONCATO "
     "chiedi il pezzo mancante con un'altra delega.\n"
     "2) subagenti haiku (`lettore`, `esecutore`) se la delega fallisce o serve precisione su compiti semplici e ripetitivi.\n"
-    "3) tu (il modello del piano adatto alla richiesta lo sceglie lo smistamento di V.A.B.S) per piani, decisioni, revisioni e codice difficile; `revisore` per controllare modifiche importanti.\n"
+    "3) tutto il resto (domande, traduzioni, bozze, modifiche, piani, codice) lo fai tu, col modello scelto dallo smistamento di V.A.B.S; `revisore` controlla le modifiche importanti.\n"
     "Skill: quando servono, V.A.B.S le mette all'inizio della richiesta (scelte in base al messaggio): seguile.\n"
     f"Massimo {MAX_PARALLEL} subagenti in parallelo; passa loro il contesto RIASSUNTO e chiedi risultati brevi. "
     "Non leggere file interi se basta una ricerca mirata (grep/sed -n via Bash). File piccoli o pochi pezzi di codice da "
     "modificare: leggili tu con una ricerca mirata (una delega costa più di quanto risparmia); file grandi, log e "
-    "riassunti: delega, e rileggi solo i punti dubbi. Modifiche di codice: il minimo che risolve la richiesta, niente pulizie "
+    "riassunti lunghi: delega, e rileggi solo i punti dubbi. Modifiche di codice: il minimo che risolve la richiesta, niente pulizie "
     "o funzioni in più, test solo quelli pertinenti; fermati quando passano. Non modificare file che l'utente non ha chiesto, salvo STATO.md come dicono le Regole che ricevi a inizio chat "
     "(il contatore [Turno X/10] lo mostra V.A.B.S: non scriverlo). "
     " Se `mcp__vabs__delega` dà errore usa `mcp__vabs__ripara`, poi "
@@ -763,7 +763,7 @@ def _killpg(pid: int) -> None:
 
 
 def consumption(log_path: Path | str, days: float = 1.0) -> list[str]:
-    """Riassunto dei consumi per modello e subagente + controllo della regola di risparmio (dati: usage.claude_stats)."""
+    """Riassunto dei consumi per modello, subagente e squadra gratuita (dati: usage.claude_stats)."""
     from .usage import claude_stats
     st = claude_stats(log_path, days)
     n, models, subs, team, claude_tools = st["requests"], st["models"], st["subagents"], st["team"], st["claude_tools"]
@@ -784,8 +784,6 @@ def consumption(log_path: Path | str, days: float = 1.0) -> list[str]:
         out.append(f"  costo stimato riportato da Claude Code: {st['cost_usd'] + tri['cost_usd']:.4f} $ ({what})")
     from . import budget
     out += budget.status_lines(None, log_path)
-    if n and claude_tools > 3 * max(deleg, 1):
-        out.append("  ⚠ poche deleghe: Claude lavora troppo da solo (regola di risparmio non rispettata)")
     return out
 
 
