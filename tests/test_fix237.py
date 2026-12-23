@@ -424,7 +424,7 @@ def test_file_di_regole_dalla_shell():
               "cp a.txt CLAUDE.md", "ln -sf a.txt CLAUDE.md", "touch sub/CLAUDE.md", "echo x > docs/../CLAUDE.md",
               "python3 gen.py CLAUDE.md", "dd if=a.txt of=CLAUDE.md"):
         assert lv(c) == "confirm", c
-        assert lv(c, "auto") == "auto" or c.startswith("dd "), c
+        assert lv(c, "auto") == "auto" or c.startswith("dd ") or sys.platform == "win32", c   # senza gabbia il codice chiede
     for c in ("cat CLAUDE.md", "grep x CLAUDE.md docs/stile.md", "sed -n 1p CLAUDE.md", "echo x >> STATO.md",
               "echo x > VABS.md", "git add CLAUDE.md", "git diff CLAUDE.md", "echo CLAUDE.md"):
         assert lv(c) == "auto", c
@@ -577,6 +577,9 @@ def test_pulizia_ripresa_dopo_sigkill():
 def test_sigkill_vero_al_lanciatore():
     if not ON:
         print("SALTATO: gabbia assente")
+        return
+    if sys.platform == "darwin":
+        print("SALTATO: test_sigkill_vero_al_lanciatore (la gabbia Mac vieta di creare .vscode: non c'è nulla da ripulire)")
         return
     d = _tree()
     line = sandbox.wrap_shell("mkdir -p .vscode && echo pronto > segnale && sleep 30", d)

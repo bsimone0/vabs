@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Security
+- Passwords and keys made only of digits (six or more) are now redacted; counters and limits such as `max_tokens` are left as they are.
 - Secrets spread over several lines (triple-quoted strings, YAML `|`/`>` blocks), passwords containing `@` in URLs (also without a user name) and unquoted values containing `#` are now redacted.
 - `PATH=…` and similar variables that change what gets executed now ask Yes/No. In `normal` mode, editing `CLAUDE.md` and imported rule files asks Yes/No (scripts run in a command containing `git` can still rewrite them).
 - Linux sandbox: pre-existing links and hard links to protected files are covered; excluded files stay hidden under mounts added later; clean-up resumes if the launcher was killed.

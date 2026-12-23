@@ -114,6 +114,9 @@ _NUM_RE = re.compile(r"[ \t]*\d+\t")
 _REF_RE = re.compile(r"\$\{\{[^}]*\}\}|\$\{?\w+\}?|\{[\w.\[\]]*\}|\\")   # riferimenti, non segreti
 _PH_SPLIT_RE = re.compile(f"({_PH_RE.pattern})")
 _OPEN_LINES = 100   # stringa non chiusa (lettura parziale): quante righe oscurare al massimo
+# nomi che indicano una credenziale (finiscono così) e nomi che indicano invece un conteggio o un limite
+_CRED_NAME_RE = re.compile(r"(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|access[_\-]?key|private[_\-]?key)$")
+_COUNTER_RE = re.compile(r"max|min|limit|count|num|total")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]{1,128}@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 _IPV4_RE = re.compile(
     r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\d)(?!\.\d)"
@@ -263,14 +266,19 @@ class Sanitizer:
     def _assign_skip_match(cls, m: re.Match[str]) -> bool:
         # «max_tokens=4096#limite» è un numero con un commento attaccato; una password «1234#…» resta segreta
         head, mark, _ = m.group("val").partition("#")
-        return _is_ui_text(m) or bool(mark and head.isdigit() and cls._assign_kind(m) != "PASSWORD")
+        if head.isdigit():   # di sole cifre resta in chiaro un numero (contatore, limite), non una credenziale
+            n = m.group("name").lower()
+            if len(head) >= 6 and _CRED_NAME_RE.search(n) and not _COUNTER_RE.search(n):
+                return False
+            return not mark or cls._assign_kind(m) != "PASSWORD"
+        return _is_ui_text(m)
 
     @staticmethod
     def _assign_skip(val: str) -> bool:
         v = val.lower()
         if "#" in v and v.split("#", 1)[0] in _ASSIGN_SKIP_VALUES:
             return True
-        return v.isdigit() or v in _ASSIGN_SKIP_VALUES or v.startswith(_ASSIGN_SKIP_PREFIX)
+        return v in _ASSIGN_SKIP_VALUES or v.startswith(_ASSIGN_SKIP_PREFIX)
 
     def _redact_blocks(self, text: str) -> str:
         """stringhe tra triple virgolette e blocchi YAML sotto una chiave segreta. Un segnaposto per riga:

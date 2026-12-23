@@ -8,6 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Sicurezza
+- Password e chiavi di sole cifre (almeno sei) ora vengono oscurate; contatori e limiti come `max_tokens` restano in chiaro.
 - Ora vengono oscurati i segreti su più righe (triple virgolette, blocchi YAML `|`/`>`), le password con `@` negli URL (anche senza nome utente) e i valori senza virgolette che contengono `#`.
 - `PATH=…` e le variabili simili che cambiano cosa viene eseguito chiedono Sì/No. In `normal` la modifica di `CLAUDE.md` e dei file di regole importati chiede Sì/No (gli script di un comando che contiene `git` possono ancora riscriverli).
 - Gabbia Linux: coperti i link preesistenti e gli hard link verso file protetti; i file esclusi restano nascosti sotto i mount aggiunti; la pulizia riprende se il lanciatore è stato ucciso.

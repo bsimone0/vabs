@@ -71,7 +71,8 @@ def test_fix231_protetti_senza_badare_alle_maiuscole():
         for plat, want in (("darwin", True), ("win32", True), ("linux", False)):   # su Linux sono file diversi
             # sul disco del runner Windows/macOS le maiuscole si confondono davvero: il caso «linux» va finto per intero
             disco = mock.patch("vabs.agentignore.case_insensitive_fs", lambda p, ci=want: ci)
-            with mock.patch.object(sys, "platform", plat), disco:
+            cartelle = mock.patch("vabs.agentignore.folds_case", lambda p, ci=want: ci)
+            with mock.patch.object(sys, "platform", plat), disco, cartelle:
                 assert sandbox.is_protected(d, ".GIT/hooks/pre-commit") is want, plat
                 assert sandbox.is_protected(d, ".Claude/settings.json") is want, plat
                 assert sandbox.is_protected(d, ".git/config") and not sandbox.is_protected(d, "src/a.py")
@@ -129,7 +130,8 @@ def test_fuori_da_mac_e_windows_resta_spento():
     sandbox_os._state.clear()
     if not sandbox_os.IS_MAC:
         assert sandbox_os.mac_available() is False      # fuori dal Mac: mai acceso
-    assert sandbox_os.win_available(ROOT) is False
+    if sys.platform != "win32":
+        assert sandbox_os.win_available(ROOT) is False
 
 
 def test_mac_ambiente_del_desktop_fuori_dalla_gabbia():
@@ -390,6 +392,17 @@ def test_fix248_url_senza_utente():
     from vabs.sanitizer import Sanitizer
     out = Sanitizer().redact("REDIS=redis://:Zq8rT2vLm9@cache.example.com:6379/0")
     assert "Zq8rT2vLm9" not in out, out
+
+
+def test_fix249_credenziali_di_sole_cifre():
+    from vabs.sanitizer import Sanitizer
+    for t in ("API_TOKEN=12345678", "DB_PASSWORD=84729104", 'password: "493817265"', "client_secret=900817263544",
+              "pwd = 123456#prod"):
+        out = Sanitizer().redact(t)
+        assert "[REDACTED_" in out, out
+    for t in ("max_tokens=200000", "max_token=200000", "PASSWORD_MIN_LENGTH=12", "token_expiry=360000",
+              "prompt_tokens: 1234567", "secret_count=1000000", "max_tokens=4096#limite", "pwd = 1234", "token = 0"):
+        assert Sanitizer().redact(t) == t, t
 
 
 def test_testo_lungo_senza_spazi_non_blocca():
