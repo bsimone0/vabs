@@ -299,7 +299,7 @@ def test_a2_bash_di_claude_passa_dal_lanciatore():
     # Claude esegue la riga con la sua shell: la simuliamo qui
     r = subprocess.run(["bash", "-c", new["command"]], cwd=d, capture_output=True, text=True, timeout=60)
     assert "fatto" in r.stdout and FAKE not in r.stdout + r.stderr and not (d / ".envrc").exists()
-    assert "annullato dalla sandbox" in r.stderr
+    assert "annullato dalla sandbox" in r.stderr or (sys.platform == "darwin" and "not permitted" in r.stderr), r.stderr
 
 
 def test_a2_sola_lettura_non_riespone_cartelle_nascoste():
