@@ -24,6 +24,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from .lean_tools import SMALL_LIMIT, compact, extra_from
+
 __all__ = ["estimate_tokens", "truncate_text", "view_file", "truncate_tool_output", "ContextManager"]
 
 CHARS_PER_TOKEN = 3
@@ -227,8 +229,11 @@ class ContextManager:
         # Ollama: 6000 su 8192). Prima si toglievano altri 4096 → budget 1500, meno del prompt di sistema: OGNI turno
         # riassumeva tutta la chat (e il riassunto della richiesta interrotta finiva nella risposta a «ciao»).
         # Ora: ingresso − schemi degli strumenti inviati (pesano ~2200 token) − un margine.
+        room = router.context_budget(task)
+        if room < SMALL_LIMIT:   # allo slot piccolo vanno gli strumenti ridotti
+            tools = compact(tools, extra_from(self.messages)) or tools
         tools_tok = len(json.dumps(tools, ensure_ascii=False)) // 3 if tools else 0
-        budget = max(router.context_budget(task) - tools_tok - self.reserve_output, 1500)
+        budget = max(room - tools_tok - self.reserve_output, 1500)
         report = FitReport(self.total_tokens(), 0)
 
         if self.total_tokens() > budget:

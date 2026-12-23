@@ -378,6 +378,10 @@ def start_user_server(base: str = OLLAMA, data: Path | None = None, *, popen: Ca
                     f"V.A.B.S non avvia un secondo server (controlla con: ss -ltnp | grep {port})")
         env = dict(os.environ, OLLAMA_HOST=f"{host}:{port}", OLLAMA_MODELS=str(store))
         env.setdefault("OLLAMA_KEEP_ALIVE", "2m")
+        # senza, Ollama usa 4096 di contesto ma noi mandiamo fino a 6000 token → errore 400 (come systemd/ollama-vabs.conf)
+        env.setdefault("OLLAMA_CONTEXT_LENGTH", "8192")
+        env.setdefault("OLLAMA_NUM_PARALLEL", "1")
+        env.setdefault("OLLAMA_MAX_LOADED_MODELS", "1")
         try:
             log = open(data / USER_LOG, "ab")
             proc = popen([exe, "serve"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,

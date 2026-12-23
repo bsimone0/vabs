@@ -31,7 +31,7 @@ from .context import ContextManager
 from .escalate import TOOL_NAME as CLAUDE_TOOL, TOOL_SCHEMA as CLAUDE_SCHEMA, ClaudeBridge, is_hard, ASKED
 from .triage import hard_tier, is_code_change, is_security
 from .freeguard import FreeGuard, FreeGuardLocked
-from . import calc, i18n, netcheck, undo
+from . import calc, i18n, lean_tools, netcheck, undo
 from .claude_models import CREDITS_RE
 from .orchestrator import Learner, classify, is_general, is_greeting
 
@@ -359,16 +359,16 @@ class Agent:
         text = SYSTEM_PROMPT.format(cwd=self.cwd, **os_facts())
         if self.unattended:
             text += UNATTENDED_NOTE
-        note = self._memory_text(6000)
+        try:   # slot piccolo (es. locale da 6000 token): memoria e regole ridotte, il resto si legge con read_file
+            small = int(self.router.context_budget("smart")) < lean_tools.SMALL_LIMIT
+        except Exception:  # noqa: BLE001
+            small = False
+        note = self._memory_text(1500 if small else 6000)
         if note:
             text += f"\n\n## Memoria di progetto ({MEMORY_FILE})\n{note}"
         if self.rules_on:
             from . import rules
-            try:   # slot piccolo (es. modello locale da 6000 token): regole ridotte, il resto si legge con read_file
-                small = int(self.router.context_budget("smart")) < 12_000
-            except Exception:  # noqa: BLE001
-                small = False
-            if rt := rules.load(self.cwd, 3000 if small else rules.MAX_CHARS):
+            if rt := rules.load(self.cwd, 2000 if small else rules.MAX_CHARS):
                 text += "\n\n## Regole (le stesse di Claude Code: valgono anche per te)\n" + rt + RULES_NOTE
             if self.replies and not chat:   # una chiacchiera non tocca STATO.md; il 3B locale ripeteva la nota
                 text += "\n\n## Turno\n" + rules.turn_note(self.replies)
@@ -700,7 +700,7 @@ class Agent:
                     self.ctx.system_prompt = self._system_text(chat=True)
                     continue
                 parts = [strip_counter("".join(parts))]   # niente contatore finto in cronologia
-                if not calls and (tc := text_tool_call("".join(parts), {t["function"]["name"] for t in (tools or [])})):
+                if not calls and (tc := text_tool_call("".join(parts), {t["function"]["name"] for t in (tools or [])} | ({lean_tools.ALTRI} if tools else set()))):
                     self.ui.reset()   # via il testo con le graffe già mostrato; la chiamata si esegue davvero
                     if text_call_done:   # lo stesso modello la riscrive dopo il risultato → loop: non si riesegue
                         self.ui.notice("il modello ha riscritto la chiamata allo strumento: non la rieseguo")
@@ -742,6 +742,12 @@ class Agent:
                         to_claude = (c.get("arguments") or {}) if ok_c else to_claude
                         self.ctx.add({"role": "tool", "tool_call_id": c["id"],
                                       "content": "Richiesta passata a Claude Code." if ok_c else "Claude Code non è disponibile: continua da solo."})
+                        continue
+                    if c["name"] == lean_tools.ALTRI:   # solo dall'elenco già filtrato di questo turno
+                        got, msg = lean_tools.load(tools, (c.get("arguments") or {}).get("nome"))
+                        note, stop_now = self._track(c, ToolResult(msg, bool(got)))
+                        stop = stop or stop_now
+                        self.ctx.add({"role": "tool", "tool_call_id": c["id"], "content": msg + note})
                         continue
                     self.ui.tool_start(c["name"], c["arguments"])
                     res = await self.tools.execute(c["name"], c["arguments"], c.get("arguments_error"))
