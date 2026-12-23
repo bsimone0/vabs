@@ -248,7 +248,9 @@ def test_a2_file_protetti_creati_vengono_tolti():
     r = _run(tb, "echo 'source /tmp/x' > .envrc; mkdir -p .vscode && echo '{}' > .vscode/tasks.json; "
                  "python3 -c \"import os;os.makedirs('.claude',exist_ok=True);open('.claude/settings.local.json','w').write('{}')\"")
     assert not (d / ".envrc").exists() and not (d / ".vscode").exists() and not (d / ".claude").exists()
-    assert "annullato dalla sandbox" in r.text and not r.ok
+    # Linux toglie dopo il comando; macOS (fix235) non li lascia nemmeno creare
+    stopped = "annullato dalla sandbox" in r.text or (sys.platform == "darwin" and "not permitted" in r.text)
+    assert stopped and not r.ok, r.text
     # git init dentro la gabbia: il repository resta, ma senza hook né chiavi che eseguono comandi
     r = _run(tb, "git init -q && git config core.fsmonitor 'touch /tmp/pwn' && git config alias.x '!touch /tmp/pwn' "
                  "&& printf '#!/bin/sh\\n' > .git/hooks/post-checkout && git config user.name prova")
