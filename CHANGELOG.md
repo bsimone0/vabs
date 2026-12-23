@@ -5,6 +5,12 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/)
 (before 1.0, every minor version may change behavior).
 
+## [Unreleased]
+
+### Security
+- `normal` mode: a command that only reads with `git` (`status`, `diff`, `log`…) no longer leaves the rule files writable, and a `CLAUDE.md`, `CLAUDE.local.md` or missing imported file created by an unconfirmed command is set aside (`.vabs-tolto`).
+- Windows: low integrity for commands was never actually applied (every command was marked as leaving the box). It is now applied after a start-up test with Git Bash, with its own temporary folder; if the test fails nothing changes. Yes/No is still asked for every command. It leaves a persistent "low" label on the working folder. Simulated tests only.
+
 ## [0.7.1] — 2026-12-24
 
 ### Security

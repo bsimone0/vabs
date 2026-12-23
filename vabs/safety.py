@@ -707,6 +707,19 @@ def uses_git(command: str) -> bool:
     return bool(_GIT_WORD.search(command or ""))
 
 
+_GIT_READ = frozenset({"status", "diff", "log", "show", "blame", "rev-parse", "ls-files"})
+_GIT_SUB = re.compile(r"[ \t]*([a-z-]+)(?=[\s;&|)`]|$)")
+
+
+def git_changes_tree(command: str) -> bool:
+    """c'è un git che può riscrivere i file (checkout, merge, «git -C …»)? status/diff/log e simili no."""
+    for m in _GIT_WORD.finditer(command or ""):
+        sub = _GIT_SUB.match(command, m.end())
+        if not sub or sub.group(1) not in _GIT_READ:
+            return True
+    return False
+
+
 def _net_jail() -> bool:
     from . import sandbox
     return not sandbox.available() or sandbox.net_jail_available()

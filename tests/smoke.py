@@ -64,9 +64,38 @@ def main() -> int:
     if os.name == "nt":
         from vabs import attachments, sandbox_os
         print("cartelle utente vere:", sorted(attachments.real_dirs()), flush=True)
-        print(f"integrità bassa: {sandbox_os.win_available(work)} {sandbox_os.why_not()}", flush=True)
+        bad += integrita_bassa(work)
     print("SMOKE:", "OK" if not bad else "FALLITO: " + ", ".join(bad), flush=True)
     return 1 if bad else 0
+
+
+def integrita_bassa(work: Path) -> list[str]:
+    """fix250: su Windows vero un comando deve passare da integrità bassa, lavorare nella cartella e non scrivere fuori."""
+    import asyncio
+    from vabs import sandbox_os
+    from vabs.agentignore import AgentIgnore
+    from vabs.tools import ToolBox
+    ok = sandbox_os.win_available(work)
+    print(f"integrità bassa: {ok} {sandbox_os.why_not()}", flush=True)
+    if not ok:
+        return ["integrità bassa"]
+    chiesto: list[str] = []
+
+    async def confirm(titolo: str, dettaglio: str) -> bool:
+        chiesto.append(dettaglio)
+        return True
+    fuori = Path.home() / "vabs-smoke-fuori.txt"
+    fuori.unlink(missing_ok=True)
+    (work / "esistente.txt").write_text("a\n")
+    # in uno script: scritto nel comando, un percorso fuori cartella lo farebbe uscire di proposito dalla protezione
+    (work / "prova.sh").write_text(f'echo b >> esistente.txt && echo t > "$TEMP/vabs-prova" && echo DENTRO\n'
+                                   f'echo x > "{fuori.as_posix()}" || echo NEGATO\n', newline="\n")
+    r = asyncio.run(ToolBox(work, AgentIgnore(work), confirm=confirm, snapshots=False)._t_run_bash("bash prova.sh"))
+    scritto = fuori.exists()
+    fuori.unlink(missing_ok=True)
+    print(f"comando a integrità bassa: {r.text[-500:]} · fuori scritto: {scritto}", flush=True)
+    bene = "DENTRO" in r.text and "NEGATO" in r.text and not scritto and "integrità bassa" in "".join(chiesto)
+    return [] if bene else ["comando a integrità bassa"]
 
 
 if __name__ == "__main__":

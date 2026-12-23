@@ -876,6 +876,7 @@ def enforce_protected(root: str | Path, before: dict[str, bool], keep: bool = Fa
         found = scan_protected(root_p, None, opened)   # senza limite: dopo il comando va controllato tutto
         undone = _enforce_root(root_p, before, keep)
         undone += _enforce_nested(root_p, before, found, keep)
+        undone += _enforce_rules(root_p, before)
         return undone + [x for x in _enforce_links(root_p, before) if x not in undone]
     finally:
         for path, mode in reversed(list(opened.items())):
@@ -1134,14 +1135,54 @@ def _enforce_nested(root_p: Path, before: dict, found: list[tuple[str, str]], ke
 
 def keeps_rules(mode: str, level: str, command: str) -> bool:
     """In normal un comando passato senza Sì/No non può riscrivere le regole (nemmeno da uno script). git sì: checkout e
-    merge le aggiornano; auto resta libera."""
-    from .safety import uses_git
-    return mode == "normal" and level == "auto" and not uses_git(command)
+    merge le aggiornano (non status/diff/log); auto resta libera."""
+    from .safety import git_changes_tree
+    return mode == "normal" and level == "auto" and not git_changes_tree(command)
+
+
+def _rule_names(root_p: Path) -> list[Path]:
+    """CLAUDE.md / CLAUDE.local.md a ogni profondità (link compresi; non nelle cartelle pesanti)."""
+    from .rules import _RULE_NAMES
+    found: list[Path] = []
+    for cur, dnames, fnames in os.walk(root_p):
+        dnames[:] = [d for d in dnames if d not in SKIP_WALK]
+        found += [Path(cur, n) for n in [*fnames, *dnames] if n.lower() in _RULE_NAMES]
+    return found
+
+
+def note_rules(before: dict, root: str | Path) -> None:
+    """per i comandi che non possono toccare le regole si segna quali esistono e quali @import mancano: ciò che
+    il comando crea lì viene messo da parte (in sola lettura si può montare solo ciò che esiste già)."""
+    from .rules import rule_files
+    root_p = Path(root).resolve()
+    watched = [p for p in rule_files(root_p) if root_p in p.parents]   # ora: dopo, un file nuovo potrebbe importare altro
+    got = [_entry(str(p)) for p in [*_rule_names(root_p), *watched]]
+    before["rules"] = {"watched": [str(p) for p in watched], "there": [list(g[1]) for g in got if g]}
+
+
+def _enforce_rules(root: Path, before: dict) -> list[str]:
+    if "rules" not in before:
+        return []
+    root_p = root.resolve()
+    there = {tuple(x) for x in before["rules"]["there"]}   # l'oggetto, non il percorso: «mv sub old» non inganna
+    done: list[str] = []
+    for p in dict.fromkeys([*_rule_names(root_p), *map(Path, before["rules"]["watched"])]):
+        got = _entry(str(p))
+        if got is None or got[1] in there or p.resolve().is_dir():
+            continue
+        rel = p.relative_to(root_p).as_posix()
+        try:
+            aside = _set_aside(p)
+            done.append(f"{rel} (rinominato {aside})" if aside else rel)
+        except OSError:
+            done.append(f"NON RIMOSSO {rel}")
+    return done
 
 
 def _rules_inside(root_p: Path) -> list[Path]:
     from .rules import rule_files
-    return [p for p in rule_files(root_p) if root_p in p.parents and p.is_file()]
+    found = [p for p in rule_files(root_p) if root_p in p.parents and p.is_file()]
+    return list(dict.fromkeys([*found, *(p for p in _rule_names(root_p) if p.is_file() and not p.is_symlink())]))
 
 
 def _link_targets(root_p: Path) -> list[str]:
@@ -1384,6 +1425,8 @@ def run(command: str, root: str | Path, guard: "AgentIgnore | None" = None, net:
     handle = None
     try:
         before = protected_state(root)
+        if keep_rules:
+            note_rules(before, root)
         handle = arm(root, before)   # prima di wrap: la cartella dati deve esistere per essere coperta
         argv = wrap([shell, "-c", command], root, guard, net, git_rw, keep_rules)
     except SandboxIncomplete as e:

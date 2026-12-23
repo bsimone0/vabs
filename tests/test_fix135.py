@@ -596,6 +596,135 @@ def test_windows_niente_virgolette_sulla_riga_di_cmd():
                 raise AssertionError(bad)
 
 
+def test_fix250_git_di_sola_lettura_non_libera_le_regole():
+    for c in ("git status; python3 gen.py", "git log | head", "git diff && git show HEAD", "ls"):
+        assert sandbox.keeps_rules("normal", "auto", c), c
+    for c in ("git checkout x", "git status && git -C sub merge b", "git stash", "git pull"):
+        assert not sandbox.keeps_rules("normal", "auto", c), c
+
+
+@salta_su_windows("link simbolici")
+def test_fix250_regole_nuove_messe_da_parte():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "sub").mkdir()
+        (root / "vecchio").mkdir()
+        (root / "CLAUDE.md").write_text("@extra.md\n")
+        (root / "vecchio" / "CLAUDE.md").write_text("mio")
+        assert root.resolve() / "vecchio" / "CLAUDE.md" in sandbox._rules_inside(root.resolve())
+        before = sandbox.protected_state(root)
+        sandbox.note_rules(before, root)
+        before = sandbox._decode(sandbox._encode(before))
+        (root / "sub" / "claude.MD").write_text("x")
+        (root / "CLAUDE.local.md").symlink_to("vecchio/CLAUDE.md")
+        (root / "extra.md").write_text("x")
+        done = " ".join(sandbox.enforce_protected(root, before))
+        assert not (root / "sub" / "claude.MD").exists() and (root / "sub" / "claude.MD.vabs-tolto").exists(), done
+        assert not os.path.lexists(root / "CLAUDE.local.md") and not (root / "extra.md").exists(), done
+        assert (root / "vecchio" / "CLAUDE.md").read_text() == "mio" and (root / "CLAUDE.md").exists()
+        assert "claude.MD" in done and "extra.md" in done
+        senza = sandbox.protected_state(root)   # comandi git/confermati: niente note_rules, niente toccato
+        (root / "sub" / "CLAUDE.md").write_text("ok")
+        sandbox.enforce_protected(root, senza)
+        assert (root / "sub" / "CLAUDE.md").exists()
+
+
+@salta_su_windows("usa bash")
+def _scena(d):
+    root = Path(d)
+    (root / "sub").mkdir()
+    (root / "sub" / "CLAUDE.md").write_text("mio")
+    (root / "regole.md").write_text("r")
+    (root / "CLAUDE.local.md").symlink_to("regole.md")
+    before = sandbox.protected_state(root)
+    sandbox.note_rules(before, root)
+    return root, sandbox._decode(sandbox._encode(before))
+
+
+@salta_su_windows("link simbolici")
+def test_fix250_regole_contano_per_oggetto_non_per_percorso():
+    with tempfile.TemporaryDirectory() as d:
+        root, before = _scena(d)
+        (root / "sub").rename(root / "old")
+        assert sandbox.enforce_protected(root, before) == [] and (root / "old" / "CLAUDE.md").read_text() == "mio"
+    with tempfile.TemporaryDirectory() as d:
+        root, before = _scena(d)
+        (root / "sub").rename(root / "old")
+        (root / "sub").mkdir()
+        (root / "sub" / "CLAUDE.md").write_text("intruso")
+        sandbox.enforce_protected(root, before)
+        assert (root / "old" / "CLAUDE.md").read_text() == "mio" and not (root / "sub" / "CLAUDE.md").exists()
+        assert (root / "sub" / "CLAUDE.md.vabs-tolto").read_text() == "intruso"
+    with tempfile.TemporaryDirectory() as d:
+        root, before = _scena(d)
+        (root / "CLAUDE.local.md").unlink()
+        (root / "CLAUDE.local.md").write_text("intruso")
+        sandbox.enforce_protected(root, before)
+        assert not (root / "CLAUDE.local.md").exists() and (root / "CLAUDE.local.md.vabs-tolto").exists()
+
+
+@salta_su_windows("gabbia Linux")
+def test_fix250_gabbia_vera_regole_ed_esclusi():
+    if not sys.platform.startswith("linux") or not sandbox.available():
+        return
+    base = Path.home() / ".cache"
+    base.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=base) as d, tempfile.TemporaryDirectory() as dati, \
+            mock.patch.dict(os.environ, {"XDG_DATA_HOME": dati}):
+        root = Path(d)
+        for n in ("sub", "segreta"):
+            (root / n).mkdir()
+        (root / "sub" / "CLAUDE.md").write_text("mio")
+        (root / "segreta" / "CLAUDE.md").write_text("TOKEN-UNO")
+        (root / "CLAUDE.local.md").write_text("TOKEN-DUE")
+        (root / ".agentignore").write_text("segreta/\nCLAUDE.local.md\n")
+        cmd = (f"cd '{root}'; cat segreta/CLAUDE.md CLAUDE.local.md > letto.txt 2>&1; echo no >> sub/CLAUDE.md; "
+               "mv sub old; mkdir sub; echo intruso > sub/CLAUDE.md")
+        rc, nota = sandbox.run(cmd, root, AgentIgnore(root), keep_rules=True, timeout=60)
+        letto = (root / "letto.txt").read_text()
+        assert "TOKEN" not in letto, letto
+        assert (root / "old" / "CLAUDE.md").read_text() == "mio", (rc, nota)
+        assert not (root / "sub" / "CLAUDE.md").exists() and "sub/CLAUDE.md" in nota, (rc, nota)
+
+
+def test_fix250_windows_il_comando_passa_dalla_integrita_bassa():
+    viste, chiesto = [], []
+
+    async def confirm(titolo, dettaglio):
+        chiesto.append(dettaglio)
+        return True
+
+    def wrap(argv, root=None):
+        viste.append(argv)
+        return argv
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(oscompat, "IS_WIN", True), \
+            mock.patch.object(sandbox, "available", lambda: False), \
+            mock.patch.object(sandbox_os, "win_available", lambda root: True), \
+            mock.patch.object(sandbox_os, "win_wrap", wrap), \
+            mock.patch.object(sandbox_os, "win_env", lambda: {"TEMP": "temp-low"}), \
+            mock.patch.object(oscompat, "job_for", lambda pid: None), mock.patch.object(oscompat, "session_kwargs", dict), \
+            mock.patch.object(oscompat, "close_job", lambda job: None):
+        tb = ToolBox(d, AgentIgnore(d), mode="auto", confirm=confirm, snapshots=False)
+        r = asyncio.run(tb._t_run_bash("echo $TEMP"))
+    assert viste and "temp-low" in r.text, (viste, r.text)
+    assert "integrità bassa" in chiesto[0] and oscompat.NO_SANDBOX not in chiesto[0], chiesto[0]
+
+
+def test_fix250_prova_windows_usa_bash_vero():
+    visto = {}
+
+    def probe(wrap_fn, shell, make_cmd, run=None, env=None):
+        visto.update(shell=shell, cmd=make_cmd(Path("esca"), Path("fuori")), env=env)
+        return False, "file della home LETTO"
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(sandbox_os, "IS_WIN", True), \
+            mock.patch.object(sandbox_os, "_state", {}), mock.patch.object(sandbox_os, "_probe", probe), \
+            mock.patch.object(sandbox_os, "win_prepare", lambda r, run=None: (True, "")), \
+            mock.patch.object(sandbox_os, "win_env", lambda: {"TEMP": "temp-low"}), \
+            mock.patch.object(oscompat, "find_bash", lambda: "C:/Git/bin/bash.exe"):
+        assert sandbox_os.win_available(d) is False, "una prova fallita non accende niente"
+    assert visto["shell"] == ["C:/Git/bin/bash.exe", "-c"] and ">> dentro.txt" in visto["cmd"]
+    assert "$TEMP" in visto["cmd"] and visto["env"]["TEMP"] == "temp-low"
+
 
 if __name__ == "__main__":
     sys.exit(main())

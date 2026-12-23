@@ -27,10 +27,12 @@ IS_WIN = os.name == "nt"
 TOKEN_ENV = "VABS_CORE_TOKEN"
 NO_SANDBOX = ("Windows: nessun isolamento (la gabbia esiste solo su Linux): il comando può leggere e scrivere tutto "
               "ciò che puoi tu")
+LOW_INTEGRITY = ("Windows: integrità bassa: il comando può leggere tutto e usare la rete, ma non scrivere nei file "
+                 "fuori dalla cartella di lavoro")
 CLAUDE_BASH_REFUSED = ("su Windows il Bash di Claude è spento (nessun isolamento disponibile): usa Read/Edit/Write "
                        "o la squadra gratuita (strumento delega)")
 
-__all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
+__all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "LOW_INTEGRITY", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
            "kill_tree", "session_kwargs", "job_for", "close_job", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
            "linux_only"]
 

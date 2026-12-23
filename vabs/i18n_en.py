@@ -2025,6 +2025,7 @@ EN = {
     "la cartella {0} non esiste": "folder {0} does not exist",
     "— tutte le sessioni sono state chiuse.\n  Telefono: /collega nella chat di V.A.B.S sul PC (link + QR usa-e-getta) o ./vabs.sh --web-setup": "— all sessions have been closed.\n  Phone: /pair in the V.A.B.S chat on the PC (one-time link + QR) or ./vabs.sh --web-setup",
     "{0}: non disponibile su Windows (usa systemd/D-Bus, che Windows non ha). Vedi docs/en/PLATFORMS.md.": "{0}: not available on Windows (it uses systemd/D-Bus, which Windows does not have). See docs/en/PLATFORMS.md.",
+    "Windows: integrità bassa: il comando può leggere tutto e usare la rete, ma non scrivere nei file fuori dalla cartella di lavoro": "Windows: low integrity: the command can read everything and use the network, but cannot write to files outside the working folder",
     "Windows: nessun isolamento (la gabbia esiste solo su Linux): il comando può leggere e scrivere tutto ciò che puoi tu": "Windows: no isolation (the sandbox exists only on Linux): the command can read and write everything you can",
     "su Windows il Bash di Claude è spento (nessun isolamento disponibile): usa Read/Edit/Write o la squadra gratuita (strumento delega)": "on Windows Claude's Bash is off (no isolation available): use Read/Edit/Write or the free team (delega tool)",
     "con --vault-create su Windows: chiavi protette da DPAPI (il tuo utente Windows), senza password": "with --vault-create on Windows: keys protected by DPAPI (your Windows user), no password",

@@ -122,7 +122,8 @@ Runner = Callable[..., Any]
 
 
 def _probe(wrap_fn: Callable[[list[str], Path], list[str]], shell: list[str], make_cmd: Callable[[Path, Path], str],
-           run: Runner = subprocess.run, base: Path | None = None) -> tuple[bool, str]:
+           run: Runner = subprocess.run, base: Path | None = None,
+           env: dict[str, str] | None = None) -> tuple[bool, str]:
     """Prova vera: dentro la gabbia si legge e scrive nel progetto (controllo positivo); NON si legge l'esca della
     home e NON si scrive fuori (controllo negativo). (ok, motivo)."""
     base = base or (Path.home() / ".cache")
@@ -135,7 +136,7 @@ def _probe(wrap_fn: Callable[[list[str], Path], list[str]], shell: list[str], ma
         bait.write_text(token)
         (proj / "dentro.txt").write_text("ok")
         argv = wrap_fn([*shell, make_cmd(bait, outside)], proj)
-        r = run(argv, cwd=str(proj), capture_output=True, text=True, timeout=30)
+        r = run(argv, cwd=str(proj), capture_output=True, text=True, timeout=30, env=env)
         out = (r.stdout or "") + (r.stderr or "")
         if not (proj / "scritto.txt").exists():
             return False, "la gabbia non lavora nella cartella (controllo positivo fallito)"
@@ -182,12 +183,19 @@ def win_low_cmd() -> Path:
     return _lowil_dir() / "cmd.exe"
 
 
+def win_env() -> dict[str, str]:
+    """la cartella temporanea dell'utente non è scrivibile da integrità bassa: se ne usa una propria."""
+    tmp = str(_lowil_dir() / "tmp")
+    return {"TEMP": tmp, "TMP": tmp}
+
+
 def win_prepare(root: str | Path, run: Runner = subprocess.run) -> tuple[bool, str]:
     """Copia di cmd.exe etichettata integrità bassa + cartella del progetto scrivibile da integrità bassa."""
     dst = win_low_cmd()
     try:
         _copy_if_changed()
-        for args in ([str(dst), "/setintegritylevel", "low"],
+        Path(win_env()["TEMP"]).mkdir(parents=True, exist_ok=True)
+        for args in ([str(dst), "/setintegritylevel", "low"], [win_env()["TEMP"], "/setintegritylevel", "(OI)(CI)low"],
                      [str(Path(root).resolve()), "/setintegritylevel", "(OI)(CI)low"]):
             r = run(["icacls", *args], capture_output=True, text=True, timeout=30)
             if r.returncode != 0:
@@ -262,17 +270,20 @@ def win_available(root: str | Path, run: Runner = subprocess.run) -> bool:
     key = "win:" + str(Path(root).resolve())
     if key in _state:
         return _state[key] and _still_genuine(run)
-    ok, why = win_prepare(root, run)
+    from .oscompat import find_bash
+    bash = find_bash()
+    ok, why = win_prepare(root, run) if bash else (False, "bash assente")
     if ok:
-        # la prova usa una cartella temporanea etichettata come il progetto
+        # la prova usa una cartella temporanea etichettata come il progetto, e la stessa bash dei comandi veri
         def wrap(a: list[str], proj: Path) -> list[str]:
             win_prepare(proj, run)
             return win_wrap(a, proj)
-        ok, why = _probe(wrap, ["cmd", "/d", "/c"],
-                         lambda bait, out: f"type dentro.txt && echo s> scritto.txt & echo x> \"{out}\"", run)
-        # integrità bassa NON impedisce di leggere: il controllo «esca letta» qui non vale → si guarda solo la scrittura
-        if not ok and why == "file della home LETTO":
-            ok, why = True, ""
+        # integrità bassa NON impedisce di leggere: si guarda solo la scrittura. Deve anche modificare un file che
+        # c'era già e scrivere nei temporanei, sennò ogni comando vero si romperebbe
+        ok, why = _probe(wrap, [bash, "-c"],
+                         lambda bait, out: ('cat dentro.txt && echo s >> dentro.txt && echo t > "$TEMP/vabs-prova" && '
+                                            f'echo s > scritto.txt; echo x > "{out.as_posix()}"'),
+                         run, env={**os.environ, **win_env()})
     _state[key] = ok
     _state["win_why"] = why
     return ok

@@ -5,6 +5,12 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [SemVer](https://semver.org/lang/it/)
 (prima della 1.0 ogni versione minore può cambiare comportamenti).
 
+## [Non ancora pubblicato]
+
+### Sicurezza
+- Modalità `normal`: un comando che con `git` si limita a leggere (`status`, `diff`, `log`…) non lascia più scrivibili i file di regole, e un `CLAUDE.md`, `CLAUDE.local.md` o file importato mancante creato da un comando senza conferma viene messo da parte (`.vabs-tolto`).
+- Windows: l'integrità bassa per i comandi non veniva mai applicata (ogni comando risultava fuori gabbia). Ora si applica dopo una prova all'avvio con Git Bash, con una cartella temporanea propria; se la prova fallisce non cambia niente. Il Sì/No resta per ogni comando. Lascia un'etichetta «low» permanente sulla cartella di lavoro. Solo prove simulate.
+
 ## [0.7.1] — 2026-12-24
 
 ### Sicurezza

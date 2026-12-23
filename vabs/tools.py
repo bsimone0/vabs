@@ -338,7 +338,9 @@ class ToolBox(ExtTools):
             if lost:
                 detail += f"\n⚠ NON recuperabile: {lost}"
             if risk.host or not sandbox.available():   # chi conferma deve sapere che non c'è la gabbia
-                low = oscompat.IS_WIN and not risk.host and await asyncio.to_thread(sandbox_os.win_available, self.root)
+                low = oscompat.IS_WIN and not leaves_box and await asyncio.to_thread(sandbox_os.win_available, self.root)
+                if low:
+                    detail = detail.replace(oscompat.NO_SANDBOX, oscompat.LOW_INTEGRITY)
                 detail += ("\n\n⚠ Gira SENZA gabbia: può LEGGERE tutto e usare la rete; a integrità bassa NON "
                            "può scrivere fuori dalla cartella." if low else
                            "\n\n⚠ Gira SENZA isolamento: può leggere/scrivere tutto ciò che puoi tu.")
@@ -361,21 +363,25 @@ class ToolBox(ExtTools):
         if boxed:   #/93: isolamento vero; rete solo se il comando la chiede ed è stato deciso
             try:
                 before = await asyncio.to_thread(sandbox.protected_state, self.root)
+                keep = sandbox.keeps_rules(self.mode, risk.level, command)
+                if keep:
+                    await asyncio.to_thread(sandbox.note_rules, before, self.root)
                 journal = sandbox.arm(self.root, before)
-                argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command),
-                                               sandbox.keeps_rules(self.mode, risk.level, command))
+                argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command), keep)
             except sandbox.SandboxIncomplete as e:   # fail-closed: protezione incompleta = comando rifiutato
                 sandbox.disarm(journal)
                 return ToolResult("ERRORE: " + str(e), False, summary="sandbox incompleta")
-        elif oscompat.IS_WIN and not risk.host and await asyncio.to_thread(sandbox_os.win_available, self.root):
+        env = self._clean_env()
+        if not boxed and oscompat.IS_WIN and not leaves_box and await asyncio.to_thread(sandbox_os.win_available, self.root):
             try:
                 argv = sandbox_os.win_wrap(argv, self.root)   # integrità bassa, niente scritture fuori dalla cartella
+                env.update(sandbox_os.win_env())
             except OSError as e:
                 return ToolResult(f"ERRORE: comando non eseguito: {e}", False, summary="integrità bassa")
         try:
             proc = await asyncio.create_subprocess_exec(
                 *argv, cwd=self.root, stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=self._clean_env(), **oscompat.session_kwargs())
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env, **oscompat.session_kwargs())
         except OSError:
             sandbox.disarm(journal)   # non è partito: niente da recuperare
             raise
