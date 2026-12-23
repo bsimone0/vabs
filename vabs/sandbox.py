@@ -31,6 +31,8 @@ import os
 import re
 import shlex
 import shutil
+import signal
+import stat as statmod
 import subprocess
 import sys
 from pathlib import Path
@@ -319,9 +321,136 @@ def is_protected(root: str | Path, path: str | Path) -> bool:
         from .agentignore import case_insensitive_fs   #/233: macOS, Windows e dischi FAT: .GIT/hooks è .git/hooks
         if case_insensitive_fs(root_p):
             rel = rel.lower()
-        if any(rel == r or rel.startswith(r + "/") for r in PROTECTED):
+        parts = rel.split("/")   # anche nelle sottocartelle (sub/.git/config, a/b/.claude/…)
+        if any(tail == r or tail.startswith(r + "/") for tail in ("/".join(parts[i:]) for i in range(len(parts)))
+               for r in PROTECTED) or _WORKTREE_FILE.search(rel):
             return True
     return False
+
+
+# dentro i worktree questi due file spostano config e hook di git dove nessuno controlla
+_WORKTREE_FILE = re.compile(r"(^|/)\.git/worktrees/[^/]+/(commondir|config\.worktree)$")
+
+
+def _open_dir(path: str, opened: "dict[str, int] | None") -> None:
+    """Dopo il comando: una cartella resa illeggibile o non scrivibile (chmod) non deve fermare la pulizia. Il modo
+    originale è segnato in `opened` e rimesso alla fine."""
+    if opened is None:
+        return
+    try:
+        st = os.lstat(path)
+        if statmod.S_ISDIR(st.st_mode) and st.st_mode & 0o700 != 0o700:
+            os.chmod(path, statmod.S_IMODE(st.st_mode) | 0o700)
+            opened.setdefault(path, statmod.S_IMODE(st.st_mode))
+    except OSError:
+        pass
+
+
+def _read(path: Path) -> bytes | None:
+    """Contenuto di un piccolo file VERO (mai link, fifo o dispositivi: una fifo bloccherebbe la pulizia per sempre),
+    senza gli a capo finali. Niente strip(): git non lo fa, e gli spazi cambiano il percorso."""
+    try:
+        st = os.lstat(path)
+        if not statmod.S_ISREG(st.st_mode) or st.st_size > 4096:
+            return None
+        return path.read_bytes().rstrip(b"\r\n")
+    except OSError:
+        return None
+
+
+_BARE_ITEMS = ("config", "hooks", "commondir", "config.worktree")   # ciò che git esegue in un repository nudo
+
+
+def _looks_bare(here: str, names: set[str]) -> bool:
+    """Cartella che git userebbe come repository: HEAD valido e objects/ o commondir."""
+    if "HEAD" not in names or not names & {"objects", "commondir"}:
+        return False
+    head = os.path.join(here, "HEAD")
+    if os.path.islink(head):
+        return os.readlink(head).startswith("refs/")
+    try:   # come git: conta solo l'inizio del file, qualunque sia la sua lunghezza; esadecimale anche maiuscolo
+        if not statmod.S_ISREG(os.lstat(head).st_mode):
+            return False
+        with open(head, "rb") as f:
+            start = f.read(256)
+    except OSError:
+        return False
+    return bool(re.match(rb"ref:\s*refs/|[0-9a-fA-F]{40}", start))
+
+
+def scan_protected(root: str | Path, limit: int | None = None,
+                   opened: "dict[str, int] | None" = None) -> list[tuple[str, str]]:
+    """(percorso relativo, voce PROTECTED o «.git») di ciò che esiste, a ogni profondità; i link non si seguono.
+    Dentro le cartelle pesanti (SKIP_WALK) solo il primo livello. Oltre `limit` elementi: SandboxIncomplete."""
+    from .agentignore import case_insensitive_fs
+    root_s = str(Path(root))
+    low = case_insensitive_fs(Path(root))
+    names = {r for r in PROTECTED if "/" not in r} | {".git"}
+    inner = [r[len(".git/"):] for r in PROTECTED if r.startswith(".git/")]
+    found: list[tuple[str, str]] = []
+    seen = 0
+    todo = [("", True)]
+    linked: set[str] = set()
+    while todo:
+        rel_dir, deep = todo.pop()
+        here = os.path.join(root_s, rel_dir) if rel_dir else root_s
+        _open_dir(here, opened)
+        try:
+            entries = list(os.scandir(here))
+        except OSError:
+            continue
+        seen += len(entries)
+        if limit is not None and seen > limit:
+            raise SandboxIncomplete(f"cartella troppo grande da proteggere (oltre {limit} elementi): "
+                                    "il comando non è stato eseguito. Usa una sottocartella più piccola come cartella di lavoro.")
+        if _looks_bare(here, {e.name for e in entries}):
+            found.append((rel_dir.rstrip("/") or ".", "bare"))   # «nudo»: config e hook stanno nella cartella stessa
+            found += [(rel_dir + x, "bare-item") for x in _BARE_ITEMS if os.path.lexists(os.path.join(here, x))]
+            for x in ("", "hooks", "info"):
+                _open_dir(os.path.join(here, x), opened)
+        for e in entries:
+            rel = rel_dir + e.name
+            name = e.name.lower() if low else e.name
+            real_dir = e.is_dir(follow_symlinks=False)
+            if name in names:
+                found.append((rel, name))
+                if real_dir:
+                    _open_dir(os.path.join(root_s, rel), opened)
+                if name == ".git" and real_dir:
+                    for x in ("hooks", "info", "worktrees"):
+                        _open_dir(os.path.join(root_s, rel, x), opened)
+                    found += [(f"{rel}/{x}", f".git/{x}") for x in inner if os.path.lexists(os.path.join(root_s, rel, x))]
+                    trees = os.path.join(root_s, rel, "worktrees")
+                    if os.path.isdir(trees) and not os.path.islink(trees):
+                        try:
+                            metas = os.listdir(trees)
+                        except OSError:
+                            metas = []
+                        for w in metas:
+                            _open_dir(os.path.join(trees, w), opened)
+                            found += [(f"{rel}/worktrees/{w}/{x}", "worktree") for x in ("commondir", "config.worktree")
+                                      if os.path.lexists(os.path.join(trees, w, x))]
+            elif real_dir and deep:
+                todo.append((rel + "/", name not in SKIP_WALK))
+            elif deep and e.is_symlink() and e.is_dir():
+                real = os.path.realpath(e.path)   # link verso una cartella pesante: lì dentro si controlla
+                top = os.path.realpath(root_s) + os.sep
+                if real.startswith(top) and set(real[len(top):].split(os.sep)[:-1 if real.endswith(os.sep + ".git") else None]) & SKIP_WALK \
+                        and real not in linked:   # il «.git» di una cartella controllata è già visto; gli altri no
+                    linked.add(real)
+                    todo.append((rel + "/", True))
+    return sorted(found, key=lambda f: (f[0].count("/"), f[0]))
+
+
+def _entry(path: str) -> tuple[tuple, tuple] | None:
+    """(posizione, identità) di una voce, senza seguire link: (cartella che la contiene, nome) e (oggetto, tipo, meta)."""
+    try:
+        st = os.lstat(path)
+        parent = os.lstat(os.path.dirname(path))
+        link = os.readlink(path) if statmod.S_ISLNK(st.st_mode) else None
+    except OSError:
+        return None
+    return (parent.st_dev, parent.st_ino, os.path.basename(path)), (st.st_dev, st.st_ino, statmod.S_IFMT(st.st_mode), link)
 
 
 def protected_state(root: str | Path) -> dict[str, Any]:
@@ -330,6 +459,25 @@ def protected_state(root: str | Path) -> dict[str, Any]:
     st: dict[str, Any] = {r: os.path.lexists(root_p / r) for r in PROTECTED}
     st[".git"] = os.path.lexists(root_p / ".git")
     st[".git-link"] = os.readlink(root_p / ".git") if (root_p / ".git").is_symlink() else None
+    places: dict[tuple, str | None] = {}   # annidati. Stesso nome nella stessa cartella → era già lì
+    objects: set[tuple] = set()            #         stesso oggetto altrove → cartella spostata, non creata
+    for rel, _kind in scan_protected(root_p, MAX_WALK):
+        got = _entry(os.path.join(str(root_p), rel))
+        if got:
+            places[got[0]] = got[1][3]
+            objects.add(got[1])
+    st["places"], st["objects"] = places, objects
+    locked: set[tuple] = set()   # cartelle che erano GIÀ senza permessi: la pulizia le rimette com'erano
+    for cur, dnames, _f in os.walk(root_p):
+        for d in dnames:
+            try:
+                s = os.lstat(os.path.join(cur, d))
+            except OSError:
+                continue
+            if statmod.S_ISDIR(s.st_mode) and s.st_mode & 0o700 != 0o700:
+                locked.add((s.st_dev, s.st_ino))
+        dnames[:] = [d for d in dnames if d not in SKIP_WALK - {".git"} and d != "objects"]
+    st["locked"] = locked
     return st
 
 
@@ -381,9 +529,72 @@ def _remove(p: Path) -> None:
             pass
 
 
+def _set_aside(p: Path) -> str:
+    """Nelle sottocartelle niente si cancella: può essere un file del progetto (git clone, cp -a). Si rinomina, così
+    nessun programma lo usa. I link si tolgono e basta."""
+    if p.is_symlink():
+        p.unlink()
+        return ""
+    new, n = p.with_name(p.name + ".vabs-tolto"), 1
+    while os.path.lexists(new):
+        new, n = p.with_name(f"{p.name}.vabs-tolto-{n}"), n + 1
+    os.rename(p, new)
+    return new.name
+
+
+def _sanitize_bare(repo: Path) -> list[str]:
+    """Repository «nudo» nuovo. Non si cancella né si riscrive niente (potrebbe non essere un repository): si mettono da
+    parte la config con chiavi che eseguono, gli hook e il commondir."""
+    done: list[str] = []
+    cfg, hooks = repo / "config", repo / "hooks"
+    keys = _git_keys(cfg) if cfg.is_file() and not cfg.is_symlink() else ()
+    bad = [p for p in (cfg,) if p.is_symlink() or keys is None or any(not _GIT_SAFE_KEYS.fullmatch(k) for k in keys)]
+    if hooks.is_symlink() or (hooks.is_dir() and any(not h.name.endswith(".sample") for h in hooks.iterdir())):
+        bad.append(hooks)
+    bad += [repo / n for n in ("commondir", "config.worktree") if os.path.lexists(repo / n)]
+    for p in bad:
+        if os.path.lexists(p):
+            aside = _set_aside(p)
+            done.append(f"{p.name} (rinominato {aside})" if aside else p.name)
+    return done
+
+
+def _worktree_pointer(dotgit: Path, root_p: Path, repos: set[str]) -> bool:
+    """«.git» file di un `git worktree add` regolare: punta a <repo>/.git/worktrees/<nome> dentro la cartella di lavoro,
+    che usa config e hook (protetti) del repository principale."""
+    try:
+        data = _read(dotgit) or b""
+        if not data.startswith(b"gitdir: "):
+            return False
+        meta = (dotgit.parent / os.fsdecode(data[8:])).resolve()
+        top = root_p.resolve()
+        return (meta.parent.name == "worktrees" and meta.parent.parent.name == ".git" and top in meta.parents
+                and meta.parent.parent.relative_to(top).as_posix() in repos   # solo un repository controllato
+                and _read(meta / "commondir") == b"../.." and not os.path.lexists(meta / "config.worktree"))
+    except (OSError, ValueError):
+        return False
+
+
 def enforce_protected(root: str | Path, before: dict[str, bool]) -> list[str]:
     """Dopo il comando: toglie i PROTECTED creati dentro la gabbia (gli esistenti erano in sola lettura)."""
     root_p = Path(root)
+    opened: dict[str, int] = {}
+    try:
+        _open_dir(str(root_p), opened)
+        found = scan_protected(root_p, None, opened)   # senza limite: dopo il comando va controllato tutto
+        undone = _enforce_root(root_p, before)
+        return undone + _enforce_nested(root_p, before, found)
+    finally:
+        for path, mode in reversed(list(opened.items())):
+            try:   # quelle bloccate dal comando restano apribili, sennò il comando dopo non le controlla
+                s = os.lstat(path)
+                if (s.st_dev, s.st_ino) in before.get("locked", ()):
+                    os.chmod(path, mode)
+            except OSError:
+                pass
+
+
+def _enforce_root(root_p: Path, before: dict) -> list[str]:
     undone: list[str] = []
     git = root_p / ".git"
     link = before.get(".git-link")
@@ -407,7 +618,7 @@ def enforce_protected(root: str | Path, before: dict[str, bool]) -> list[str]:
             continue   # mai cancellare attraverso un link
         _remove(root_p / r)
         undone.append(r)
-    return undone
+    return [r if not os.path.lexists(root_p / r) or r == ".git" else f"NON RIMOSSO {r}" for r in undone]
 
 
 def _bin(name: str) -> str | None:
@@ -561,6 +772,73 @@ def _via_env(cmd: list[str]) -> list[str]:
     return [env] + cmd if os.path.isfile(env) and os.access(env, os.X_OK) else cmd
 
 
+def _in_old_modules(path: Path, objects: set) -> bool:
+    for a in Path(os.path.realpath(path)).parents:
+        if a.name == "modules" and a.parent.name == ".git":
+            got = _entry(str(a))
+            return bool(got) and got[1] in objects
+    return False
+
+
+def _enforce_nested(root_p: Path, before: dict, found: list[tuple[str, str]]) -> list[str]:
+    """come sopra, per le sottocartelle e i worktree. Le voci della radice sono già state trattate."""
+    places, objects = before.get("places", {}), before.get("objects", set())
+    undone: list[str] = []
+    skip_git: list[str] = []   # .git nuovi (già ripuliti), link o tolti: dentro non si cancella niente
+    repos = {rel for rel, kind in found if kind == ".git"}
+
+    def known(rel: str) -> bool:
+        got = _entry(str(root_p / rel))
+        return bool(got) and (got[1] in objects or (got[0] in places and places[got[0]] == got[1][3]))
+    new_bare = {rel for rel, kind in found if kind == "bare" and not known(rel)}   # li tratta _sanitize_bare
+    for rel, kind in found:
+        if kind == "bare-item" and (os.path.dirname(rel) or ".") in new_bare:
+            continue
+        if kind in ("bare", "bare-item", "worktree"):
+            parent = rel
+        else:
+            parent = rel[:-len(kind)].rstrip("/")
+        if not parent or any(rel.startswith(g + "/") for g in skip_git):
+            continue
+        path = root_p / rel
+        got = _entry(str(path))
+        if got is None:
+            continue
+        where, what = got
+        kept = (where in places and places[where] == what[3]) or what in objects
+        if kind in ("bare", "bare-item") and _in_old_modules(path, objects):
+            continue   # submodule di prima, raggiunto da un link nuovo: era in sola lettura, non si tocca
+        if kind == ".git" and path.is_symlink():
+            skip_git.append(rel)
+        if kept:
+            continue
+        old_link = places.get(where)
+        try:
+            if kind == "bare":
+                undone += [x if rel == "." else f"{rel}/{x}" for x in _sanitize_bare(path)]
+                continue
+            if kind == ".git" and path.is_dir() and not path.is_symlink():
+                skip_git.append(rel)   # git init/clone in una sottocartella: resta, senza hook né chiavi che eseguono
+                undone += [f"{parent}/{x}" for x in _sanitize_new_git(path)]
+                continue
+            if kind == ".git" and _worktree_pointer(path, root_p, repos):
+                continue
+            if kind == "worktree" and path.name == "commondir" and _read(path) == b"../..":
+                continue
+            if kind.startswith(".git") or kind == "worktree":
+                _remove(path)
+                note = rel
+            else:
+                aside = _set_aside(path)
+                note = f"{rel} (rinominato {aside})" if aside else rel
+            if old_link is not None:   # era un link e il comando l'ha cambiato: torna com'era
+                os.symlink(old_link, path)
+            undone.append(note if not os.path.lexists(path) or old_link is not None else f"NON RIMOSSO {rel}")
+        except OSError:
+            undone.append(f"NON RIMOSSO {rel}")
+    return undone
+
+
 def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False,
          git_rw: bool = False) -> list[str]:
     """argv da eseguire dentro la sandbox. Chiamare solo se available. net=True: solo internet pubblica (pasta).
@@ -628,14 +906,21 @@ def wrap(argv: list[str], root: str | Path, guard: "AgentIgnore | None" = None, 
     for f in files:
         a += ["--ro-bind", "/dev/null", f]
     hidden = [Path(x) for x in dirs]
-    for r in PROTECTED:   # usati fuori dalla gabbia: sola lettura (e, essendo mount, non si spostano né cancellano)
+    nested: list[str] = []   # in ordine di profondità (padre prima)
+    for rel, kind in scan_protected(root_p, MAX_WALK):
+        if kind != "bare":   # la cartella (o tutto il progetto) resta scrivibile: solo le sue voci «bare-item»
+            nested.append(rel)
+    for r in dict.fromkeys([*PROTECTED, *nested]):   # usati fuori dalla gabbia: sola lettura (essendo mount, non si spostano)
         p = root_p / r
+        if r == ".git":
+            continue   # la radice è già montata sopra
         if not os.path.lexists(p) or p.is_symlink():
             continue
         real = Path(os.path.realpath(p))
         if str(real) in files or any(real == h or h in real.parents for h in hidden):
             continue   # già nascosto da .agentignore: un mount sopra lo renderebbe di nuovo leggibile
-        a += ["--ro-bind", str(p), str(p)]
+        rw = git_rw and p.name == ".git" and p.is_dir()   # anche annidato: scrivibile solo per i comandi git
+        a += ["--bind" if rw else "--ro-bind", str(p), str(p)]
     for v in DESKTOP_ENV:   # _jail passa a bwrap solo jail_env; queste restano come seconda barriera
         a += ["--unsetenv", v]
     a += ["--setenv", "TMPDIR", "/tmp", "--setenv", "VABS_SANDBOX_ACTIVE", "1", "--"]   # cartella corrente: del chiamante   # nosec B108 - /tmp DENTRO la gabbia
@@ -775,23 +1060,45 @@ def _jail(args: list[str]) -> None:
 def run(command: str, root: str | Path, guard: "AgentIgnore | None" = None, net: bool = False, timeout: float | None = None,
         shell: str = "bash", git_rw: bool = False) -> tuple[int, str]:
     """Esegue (sincrono) il comando isolato e applica enforce_protected. (codice d'uscita, avviso o '')."""
-    before = protected_state(root)
     try:
-        rc = subprocess.run(wrap([shell, "-c", command], root, guard, net, git_rw), timeout=timeout).returncode
-    except subprocess.TimeoutExpired:
-        rc = 124
+        before = protected_state(root)
+        argv = wrap([shell, "-c", command], root, guard, net, git_rw)
     except SandboxIncomplete as e:
         print(f"ERRORE: {e}", file=sys.stderr)
         return 126, ""
-    undone = enforce_protected(root, before)
+    undone: list[str] = []
+    rc = 130
+    try:   # anche se il comando viene fermato, la pulizia gira (dopo, il creato risulterebbe «di prima»)
+        rc = subprocess.run(argv, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        rc = 124
+    except _Stopped:
+        pass
+    finally:
+        undone = enforce_protected(root, before)
     return rc, _notice(undone)
+
+
+class _Stopped(BaseException):
+    """Il lanciatore ha ricevuto un segnale di arresto."""
+
+
+def _stop_on_signals() -> None:
+    names = [n for n in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, n)]
+
+    def stop(_num: int, _frame: object) -> None:
+        for n in names:   # un secondo segnale non deve interrompere la pulizia
+            signal.signal(getattr(signal, n), signal.SIG_IGN)
+        raise _Stopped
+    for n in names:
+        signal.signal(getattr(signal, n), stop)
 
 
 def _notice(undone: list[str]) -> str:
     if not undone:
         return ""
     return ("V.A.B.S: annullato dalla sandbox (file usati fuori dall'isolamento, si cambiano solo con lo strumento di "
-            "scrittura e la tua conferma): " + ", ".join(undone))
+            "scrittura e la tua conferma; nelle sottocartelle sono rinominati .vabs-tolto, non cancellati): " + ", ".join(undone))
 
 
 def wrap_shell(command: str, root: str | Path, guard: "AgentIgnore | None" = None, shell: str = "bash",
@@ -837,6 +1144,7 @@ def _main(argv: list[str]) -> int:
         print("V.A.B.S: isolamento non disponibile: comando NON eseguito", file=sys.stderr)
         return 126
     from .agentignore import AgentIgnore
+    _stop_on_signals()
     rc, note = run(cmd[2], ns.root, AgentIgnore(ns.root), ns.net, shell=cmd[0], git_rw=ns.git_rw)   # nosec B604 - «shell» è il nome della shell, non shell=True
     if note:
         print(note, file=sys.stderr)

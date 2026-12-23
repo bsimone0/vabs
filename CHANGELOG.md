@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- **Security (subfolders):** git repositories, `.claude/`, `.vscode/`, `.envrc` and the other protected files inside **subfolders** of the working folder now get the same protection as those at its root; new ones found in subfolders are renamed `.vabs-tolto`, not deleted. Also closed: clean-up evaded by removing permissions (`chmod`), and the `commondir` of an existing git worktree could be rewritten.
 - **Privacy:** passwords inside JSON with escaped quotes, in `d["password"] = …` and typed or prefixed assignments, and full Windows user names are now redacted; code and interface texts that merely mention a password are no longer mangled.
 - **Security (sandbox escape, Linux and macOS):** a command run without confirmation could make git execute code outside the sandbox (`.git/commondir`, a `.git` file), and the clean-up after a command followed symlinks and could delete files outside the working folder. Both are fixed; new repositories keep only a short list of harmless git settings. `@file` imports in rule files now respect `.agentignore`.
 - **macOS security**: `/folder /etc` was accepted as the working folder (the real path is `/private/etc`). System folders are now refused by their real path too.

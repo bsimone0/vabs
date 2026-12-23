@@ -66,8 +66,18 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
         if os.path.lexists(p) or not name.startswith(".git/"):   # processo in sottofondo li creerebbe DOPO la pulizia
             out += [f"(deny file-write* (subpath {_q(q)}))" for q in dict.fromkeys((p, _real(p)))
                     if q == p or q.startswith(r + os.sep)]
+    from .sandbox import MAX_WALK, scan_protected
+    nested = [os.path.join(r, rel) for rel, kind in scan_protected(r, MAX_WALK)
+              if kind == "bare-item" or (kind != "bare" and "/" in rel)]
+    for p in nested:   # annidati che esistono (i nuovi li toglie la pulizia, così clone e init riescono)
+        if os.path.basename(p) == ".git" and os.path.isdir(p):
+            rule = "literal" if git_rw else "subpath"
+            out.append(f"(deny file-write* ({rule} {_q(p)}))")
+        elif _real(p) == p:
+            out.append(f"(deny file-write* (subpath {_q(p)}))")
     keep: list[str] = []   # i divieti sono per percorso: rinominare una cartella antenata li aggirerebbe
-    for p in (*(_real(x) for x in hide), *(os.path.join(r, n) for n in PROTECTED if os.path.lexists(os.path.join(r, n)))):
+    for p in (*(_real(x) for x in hide), *(os.path.join(r, n) for n in PROTECTED if os.path.lexists(os.path.join(r, n))),
+              *nested):
         d = os.path.dirname(p)
         while d.startswith(r + os.sep):
             keep.append(d)

@@ -353,9 +353,10 @@ class ToolBox(ExtTools):
                               "Usa gli strumenti read_file/list_dir/grep/edit_file.", False, summary="bash assente")
         argv = [bash, "-c", command]
         boxed = sandbox.available() and not risk.host
-        before = sandbox.protected_state(self.root) if boxed else {}
+        before: dict = {}
         if boxed:   #/93: isolamento vero; rete solo se il comando la chiede ed è stato deciso
             try:
+                before = await asyncio.to_thread(sandbox.protected_state, self.root)
                 argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command))
             except sandbox.SandboxIncomplete as e:   # fail-closed: protezione incompleta = comando rifiutato
                 return ToolResult("ERRORE: " + str(e), False, summary="sandbox incompleta")
@@ -406,6 +407,9 @@ class ToolBox(ExtTools):
             await proc.wait()
         except asyncio.CancelledError:
             kill()
+            if boxed:   # anche se l'utente ferma il comando, ciò che ha creato va tolto (dopo, sarebbe «di prima»)
+                await proc.wait()
+                sandbox.enforce_protected(self.root, before)
             raise
         rc = proc.returncode
         text = truncate_tool_output(buf.decode("utf-8", errors="replace").rstrip(), self.output_tokens)
@@ -415,7 +419,7 @@ class ToolBox(ExtTools):
         if overflow:
             notes.append("[output oltre 1 MB: comando interrotto]")
         notes.append(f"[exit code {rc}]")
-        undone = sandbox.enforce_protected(self.root, before) if boxed else []
+        undone = await asyncio.to_thread(sandbox.enforce_protected, self.root, before) if boxed else []
         if undone:   # file usati fuori dalla gabbia creati dal comando → tolti
             notes.append("[" + sandbox._notice(undone) + "]")
         ok = rc == 0 and not timed_out and not overflow and not undone
