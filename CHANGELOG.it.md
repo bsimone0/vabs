@@ -8,6 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Sicurezza
+- Il filtro dei segreti impiegava un tempo quadratico su testi lunghi senza spazi (un file minificato o base64 poteva bloccare l'agente per minuti); ora è lineare.
 - **Sicurezza, comandi senza conferma:** i comandi distruttivi nascosti dietro punteggiatura o parole della shell (`true;(rm -rf x)`, `if …; then rm …; fi`), le opzioni globali di git (`git -C . reset --hard`) e le opzioni che scrivono file (`sort -o`) ora chiedono Sì/No.
 - **Sicurezza, pagine web:** la rete privata Tailscale/CGNAT (100.64.0.0/10) ora è rifiutata dagli strumenti web; aggiunta una scadenza totale al download; la ricerca web tramite il ponte di Claude ora rifiuta i dati privati.
 - **Sicurezza, file inviati e ricevuti:** i collegamenti simbolici non fanno più scrivere upload o esportazioni fuori dalla loro cartella; i file segreti non si scaricano; nessun nome viene sovrascritto.
