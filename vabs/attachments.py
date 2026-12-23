@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 import sys
 import time
 from pathlib import Path
@@ -51,18 +52,71 @@ def save(workdir: Path, raw_name: str, data: bytes, chat_id: str = "") -> tuple[
     if len(data) > MAX_BYTES:
         return False, f"file troppo grande (massimo {MAX_BYTES // (1024 * 1024)} MB)"
     orig = os.path.basename(str(raw_name or "").replace("\\", "/")).strip()   # il nome PRIMA di togliere i punti (.env)
-    if _DENY_NAMES.match(name) or _DENY_NAMES.match(orig) or Path(name).suffix.lower() in _DENY_EXT:
+    names = [name, orig, orig.strip(" .")] + (["." + orig.strip(" .")] if orig.startswith(".") else [])
+    if any(_denied_name(n) for n in names) or Path(name).suffix.lower() in _DENY_EXT:
         return False, "tipo di file non ammesso (segreti ed eseguibili si rifiutano)"
     rel = chat_dir(chat_id)
-    d = Path(workdir) / rel
-    d.mkdir(parents=True, exist_ok=True)
-    target = d / name
-    if target.exists():
-        target = d / f"{target.stem}-{time.strftime('%H%M%S')}{target.suffix}"
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(data)
+    try:
+        Path(workdir).mkdir(parents=True, exist_ok=True)
+        d = Path(workdir).resolve()
+        for part in rel.split("/"):   # un pezzo alla volta, così dietro un collegamento non si crea nulla
+            d = d / part
+            if not os.path.lexists(d):
+                d.mkdir(exist_ok=True)
+            if d.resolve() != d or not d.is_dir():
+                return False, "cartella allegati non ammessa (è un collegamento o non è una cartella)"
+        target = _write_new(d, name, 0o600, [data])
+    except (OSError, RuntimeError) as e:
+        return False, f"scrittura non riuscita: {getattr(e, 'strerror', None) or e}"
     return True, f"{rel}/{target.name}"
+
+
+def _denied_name(name: str) -> bool:
+    """Nome di segreto: _DENY_NAMES oppure le regole sempre attive di .agentignore (senza badare alle maiuscole)."""
+    from pathspec import GitIgnoreSpec
+    from .agentignore import DEFAULT_DENY
+    return bool(_DENY_NAMES.match(name)) or bool(name) and GitIgnoreSpec.from_lines([x.lower() for x in DEFAULT_DENY]).match_file(name.lower())
+
+
+def _write_new(d: Path, name: str, mode: int, blocks: Any) -> Path:
+    """Scrive in un file NUOVO dentro `d`: mai sovrascrive né segue collegamenti; nome progressivo finché è libero."""
+    stem, suffix, stamp = Path(name).stem, Path(name).suffix, time.strftime("%H%M%S")
+    for i in range(1000):
+        target = d / (name if i == 0 else f"{stem}-{stamp}{suffix}" if i == 1 else f"{stem}-{stamp}-{i}{suffix}")
+        if os.path.lexists(target):   # su Windows O_EXCL da solo può seguire un collegamento pendente
+            continue
+        try:
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), mode)
+        except FileExistsError:
+            continue
+        try:
+            with os.fdopen(fd, "wb") as f:
+                for block in blocks:
+                    f.write(block)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+        return target
+    raise FileExistsError("nessun nome libero")
+
+
+def _open_regular(p: Path, limit: int) -> tuple[Any, os.stat_result] | None:
+    """Apre in lettura `p` (già risolto e controllato) solo se è ancora lui: file vero, entro il limite, nessun
+    collegamento comparso nel frattempo (O_NOFOLLOW dove esiste; il controllo del percorso vale ovunque)."""
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(p, os.O_RDONLY | nofollow | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if (stat.S_ISREG(st.st_mode) and st.st_size <= limit and Path(os.path.realpath(p)) == p
+                and (not nofollow or os.path.samestat(st, os.stat(p)))):
+            return os.fdopen(fd, "rb"), st
+    except OSError:
+        pass
+    os.close(fd)
+    return None
 
 
 # ── prendere il file dal PC (cartelle dell'utente) ──────────────────────────────────────────────────
@@ -163,8 +217,49 @@ def _label(canon: str) -> str:
 
 
 def _clean(parts: list[str]) -> bool:
-    """Nessun pezzo nascosto, «..», con «:» (unità, flussi alternativi di Windows) o con caratteri di controllo."""
-    return all(not (x.startswith(".") or x == ".." or ":" in x or any(ord(c) < 32 for c in x)) for x in parts)
+    """Nessun pezzo nascosto, «..», con «:» (unità, flussi alternativi di Windows), con caratteri di controllo o non UTF-8."""
+    return all(not (x.startswith(".") or x == ".." or ":" in x or any(ord(c) < 32 for c in x)) and _utf8(x) for x in parts)
+
+
+def _utf8(name: str) -> bool:
+    """un nome con byte non UTF-8 romperebbe elenco, intestazioni e ZIP."""
+    try:
+        name.encode("utf-8")
+        return True
+    except UnicodeError:
+        return False
+
+
+def _inside(real: Path, root: Path) -> bool:
+    """`real` (già risolto) è la cartella dell'utente o sta dentro, senza pezzi nascosti o non ammessi."""
+    if real == root:
+        return True
+    return root in real.parents and _clean(list(real.relative_to(root).parts))
+
+
+def _denied(p: Path) -> bool:
+    """`p` (già risolto) è un segreto? Nome negato, DEFAULT_DENY, o un .agentignore della home o di una cartella
+    fra quella dell'utente e il file. Nel dubbio (regole illeggibili) sì."""
+    from .agentignore import AgentIgnore
+    try:
+        if _denied_name(p.name) or AgentIgnore(root=Path.home()).is_ignored(p):
+            return True
+        for root in (r.resolve() for r in roots()):
+            if root not in p.parents:
+                continue
+            for a in p.parents:
+                if (a / ".agentignore").is_file() and AgentIgnore(root=a).is_ignored(p):
+                    return True
+                if a == root:
+                    break
+        return False
+    except Exception:  # noqa: BLE001 - nel dubbio non si consegna
+        return True
+
+
+def _offerable(rel: str) -> bool:
+    p = resolve_in_roots(rel)
+    return p is not None and not _denied(p)
 
 
 def resolve_in_roots(rel: str) -> Path | None:
@@ -177,7 +272,7 @@ def resolve_in_roots(rel: str) -> Path | None:
         return None
     root = root0.resolve()
     p = root.joinpath(*parts[1:]).resolve()
-    return p if (p == root or root in p.parents) and p.exists() else None
+    return p if _inside(p, root) and p.exists() else None   # le regole valgono anche per dove porta il collegamento
 
 
 def listing(rel: str = "") -> dict:
@@ -189,7 +284,7 @@ def listing(rel: str = "") -> dict:
         return {"error": "cartella non disponibile"}
     items = []
     for e in sorted(d.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
-        if e.name.startswith(".") or e.name.lower() in _JUNK:
+        if e.name.startswith(".") or e.name.lower() in _JUNK or not _utf8(e.name):
             continue
         try:
             items.append({"name": e.name, "dir": e.is_dir(), "size": 0 if e.is_dir() else e.stat().st_size})
@@ -205,10 +300,17 @@ def copy_file(workdir: Path, src: Path, chat_id: str = "") -> tuple[bool, str]:
     try:
         if not src.is_file():
             return False, "non è un file"
+        if _denied(src):
+            return False, "tipo di file non ammesso (segreti ed eseguibili si rifiutano)"
         if src.stat().st_size > MAX_BYTES:
             return False, f"file troppo grande (massimo {MAX_BYTES // (1024 * 1024)} MB)"
-        return save(workdir, src.name, src.read_bytes(), chat_id)
-    except OSError as e:
+        opened = _open_regular(src, MAX_BYTES)
+        if opened is None:
+            return False, "non è un file"
+        with opened[0] as fh:
+            data = fh.read(MAX_BYTES + 1)
+        return save(workdir, src.name, data, chat_id)
+    except (OSError, RuntimeError) as e:
         return False, f"lettura non riuscita: {e.strerror or e}"
 
 
@@ -218,7 +320,7 @@ def recent(n: int = 12) -> list[Path]:
     for r in roots():
         try:
             for e in r.iterdir():
-                if e.is_file() and not e.name.startswith(".") and e.name.lower() not in _JUNK:
+                if e.is_file() and not e.name.startswith(".") and e.name.lower() not in _JUNK and _utf8(e.name):
                     found.append((e.stat().st_mtime, e))
         except OSError:
             continue
@@ -246,7 +348,7 @@ def find_files(query: str, limit: int = 10) -> list[str]:
                 continue
             for e in entries:
                 seen += 1
-                if e.name.startswith(".") or e.name.lower() in _JUNK:
+                if e.name.startswith(".") or e.name.lower() in _JUNK or not _utf8(e.name):
                     continue
                 try:
                     if e.is_dir() and not e.is_symlink():
@@ -270,7 +372,7 @@ def find_candidates(query: str, limit: int = 5) -> list[tuple[str, float]]:
         for rel in find_files(" ".join(toks), 50):
             p = resolve_in_roots(rel)
             try:
-                if p is not None and p.is_file():
+                if p is not None and p.is_file() and not _denied(p):
                     out.append((rel, p.stat().st_mtime))
             except OSError:
                 continue
@@ -313,9 +415,9 @@ def newest(folder: str = "", n: int = 1) -> list[str] | None:
     n = max(1, min(int(n or 1), MAX_FILES))
     if not folder:
         out = []
-        for p in recent(n):
+        for p in recent(n + MAX_FILES):
             for canon, r in real_dirs().items():
-                if p.parent == r:
+                if p.parent == r and len(out) < n and _offerable(f"{canon}/{p.name}"):
                     out.append(f"{canon}/{p.name}")
         return out
     rel = normalize_rel(folder).rstrip("/")
@@ -325,18 +427,22 @@ def newest(folder: str = "", n: int = 1) -> list[str] | None:
     found: list[tuple[float, str]] = []
     try:
         for e in d.iterdir():
-            if e.is_file() and not e.name.startswith(".") and e.name.lower() not in _JUNK and not e.is_symlink():
+            if e.is_file() and not e.name.startswith(".") and e.name.lower() not in _JUNK and not e.is_symlink() and _utf8(e.name):
                 found.append((e.stat().st_mtime, f"{rel}/{e.name}"))
     except OSError:
         return None
-    return [r for _, r in sorted(found, reverse=True)[:n]]
+    picked: list[str] = []
+    for _, r in sorted(found, reverse=True):
+        if len(picked) < n and _offerable(r):
+            picked.append(r)
+    return picked
 
 
 def downloadable(rel: str, limit: int = MAX_DOWNLOAD) -> Path | None:
-    """File scaricabile: solo dentro le cartelle dell'utente, file vero, dimensione entro il limite."""
+    """File scaricabile: solo dentro le cartelle dell'utente, file vero, dimensione entro il limite, non segreto."""
     p = resolve_in_roots(rel)
     try:
-        return p if p is not None and p.is_file() and p.stat().st_size <= limit else None
+        return p if p is not None and p.is_file() and p.stat().st_size <= limit and not _denied(p) else None
     except OSError:
         return None
 
@@ -369,24 +475,61 @@ def open_download(rels: list[str]) -> tuple[bool, str, Any, int]:
     ok, name, files = plan_download(rels)
     if not ok:
         return False, name, None, 0
-    if not name.endswith(".zip"):
-        fh = open(files[0], "rb")
-        return True, name, fh, os.fstat(fh.fileno()).st_size
+    opened: list[tuple[Any, os.stat_result]] = []
+    keep = None
+    try:
+        for f in files:   # si apre e si ricontrolla una volta sola, poi si legge SOLO dal file aperto
+            o = _open_regular(f, SRC_LIMIT)
+            if o is None:
+                return False, f"file non disponibile: {f.name} (fuori dalle cartelle dell'utente, nascosto o più grande di 500 MB)", None, 0
+            opened.append(o)
+        if len(files) == 1 and opened[0][1].st_size <= MAX_DOWNLOAD:   # conta questo, non l'estensione (un .zip resta com'è)
+            keep = opened[0][0]
+            return True, files[0].name, keep, opened[0][1].st_size
+        if sum(st.st_size for _, st in opened) > ZIP_SRC_TOTAL:
+            return False, "i file scelti sono troppo grandi insieme: scegline meno", None, 0
+        return _zip(name if name.endswith(".zip") else f"{files[0].stem}.zip", files, opened)
+    finally:
+        for fh, _ in opened:
+            if fh is not keep:
+                fh.close()
+
+
+def _zip_time(mtime: float) -> tuple[int, int, int, int, int, int]:
+    """Data per lo ZIP, che accetta solo 1980-2107."""
+    try:
+        t = time.localtime(mtime)[:6]
+    except (OverflowError, OSError, ValueError):
+        return (1980, 1, 1, 0, 0, 0)
+    if t[0] < 1980:
+        return (1980, 1, 1, 0, 0, 0)
+    return (2107, 12, 31, 23, 59, 58) if t[0] > 2107 else t   # type: ignore[return-value]
+
+
+def _zip(name: str, files: list[Path], opened: list[tuple[Any, os.stat_result]]) -> tuple[bool, str, Any, int]:
     import tempfile
     import zipfile
-    if sum(f.stat().st_size for f in files) > ZIP_SRC_TOTAL:
-        return False, "i file scelti sono troppo grandi insieme: scegline meno", None, 0
     tmp = tempfile.TemporaryFile()
     try:
         used: set[str] = set()
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for f in files:
+            for f, (fh, st) in zip(files, opened):
                 n, i = f.name, 1
                 while n in used:
                     n, i = f"{f.stem}-{i}{f.suffix}", i + 1
                 used.add(n)
-                z.write(f, n)
-                if tmp.tell() > ZIP_LIMIT:   # ci si ferma appena il pacchetto supera il tetto (non a compressione finita)
+                info = zipfile.ZipInfo(n, _zip_time(st.st_mtime))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (st.st_mode & 0xFFFF) << 16
+                info.file_size = left = st.st_size
+                with z.open(info, "w") as out:
+                    while left > 0 and tmp.tell() <= ZIP_LIMIT:   # ci si ferma appena il pacchetto supera il tetto
+                        block = fh.read(min(left, 1 << 20))
+                        if not block:
+                            break
+                        out.write(block)
+                        left -= len(block)
+                if tmp.tell() > ZIP_LIMIT:
                     break
         size = tmp.tell()
         if size > ZIP_LIMIT:
@@ -421,26 +564,39 @@ def dest_dir(rel: str) -> Path | None:
     root = root0.resolve()
     d = root.joinpath(*parts[1:])
     cur = root
-    for x in parts[1:]:   # il pezzo che esiste già non deve uscire dalla cartella (collegamenti)
+    for x in parts[1:]:   # il pezzo che esiste già non deve uscire dalla cartella (collegamenti, anche pendenti:)
         cur = cur / x
-        if cur.exists() and root not in cur.resolve().parents and cur.resolve() != root:
-            return None
+        if os.path.lexists(cur):
+            try:
+                real = cur.resolve()
+            except (OSError, RuntimeError):
+                return None
+            if not _inside(real, root):
+                return None
     return d if root.is_dir() else None
 
 
 def export_copy(src: Path, dest_rel: str) -> tuple[bool, str]:
     """Copia src (già controllato dalla guardia) in una cartella dell'utente; mai sovrascrive. (ok, percorso|motivo)."""
     d = dest_dir(dest_rel)
+    denied = "destinazione non ammessa: solo Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music (e loro sottocartelle)"
     if d is None:
-        return False, "destinazione non ammessa: solo Scrivania/Desktop, Documenti/Documents, Scaricati/Downloads, Immagini/Pictures, Video/Videos, Musica/Music (e loro sottocartelle)"
-    if not src.is_file() or src.stat().st_size > MAX_DOWNLOAD:
-        return False, "file non valido o più grande di 50 MB"
-    d.mkdir(parents=True, exist_ok=True)
-    target = d / src.name
-    if target.exists():
-        target = d / f"{src.stem}-{time.strftime('%H%M%S')}{src.suffix}"
-    import shutil
-    shutil.copyfile(src, target)
+        return False, denied
+    invalid = "file non valido o più grande di 50 MB"
+    try:
+        # src arriva già risolto: NON si risolve di nuovo (dopo il Sì/No potrebbe essere diventato un collegamento)
+        opened = _open_regular(src, MAX_DOWNLOAD) if src.is_file() else None
+        if opened is None:
+            return False, invalid
+        with opened[0] as fh:
+            d.mkdir(parents=True, exist_ok=True)
+            real = d.resolve()   # ricontrollata DOPO averla creata
+            if not any(_inside(real, root.resolve()) for root in roots()):
+                return False, denied
+            # mai copyfile sul percorso (seguirebbe un collegamento): file NUOVO, nome libero
+            target = _write_new(real, src.name, 0o666, iter(lambda: fh.read(1 << 20), b""))
+    except (OSError, RuntimeError) as e:
+        return False, f"scrittura non riuscita: {getattr(e, 'strerror', None) or e}"
     for canon, root in real_dirs().items():   # la cartella può stare fuori dalla home (Windows: spostata su un altro disco)
         try:
             return True, f"{canon}/{target.resolve().relative_to(root.resolve()).as_posix()}"

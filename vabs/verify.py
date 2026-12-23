@@ -29,7 +29,7 @@ MAX_TESTS = 4
 TEST_TIMEOUT = 120
 MEM_LIMIT = 2_000_000 * 1024          # come la suite di V.A.B.S (ulimit -v 2000000)
 DIFF_MAX = 6000
-SECURITY_FILES = {"safety.py", "agentignore.py", "heredoc.py"}
+SECURITY_FILES = {"safety.py", "agentignore.py", "heredoc.py", "shellscan.py"}
 _SENSITIVE = re.compile(r"(safety|agentignore|heredoc|sanitiz|vault|roles|devices|freeguard|secret|segret|auth|login|"
                         r"password|token|crypt|permess|perms|\.env)", re.I)
 _SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", ".tox"}

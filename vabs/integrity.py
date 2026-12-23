@@ -25,7 +25,7 @@ from typing import Any
 
 from .diagnostics import ERR, OK, WARN, Check
 
-CRITICAL = ("agent.py", "safety.py", "sanitizer.py", "agentignore.py", "freeguard.py", "tools.py", "llm_router.py", "rules.py")
+CRITICAL = ("agent.py", "safety.py", "sanitizer.py", "agentignore.py", "freeguard.py", "tools.py", "llm_router.py", "rules.py", "shellscan.py")
 NON_BLOCKING = {"chiavi", "slot", "RAM", "locali", "autostart", "orchestratore", "claude"}
 
 

@@ -304,7 +304,10 @@ def check_legacy(data: Path) -> list[Check]:
     from . import devices
     if not (Path(data) / "devices.json").exists():
         return []
-    n, until = devices.legacy_count(Path(data))
+    try:
+        n, until = devices.legacy_count(Path(data))
+    except devices.DevicesError:
+        return [Check("cookie vecchi", WARN, devices.BROKEN, "ripristina data/devices.json da una copia")]
     if not n:
         return []
     when = time.strftime("%d/%m/%Y", time.localtime(until)) if until else "al primo controllo + " + str(int(devices.legacy_days())) + " gg"

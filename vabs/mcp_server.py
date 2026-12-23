@@ -223,6 +223,10 @@ class Team:
 
     async def cerca_web(self, query: str, n: int = 6) -> str:
         from . import webtools
+        self.ensure()
+        if self.redact(query) != query:   # stesso filtro di web_search (tools_ext._leaks)
+            self._log("cerca_web", False, 0)
+            return "RIFIUTATO: la query contiene dati sensibili (chiavi, email, IP...). Riformulala senza."
         res = await asyncio.to_thread(webtools.search, query, max(1, min(int(n or 6), 10)))
         self._log("cerca_web", bool(res), 0)
         if not res:

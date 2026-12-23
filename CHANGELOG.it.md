@@ -7,6 +7,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Sicurezza
+- **Sicurezza, comandi senza conferma:** i comandi distruttivi nascosti dietro punteggiatura o parole della shell (`true;(rm -rf x)`, `if …; then rm …; fi`), le opzioni globali di git (`git -C . reset --hard`) e le opzioni che scrivono file (`sort -o`) ora chiedono Sì/No.
+- **Sicurezza, pagine web:** la rete privata Tailscale/CGNAT (100.64.0.0/10) ora è rifiutata dagli strumenti web; aggiunta una scadenza totale al download; la ricerca web tramite il ponte di Claude ora rifiuta i dati privati.
+- **Sicurezza, file inviati e ricevuti:** i collegamenti simbolici non fanno più scrivere upload o esportazioni fuori dalla loro cartella; i file segreti non si scaricano; nessun nome viene sovrascritto.
+- **Sicurezza e affidabilità, dispositivi e notifiche:** il dispositivo principale si può revocare dal PC; un'iscrizione push difettosa non ferma più tutte le notifiche; le scritture contemporanee non perdono dati; l'upload autentica prima di leggere il corpo.
+
 ### Aggiunto
 - `delega` accetta un elenco facoltativo `strumenti`: il cervello Claude può indicare quali strumenti dare subito a un modello gratuito piccolo (al massimo 2, nessun permesso in più).
 - Il cervello Claude ora delega ai modelli gratuiti solo le letture grandi e i compiti lunghi o ripetitivi; il resto lo fa da sé.

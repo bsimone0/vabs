@@ -338,6 +338,10 @@ def test_lanciatore_fermato_pulisce_lo_stesso():
         assert (d / "liscio" / ".claude").exists()
         os.killpg(p.pid, segnale)
         p.wait(timeout=30)
+        for _ in range(200):   # p è la shell: muore subito, il lanciatore finisce di pulire pochi ms dopo
+            if not (d / "liscio" / ".claude").exists():
+                break
+            time.sleep(0.05)
         assert not (d / "liscio" / ".claude").exists(), segnale
 
 

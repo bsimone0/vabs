@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Security
+- **Security, commands without confirmation:** destructive commands hidden behind punctuation or shell keywords (`true;(rm -rf x)`, `if …; then rm …; fi`), git global options (`git -C . reset --hard`) and options that write files (`sort -o`) now ask Yes/No.
+- **Security, web pages:** the private Tailscale/carrier-grade NAT range (100.64.0.0/10) is now refused by the web tools; a total download deadline was added; web search through the Claude bridge now rejects private data.
+- **Security, files sent and received:** symbolic links can no longer make uploads or exports write outside their folder; secret files cannot be downloaded; names are never overwritten.
+- **Security and reliability, devices and notifications:** the primary device can be revoked from the PC; a bad push subscription no longer stops all notifications; concurrent writes no longer lose data; uploads are authenticated before the body is read.
+
 ### Added
 - `delega` accepts an optional `strumenti` list: the Claude brain can say which tools a small free model should receive at once (at most 2, never more permissions than before).
 - The Claude brain now delegates only large reads and long or repetitive tasks to the free models, and does the rest itself.

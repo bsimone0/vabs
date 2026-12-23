@@ -581,6 +581,7 @@ class Request:
         self.extra_cookie = ""       # Set-Cookie del dispositivo da aggiungere alla risposta
         self.session: dict[str, Any] | None = None   # sessione app valida (lato server)
         self.dev_found: tuple[str, bool] | None = None   # dispositivo letto dal cookie (una volta per richiesta)
+        self.unread = 0              # byte del corpo non letti perché non autorizzato
 
     def json(self) -> dict[str, Any]:
         try:
@@ -685,6 +686,8 @@ class WebServer:
             else:
                 writer.write(head.encode() + b"\r\n" + body)
                 await writer.drain()
+            if req.unread:   # corpo rifiutato: si scarta a blocchi, così il client riceve la risposta
+                await asyncio.wait_for(self._discard(reader, req.unread), 15)
         except (asyncio.TimeoutError, ConnectionError, asyncio.IncompleteReadError, ValueError):
             pass
         finally:
@@ -692,6 +695,28 @@ class WebServer:
                 writer.close()
             except Exception:  # noqa: BLE001
                 pass
+
+    @staticmethod
+    async def _discard(reader: asyncio.StreamReader, n: int) -> None:
+        while n > 0 and (chunk := await reader.read(min(n, 1 << 16))):
+            n -= len(chunk)
+
+    def _may_upload(self, req: Request) -> bool:
+        """dagli soli header, stesse condizioni di /api/upload in handle: senza, i 10 MB non si leggono.
+        Non registra dispositivi e non consuma vecchi cookie."""
+        if self.data is None or req.headers.get("x-vabs") != "1":
+            return False
+        if funnel.from_internet(req.headers) and not funnel.is_on(self.data):
+            return False
+        try:
+            if not self.authed(req):
+                return False
+            req.device = (req.session or {}).get("did") or devices.parse_cookie(self.data, req.cookie(devices.COOKIE))
+            return bool(req.device) and not devices.is_blocked(self.data, req.device) and self.is_admin(req)
+        except devices.DevicesError:
+            return False
+        finally:
+            req.device, req.session = "", None
 
     async def _read(self, reader: asyncio.StreamReader) -> Request | None:
         raw = await reader.readuntil(b"\r\n\r\n")
@@ -707,10 +732,15 @@ class WebServer:
             if k:
                 headers[k.strip().lower()] = v.strip()
         n = int(headers.get("content-length", "0") or 0)
-        if n > (attachments.MAX_BYTES if parts[1].split("?")[0] == "/api/upload" else MAX_BODY):
+        req = Request(parts[0].upper(), parts[1], headers, b"")
+        upload = req.method == "POST" and req.path == "/api/upload"
+        if n > (attachments.MAX_BYTES if upload else MAX_BODY):
             return None
-        body = await reader.readexactly(n) if n else b""
-        return Request(parts[0].upper(), parts[1], headers, body)
+        if n > 0 and upload and not self._may_upload(req):   # prima l'autenticazione, poi il corpo
+            req.unread = n
+        elif n:
+            req.body = await reader.readexactly(n)
+        return req
 
     def _wake(self) -> str:
         """Frase di avvio per l'app: letta a ogni richiesta, così segue /lingua senza riavviare il server."""
@@ -726,7 +756,7 @@ class WebServer:
 
     def authed(self, req: Request) -> bool:
         if self.data is None:
-            return hmac.compare_digest(req.cookie(COOKIE), self.sess)
+            return devices.same(req.cookie(COOKIE), self.sess)
         if req.session is None:
             req.session = websession.check(self.data, self.token, req.cookie(COOKIE), "app")
         return req.session is not None
@@ -786,8 +816,10 @@ class WebServer:
             return bound, devices.parse_cookie(self.data, raw) != bound
         if getattr(req, "dev_found", None) is None:
             did = devices.parse_cookie(self.data, raw)
-            req.dev_found = (did, False) if did else (devices.parse_legacy(self.data, self.token, raw), True)
-            if not did and req.dev_found[0]:
+            # il vecchio cookie è firmato col token (noto anche agli ospiti): dal link pubblico non vale
+            old = "" if did else devices.parse_legacy(self.data, self.token, raw, internet=funnel.from_internet(req.headers))
+            req.dev_found = (did, False) if did else (old, True)
+            if old and not devices.is_blocked(self.data, old):
                 req.legacy_used = req.dev_found[0]   # si avvisa il principale (_identify)
         return req.dev_found
 
@@ -940,7 +972,9 @@ class WebServer:
 
     def _token_ok(self, given: str) -> bool:
         """Token principale (app installata, telecomando) oppure codice di collegamento usa-e-getta (QR/link)."""
-        if hmac.compare_digest(given, self.token):
+        if not given.isascii():   # mai validi; compare_digest/encode lancerebbero
+            return False
+        if devices.same(given, self.token):
             return True
         return self.data is not None and websession.use_pair_code(self.data, given)
 
@@ -966,6 +1000,12 @@ class WebServer:
         return sid
 
     async def handle(self, req: Request) -> tuple[str, dict[str, str], bytes | Streamed]:
+        try:
+            return await self._handle(req)
+        except devices.DevicesError:   # elenco dei dispositivi rovinato = tutto chiuso
+            return self._json({"error": devices.BROKEN}, "503 Service Unavailable")
+
+    async def _handle(self, req: Request) -> tuple[str, dict[str, str], bytes | Streamed]:
         p = req.path
         self.last = time.monotonic()
         i18n.use(req.cookie("vabs_lang") or i18n.from_accept(req.headers.get("accept-language", "")))   # scelta nella home; senza: lingua del telefono/browser; poi quella del PC
@@ -1284,6 +1324,7 @@ class WebServer:
                 self.guests.purge(did)
                 dev = devices.get(self.data, did) or {}
                 self.hub.push("notice", text=f"⛔ «{dev.get('name')}» bloccato")
+                self.hub.push("notice", text=devices.ROTATE_HINT)
                 self.hub.push("device_done", id=did)
                 if d.get("close") and funnel.is_on(self.data):
                     port = int(json.loads(funnel.state_path(self.data).read_text()).get("port", DEFAULT_PORT))
@@ -1598,7 +1639,10 @@ def phone_link(data: Path, url: str, ttl: float = PAIR_TTL, run: Any = subproces
 def pair_state(data: Path) -> list[str]:
     """Stato del collegamento per /collega stato: dispositivi fidati, sessioni dell'app, link ancora validi. Niente segreti."""
     from . import devices
-    devs = devices.all_devices(data)
+    try:
+        devs = devices.all_devices(data)
+    except devices.DevicesError:
+        return [devices.BROKEN]
     trusted = [d for d in devs.values() if d.get("trusted")]
     main = next((d.get("name", "?") for d in devs.values() if d.get("primary")), "")
     return [f"dispositivi fidati: {len(trusted)}" + (f" (★ principale: {main})" if main else ""),

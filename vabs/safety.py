@@ -24,7 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from vabs.heredoc import interpreter_heredoc, split_heredocs
+from vabs.heredoc import _read_by_shell, interpreter_heredoc, split_heredocs
+from vabs.shellscan import Word, scan
 
 if TYPE_CHECKING:
     from .agentignore import AgentIgnore
@@ -198,6 +199,9 @@ def classify_command(
     if re.search(r":\(\)\s*\{", cmd):
         risk.escalate("blocked", "fork bomb")
         return risk
+    if "<<" in command:   # il corpo dato a python3, tee… non sono comandi (i controlli sopra lo hanno già visto)
+        cmd, heredoc_subs = split_heredocs(command.strip(), _read_by_shell)
+        cmd = cmd.strip()
 
     # sostituzioni di comando: si analizza il contenuto ricorsivamente
     if _depth < 3:
@@ -216,6 +220,7 @@ def classify_command(
         tokens = list(lex)
     except ValueError:
         risk.escalate("confirm", "comando non analizzabile (virgolette non chiuse)")
+        _second_pass(command.strip(), risk, mode, root_p, guard, _depth)   # può ancora essere «blocked»
         return risk
 
     segments: list[tuple[str | None, list[str]]] = []
@@ -231,6 +236,8 @@ def classify_command(
 
     for prev_op, toks in segments:
         _analyze(toks, prev_op, risk, mode, root_p, guard, _depth)
+    # seconda lettura, attenta a virgolette e punteggiatura attaccata. Si somma alla prima: può solo alzare il livello.
+    _second_pass(command.strip(), risk, mode, root_p, guard, _depth)
     return risk
 
 
@@ -243,6 +250,8 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
         if t in ("(", ")", "{", "}"):
             continue
         if _REDIR_RE.match(t):
+            if len(words) > 1 and words[-1].isdigit():   # «2>file»: il 2 è il descrittore, non un argomento né il comando
+                words.pop()
             redirs.append(next(it, ""))
         elif t == "<" or t == "<<" or t == "<<<":
             next(it, None)
@@ -262,8 +271,13 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
             words = words[1:]
 
     _check_redirects(redirs, risk, mode, root)
-    if not words:
-        return
+    if words:
+        _judge(words, prev_op, risk, mode, root, guard, depth)
+
+
+def _judge(words: list[str], prev_op: str | None, risk: Risk, mode: str, root: Path,
+           guard: "AgentIgnore | None", depth: int) -> None:
+    """Giudica un comando semplice già ripulito da redirezioni, assegnazioni e wrapper."""
     cmd, args = _norm_cmd(words[0]), words[1:]
     flags = {a for a in args if a.startswith("-")}
 
@@ -316,20 +330,7 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
         if sub not in PKG_READONLY and not (flags & {"--version", "-V"} and not sub):
             risk.escalate("confirm", f"modifica i pacchetti installati ({cmd} {sub})".strip(), host=sub not in PKG_RUN)
     elif cmd == "git":
-        sub = next((a for a in args if not a.startswith("-")), "")
-        if sub == "push" and ({"-f", "--force", "--force-with-lease", "--mirror", "--delete", "-d", "--prune"} & set(args)
-                              or any(a.startswith(("+", "--force", ":")) for a in args[1:])):
-            risk.escalate("blocked", "git push forzato o che cancella sul remoto: bloccato (fallo tu se serve)")
-        elif sub in GIT_NET:   # servono rete e credenziali (ssh-agent, helper): fuori dalla gabbia, dopo il Sì
-            risk.escalate("confirm", f"git {sub} usa la rete e le tue credenziali", host=True, net=True)
-        elif sub in GIT_RISKY:
-            risk.escalate("confirm", f"git {sub} può perdere/pubblicare lavoro", host=sub in ("push", "fetch", "pull"))
-        elif sub == "checkout" and ({"--", "-f", "--force", "-B"} & set(args)):
-            risk.escalate("confirm", "git checkout che sovrascrive file locali")
-        elif sub == "stash" and any(a in ("drop", "clear") for a in args):
-            risk.escalate("confirm", "git stash drop/clear")
-        elif sub in GIT_READONLY and (set(args) & GIT_MUTATING_FLAGS):
-            risk.escalate("confirm", f"git {sub} con opzioni che modificano il repository")
+        _judge_git(args, risk)
     elif cmd == "find" and ({"-delete", "-exec", "-execdir", "-ok", "-okdir"} & set(args)):
         risk.escalate("confirm", "find con azioni (-exec/-delete)")
     elif cmd in ("tee", "install", "ln", "cp", "sed", "patch"):
@@ -339,6 +340,8 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
         risk.escalate("confirm", f"esegue codice non verificato ({cmd}) e l'isolamento non è disponibile")
 
     readonly = _is_readonly(cmd, args)
+    if "/" in words[0] and not os.path.normpath(words[0]).startswith(("/bin/", "/usr/bin/")):   # «./ls» è un programma qualsiasi
+        readonly = False
     if mode == "strict" and not readonly:
         risk.escalate("confirm", "modalità strict: comando non di sola lettura")
     if not readonly:
@@ -348,6 +351,290 @@ def _analyze(toks: list[str], prev_op: str | None, risk: Risk, mode: str, root: 
             expanded = os.path.expanduser(a)
             if expanded.startswith("/") and _is_system_path(expanded):
                 risk.escalate("confirm", f"tocca un percorso di sistema: {a}", host=True)
+
+
+_GIT_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix", "--attr-source"}
+# chiavi di «git -c chiave=valore» che non fanno eseguire niente; tutte le altre chiedono
+_GIT_SAFE_KEYS = ("color.", "advice.", "user.", "i18n.", "core.quotepath", "log.date", "init.defaultbranch")
+
+
+def _git_split(args: list[str]) -> tuple[str, list[str], list[tuple[str, str]]]:
+    """(sottocomando, argomenti dopo, opzioni globali con il loro valore): «git -C x -c a=b reset» → reset."""
+    opts: list[tuple[str, str]] = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if not a.startswith("-"):
+            return a, args[i + 1:], opts
+        name, eq, val = a.partition("=")
+        if a in _GIT_VALUE:
+            opts.append((a, args[i + 1] if i + 1 < len(args) else ""))
+            i += 2
+            continue
+        if a.startswith("-c") and not a.startswith("--"):
+            opts.append(("-c", a[2:]))
+        elif eq:
+            opts.append((name, val))
+        i += 1
+    return "", [], opts
+
+
+def _harmless_pager(val: str) -> bool:
+    """«-c core.pager=cat» o vuoto, come GIT_PAGER."""
+    key, eq, value = val.partition("=")
+    return key.lower() == "core.pager" and eq == "=" and value in ("", "cat")
+
+
+def _judge_git(args: list[str], risk: Risk) -> None:
+    sub, rest, opts = _git_split(args)
+    for name, val in opts:
+        key = val.split("=", 1)[0].lower()
+        if name == "--config-env" or name == "--exec-path" or (name == "-c" and not key.startswith(_GIT_SAFE_KEYS)
+                                                                  and not _harmless_pager(val)):
+            risk.escalate("confirm", f"git {name}: la configurazione passata può far eseguire programmi")
+    short = any(re.fullmatch(r"-[A-Za-z0-9]*[fd][A-Za-z0-9]*", a) for a in rest)
+    long = any(len(a) >= 4 and x.startswith(a.split("=")[0]) for a in rest if a.startswith("--")
+               for x in ("--force", "--mirror", "--delete", "--prune"))
+    if sub == "push" and (short or long or {"--force-with-lease", "-d"} & set(rest)
+                          or any(a.startswith(("+", "--force", ":")) for a in rest)):
+        risk.escalate("blocked", "git push forzato o che cancella sul remoto: bloccato (fallo tu se serve)")
+    elif sub in GIT_NET:   # servono rete e credenziali (ssh-agent, helper): fuori dalla gabbia, dopo il Sì
+        risk.escalate("confirm", f"git {sub} usa la rete e le tue credenziali", host=True, net=True)
+    elif sub in GIT_RISKY:
+        risk.escalate("confirm", f"git {sub} può perdere/pubblicare lavoro", host=sub in ("push", "fetch", "pull"))
+    elif sub == "rm":
+        risk.escalate("confirm", "git rm elimina file")
+    elif sub == "checkout" and ({"--", "-f", "--force", "-B", "."} & set(rest)):
+        risk.escalate("confirm", "git checkout che sovrascrive file locali")
+    elif sub == "switch" and ({"-f", "--force", "--discard-changes", "-C"} & set(rest)):
+        risk.escalate("confirm", "git switch che sovrascrive file locali")
+    elif sub == "stash" and any(a in ("drop", "clear") for a in rest):
+        risk.escalate("confirm", "git stash drop/clear")
+    elif sub in GIT_READONLY and (set(rest) & GIT_MUTATING_FLAGS):
+        risk.escalate("confirm", f"git {sub} con opzioni che modificano il repository")
+
+
+_RESERVED = {"!", "then", "do", "else", "elif", "if", "while", "until", "{", "coproc"}
+# per ogni wrapper (lettere con valore, lettere senza, opzioni lunghe con valore, argomenti fissi prima del comando)
+_WRAP_OPTS: dict[str, tuple[str, str, tuple[str, ...], int]] = {
+    "sudo": ("ugCDhprtUTR", "AbEHiKklnPSsVv", ("--user", "--group", "--chdir", "--prompt", "--host"), 0),
+    "doas": ("uCa", "Lns", (), 0),
+    "env": ("uCS", "i0v", ("--unset", "--chdir", "--split-string"), 0),
+    "nice": ("n", "0123456789", ("--adjustment",), 0),
+    "ionice": ("cnpPu", "t", ("--class", "--classdata", "--pid"), 0),
+    "timeout": ("sk", "v", ("--signal", "--kill-after"), 1),
+    "stdbuf": ("ioe", "", ("--input", "--output", "--error"), 0),
+    "xargs": ("InPLsEda", "0prtxo", ("--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars"), 0),
+    "exec": ("a", "cl", (), 0),
+    "time": ("of", "pvaq", ("--output", "--format"), 0),
+    "command": ("", "pvV", (), 0),
+    "nohup": ("", "", (), 0),
+    "builtin": ("", "", (), 0),
+    "busybox": ("", "", (), 0),
+    "setsid": ("", "cfw", (), 0),
+    "chrt": ("TPD", "abdfiormRvp", (), 1),
+    "taskset": ("", "acp", (), 1),
+    "flock": ("wEc", "sxeunoF", ("--timeout", "--conflict-exit-code", "--command"), 1),
+    "watch": ("nq", "bcdegptwx", ("--interval", "--equexit"), 0),
+}
+_EXEC_VARS = {"GIT_EXTERNAL_DIFF", "GIT_SSH", "GIT_SSH_COMMAND", "GIT_PAGER", "GIT_EDITOR", "GIT_SEQUENCE_EDITOR",
+              "GIT_EXEC_PATH", "GIT_ASKPASS", "GIT_PROXY_COMMAND", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT",
+              "BASH_ENV", "ENV", "PAGER", "DYLD_INSERT_LIBRARIES"}
+
+
+# opzioni lunghe senza valore conosciute; una sconosciuta chiede conferma
+_WRAP_PLAIN_LONG = ("--ignore-environment", "--null", "--debug", "--preserve-status", "--foreground", "--verbose",
+                    "--no-run-if-empty", "--interactive", "--exit", "--wait", "--fork", "--ctty", "--nonblock", "--shared",
+                    "--exclusive", "--unlock", "--close", "--differences", "--no-title", "--exec", "--beep", "--color",
+                    "--portability", "--append", "--login", "--shell", "--preserve-env", "--non-interactive", "--version",
+                    "--help")
+_ANY_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=")
+
+
+_ENV_SHELLS = {"sh", "ksh", "dash", "ash", "mksh"}   # solo queste leggono $ENV (se interattive)
+_ENV_SHELL_RX = re.compile(r"(?<![\w.-])(?:sh|ksh|dash|ash|mksh)(?![\w.-])")
+_DECLARE = {"export", "declare", "typeset", "readonly", "local"}
+_BRACKETS_RX = re.compile(r"\[\[\s")   # «[[:space:]]» non è un test
+
+
+def _check_var(var: str, value: str | None, risk: Risk, mode: str, seen: set[str]) -> None:
+    """Variabile assegnata o esportata (value None = solo il nome): chiede se può far eseguire programmi."""
+    if var == "ENV":
+        seen.add("env")
+        if mode == "strict":
+            risk.escalate("confirm", "modalità strict: variabile ENV cambiata")
+    elif var in _EXEC_VARS or var.startswith("GIT_CONFIG"):
+        if not (var.endswith("PAGER") and value in ("", "cat")):
+            risk.escalate("confirm", f"la variabile {var} può far eseguire programmi")
+    elif mode == "strict" and not (var in ("LANG", "TZ", "NO_COLOR") or var.startswith("LC_")
+                                   or (var == "GIT_PAGER" and value == "cat")):
+        risk.escalate("confirm", f"modalità strict: variabile {var} cambiata")
+
+
+def _no_brackets(cmd: str, risk: Risk) -> None:
+    risk.escalate("confirm", f"«[[» in {cmd}: non è un test, i comandi dentro vengono eseguiti")
+
+
+def _declared(cmd: str, args: list[Word], risk: Risk, mode: str, seen: set[str]) -> None:
+    """«export X=…», «declare -x X=…»: gli argomenti sono assegnazioni."""
+    # con export/readonly «-p "$X"» assegna lo stesso
+    printing = cmd in ("declare", "typeset", "local") and any(a.startswith("-") and "p" in a for a in args)
+    for a in args:
+        if a.startswith(("-", "+")):
+            continue
+        m = _ANY_ASSIGN_RE.match(a)
+        if m:
+            var, value = a.split("=", 1)
+            _check_var(var.split("[")[0].rstrip("+"), value, risk, mode, seen)
+        elif not printing:
+            if a.dyn:
+                risk.escalate("confirm", "nome di variabile non scritto per esteso")
+            else:
+                _check_var(str(a), None, risk, mode, seen)
+
+
+def _second_pass(command: str, risk: Risk, mode: str, root: Path, guard: "AgentIgnore | None", depth: int) -> None:
+    seen: set[str] = set()
+    segments, broken = scan(command)
+    if broken:
+        risk.escalate("confirm", "comando non analizzabile (virgolette, parentesi o annidamento non riconosciuti)")
+    for seg in segments:
+        writes = []
+        for op, target in seg.redirs:
+            if ">" not in op or (op in (">&", "<&") and (target.isdigit() or target == "-")):
+                continue
+            writes.append(f"./{target}" if target.isdigit() else str(target))
+        _check_redirects(writes, risk, mode, root)
+        _second_words(seg.words, seg.prev, risk, mode, root, guard, depth, seen, seg.pattern)
+    if "env" in seen and ("sh" in seen or _ENV_SHELL_RX.search(command)):
+        risk.escalate("confirm", "la variabile ENV può far eseguire programmi")
+
+
+def _nested(command: str, risk: Risk, mode: str, root: Path, guard: "AgentIgnore | None", depth: int) -> None:
+    if depth < 3:
+        risk.merge(classify_command(command, mode, root, guard, depth + 1))
+    else:
+        risk.escalate("confirm", "comandi troppo annidati")
+
+
+def _second_words(words: list[Word], prev_op: str | None, risk: Risk, mode: str, root: Path,
+                  guard: "AgentIgnore | None", depth: int, seen: set[str], pattern: bool = False) -> None:
+    words = list(words)
+    after_env = False
+    while words:
+        w = words[0]
+        name = os.path.basename(w)
+        if w in _RESERVED:
+            words = words[2:] if w == "coproc" and words[2:3] == ["{"] else words[1:]
+        elif w == "function":
+            words = words[2:]
+        elif _ANY_ASSIGN_RE.match(w) or (after_env and "=" in w and not w.startswith("-")):
+            var, value = w.split("=", 1)
+            _check_var(var.split("[")[0].rstrip("+"), value, risk, mode, seen)
+            words = words[1:]
+        elif name in _WRAP_OPTS:
+            after_env = after_env or name == "env"
+            words = _unwrap(name, words[1:], risk, mode, root, guard, depth)
+        else:
+            break
+    if not words or words[0] in ("for", "select", "case", "fi", "done", "esac", "}") or words[0].startswith("(("):
+        return
+    first = words[0]
+    if first.dyn and not pattern and first not in ("[", "[["):
+        risk.escalate("confirm", "nome del comando non scritto per esteso (variabile, sostituzione o carattere jolly)")
+    cmd, args = _norm_cmd(first), words[1:]
+    if cmd in _ENV_SHELLS or (cmd == "bash" and {"--posix", "posix"} & set(args)):   # bash in modo POSIX legge $ENV
+        seen.add("sh")
+    if cmd in _DECLARE:
+        _declared(cmd, args, risk, mode, seen)
+    # sh/dash/fish non hanno «[[»: lì «&&» e «||» dentro separano comandi veri
+    if (cmd in (_ENV_SHELLS - {"ksh", "mksh"}) | {"fish"}) and any(_BRACKETS_RX.search(a) for a in args):
+        _no_brackets(cmd, risk)
+    if cmd == "trap":
+        action = next((a for a in args if not a.startswith("-")), "")
+        if action:
+            _nested(action, risk, mode, root, guard, depth)
+    if cmd in SHELLS:
+        for i, a in enumerate(args):
+            if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", a):
+                code = next((x for x in args[i + 1:] if not x.startswith(("-", "+"))), "")
+                if code:
+                    _nested(code, risk, mode, root, guard, depth)
+                break
+    _judge([str(x) for x in words], prev_op, risk, mode, root, guard, depth)
+
+
+def _unwrap(name: str, words: list[Word], risk: Risk, mode: str, root: Path,
+            guard: "AgentIgnore | None", depth: int) -> list[Word]:
+    """Toglie le opzioni (e i loro valori) di un wrapper e ritorna il comando che eseguirà."""
+    valued, plain, long_valued, fixed = _WRAP_OPTS[name]
+    if name in ("sudo", "doas"):
+        risk.escalate("confirm", "richiede privilegi di root (sudo)", host=True)
+    if name == "xargs":
+        risk.escalate("confirm", "xargs esegue comandi su input dinamico")
+
+    def code(opt: str, value: str) -> None:
+        if mode == "strict" and name == "env" and opt in ("C", "--chdir"):
+            risk.escalate("confirm", "modalità strict: env cambia cartella")
+        if mode == "strict" and name == "time" and opt in ("o", "--output"):
+            risk.escalate("confirm", "modalità strict: time scrive un file")
+        if value and ((name == "env" and opt in ("S", "--split-string")) or (name == "flock" and opt in ("c", "--command"))):
+            if name == "flock" and _BRACKETS_RX.search(value):
+                _no_brackets(name, risk)
+            _nested(value, risk, mode, root, guard, depth)
+
+    i = 0
+    while i < len(words):
+        a = words[i]
+        if a == "--":
+            i += 1
+            break
+        if a == "-" and name == "env":
+            i += 1
+        elif a.startswith("--"):
+            opt, eq, val = a.partition("=")
+            known = (*long_valued, *_WRAP_PLAIN_LONG)
+            if opt not in known:
+                matches = [x for x in known if x.startswith(opt)]   # abbreviazione («--uns» = «--unset»)
+                if len(matches) == 1:
+                    opt = matches[0]
+                else:
+                    risk.escalate("confirm", f"opzione di {name} non riconosciuta: {a}")
+            if not eq and opt in long_valued:
+                val = words[i + 1] if i + 1 < len(words) else ""
+                i += 1
+            code(opt, val)
+            i += 1
+        elif a.startswith("-") and len(a) > 1:
+            for j, letter in enumerate(a[1:], 1):
+                if letter in valued:
+                    val = a[j + 1:]
+                    if not val:
+                        val = words[i + 1] if i + 1 < len(words) else ""
+                        i += 1
+                    code(letter, val)
+                    break
+                if letter not in plain:
+                    risk.escalate("confirm", f"opzione di {name} non riconosciuta: {a}")
+                    break
+            i += 1
+        elif fixed:
+            fixed -= 1
+            i += 1
+            if name == "flock":   # dopo il file di blocco: «-c stringa» oppure il comando
+                if words[i:i + 1] and words[i] in ("-c", "--command"):
+                    code("c", words[i + 1] if i + 1 < len(words) else "")
+                    return []
+                break
+        else:
+            break
+    rest = words[i:]
+    if name == "watch" and any(_BRACKETS_RX.search(w) for w in rest):
+        _no_brackets(name, risk)
+    if name == "watch" and len(rest) == 1 and " " in rest[0]:
+        _nested(rest[0], risk, mode, root, guard, depth)
+        return []
+    return rest
 
 
 _GIT_WORD = re.compile(r"(?:^|[;&|(`\n]|\$\()\s*(?:\w+=\S*\s+)*(?:\S*/)?git(?:\s|$)")
@@ -374,21 +661,95 @@ def _runs_code(word: str, cmd: str, args: list[str]) -> bool:
         return False
     if cmd in CODE_RUNNERS or cmd.startswith(("python", "pypy")):
         return True
+    if _runs_program(cmd, args):
+        return True
     if cmd in PKG_RUNNERS:
         return next((a for a in args if not a.startswith("-")), "") in PKG_RUN
     return "/" in word and not word.startswith(("/usr/", "/bin/", "/sbin/"))   # ./script, percorso/eseguibile
 
 
+def _long_opt(arg: str, full: str, least: int) -> bool:
+    """«--out» e «--output=x» sono abbreviazioni valide di «--output»."""
+    name = arg.split("=")[0]
+    return len(name) >= least and full.startswith(name)
+
+
+def _short_opt(arg: str, letter: str, valued: str) -> bool:
+    """La lettera compare tra le opzioni corte raggruppate («-uo», «-ofile») prima del valore di un'altra opzione?"""
+    if not arg.startswith("-") or arg.startswith("--"):
+        return False
+    for c in arg[1:]:
+        if c == letter:
+            return True
+        if c in valued:
+            return False
+    return False
+
+
+def _runs_program(cmd: str, args: list[str]) -> bool:
+    if cmd == "sort":
+        return any(_long_opt(a, "--compress-program", 4) for a in args)
+    return cmd == "rg" and any(a.split("=")[0] in ("--pre", "--hostname-bin") for a in args)
+
+
+def _writes_file(cmd: str, args: list[str]) -> bool:
+    """un comando «di lettura» che con queste opzioni scrive file, cambia il sistema o esegue programmi."""
+    if _runs_program(cmd, args):
+        return True
+    if cmd == "sort":
+        return any(_long_opt(a, "--output", 3) or _short_opt(a, "o", "ktST") for a in args)
+    if cmd == "tree":
+        return any(_short_opt(a, "o", "LPIHT") or a == "-R" for a in args)
+    if cmd == "uniq":
+        files, skip = 0, False
+        for a in args:
+            if skip:
+                skip = False
+            elif a in ("-f", "-s", "-w", "--skip-fields", "--skip-chars", "--check-chars"):
+                skip = True
+            elif a == "-" or not a.startswith("-"):
+                files += 1
+        return files > 1
+    if cmd == "date":
+        return any(_long_opt(a, "--set", 4) or _short_opt(a, "s", "dfrI") for a in args)
+    if cmd == "hostname":
+        return any(not a.startswith("-") for a in args) or bool({"-F", "--file"} & set(args))
+    if cmd == "file":
+        return bool({"-C", "--compile"} & set(args))
+    return False
+
+
+# opzioni che per branch/tag/remote si limitano a elencare (le altre, anche abbreviate, chiedono in strict)
+_GIT_LIST_MODE = re.compile(r"-l|--list|--contains(=.*)?|--no-contains(=.*)?|--merged(=.*)?|--no-merged(=.*)?|"
+                            r"--points-at(=.*)?|-n\d*")
+_GIT_LIST_OPT = re.compile(_GIT_LIST_MODE.pattern + r"|-[arv]+|--all|--remotes|--verbose|--show-current|--sort=.*|"
+                           r"--format=.*|--column(=.*)?|--no-column|--color(=.*)?|--no-color|--ignore-case|--abbrev(=.*)?|"
+                           r"--no-abbrev|-i|--push")
+
+
 def _is_readonly(cmd: str, args: list[str]) -> bool:
     if cmd in READONLY:
-        return True
+        return not _writes_file(cmd, args)
     if cmd == "git":
-        sub = next((a for a in args if not a.startswith("-")), "")
+        sub, rest, opts = _git_split(args)
+        if any(name in _GIT_VALUE or name == "--exec-path" or name.startswith("-c") for name, _ in opts):
+            return False
+        if any(_long_opt(a, "--output", 5) or a in ("--ext-diff", "--textconv") for a in rest):
+            return False
+        names = [a for a in rest if not a.startswith("-")]
+        if sub in ("branch", "tag", "remote"):
+            if not all(_GIT_LIST_OPT.fullmatch(a) for a in rest if a.startswith("-")):
+                return False
+            if sub == "remote":
+                if names and names[0] not in ("show", "get-url"):
+                    return False
+            elif names and not any(_GIT_LIST_MODE.fullmatch(a) for a in rest):
+                return False
         return sub in GIT_READONLY and not (set(args) & GIT_MUTATING_FLAGS)
     if cmd == "find":
-        return not ({"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fls"} & set(args))
+        return not ({"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"} & set(args))
     if cmd in ("python3", "python", "node", "pip", "pip3"):
-        return bool({"--version", "-V"} & set(args)) or (cmd.startswith("pip") and next((a for a in args if not a.startswith("-")), "") in {"list", "show", "freeze"})
+        return args in (["--version"], ["-V"]) or (cmd.startswith("pip") and next((a for a in args if not a.startswith("-")), "") in {"list", "show", "freeze"})
     return False
 
 

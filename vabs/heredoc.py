@@ -55,7 +55,22 @@ def _read_by_interpreter(line: str) -> bool:
     return any(_INTERP_RX.match(w.rsplit("/", 1)[-1]) for w in words if w)
 
 
-def split_heredocs(cmd: str) -> tuple[str, list[str]]:
+# chi legge il corpo come comandi di shell (gli altri interpreti, es. python3 o tee, lo leggono come testo/codice loro)
+_SHELL_RX = re.compile(r"^(?:sh|bash|zsh|dash|ksh|fish|ssh|su|sudo|doas|exec|xargs|eval|at|batch|crontab)$")
+
+
+def _read_by_shell(line: str) -> bool:
+    if not _read_by_interpreter(line):
+        return False
+    if line.rstrip().endswith(("\\", "|", "|&")):   # continua sotto: non si sa chi riceve il corpo
+        return True
+    words = [w for w in re.split(r"[\s;|&()<>]+", line) if w]
+    if ("/dev/" in line or "/proc/" in line) and {"source", "."} & set(words):   # «source /dev/stdin <<EOF»
+        return True
+    return any(_SHELL_RX.match(w.rsplit("/", 1)[-1]) for w in words)
+
+
+def split_heredocs(cmd: str, reads=_read_by_interpreter) -> tuple[str, list[str]]:
     """Ritorna (comando senza i corpi dei heredoc, sostituzioni eseguibili dei corpi non quotati).
     I corpi letti da una shell/interprete (bash <<EOF, python3 <<EOF, ssh h <<EOF…) restano nel comando."""
     if "<<" not in cmd:
@@ -80,7 +95,7 @@ def split_heredocs(cmd: str) -> tuple[str, list[str]]:
                 rec[3].append(line)
             continue
         out.append(line)
-        keep = _read_by_interpreter(line)
+        keep = reads(line)
         for m in _operators(line):
             pending.append([m.group(3), m.group(1) == "-", bool(m.group(2)), [], keep])
     for rec in pending:   # heredoc senza terminatore: il corpo arriva fino alla fine

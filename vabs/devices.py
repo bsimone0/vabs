@@ -19,34 +19,92 @@ import hmac
 import json
 import os
 import secrets
+import tempfile
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+from . import oscompat
 
 FILE = "devices.json"
 COOKIE = "vabs_d"
 DAYS = 365
 ASK_EVERY = 6 * 3600          # una notifica di approvazione ogni 6 ore al massimo per dispositivo
 MAX_DEVICES = 50
+BROKEN = "elenco dei dispositivi illeggibile o rovinato (data/devices.json): accesso chiuso per sicurezza. Ripristinalo da una copia; cancellarlo azzera anche blocchi e fiducia."
+ROTATE_HINT = "se il dispositivo conosce il codice d'accesso o la password, cambiali: ./vabs.sh --web-token-nuovo e ./vabs.sh --admin-password"
+
+
+class DevicesError(RuntimeError):
+    """devices.json c'è ma non si legge: si fallisce CHIUSO (mai «nessun dispositivo, nessun blocco»)."""
+
+
+_TLOCK = threading.RLock()
+_HELD: set[str] = set()
+
+
+@contextmanager
+def locked(path: Path) -> Iterator[None]:
+    """lock tra thread e tra processi (CLI e server) attorno a leggi-modifica-scrivi di un file JSON.
+    File a parte mai sostituito (`<nome>.lock`): os.replace cambia l'inode del JSON. Rientrante nello stesso thread."""
+    with _TLOCK:
+        key = str(path)
+        if key in _HELD:
+            yield
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path.with_name(path.name + ".lock"), os.O_RDWR | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "r+b") as f:
+            oscompat.lock_file(f)
+            _HELD.add(key)
+            try:
+                yield
+            finally:
+                _HELD.discard(key)
+
+
+def write_private(path: Path, blob: bytes) -> None:
+    """scrittura atomica 0600 con file temporaneo dal nome unico (O_EXCL) e fsync prima del replace."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(blob)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def _load(data: Path) -> dict[str, Any]:
     try:
         d = json.loads((data / FILE).read_text(encoding="utf-8"))
-        if isinstance(d, dict) and isinstance(d.get("devices"), dict):
-            return d
-    except (OSError, ValueError):
-        pass
-    return {"devices": {}}
+    except FileNotFoundError:
+        return {"devices": {}}
+    except (OSError, ValueError) as e:
+        raise DevicesError(BROKEN) from e
+    if not (isinstance(d, dict) and isinstance(d.get("devices"), dict) and all(isinstance(v, dict) for v in d["devices"].values())):
+        raise DevicesError(BROKEN)
+    return d
 
 
 def _save(data: Path, d: dict[str, Any]) -> None:
     data.mkdir(parents=True, exist_ok=True)
-    tmp = data / (FILE + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(d, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, data / FILE)
+    write_private(data / FILE, json.dumps(d, indent=1, ensure_ascii=False).encode("utf-8"))
+
+
+@contextmanager
+def _edit(data: Path) -> Iterator[dict[str, Any]]:
+    with locked(data / FILE):
+        yield _load(data)
+
+
+def same(a: str, b: str) -> bool:
+    """confronto a tempo costante sui byte (compare_digest su str non ASCII lancia TypeError)."""
+    return hmac.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
 
 
 def _sig(key: bytes, did: str) -> str:
@@ -71,7 +129,7 @@ def parse_cookie(data: Path, value: str) -> str:
     from . import websession
     key = websession.secret(data)
     did, sig = _split(value)
-    return did if did and hmac.compare_digest(sig, _sig(key, did)) else ""
+    return did if did and same(sig, _sig(key, did)) else ""
 
 
 def legacy_days() -> float:
@@ -85,12 +143,15 @@ def legacy_days() -> float:
 def mark_legacy(data: Path, now: float | None = None) -> None:
     """dispositivi registrati prima del segreto locale → accettati UNA volta col vecchio cookie.
     con la data, così il passaggio scade (legacy_days)."""
-    d = _load(data)
-    if d["devices"]:
-        t = time.time() if now is None else now
-        for v in d["devices"].values():
-            v["legacy"] = t
-        _save(data, d)
+    try:
+        with _edit(data) as d:
+            if d["devices"]:
+                t = time.time() if now is None else now
+                for v in d["devices"].values():
+                    v["legacy"] = t
+                _save(data, d)
+    except DevicesError:   # elenco rovinato: nessun passaggio legacy (chi legge l'elenco fallisce chiuso)
+        pass
 
 
 def _legacy_since(dev: dict[str, Any], now: float) -> float | None:
@@ -103,29 +164,29 @@ def _legacy_since(dev: dict[str, Any], now: float) -> float | None:
 def expire_legacy(data: Path, now: float | None = None) -> int:
     """toglie i segni legacy scaduti; quelli di (True) ricevono la data di oggi. Restituisce quanti ne toglie."""
     now = time.time() if now is None else now
-    d = _load(data)
-    gone, changed = 0, False
-    for v in d["devices"].values():
-        if "legacy" not in v:
-            continue
-        since = _legacy_since(v, now)
-        if since is None:
-            v["legacy"], changed = now, True
-        elif now - since > legacy_days() * 86400:
-            v.pop("legacy", None)
-            gone, changed = gone + 1, True
-    if changed:
-        _save(data, d)
-    return gone
+    with _edit(data) as d:
+        gone, changed = 0, False
+        for v in d["devices"].values():
+            if "legacy" not in v:
+                continue
+            since = _legacy_since(v, now)
+            if since is None:
+                v["legacy"], changed = now, True
+            elif now - since > legacy_days() * 86400:
+                v.pop("legacy", None)
+                gone, changed = gone + 1, True
+        if changed:
+            _save(data, d)
+        return gone
 
 
 def close_legacy(data: Path) -> int:
     """dal PC (--dispositivi chiudi-vecchi): nessun vecchio cookie vale più. Restituisce quanti segni toglie."""
-    d = _load(data)
-    n = sum(1 for v in d["devices"].values() if v.pop("legacy", None) is not None)
-    if n:
-        _save(data, d)
-    return n
+    with _edit(data) as d:
+        n = sum(1 for v in d["devices"].values() if v.pop("legacy", None) is not None)
+        if n:
+            _save(data, d)
+        return n
 
 
 def legacy_count(data: Path) -> tuple[int, float | None]:
@@ -135,20 +196,26 @@ def legacy_count(data: Path) -> tuple[int, float | None]:
     return len(ts), (max(left) if left else None)
 
 
-def parse_legacy(data: Path, token: str, value: str, now: float | None = None) -> str:
+def parse_legacy(data: Path, token: str, value: str, now: float | None = None, internet: bool = False) -> str:
     """Vecchio cookie (firmato col token, prima di): vale una sola volta e solo per un dispositivo registrato
-    prima dell'aggiornamento; chi lo usa riceve subito il cookie nuovo. solo entro legacy_days dal segno."""
+    prima dell'aggiornamento; chi lo usa riceve subito il cookie nuovo. solo entro legacy_days dal segno.
+    il token è noto anche agli ospiti → dal link pubblico (internet) non vale. Un BLOCCATO invece si riconosce
+    sempre, senza consumare il segno: così è rifiutato e non rientra come dispositivo nuovo."""
     did, sig = _split(value)
     if not did:
         return ""
     expire_legacy(data, now)
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or "legacy" not in dev or not hmac.compare_digest(sig, _sig(token.encode(), did)):
-        return ""
-    dev.pop("legacy", None)
-    _save(data, d)
-    return did
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or "legacy" not in dev or not same(sig, _sig(token.encode(), did)):
+            return ""
+        if dev.get("blocked"):
+            return did
+        if internet:
+            return ""
+        dev.pop("legacy", None)
+        _save(data, d)
+        return did
 
 
 def is_admitted(data: Path, did: str) -> bool:
@@ -158,13 +225,13 @@ def is_admitted(data: Path, did: str) -> bool:
 
 
 def set_admitted(data: Path, did: str, ok: bool = True) -> bool:
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or dev.get("blocked"):
-        return False
-    dev["admitted"] = bool(ok)
-    _save(data, d)
-    return True
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or dev.get("blocked"):
+            return False
+        dev["admitted"] = bool(ok)
+        _save(data, d)
+        return True
 
 
 def guess_kind(ua: str) -> str:
@@ -209,60 +276,74 @@ def is_trusted(data: Path, did: str) -> bool:
 def touch(data: Path, did: str, ua: str = "", now: float | None = None) -> tuple[str, bool]:
     """Registra/aggiorna il dispositivo. did vuoto o sconosciuto → nuovo id. Ritorna (id, nuovo)."""
     now = time.time() if now is None else now
-    d = _load(data)
-    devs = d["devices"]
-    new = not did or did not in devs
-    if new:
-        did = did if did and len(did) == 16 and did.isalnum() else secrets.token_hex(8)
-        if len(devs) >= MAX_DEVICES:   # i non fidati più vecchi lasciano il posto
-            old = sorted((k for k, v in devs.items() if not v.get("trusted")), key=lambda k: devs[k].get("seen", 0))
-            for k in old[: len(devs) - MAX_DEVICES + 1]:
-                del devs[k]
-        devs[did] = {"name": guess_name(ua), "kind": guess_kind(ua), "trusted": False, "primary": False,
-                     "created": int(now), "seen": int(now), "ua": (ua or "")[:160], "asked": 0}
-        _save(data, d)
-    elif now - devs[did].get("seen", 0) > 60:
-        devs[did]["seen"] = int(now)
-        _save(data, d)
-    return did, new
+    with _edit(data) as d:
+        devs = d["devices"]
+        new = not did or did not in devs
+        if new:
+            did = did if did and len(did) == 16 and did.isalnum() else secrets.token_hex(8)
+            if len(devs) >= MAX_DEVICES:   # i non fidati più vecchi lasciano il posto
+                old = sorted((k for k, v in devs.items() if not (v.get("trusted") or v.get("blocked"))),
+                             key=lambda k: devs[k].get("seen", 0))
+                for k in old[: len(devs) - MAX_DEVICES + 1]:
+                    del devs[k]
+            devs[did] = {"name": guess_name(ua), "kind": guess_kind(ua), "trusted": False, "primary": False,
+                         "created": int(now), "seen": int(now), "ua": (ua or "")[:160], "asked": 0}
+            _save(data, d)
+        elif now - devs[did].get("seen", 0) > 60:
+            devs[did]["seen"] = int(now)
+            _save(data, d)
+        return did, new
 
 
 def bootstrap(data: Path, did: str) -> bool:
     """Nessun dispositivo fidato ancora: questo (entrato con la password admin) diventa fidato e principale."""
-    d = _load(data)
-    devs = d["devices"]
-    if did not in devs or any(v.get("trusted") for v in devs.values()):
-        return False
-    devs[did].update(trusted=True, primary=True)
-    _save(data, d)
-    return True
+    with _edit(data) as d:
+        devs = d["devices"]
+        if (d.get("no_bootstrap") or did not in devs or devs[did].get("blocked") or devs[did].get("denied")   # revocato = non torna da solo
+                or any(v.get("trusted") for v in devs.values())):
+            return False
+        devs[did].update(trusted=True, primary=True)
+        _save(data, d)
+        return True
 
 
 def should_ask(data: Path, did: str, now: float | None = None) -> bool:
     """True (e segna l'ora) se va mandata la richiesta di approvazione per questo dispositivo."""
     now = time.time() if now is None else now
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or dev.get("trusted") or dev.get("denied") or now - dev.get("asked", 0) < ASK_EVERY:
-        return False
-    dev["asked"] = int(now)
-    _save(data, d)
-    return True
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or dev.get("trusted") or dev.get("denied") or now - dev.get("asked", 0) < ASK_EVERY:
+            return False
+        dev["asked"] = int(now)
+        _save(data, d)
+        return True
 
 
-def set_trust(data: Path, did: str, ok: bool, name: str = "") -> bool:
-    """Sì = fidato (con nome); No = resta ospite. Il principale non si può togliere da qui (si cambia con make_primary)."""
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or (dev.get("primary") and not ok):
-        return False
-    dev["trusted"] = bool(ok)
-    dev["admitted"] = True          # risposto (Sì o «resta ospite») = lasciato entrare
-    dev["denied"] = not ok          # rifiutato/revocato: niente più richieste (per richiederlo: toglierlo dall'elenco)
-    dev["asked"] = int(time.time())
-    if name.strip():
-        dev["name"] = name.strip()[:40]
-    _save(data, d)
+def _close_bootstrap(d: dict[str, Any], dev: dict[str, Any]) -> None:
+    """tolto dal PC un principale, «il primo con la password diventa principale» resta chiuso: altrimenti lo
+    stesso telefono, senza cookie, rientrava come nuovo e si ripromuoveva. Il nuovo principale si nomina dal PC."""
+    if dev.get("primary"):
+        d["no_bootstrap"] = True
+
+
+def set_trust(data: Path, did: str, ok: bool, name: str = "", *, from_pc: bool = False) -> bool:
+    """Sì = fidato (con nome); No = resta ospite. Il principale non si revoca dal web (si cambia con make_primary):
+    solo la CLI del PC (from_pc)."""
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or (dev.get("primary") and not ok and not from_pc):
+            return False
+        if not ok:
+            _close_bootstrap(d, dev)
+        dev["trusted"] = bool(ok)
+        dev["admitted"] = True          # risposto (Sì o «resta ospite») = lasciato entrare
+        dev["denied"] = not ok          # rifiutato/revocato: niente più richieste (per richiederlo: toglierlo dall'elenco)
+        dev["asked"] = int(time.time())
+        if not ok:
+            dev["primary"] = False
+        if name.strip():
+            dev["name"] = name.strip()[:40]
+        _save(data, d)
     from . import websession
     if ok:
         websession.extend_admin(data, did, True)
@@ -272,13 +353,13 @@ def set_trust(data: Path, did: str, ok: bool, name: str = "") -> bool:
 
 
 def rename(data: Path, did: str, name: str) -> bool:
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or not name.strip():
-        return False
-    dev["name"] = name.strip()[:40]
-    _save(data, d)
-    return True
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or not name.strip():
+            return False
+        dev["name"] = name.strip()[:40]
+        _save(data, d)
+        return True
 
 
 def is_blocked(data: Path, did: str) -> bool:
@@ -286,16 +367,17 @@ def is_blocked(data: Path, did: str) -> bool:
     return bool(dev and dev.get("blocked"))
 
 
-def set_blocked(data: Path, did: str, on: bool) -> bool:
-    """il principale blocca un dispositivo (perde fiducia e accesso). Il principale non si blocca."""
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or dev.get("primary"):
-        return False
-    dev["blocked"] = bool(on)
-    if on:
-        dev["trusted"] = dev["admitted"] = False
-    _save(data, d)
+def set_blocked(data: Path, did: str, on: bool, *, from_pc: bool = False) -> bool:
+    """il principale blocca un dispositivo (perde fiducia e accesso). Il principale si blocca solo dal PC."""
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or (dev.get("primary") and not from_pc):
+            return False
+        dev["blocked"] = bool(on)
+        if on:
+            _close_bootstrap(d, dev)
+            dev["trusted"] = dev["admitted"] = dev["primary"] = False
+        _save(data, d)
     if on:   # il blocco chiude SUBITO ogni sessione del dispositivo (anche i cookie copiati altrove)
         from . import websession
         websession.revoke_device(data, did)
@@ -330,39 +412,40 @@ def guest_acked(data: Path, did: str) -> bool:
 
 
 def set_guest_ack(data: Path, did: str) -> bool:
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev:
-        return False
-    dev["guest_ack"] = int(time.time())
-    dev["guest_ack_v"] = terms_version(data)   # quale versione delle condizioni (privacy.html) ha visto   # solo la data: nessuna data di nascita (minimizzazione)
-    _save(data, d)
-    return True
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev:
+            return False
+        dev["guest_ack"] = int(time.time())
+        dev["guest_ack_v"] = terms_version(data)   # quale versione delle condizioni (privacy.html) ha visto   # solo la data: nessuna data di nascita (minimizzazione)
+        _save(data, d)
+        return True
 
 
-def remove(data: Path, did: str) -> bool:
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or dev.get("primary"):
-        return False
-    del d["devices"][did]
-    _save(data, d)
+def remove(data: Path, did: str, *, from_pc: bool = False) -> bool:
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or (dev.get("primary") and not from_pc):
+            return False
+        _close_bootstrap(d, dev)
+        del d["devices"][did]
+        _save(data, d)
     from . import websession
     websession.revoke_device(data, did)
     return True
 
 
 def make_primary(data: Path, did: str) -> bool:
-    d = _load(data)
-    dev = d["devices"].get(did)
-    if not dev or not dev.get("trusted"):
-        return False
-    for v in d["devices"].values():   # un principale PER CANALE (uno app, uno web): l'altro canale non cambia
-        if channel(v) == channel(dev):
-            v["primary"] = False
-    dev["primary"] = True
-    _save(data, d)
-    return True
+    with _edit(data) as d:
+        dev = d["devices"].get(did)
+        if not dev or not dev.get("trusted"):
+            return False
+        for v in d["devices"].values():   # un principale PER CANALE (uno app, uno web): l'altro canale non cambia
+            if channel(v) == channel(dev):
+                v["primary"] = False
+        dev["primary"] = True
+        _save(data, d)
+        return True
 
 
 def find(data: Path, ref: str) -> str:
@@ -383,7 +466,11 @@ PC = "pc"   # destinazione «questo computer» (avviso sul desktop con notify-se
 def targets(data: Path) -> tuple[list[tuple[str, str]], list[str]]:
     """G9b: destinazioni possibili per gli avvisi (computer + dispositivi FIDATI) e quelle preselezionate (computer + principale)."""
     opts, pre = [(PC, "💻 questo computer (avviso sul desktop)")], [PC]
-    for v in public_list(data):
+    try:
+        rows = public_list(data)
+    except DevicesError:
+        rows = []
+    for v in rows:
         if v["trusted"]:
             opts.append((v["id"], f"{'📱' if v['kind'] == 'telefono' else '💻'} {v['name']}" + (" ★" if v["primary"] else "")))
             if v["primary"]:
@@ -431,10 +518,18 @@ def lines(data: Path) -> list[str]:
 
 def _revoke(data: Path, did: str) -> bool:
     """Fiducia tolta dal PC: stessa strada dell'app (set_trust chiude le sessioni admin del dispositivo)."""
-    return set_trust(data, did, False)
+    return set_trust(data, did, False, from_pc=True)
 
 
 def cli(data: Path, args: list[str], out: Any = print) -> int:
+    try:
+        return _cli(data, args, out)
+    except DevicesError:
+        out("✗ " + BROKEN)
+        return 1
+
+
+def _cli(data: Path, args: list[str], out: Any) -> int:
     """./vabs.sh --dispositivi [fidati|revoca|nome|principale|togli ID [NOME]] — dal PC, sempre autorizzato."""
     if not args:
         for ln in lines(data):
@@ -451,11 +546,16 @@ def cli(data: Path, args: list[str], out: Any = print) -> int:
         out(f"✗ dispositivo «{ref}» non trovato o ambiguo")
         return 1
     ok = {"fidati": lambda: set_trust(data, did, True, rest), "revoca": lambda: _revoke(data, did),
-          "blocca": lambda: set_blocked(data, did, True), "sblocca": lambda: set_blocked(data, did, False),
+          "blocca": lambda: set_blocked(data, did, True, from_pc=True), "sblocca": lambda: set_blocked(data, did, False),
           "nome": lambda: rename(data, did, rest), "principale": lambda: make_primary(data, did),
-          "togli": lambda: remove(data, did)}.get(act, lambda: None)()
+          "togli": lambda: remove(data, did, from_pc=True)}.get(act, lambda: None)()
     if ok is None:
         out(f"✗ azione sconosciuta: {act}")
         return 1
-    out("✓ fatto" if ok else "✗ non possibile (il principale non si revoca/toglie; principale solo se fidato)")
+    out("✓ fatto" if ok else "✗ non possibile (dispositivo bloccato, oppure principale solo se fidato)")
+    if ok and act in ("blocca", "revoca"):
+        out(ROTATE_HINT)
+    if ok and act in ("blocca", "revoca", "togli") and _load(data).get("no_bootstrap") \
+            and not any(v.get("primary") for v in all_devices(data).values()):
+        out("nessun principale: nominalo da qui con ./vabs.sh --dispositivi fidati ID e poi ./vabs.sh --dispositivi principale ID")
     return 0 if ok else 1

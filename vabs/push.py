@@ -23,6 +23,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from .devices import locked, write_private
+
 __all__ = ["public_key", "subscribe", "unsubscribe", "count", "send_all", "notify_bg", "encrypt", "allowed_endpoint"]
 
 PUSH_HOSTS = (".googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
@@ -55,26 +57,23 @@ def _load(data: Path) -> dict[str, Any]:
 def _save(data: Path, d: dict[str, Any]) -> None:
     p = _path(data)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(d, f, indent=1)
-    os.replace(tmp, p)
+    write_private(p, json.dumps(d, indent=1).encode("utf-8"))
 
 
 def _keys(data: Path) -> tuple[Any, str]:
     """(chiave privata VAPID, chiave pubblica b64url) — generate al primo uso."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
-    d = _load(data)
-    if d.get("vapid_pem"):
-        priv = serialization.load_pem_private_key(d["vapid_pem"].encode(), password=None)
-    else:
-        priv = ec.generate_private_key(ec.SECP256R1())
-        d["vapid_pem"] = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                            serialization.NoEncryption()).decode()
-        d.setdefault("subs", [])
-        _save(data, d)
+    with locked(_path(data)):
+        d = _load(data)
+        if d.get("vapid_pem"):
+            priv = serialization.load_pem_private_key(d["vapid_pem"].encode(), password=None)
+        else:
+            priv = ec.generate_private_key(ec.SECP256R1())
+            d["vapid_pem"] = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                serialization.NoEncryption()).decode()
+            d.setdefault("subs", [])
+            _save(data, d)
     pub = priv.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     return priv, b64u(pub)
 
@@ -101,25 +100,32 @@ def subscribe(data: Path, sub: dict[str, Any], device: str = "") -> str:
         return "chiavi dell'iscrizione non valide"
     if len(p256dh) != 65 or p256dh[0] != 4 or len(auth) < 16:
         return "chiavi dell'iscrizione non valide"
+    from cryptography.hazmat.primitives.asymmetric import ec
+    try:   # un punto fuori curva faceva fallire ogni invio successivo
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), p256dh)
+    except ValueError:
+        return "chiavi dell'iscrizione non valide"
     _keys(data)
-    d = _load(data)
-    subs = [s for s in d.get("subs", []) if s.get("endpoint") != endpoint]
-    subs.append({"endpoint": endpoint, "p256dh": b64u(p256dh), "auth": b64u(auth), "added": int(time.time()),
-                 **({"device": device} if device else {})})
-    d["subs"] = subs[-MAX_SUBS:]
-    _save(data, d)
+    with locked(_path(data)):
+        d = _load(data)
+        subs = [s for s in d.get("subs", []) if s.get("endpoint") != endpoint]
+        subs.append({"endpoint": endpoint, "p256dh": b64u(p256dh), "auth": b64u(auth), "added": int(time.time()),
+                     **({"device": device} if device else {})})
+        d["subs"] = subs[-MAX_SUBS:]
+        _save(data, d)
     return ""
 
 
 def unsubscribe(data: Path, endpoint: str) -> bool:
-    d = _load(data)
-    subs = d.get("subs", [])
-    keep = [s for s in subs if s.get("endpoint") != endpoint]
-    if len(keep) != len(subs):
-        d["subs"] = keep
-        _save(data, d)
-        return True
-    return False
+    with locked(_path(data)):
+        d = _load(data)
+        subs = d.get("subs", [])
+        keep = [s for s in subs if s.get("endpoint") != endpoint]
+        if len(keep) != len(subs):
+            d["subs"] = keep
+            _save(data, d)
+            return True
+        return False
 
 
 def count(data: Path) -> int:
@@ -161,10 +167,17 @@ def _vapid(priv: Any, pub: str, endpoint: str) -> str:
     return f"vapid t={head}.{claims}.{sig}, k={pub}"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """un 3xx del servizio push non porta altrove la richiesta (fuori dall'allowlist)."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:   # noqa: S310 — solo servizi push in allowlist  # nosec B310 - servizi push in allowlist
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=15) as r:   # noqa: S310 — solo servizi push in allowlist  # nosec B310 - servizi push in allowlist
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
@@ -196,22 +209,26 @@ def send_all(data: Path, title: str, body: str = "", *, tag: str = "", url: str 
                          ensure_ascii=False).encode()
         ok, gone = 0, []
         for s in subs:
-            if not allowed_endpoint(s.get("endpoint", "")):
-                gone.append(s.get("endpoint"))
+            try:   # un'iscrizione rotta non ferma le altre
+                if not allowed_endpoint(s.get("endpoint", "")):
+                    gone.append(s.get("endpoint"))
+                    continue
+                enc = encrypt(msg, unb64u(s["p256dh"]), unb64u(s["auth"]))
+                st = (post or _post)(s["endpoint"], enc, {"Authorization": _vapid(priv, pub, s["endpoint"]), "TTL": str(TTL),
+                                                          "Content-Encoding": "aes128gcm", "Urgency": urgency,
+                                                          "Content-Type": "application/octet-stream",
+                                                          **({"Topic": tag[:32]} if tag.isalnum() else {})})
+                if 200 <= st < 300:
+                    ok += 1
+                elif st in (404, 410):
+                    gone.append(s["endpoint"])
+            except Exception:  # noqa: BLE001
                 continue
-            enc = encrypt(msg, unb64u(s["p256dh"]), unb64u(s["auth"]))
-            st = (post or _post)(s["endpoint"], enc, {"Authorization": _vapid(priv, pub, s["endpoint"]), "TTL": str(TTL),
-                                                      "Content-Encoding": "aes128gcm", "Urgency": urgency,
-                                                      "Content-Type": "application/octet-stream",
-                                                      **({"Topic": tag[:32]} if tag.isalnum() else {})})
-            if 200 <= st < 300:
-                ok += 1
-            elif st in (404, 410):
-                gone.append(s["endpoint"])
         if gone:
-            d = _load(data)
-            d["subs"] = [s for s in d.get("subs", []) if s.get("endpoint") not in gone]
-            _save(data, d)
+            with locked(_path(data)):
+                d = _load(data)
+                d["subs"] = [s for s in d.get("subs", []) if s.get("endpoint") not in gone]
+                _save(data, d)
         return ok
     except Exception:  # noqa: BLE001 — una notifica non deve mai rompere un turno o un lavoro
         return 0

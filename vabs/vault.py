@@ -14,6 +14,8 @@ import io
 import os
 from pathlib import Path
 
+from .devices import write_private
+
 MAGIC = b"JVAULT1\n"
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
 
@@ -114,9 +116,7 @@ def create(env_path: Path | str, out_path: Path | str, password: str | None, ext
         if not out.parent.parent.is_dir():
             raise VaultError(f"la cartella {out.parent.parent} non esiste")
         out.parent.mkdir()
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_bytes(encrypt(text.encode("utf-8"), password))
-    os.replace(tmp, out)
+    write_private(out, encrypt(text.encode("utf-8"), password))
     return n
 
 
@@ -179,14 +179,17 @@ def has_old_token(vault_path: Path, password: str | None) -> bool:
 
 def forget_token(vault_path: Path, password: str | None) -> bool:
     """Toglie dal vault un vecchio token di Claude (le altre chiavi restano). True se c'era. Mai il valore a video."""
-    values = _read_values(vault_path, password)
+    from dotenv.parser import parse_stream
+    out = Path(vault_path)
+    old = decrypt(out.read_bytes(), password).decode("utf-8")
+    values = parse_env(old)
     if TOKEN_ENV not in values:
         return False
-    text = "".join(f"{k}='{v}'\n" for k, v in values.items() if k != TOKEN_ENV)
-    out = Path(vault_path)
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_bytes(encrypt(text.encode("utf-8"), password))
-    os.replace(tmp, out)
+    # si tolgono solo le righe del token; il resto resta identico (riscriverlo tra apici perdeva chi ha apostrofi)
+    text = "".join(b.original.string for b in parse_stream(io.StringIO(old)) if b.key != TOKEN_ENV)
+    if parse_env(text) != {k: v for k, v in values.items() if k != TOKEN_ENV}:
+        raise VaultError("non riesco a togliere solo il token: vault lasciato com'era (rifallo con --vault-create)")
+    write_private(out, encrypt(text.encode("utf-8"), password))
     return True
 
 
