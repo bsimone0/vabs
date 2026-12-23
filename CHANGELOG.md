@@ -5,7 +5,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/)
 (before 1.0, every minor version may change behavior).
 
-## [Unreleased]
+## [0.7.1] — 2026-12-24
 
 ### Security
 - Passwords and keys made only of digits (six or more) are now redacted; counters and limits such as `max_tokens` are left as they are.
@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 - Groq retries count towards the quota; tool names written as `functions.name` are understood; tool preloading also understands Spanish, French, German and Portuguese; the context budget follows the model that can really answer.
+- CI: the Apple Silicon job now runs on `macos-15`; macOS 26 runners were often not available.
 
 
 ## [0.7.0] — 2026-12-23

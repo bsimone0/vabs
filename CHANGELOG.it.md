@@ -5,7 +5,7 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [SemVer](https://semver.org/lang/it/)
 (prima della 1.0 ogni versione minore può cambiare comportamenti).
 
-## [Unreleased]
+## [0.7.1] — 2026-12-24
 
 ### Sicurezza
 - Password e chiavi di sole cifre (almeno sei) ora vengono oscurate; contatori e limiti come `max_tokens` restano in chiaro.
@@ -17,6 +17,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ### Correzioni
 - I nuovi tentativi su Groq contano nella quota; i nomi `functions.nome` vengono capiti; il precarico degli strumenti capisce anche spagnolo, francese, tedesco e portoghese; il budget di contesto segue il modello che può davvero rispondere.
+- CI: il job Apple Silicon ora gira su `macos-15`; i runner macOS 26 spesso non erano disponibili.
 
 
 ## [0.7.0] — 2026-12-23
