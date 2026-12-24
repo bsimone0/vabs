@@ -167,7 +167,8 @@ def _toolbox(root: Path, mode: str, answers: list[bool]):
 def test_windows_shell_sempre_confermata():
     with tempfile.TemporaryDirectory() as d, mock.patch.object(oscompat, "IS_WIN", True), \
          mock.patch.object(oscompat, "find_bash", lambda: shutil.which("bash")), \
-         mock.patch.object(oscompat, "session_kwargs", lambda: {"start_new_session": True}):
+         mock.patch.object(oscompat, "session_kwargs", lambda: {"start_new_session": True}), \
+         mock.patch("vabs.sandbox_os.win_available", lambda root: False):   # fix250: qui il caso senza integrità bassa
         for mode in ("normal", "auto"):
             tb, asked = _toolbox(Path(d), mode, [False])
             r = run(tb._t_run_bash("echo ciao"))
