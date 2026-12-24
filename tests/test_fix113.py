@@ -69,9 +69,9 @@ class FakeHome:
                 os.environ[k] = v
         self.tmp.cleanup()
 
-    def run(self, cmd: str, root: Path | None = None) -> subprocess.CompletedProcess:
+    def run(self, cmd: str, root: Path | None = None, git_rw: bool = False) -> subprocess.CompletedProcess:
         root = root or self.proj
-        return subprocess.run(sandbox.wrap(["bash", "-c", cmd], root, AgentIgnore(root)), capture_output=True,
+        return subprocess.run(sandbox.wrap(["bash", "-c", cmd], root, AgentIgnore(root), False, git_rw), capture_output=True,
                               text=True, timeout=60, cwd=root, env=dict(os.environ))
 
 
@@ -124,7 +124,7 @@ def test_configurazione_git_non_sensibile_resta_usabile():
         mac = sys.platform == "darwin"   # lì la cartella ~/.config/git non si elenca: si leggono solo i file permessi
         r = h.run("git init -q . && git config user.name && git config user.email && git config alias.st && "
                   "git config core.abbrev && touch a.ignorato b.txt && git status --short --untracked-files=all && "
-                  "git check-attr text b.txt" + ("" if mac else " && ls -A \"$HOME/.config/git\""))
+                  "git check-attr text b.txt" + ("" if mac else " && ls -A \"$HOME/.config/git\""), git_rw=mac)
         assert r.returncode == 0, (r.stdout, r.stderr)
         for s in ("Finto", "finto@example.invalid", "status", "9", "b.txt: text: set", *(() if mac else ("config", "ignore", "attributes"))):
             assert s in r.stdout, (s, r.stdout)

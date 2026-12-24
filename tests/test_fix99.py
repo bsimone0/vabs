@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import salta_su_windows  # noqa: E402
+from tests import salta_su_windows, solo_linux  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import diagnostics, sandbox, webui  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -95,7 +95,7 @@ def test_override_with_systemd_home_specifier():
         assert real == e.home / "progetti" and not webui.workdir_exposes_home(real)
 
 
-@salta_su_windows("HOME finta e systemd")
+@solo_linux("unità systemd")
 def test_web_setup_keeps_override():
     with Env() as e:
         e.main_unit(e.home)
@@ -107,7 +107,7 @@ def test_web_setup_keeps_override():
         assert webui.effective_workdir()[0] == e.home / "progetti"   # l'override continua a vincere
 
 
-@salta_su_windows("HOME finta e systemd")
+@solo_linux("unità systemd")
 def test_setup_reports_override_and_home():
     """--web-setup: override mantenuto e detto; home esplicita → avviso, esito invariato (rc dipende solo dal resto)."""
     from unittest import mock

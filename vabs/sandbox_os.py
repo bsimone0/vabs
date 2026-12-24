@@ -58,7 +58,7 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
         out.append(f"(deny file-read* (subpath {_q(h)}))")
         out += [f"(allow file-read* (subpath {_q(_real(t))}))" for t in tools]
         out.append(f"(allow file-read* (subpath {_q(r)}))")
-        out.append(f"(allow file-read* (literal {_q(h)}))")   # stat della home (molti programmi la cercano)
+        out.append(f"(allow file-read-metadata (literal {_q(h)}))")   # stat della home; non l'elenco dei nomi
         # e delle cartelle fra la home e il progetto (solo stat, non l'elenco): con ~/progetti/app «git init» si
         # fermava su «Invalid path ~/progetti: Operation not permitted»
         out += [f"(allow file-read-metadata (literal {_q(str(p))}))" for p in Path(r).parents if str(p).startswith(h + os.sep)]
@@ -95,7 +95,8 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
     # fermata dalla prima riga). Le operazioni di `extra` si usano solo se la prova sul Mac le accetta.
     out.append("(deny process-exec " + " ".join(f"(literal {_q(b)})" for b in MAC_ESCAPES) + ")")
     if extra:
-        out += ["(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)"]
+        out += ["(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)",
+                "(deny signal)", "(allow signal (target same-sandbox))"]   # niente kill ai programmi fuori (provato su Mac)
     out += [f"(deny file-write* (subpath {_q(_real(p))}))" for p in ro]
     out += [f"(deny file-read* file-write* (subpath {_q(_real(p))}))" for p in hide]
     if not net:

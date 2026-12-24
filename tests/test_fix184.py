@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from urllib.request import url2pathname  # noqa: E402
-from tests import salta_su_windows  # noqa: E402
+from tests import salta_su_windows, solo_linux  # noqa: E402
 from vabs import desktop, desktop_start as ds, devices  # noqa: E402
 from tests import posix_mode   # noqa: E402
 
@@ -29,7 +29,7 @@ WARN = "controlli d'integrità: 2 OK · 1 avviso/i\n! WARN       locali        O
 BAD = "✗ controlli d'integrità: 1 errore/i, V.A.B.S NON parte\n✗ ERR        sicurezza     .env leggibile da altri → chmod 600 .env\n✓ OK         codice        ok\ndettagli: ./vabs.sh --controlli\n"
 
 
-@salta_su_windows("user agent del PC Linux")
+@solo_linux("user agent del PC Linux")
 def test_canale_pc_e_principale_per_canale():
     ua = desktop.desktop_ua()
     assert "VabsDesktop" in ua and "Linux" in ua and devices.guess_name(ua) == "PC Linux" and devices.guess_kind(ua) == "computer"

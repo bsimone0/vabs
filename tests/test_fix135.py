@@ -96,7 +96,7 @@ def test_profilo_mac_blocca_home_scritture_rete():
     p4 = sandbox_os.mac_profile("/Users/u/a/b/prog", "/Users/u").splitlines()   # fix259: stat (non elenco) delle cartelle in mezzo
     for mezzo in ("/Users/u/a", "/Users/u/a/b"):
         assert f'(allow file-read-metadata (literal "{mezzo}"))' in p4 and f'(allow file-read* (literal "{mezzo}"))' not in p4
-    assert not any("file-read-metadata" in x for x in lines)                              # progetto direttamente nella home
+    assert sum("file-read-metadata" in x for x in lines) == 1   # progetto direttamente nella home: solo la home
     p3 = sandbox_os.mac_profile("/Users/u", "/Users/u")    # --dir ~: la home è il progetto, non si nega tutto
     assert '(deny file-read* (subpath "/Users/u"))' not in p3
     assert sandbox_os._q('a"b\\c') == '"a\\"b\\\\c"'
@@ -455,7 +455,8 @@ def test_mac_niente_open_osascript_launchctl():
         assert f'(literal "{b}")' in p.split("(deny process-exec", 1)[1], b
     assert "lsopen" not in p                                   # i divieti meno sicuri solo se la prova li accetta
     full = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", extra=True)
-    assert all(x in full for x in ("(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)"))
+    assert all(x in full for x in ("(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)", "(deny signal)", "(allow signal (target same-sandbox))"))
+    assert "signal" not in p and '(allow file-read* (literal "/Users/u"))' not in p and '(allow file-read-metadata (literal "/Users/u"))' in p
     provati = []
 
     def probe(wrap_fn, *_a, **_k):   # il Mac non conosce un'operazione: si ripiega sul profilo di base
@@ -476,6 +477,14 @@ def test_mac_vero_in_ci():
             r = subprocess.run(sandbox_os.mac_wrap(["/bin/bash", "-c", c], d), cwd=d, capture_output=True, text=True,
                                timeout=30)
             assert r.returncode != 0 and "not permitted" in (r.stdout + r.stderr).lower(), (c, r.stdout, r.stderr)
+        fuori = subprocess.Popen(["sleep", "60"])   # fix259: segnali solo ai processi della stessa gabbia, home senza elenco
+        try:
+            c = f"kill -9 {fuori.pid}; echo fuori=$?; sleep 20 & kill $!; echo figlio=$?; ls -A {Path.home()}; echo elenco=$?; cd {Path.home()} && pwd"
+            r = subprocess.run(sandbox_os.mac_wrap(["/bin/bash", "-c", c], d), cwd=d, capture_output=True, text=True, timeout=30)
+            assert "fuori=1" in r.stdout and "figlio=0" in r.stdout and "elenco=1" in r.stdout, (r.stdout, r.stderr)
+            assert fuori.poll() is None
+        finally:
+            fuori.kill()
 
 
 @salta_su_windows("gruppi di processi POSIX")

@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 __import__("tests")  # noqa: E402,F401
+from tests import solo_linux  # noqa: E402
 from vabs import automode, safety, sandbox, undo  # noqa: E402
 
 ON = sandbox.available()
@@ -119,6 +120,7 @@ def test_fix259_lanciatore_per_apparmor():
         assert cmd[0] == "/bin/sh" and subprocess.run(cmd, capture_output=True, text=True).stdout == "a b $HOME\n", cmd
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_m5_temporanei_privati_per_ogni_esecuzione():
     if not ON:
         return
@@ -138,6 +140,7 @@ def test_m5_temporanei_privati_per_ogni_esecuzione():
         host.unlink()
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_m6_niente_processi_esterni_ne_superstiti():
     if not ON:
         return
@@ -158,11 +161,13 @@ def test_m7_git_in_sola_lettura_tranne_git():
     if not ON:
         return
     d = _proj()
-    objs = sum(1 for _ in (d / ".git" / "objects").rglob("*"))
+    def conta() -> int:   # senza i *.lock: `git maintenance` in sottofondo toglie il suo da solo (visto sul Mac)
+        return sum(1 for x in (d / ".git" / "objects").rglob("*") if x.suffix != ".lock")
+    objs = conta()
     for cmd in ("rm -rf .git/objects", "python3 -c \"import shutil;shutil.rmtree('.g'+'it/objects')\"",
                 "find .git -type f -delete"):
         _box(cmd, d)
-        assert sum(1 for _ in (d / ".git" / "objects").rglob("*")) == objs, cmd
+        assert conta() == objs, cmd
     r = _box("git -c user.name=t -c user.email=t@t commit -q --allow-empty -m 'prova' && git log --oneline | wc -l",
              d, git_rw=safety.uses_git("git commit -m x"))
     assert r.returncode == 0 and r.stdout.strip() == "2", r.stderr                 # i comandi git funzionano
@@ -205,6 +210,7 @@ def test_m7_claude_write_su_file_non_coperto_chiede():
     assert ok and not asked                                                          # file coperto: come prima
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_b2_seccomp_e_compatibilita():
     if not ON:
         return
