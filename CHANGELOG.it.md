@@ -7,6 +7,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non ancora pubblicato]
 
+## [0.7.3] — 2026-12-24
+
 ### Sicurezza
 - **Importante, solo Windows, tutte le versioni fino alla 0.7.2:** Windows cerca i programmi prima nella cartella corrente, quindi un falso `git.exe` messo nel progetto girava al posto di quello vero, senza Sì/No. Ora i programmi non si cercano più nella cartella del progetto. Finché non aggiorni, su Windows non aprire progetti di cui non ti fidi.
 - SECURITY.it.md elenca i limiti noti che mancavano (istruzioni nascoste, codice nel progetto, file delle regole dopo un comando `git`, Windows, macOS, filtro dei segreti, autocollaudo).
