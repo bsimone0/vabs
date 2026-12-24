@@ -63,9 +63,10 @@ def check(path: str | Path, base: Path, data: Path) -> tuple[Path, str]:
         return p, "" if p.is_dir() else "cartella inesistente"
     # un'autorizzazione vale per il percorso vero registrato: se al suo posto ora c'è un link, non vale più
     roots = [base] + [r for r in load(data) if Path(os.path.realpath(r)) == r]
-    if not any(p == r or r in p.parents for r in roots):
+    inside = [r for r in roots if p == r or r in p.parents]
+    if not inside:
         return p, why_not(p, data) or "non autorizzata: dal PC, ./vabs.sh --web-cartelle aggiungi PERCORSO"
-    if base in p.parents and any(x.startswith(".") for x in p.relative_to(base).parts):
+    if all(any(x.startswith(".") for x in p.relative_to(r).parts) for r in inside):   # sotto OGNI radice, non solo la base
         return p, "cartella nascosta"
     return p, why_not(p, data)
 

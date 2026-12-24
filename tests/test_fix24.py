@@ -80,7 +80,7 @@ def test_permission_roundtrip_over_unix_socket():
                 os.environ.pop("VABS_CORE_SOCK")
             from vabs import sandbox   # fix92: con bubblewrap il comando torna riscritto dentro la sandbox
             assert yes["behavior"] == "allow" and (yes["updatedInput"] == {"command": "ls"} if not sandbox.available()
-                                                   else "-m vabs.sandbox" in yes["updatedInput"]["command"]   # fix93: lanciatore isolato
+                                                   else " vabs.sandbox --root" in yes["updatedInput"]["command"]   # fix93: lanciatore isolato
                                                    and yes["updatedInput"]["command"].endswith("bash -c ls"))
             assert no["behavior"] == "deny" and "rifiutato" in no["message"] and asked.asked
             none = json.loads(await Team(e.work, home=e.root, data=e.data).permesso("Bash", {"command": "ls"}))

@@ -280,8 +280,12 @@ class Sanitizer:
         con il nome della chiave, o «BEGIN PRIVATE KEY», può restare fuori dal pezzo."""
         if not self.enabled or not text:
             return text
+        for value in sorted((v for v in self._literals if "\n" in v), key=len, reverse=True):   # segreto noto su più righe
+            text = text.replace(value, self._hide_lines(value, "key", False))
         out = self.redact(_PEM_RE.sub(lambda m: self._hide_lines(m.group(0), "key", False), text))
-        return out if out.count("\n") == text.count("\n") else text
+        if out.count("\n") == text.count("\n"):
+            return out
+        return "\n".join(self.redact(x) for x in text.split("\n"))   # mai il testo com'era
 
     @staticmethod
     def _assign_kind(m: re.Match[str]) -> str:
@@ -310,9 +314,9 @@ class Sanitizer:
         """stringhe tra triple virgolette e blocchi YAML sotto una chiave segreta. Un segnaposto per riga:
         numeri di riga e rientri restano fuori, così il ripristino non li riscrive nei file."""
         text = self._redact_yaml(self._redact_triple(text))
-        if _HUNK_RE.search(text):
-            return self._redact_yaml(text, _YAML_DIFF_RE, _DIFF_COL_RE)
-        return self._redact_yaml(text, _YAML_GREP_RE, None)
+        if not _HUNK_RE.search(text):
+            text = self._redact_yaml(text, _YAML_GREP_RE, None)
+        return self._redact_yaml(text, _YAML_DIFF_RE, _DIFF_COL_RE)   # anche senza «@@» (git diff | tail)
 
     def _redact_triple(self, text: str) -> str:
         out, done = [], 0

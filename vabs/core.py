@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .escalate import DENY_TOOLS, _kill, _short, child_env, find_claude
-from . import i18n, undo
+from . import i18n, oscompat, undo
 
 HOME = Path(__file__).resolve().parent.parent
 MCP_NAME = "vabs"
@@ -475,8 +475,8 @@ class ClaudeCore:
             env["VABS_CORE_SOCK"] = self.sock_path
         if self._sock_token:   # solo Windows (ponte TCP locale)
             env["VABS_CORE_TOKEN"] = self._sock_token
-        return {"mcpServers": {MCP_NAME: {"type": "stdio", "command": self.python,
-                                          "args": ["-m", "vabs.mcp_server", "--dir", str(self.workdir)], "env": env}}}
+        cmd = oscompat.module_argv("vabs.mcp_server", "--dir", str(self.workdir), python=self.python)   # parte nel progetto
+        return {"mcpServers": {MCP_NAME: {"type": "stdio", "command": cmd[0], "args": cmd[1:], "env": env}}}
 
     def argv(self) -> list[str]:
         a = [str(self.binary), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",

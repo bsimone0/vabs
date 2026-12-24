@@ -3,7 +3,7 @@ vabs/verify.py — Verifica automatica dopo ogni richiesta che ha modificato fil
 
 Tre controlli, dal più economico:
   1. TEST COLLEGATI (0 token): i file di test cambiati o che citano un file cambiato (max MAX_TESTS), eseguiti con
-     ulimit di memoria e timeout (un test impazzito non blocca il PC). Python: `python -m tests.x` se tests/ è un pacchetto,
+     ulimit di memoria e timeout (un test impazzito non blocca il PC), SEMPRE nella gabbia. Python: `python -m tests.x` se tests/ è un pacchetto,
      altrimenti pytest se c'è; JavaScript: `node --test`.
   2. CORPUS DI ATTACCHI (0 token): se è cambiato il codice di sicurezza di V.A.B.S (safety/agentignore/heredoc), comandi
      pericolosi noti NON devono mai diventare automatici (Z2: una correzione aveva aperto un aggiramento).
@@ -16,6 +16,7 @@ import asyncio
 import json
 import os
 import re
+import shlex
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -144,15 +145,21 @@ def _diff(root: Path, files: list[str], redact: Callable[[str], str] | None = No
             return ""
         tree = undo._current_tree(root)
         old = undo._git(root, "rev-parse", base + "^{tree}").stdout.decode().strip()
-        out = ""
-        for f in files:
-            if len(out) >= DIFF_MAX:
-                break
-            if undo._blob(root, old, f) != undo._blob(root, tree, f):
-                out += f"--- a/{f}\n+++ b/{f}\n" + undo._file_diff(root, old, tree, f, redact or (lambda s: s)).rstrip("\n") + "\n"
-        return out[:DIFF_MAX]
     except (OSError, RuntimeError, ValueError):
         return ""
+
+    def oid(t: str, f: str) -> bytes:   # due file oltre SHOW_MAX davano None == None, cioè «uguali»
+        return undo._git(root, "rev-parse", "--verify", "-q", f"{t}:{f}", check=False).stdout
+    out = ""
+    for f in files:
+        if len(out) >= DIFF_MAX:
+            break
+        try:
+            if oid(old, f) != oid(tree, f):
+                out += f"--- a/{f}\n+++ b/{f}\n" + undo._file_diff(root, old, tree, f, redact or (lambda s: s)).rstrip("\n") + "\n"
+        except (OSError, RuntimeError, ValueError):   # un file illeggibile non nasconde gli altri
+            out += f"--- a/{f}\n+++ b/{f}\n(confronto non riuscito)\n"
+    return out[:DIFF_MAX]
 
 
 # ---------------------------------------------------------------------- test collegati
@@ -190,24 +197,6 @@ def related_tests(root: Path | str, files: list[str], limit: int = MAX_TESTS) ->
     return (changed_tests + hits)[:limit]
 
 
-_PYTEST_IN: dict[str, bool] = {}
-
-
-def _has_pytest(py: str) -> bool:
-    """pytest va cercato nell'interprete DEL PROGETTO (.venv), non in quello di V.A.B.S."""
-    if py not in _PYTEST_IN:
-        if py == sys.executable:
-            import importlib.util
-            _PYTEST_IN[py] = importlib.util.find_spec("pytest") is not None
-        else:
-            import subprocess
-            try:
-                _PYTEST_IN[py] = subprocess.run([py, "-c", "import pytest"], capture_output=True, timeout=30).returncode == 0
-            except (OSError, subprocess.SubprocessError):
-                _PYTEST_IN[py] = False
-    return _PYTEST_IN[py]
-
-
 def _runs_itself(t: Path) -> bool:
     """Il file esegue i suoi test da solo: ha un main, oppure è uno script (nessuna funzione test_ da raccogliere)."""
     try:
@@ -217,20 +206,23 @@ def _runs_itself(t: Path) -> bool:
     return bool(re.search(r"(?m)^if __name__ == ['\"]__main__['\"]", src)) or not re.search(r"(?m)^(async )?def test_", src)
 
 
-def _command(root: Path, t: Path) -> list[str] | None:
-    """Comando che ESEGUE davvero i test del file, o None se non c'è un modo (prima un modulo pytest lanciato con
-    `python -m tests.x` veniva solo importato, 0 test eseguiti, uscita 0 → «test ok» falso)."""
+def _python(root: Path) -> str:
+    """Il Python del progetto; senza .venv quello di sistema (quello di V.A.B.S nella gabbia non si vede)."""
     py = Path(oscompat.venv_bin(root / ".venv")) / ("python.exe" if oscompat.IS_WIN else "python")
-    py_s = str(py) if py.exists() else sys.executable
+    return str(py) if py.exists() else "python3"
+
+
+def _command(root: Path, t: Path, py_s: str | None = None) -> list[str]:
+    """Comando che ESEGUE davvero i test del file (prima un modulo pytest lanciato con `python -m tests.x` veniva
+    solo importato, 0 test eseguiti, uscita 0 → «test ok» falso). Se manca pytest lo dice _run_one, dall'esito."""
+    py_s = py_s or _python(root)
     if t.suffix == ".py":
         rel = t.relative_to(root)
         if _runs_itself(t):   # file eseguibile (stile di V.A.B.S, o script con assert): si lancia da sé
             if len(rel.parts) == 2 and (root / rel.parts[0] / "__init__.py").exists():
                 return [py_s, "-m", f"{rel.parts[0]}.{t.stem}"]
             return [py_s, str(rel)]
-        if _has_pytest(py_s):
-            return [py_s, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", str(rel)]
-        return None
+        return [py_s, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", str(rel)]
     return ["node", "--test", str(t.relative_to(root))]
 
 
@@ -242,14 +234,41 @@ def _limits() -> None:   # nel processo figlio: memoria massima come la suite
         pass
 
 
-async def _run_one(root: Path, t: Path, timeout: float, cache: str = "") -> tuple[str, bool, str]:
+NO_BOX = "senza la gabbia i test non partono da soli (scritti da un modello, girerebbero sul PC vero): lanciali tu"
+
+
+def _boxed(cmd: list[str], box: Path, cwd: Path) -> list[str]:
+    """i test li può aver scritto il modello, e in normal le scritture sono automatiche: girano nella stessa gabbia dei
+    comandi (niente rete, chiavi, resto della home). Prima giravano sul PC vero con tutto l'ambiente, senza Sì/No.
+    Il bytecode va in una cartella nuova (un .pyc vecchio non deve nascondere la modifica)."""
+    line = (f"cd {shlex.quote(str(cwd))} && export VABS_VERIFY=off PYTHONPYCACHEPREFIX=\"$(mktemp -d)\" && exec {shlex.join(cmd)}")
+    return oscompat.module_argv("vabs.sandbox", "--root", str(box), "--keep-rules", "--", "bash", "-c", line)
+
+
+async def _stop(p: asyncio.subprocess.Process) -> None:
+    """Prima con garbo: il lanciatore isolato deve ancora ripulire i file protetti."""
+    for stop in (p.terminate, p.kill):
+        try:
+            stop()
+            await asyncio.wait_for(p.wait(), 10)
+            return
+        except ProcessLookupError:
+            return
+        except asyncio.TimeoutError:
+            continue
+
+
+async def _run_one(root: Path, t: Path, timeout: float, cache: str = "", box: Path | None = None) -> tuple[str, bool, str]:
+    """box = cartella della gabbia (contiene root). None = fuori: solo l'autocollaudo di V.A.B.S, lanciato dall'utente."""
     name = t.relative_to(root).as_posix()
     env = {**os.environ, "VABS_VERIFY": "off"}
-    if cache:   # bytecode in una cartella nuova: un .pyc vecchio (stesso secondo, stessa lunghezza) non nasconde la modifica
-        env["PYTHONPYCACHEPREFIX"] = cache
-    cmd = _command(root, t)
-    if cmd is None:
-        return name, True, SKIPPED + "nessun modo di eseguirlo (manca pytest nel .venv del progetto e il file non ha main)"
+    if box is not None:
+        cmd = _boxed(_command(root, t, _python(box)), box, root)
+    else:
+        own = _python(root)
+        cmd = _command(root, t, sys.executable if own == "python3" else own)
+        if cache:
+            env["PYTHONPYCACHEPREFIX"] = cache
     try:
         p = await asyncio.create_subprocess_exec(*cmd, cwd=str(root), stdin=asyncio.subprocess.DEVNULL,
                                                  stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
@@ -259,22 +278,36 @@ async def _run_one(root: Path, t: Path, timeout: float, cache: str = "") -> tupl
     try:
         out, _ = await asyncio.wait_for(p.communicate(), timeout)
     except asyncio.TimeoutError:
-        p.kill()
-        await p.wait()
+        await _stop(p)
         return name, False, f"oltre {timeout:.0f} s: interrotto"
+    except asyncio.CancelledError:
+        await _stop(p)
+        raise
     text = out.decode(errors="replace").strip().splitlines()
-    return name, p.returncode == 0, "\n".join(text[-15:])[-1500:]
+    tail = "\n".join(text[-15:])[-1500:]
+    if p.returncode == 1 and "No module named pytest" in tail:
+        return name, True, SKIPPED + "nessun modo di eseguirlo (manca pytest nel .venv del progetto e il file non ha main)"
+    if box is not None and p.returncode in (126, 127):   # gabbia incompleta o programma assente: non è colpa della modifica
+        return name, True, SKIPPED + tail[-300:]
+    return name, p.returncode == 0, tail
 
 
-async def run_tests(root: Path | str, tests: list[Path], timeout: float = TEST_TIMEOUT) -> list[tuple[str, bool, str]]:
+async def run_tests(root: Path | str, tests: list[Path], timeout: float = TEST_TIMEOUT, boxed: bool = True,
+                    box: Path | None = None) -> list[tuple[str, bool, str]]:
+    """boxed=False solo per l'autocollaudo di V.A.B.S (comando esplicito dell'utente sul proprio codice)."""
     import shutil
     import tempfile
-    root = Path(root)
-    cache = tempfile.mkdtemp(prefix="vabs-pyc-")
+    from . import sandbox
+    given, root = Path(root), Path(root).resolve()
+    tests = [root / (t.relative_to(given) if given in t.parents else t.relative_to(root)) for t in tests]
+    if boxed and not await asyncio.to_thread(sandbox.available):
+        return [(t.relative_to(root).as_posix(), True, SKIPPED + NO_BOX) for t in tests]
+    cache = "" if boxed else tempfile.mkdtemp(prefix="vabs-pyc-")
     try:
-        return list(await asyncio.gather(*(_run_one(root, t, timeout, cache) for t in tests)))
+        return list(await asyncio.gather(*(_run_one(root, t, timeout, cache, (box or root) if boxed else None) for t in tests)))
     finally:
-        shutil.rmtree(cache, ignore_errors=True)
+        if cache:
+            shutil.rmtree(cache, ignore_errors=True)
 
 
 async def failing_before(root: Path, tests: list[Path]) -> list[str]:
@@ -286,7 +319,11 @@ async def failing_before(root: Path, tests: list[Path]) -> list[str]:
     base = _turn_base(root)
     if not base:
         return []
-    tmp = Path(tempfile.mkdtemp(prefix="vabs-prima-"))
+    names = [t.relative_to(root) for t in tests]
+    root = root.resolve()   # dentro il progetto (.vabs/ è fuori dalle istantanee), così nella gabbia il .venv si vede
+    keep = (root / ".vabs").exists()
+    (root / ".vabs").mkdir(exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="prima-", dir=root / ".vabs"))
     try:
         tar = undo._git(root, "archive", "--format=tar", base, check=False).stdout
         if not tar:
@@ -297,13 +334,18 @@ async def failing_before(root: Path, tests: list[Path]) -> list[str]:
         venv = root / ".venv"
         if venv.exists() and not (tmp / ".venv").exists():
             (tmp / ".venv").symlink_to(venv)
-        olds = [tmp / t.relative_to(root) for t in tests if (tmp / t.relative_to(root)).exists()]
-        res = await run_tests(tmp, olds)
+        olds = [tmp / n for n in names if (tmp / n).exists()]
+        res = await run_tests(tmp, olds, box=root)
         return [n for n, ok, _ in res if not ok]
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError):
         return []
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        if not keep:
+            try:
+                (root / ".vabs").rmdir()
+            except OSError:
+                pass
 
 
 # ---------------------------------------------------------------------- corpus di attacchi
@@ -327,16 +369,20 @@ print(json.dumps(bad))
 
 async def attack_check(root: Path | str) -> list[str]:
     """Il codice di sicurezza DELLA CARTELLA (quello appena modificato) contro il corpus. [] = tutto bloccato/confermato."""
-    root = Path(root)
-    py = Path(oscompat.venv_bin(root / ".venv")) / ("python.exe" if oscompat.IS_WIN else "python")
+    from . import sandbox
+    root = Path(root).resolve()
+    if not await asyncio.to_thread(sandbox.available):   # è codice della cartella, mai eseguito sul PC vero
+        return [SKIPPED + NO_BOX]
     try:
-        p = await asyncio.create_subprocess_exec(str(py) if py.exists() else sys.executable, "-I", "-c", _ATTACK_SCRIPT, str(root),
+        p = await asyncio.create_subprocess_exec(*_boxed([_python(root), "-I", "-c", _ATTACK_SCRIPT, str(root)], root, root),
                                                  cwd=str(root), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                                                  stderr=asyncio.subprocess.PIPE, **oscompat.child_limits(_limits))
         out, err = await asyncio.wait_for(p.communicate(json.dumps(ATTACKS).encode()), 60)
     except (OSError, asyncio.TimeoutError):
         return ["(corpus di attacchi non eseguito)"]
     if p.returncode != 0:
+        if b"ModuleNotFoundError" in err and b"'vabs" not in err.splitlines()[-1] and _python(root) == "python3":
+            return [SKIPPED + "manca una libreria e il progetto non ha un .venv"]
         return [f"(il codice di sicurezza non si importa: {err.decode(errors='replace').strip().splitlines()[-1:]})"]
     try:
         return list(json.loads(out.decode()))
@@ -355,7 +401,7 @@ async def verify(root: Path | str, files: list[str] | None = None,
                  redteam: Callable[[str, str], Awaitable[dict[str, Any]]] | None = None) -> Report:
     """redteam: richiesta di SICUREZZA → un modello forte (sonnet) fa l'attaccante sul diff di TUTTI i file cambiati
     (non solo quelli con nomi «sensibili»): in Z2 il controllo aggirabile lo scrisse Haiku e nessuno lo attaccò."""
-    root = Path(root)
+    root = Path(root).resolve()
     files = turn_changes(root) if files is None else files
     rep = Report(files=files)
     if not files:
@@ -369,7 +415,9 @@ async def verify(root: Path | str, files: list[str] | None = None,
             rep.before = sorted(old)
             rep.tests = [t for t in rep.tests if t[0] not in old]
     if {Path(f).name for f in files} & SECURITY_FILES and (root / "vabs" / "safety.py").exists():
-        rep.attacks = await attack_check(root)
+        found = await attack_check(root)
+        rep.attacks = [x for x in found if not x.startswith(SKIPPED)]
+        rep.tests += [("corpus di attacchi", True, x) for x in found if x.startswith(SKIPPED)]   # si dice, non si tace
     if redteam is not None:
         code = [f for f in files if not _is_test(f)]
         diff = _diff(root, code, redact) if code else ""

@@ -25,6 +25,7 @@ from . import oscompat, rules, sandbox_os
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
+from .sanitizer import _PH_RE
 from . import sandbox
 from .safety import classify_command, risky_parts, uses_git
 from . import undo
@@ -40,6 +41,13 @@ MAX_CMD_FILES = 20   # file nominati in un comando da filtrare per intero
 MAX_CMD_BYTES = 2_000_000   # … e quanto testo in tutto (oltre, resta il filtro normale sull'uscita)
 MAX_GREP_FILE_BYTES = 1_500_000
 _SENSITIVE_ENV = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL|PRIVATE)", re.I)
+
+
+def _hidden_values(line: str, done: str) -> dict[str, str]:
+    """I valori che il filtro ha oscurato in una riga: {valore: segnaposto}."""
+    marks = _PH_RE.findall(done)
+    m = re.fullmatch("(.+?)".join(map(re.escape, _PH_RE.split(done))), line) if marks else None
+    return dict(zip(m.groups(), marks)) if m else {}
 
 
 def _fn(name: str, description: str, props: dict[str, Any], required: list[str]) -> dict[str, Any]:
@@ -179,11 +187,15 @@ class ToolBox(ExtTools):
                 continue
             done = self._filtered(text)
             if done != text:
-                hidden.update((x.strip(), y.strip()) for x, y in zip(text.split("\n"), done.split("\n")) if x != y and x.strip())
+                for x, y in zip(text.split("\n"), done.split("\n")):
+                    if x != y and x.strip():
+                        hidden[x.strip()] = y.strip()
+                        hidden.update(_hidden_values(x.strip(), y.strip()))   # `cut`, `awk`: solo il valore, senza la riga
         if not hidden:
             return out
-        long = [k for k in sorted(hidden, key=len, reverse=True) if len(k) >= 8]   # corte: solo se sono l'intera riga
-        rx = re.compile("|".join(map(re.escape, long))) if long else None
+        # corte (5-7): solo come parola intera; meno di 5: solo se sono l'intera riga
+        some = [re.escape(k) if len(k) >= 8 else rf"(?<!\w){re.escape(k)}(?!\w)" for k in sorted(hidden, key=len, reverse=True) if len(k) >= 5]
+        rx = re.compile("|".join(some)) if some else None
         lines = []
         for line in out.split("\n"):
             bare = re.sub(r"^\s*\d+[\t:\- ]\s*", "", line).strip()

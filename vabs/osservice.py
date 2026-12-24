@@ -349,7 +349,7 @@ def delayed(name: str, seconds: float, cmds: list[list[str]], data: Path,
             spawn: Callable[[list[str]], int] | None = None, now: float | None = None) -> float:
     """Esegue cmds tra `seconds` secondi in un processo staccato (al posto di systemd-run --on-active). → scadenza."""
     cancel_delayed(name, data)
-    pid = (spawn or detached)([sys.executable, "-c", DELAY_SRC, str(int(seconds)), json.dumps(cmds)])
+    pid = (spawn or detached)([sys.executable, "-I", "-c", DELAY_SRC, str(int(seconds)), json.dumps(cmds)])
     end = (time.time() if now is None else now) + seconds
     data.mkdir(parents=True, exist_ok=True)
     _delay_path(data, name).write_text(json.dumps({"pid": pid, "until": end}))

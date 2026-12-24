@@ -583,7 +583,7 @@ def test_sigkill_vero_al_lanciatore():
         return
     d = _tree()
     line = sandbox.wrap_shell("mkdir -p .vscode && echo pronto > segnale && sleep 30", d)
-    proc = subprocess.Popen(line.replace("env ", "exec env ", 1), shell=True, cwd=d, start_new_session=True)
+    proc = subprocess.Popen("exec " + line, shell=True, cwd=d, start_new_session=True)
     for _ in range(200):
         if (d / "segnale").exists():
             break

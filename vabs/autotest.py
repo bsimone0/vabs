@@ -217,7 +217,7 @@ async def run_suite(root: Path, names: list[str], par: int = 3) -> list[tuple[st
     out: list[tuple[str, bool, str]] = []
     for i in range(0, len(names), par):
         batch = [root / "tests" / f"{n}.py" for n in names[i:i + par] if (root / "tests" / f"{n}.py").exists()]
-        out += await verify.run_tests(root, batch)
+        out += await verify.run_tests(root, batch, boxed=False)   # la suite prova la gabbia, da dentro non può
     return out
 
 

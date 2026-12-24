@@ -284,6 +284,18 @@ async def perm_request(address: str, req: dict[str, Any], timeout: float, token:
         w.close()
 
 
+_INSTALL_DIR = str(Path(__file__).resolve().parent.parent)
+_RUN = (f"import sys; sys.path.insert(0, {_INSTALL_DIR!r}); del sys.argv[0]; import runpy; "
+        "runpy.run_module(sys.argv[0], run_name='__main__', alter_sys=True)")
+
+
+def module_argv(module: str, *args: str, python: str | None = None) -> list[str]:
+    """lancia un NOSTRO modulo da qualunque cartella. `python -m` e `python -c` mettono la cartella corrente davanti a
+    tutto: un progetto con dentro vabs/sandbox.py (o json.py) veniva eseguito al posto nostro, FUORI dalla gabbia. Con -I no.
+    -I ignora anche PYTHONUNBUFFERED e PYTHONUTF8: per questo -u e -X utf8."""
+    return [python or sys.executable, "-I", "-u", "-X", "utf8", "-c", _RUN, module, *args]
+
+
 @functools.lru_cache(maxsize=None)
 def native_loads(name: str) -> bool:
     """importare `name` fa crollare il processo? Su Windows con un Visual C++ vecchio onnxruntime chiude Python con
@@ -291,7 +303,7 @@ def native_loads(name: str) -> bool:
     if not IS_WIN or name in sys.modules:
         return True
     try:
-        r = subprocess.run([sys.executable, "-c", f"import {name}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        r = subprocess.run([sys.executable, "-I", "-c", f"import {name}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return False

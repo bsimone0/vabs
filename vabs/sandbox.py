@@ -158,7 +158,7 @@ _INSTALL_DIR = Path(__file__).resolve().parent.parent
 # pasta (--dns-forward) verso un indirizzo di documentazione che nessuna rete usa.
 PRIVATE4 = ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24",
             "192.168.0.0/16", "198.18.0.0/15", "224.0.0.0/4", "240.0.0.0/4")
-PRIVATE6 = ("fc00::/7", "fec0::/10")
+PRIVATE6 = ("fc00::/7", "fe80::/10", "fec0::/10")
 DNS_FWD = "203.0.113.53"
 # B2: limiti (cgroup via systemd-run --user --scope; senza, solo i limiti per processo) e seccomp.
 MEM_MAX = os.getenv("VABS_SANDBOX_MEM", "3G")
@@ -1330,16 +1330,21 @@ def _net_jail() -> None:
         # TUTTE le rotte specifiche, non solo «proto kernel»: quelle DHCP/RA (router /32, 169.254.169.254 dei
         # cloud, prefissi IPv6) sono più precise dei blocchi e restavano aperte. Prima si tolgono tutte, poi un blocco per
         # destinazione: la stessa rete due volte (metriche diverse) dava «File exists» e il comando era rifiutato.
-        local = [r for r in routes if r.get("dst") != "default" and r.get("type", "unicast") == "unicast"
-                 and not str(r.get("dst", "")).startswith("fe80")]
+        # anche fe80:: (link-local): pasta porta la connessione sulla rete vera del PC. Il router resta usabile, è «onlink».
+        local = [r for r in routes if r.get("dst") != "default" and r.get("type", "unicast") == "unicast"]
         for r in local:
-            run_ip(fam, "route", "del", str(r["dst"]), "dev", r["dev"])
+            run_ip(fam, "route", "del", str(r["dst"]), *(("dev", r["dev"]) if r.get("dev") else ()))   # senza dev: più uscite
         for dst in dict.fromkeys(str(r["dst"]) for r in local):
             run_ip(fam, "route", "add", "blackhole", dst)
         have = {str(r.get("dst")) for r in json.loads(run_ip("-j", fam, "route", "show") or "[]")}
         for c in ranges:
             if c not in have:
                 run_ip(fam, "route", "add", "blackhole", c)
+        # in IPv6 un socket legato all'interfaccia (SO_BINDTODEVICE, fe80::x%eth0) salta le rotte blackhole, che stanno su
+        # «lo», e finisce sulla rotta del router. Le regole si leggono prima delle rotte e valgono sempre.
+        if fam == "-6" and any(r.get("dst") == "default" for r in routes):
+            for dst in dict.fromkeys([*ranges, *(str(r["dst"]) for r in local)]):
+                run_ip(fam, "rule", "add", "pref", "10", "to", dst, "blackhole")
 
 
 def _children(pid: int) -> list[int]:
@@ -1501,7 +1506,7 @@ def wrap_shell(command: str, root: str | Path, guard: "AgentIgnore | None" = Non
                net: bool = False, git_rw: bool = False, keep_rules: bool = False) -> str:
     """Riga di shell per il Bash di Claude Code: un lanciatore FUORI dalla gabbia (python -m vabs.sandbox) che esegue
     il comando isolato e poi applica enforce_protected (il comando isolato non può fermarlo: PID separati)."""
-    a = ["env", f"PYTHONPATH={_INSTALL_DIR}", sys.executable, "-m", "vabs.sandbox", "--root", str(Path(root).resolve())]
+    a = oscompat.module_argv("vabs.sandbox", "--root", str(Path(root).resolve()))   # mai `-m`, la cartella corrente è il progetto
     if net:
         a.append("--net")
     if git_rw:
@@ -1515,7 +1520,7 @@ def wrap_host_shell(command: str, shell: str = "bash", root: str | Path | None =
     """riga per un Bash di Claude approvato FUORI dalla gabbia (sudo, push…): stesso comando, ma lanciato da
     `python -m vabs.sandbox --host`, che toglie dall'ambiente le credenziali di Claude/Anthropic e gli altri segreti
     (host_env) prima dell'exec. Nessun isolamento: è un comando che l'utente ha deciso di far girare sul sistema vero."""
-    a = ["env", f"PYTHONPATH={_INSTALL_DIR}", sys.executable, "-m", "vabs.sandbox", "--host"]
+    a = oscompat.module_argv("vabs.sandbox", "--host")
     if root is not None:   # prima del comando vero si recuperano le pulizie rimaste in sospeso
         a += ["--root", str(Path(root).resolve())]
     return shlex.join(a + ["--", shell, "-c", command])

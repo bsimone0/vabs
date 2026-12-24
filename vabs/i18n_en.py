@@ -1196,6 +1196,8 @@ EN = {
     "già in esecuzione: salto": "already running: skipping",
     "già rotti prima della richiesta (non per questa modifica): {0}": "already broken before the request (not because of this change): {0}",
     "{0} test NON eseguiti ({1}): nessuna prova che passino": "{0} tests NOT run ({1}): no evidence that they pass",
+    "manca una libreria e il progetto non ha un .venv": "a library is missing and the project has no .venv",
+    "senza la gabbia i test non partono da soli (scritti da un modello, girerebbero sul PC vero): lanciali tu": "without the sandbox tests do not start on their own (written by a model, they would run on the real PC): run them yourself",
     "nessun modo di eseguirlo (manca pytest nel .venv del progetto e il file non ha main)": "no way to run it (no pytest in the project .venv and the file has no main)",
     "gli argomenti devono essere un oggetto JSON": "arguments must be a JSON object",
     "globali": "global",

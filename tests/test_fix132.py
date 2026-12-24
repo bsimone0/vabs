@@ -14,6 +14,8 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from unittest import mock  # noqa: E402
+
 from vabs import verify  # noqa: E402
 
 PYTEST_STYLE = "def test_x():\n    assert 1 == 2\n"
@@ -30,12 +32,12 @@ def _proj(body: str) -> Path:
 
 def test_pytest_module_without_runner_is_not_ok() -> None:
     root = _proj(PYTEST_STYLE)
-    verify._PYTEST_IN[sys.executable] = False   # come il venv di V.A.B.S: niente pytest
     t = root / "tests" / "test_a.py"
-    assert verify._command(root, t) is None, "senza pytest né main non c'è un modo onesto di eseguirlo"
-    res = asyncio.run(verify.run_tests(root, [t]))
-    rep = verify.Report(files=["shop/x.py"], tests=res)
-    s = rep.summary()
+    # fix260: niente sonda fuori dalla gabbia; se manca pytest lo dice l'esito. Finto Python del progetto senza pytest
+    with mock.patch.object(verify, "_boxed", lambda *a: [sys.executable, "-c", "import sys; print('No module named pytest'); sys.exit(1)"]), \
+            mock.patch("vabs.sandbox.available", lambda: True):
+        res = asyncio.run(verify.run_tests(root, [t]))
+    s = verify.Report(files=["shop/x.py"], tests=res).summary()
     assert "1/1 ok" not in s and "NON eseguiti" in s, s
 
 
@@ -44,7 +46,7 @@ def test_main_module_runs_and_fails() -> None:
     t = root / "tests" / "test_a.py"
     cmd = verify._command(root, t)
     assert cmd is not None and cmd[-2:] == ["-m", "tests.test_a"], cmd
-    res = asyncio.run(verify.run_tests(root, [t]))
+    res = asyncio.run(verify.run_tests(root, [t], boxed=False))
     rep = verify.Report(tests=res)
     assert rep.failed and "falliti: tests/test_a.py" in rep.summary(), rep.summary()
 
@@ -54,17 +56,8 @@ def test_project_venv_pytest_is_used() -> None:
     py = Path(verify.oscompat.venv_bin(root / ".venv")) / ("python.exe" if verify.oscompat.IS_WIN else "python")
     py.parent.mkdir(parents=True)
     py.symlink_to(sys.executable)
-    verify._PYTEST_IN[str(py)] = True     # pytest presente nel .venv del progetto
-    verify._PYTEST_IN[sys.executable] = False
     cmd = verify._command(root, root / "tests" / "test_a.py")
     assert cmd is not None and cmd[0] == str(py) and cmd[1:3] == ["-m", "pytest"], cmd
-
-
-def test_has_pytest_checks_the_given_interpreter() -> None:
-    verify._PYTEST_IN.pop(sys.executable, None)
-    import importlib.util
-    assert verify._has_pytest(sys.executable) == (importlib.util.find_spec("pytest") is not None)
-    assert verify._has_pytest("/nonexistent/python") is False
 
 
 def main() -> int:

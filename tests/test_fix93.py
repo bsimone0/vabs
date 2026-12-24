@@ -295,7 +295,7 @@ def test_a2_bash_di_claude_passa_dal_lanciatore():
         return True
     perms = core.Perms(root=d, guard=AgentIgnore(d), confirm=yes, mode="normal")
     ok, _, new = asyncio.run(core.decide_full(perms, "Bash", {"command": "cat .e* ; touch .envrc; echo fatto"}))
-    assert ok and new and "-m vabs.sandbox" in new["command"]
+    assert ok and new and " vabs.sandbox --root" in new["command"]
     # Claude esegue la riga con la sua shell: la simuliamo qui
     r = subprocess.run(["bash", "-c", new["command"]], cwd=d, capture_output=True, text=True, timeout=60)
     assert "fatto" in r.stdout and FAKE not in r.stdout + r.stderr and not (d / ".envrc").exists()

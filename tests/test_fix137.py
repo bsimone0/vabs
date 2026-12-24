@@ -231,13 +231,13 @@ def test_spegnimento_e_link_pubblico_senza_systemd():
                 mock.patch("vabs.oscompat.kill_tree", lambda pid, hard=False: killed.append(pid)):
             ok, msg = power.schedule(2, run=Rec())
             assert ok and "/spegni annulla" in msg and power.pending()
-            assert '[["shutdown", "/s", "/t", "0"]]' in spawned[-1] and spawned[-1][3] == "120"
+            assert '[["shutdown", "/s", "/t", "0"]]' in spawned[-1] and spawned[-1][4] == "120"
             assert power.cancel()[1].startswith("spegnimento ANNULLATO") and killed == [4242] and not power.pending()
         with mock.patch.object(osservice, "current", lambda: "mac"), fake, \
                 mock.patch.object(funnel, "funnel_allowed", lambda ts: (True, "")):
             ok, msg = funnel.on(Path(t) / "d", 8765, hours=1, ts=lambda *a, **k: (0, ""), run=Rec())
             assert ok and "si spegne da solo" in msg
-            assert "funnel" in spawned[-1][4] and "serve" in spawned[-1][4] and 3590 <= int(spawned[-1][3]) <= 3600
+            assert "funnel" in spawned[-1][5] and "serve" in spawned[-1][5] and 3590 <= int(spawned[-1][4]) <= 3600
         assert osservice.poweroff_cmds("mac")[0][0] == "osascript"
 
 

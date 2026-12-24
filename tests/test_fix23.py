@@ -77,7 +77,7 @@ def test_core_argv_has_mcp_agents_and_safety():
     a = c.argv()
     assert a[a.index("--input-format") + 1] == "stream-json" and a[a.index("--model") + 1] == "sonnet"
     cfg = json.loads(a[a.index("--mcp-config") + 1])["mcpServers"]["vabs"]
-    assert cfg["args"][:2] == ["-m", "vabs.mcp_server"] and cfg["env"]["PYTHONPATH"] == str(ROOT)
+    assert cfg["args"][0] == "-I" and "-m" not in cfg["args"] and "vabs.mcp_server" in cfg["args"] and cfg["env"]["PYTHONPATH"] == str(ROOT)
     agents = json.loads(a[a.index("--agents") + 1])
     assert agents["lettore"]["model"] == "haiku" and agents["esecutore"]["model"] == "haiku" and "Write" not in agents["lettore"]["tools"]
     assert "--dangerously-skip-permissions" not in a and a[a.index("--permission-prompt-tool") + 1] == "mcp__vabs__permesso"

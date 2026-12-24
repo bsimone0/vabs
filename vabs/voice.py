@@ -134,7 +134,7 @@ def stt_cmd(language: str = "it") -> list[str]:
     if not oscompat.module_available("faster_whisper"):
         raise VoiceError("nessun trascrittore: esegui ./setup_voice.sh (installa faster-whisper), "
                          "oppure imposta VABS_STT_CMD / VABS_WHISPER_MODEL (vedi setup_voice.sh)")
-    return [sys.executable, "-m", "vabs.stt_helper", "{wav}", "{lang}"]
+    return oscompat.module_argv("vabs.stt_helper", "{wav}", "{lang}")
 
 
 async def record(stop: asyncio.Event | None = None, on_level: Callable[[float, str], None] | None = None,

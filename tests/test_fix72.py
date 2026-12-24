@@ -160,7 +160,10 @@ def test_verifica_test_collegati():
 
 
 def test_corpus_di_attacchi_sul_codice_vero():
-    assert run(verify.attack_check(ROOT)) == []
+    found = run(verify.attack_check(ROOT))   # fix260: nella gabbia, col Python del progetto: senza .venv o gabbia lo dice
+    assert [x for x in found if not x.startswith(verify.SKIPPED)] == [], found
+    if found:
+        print("SALTATO:", found)
 
 
 def test_expanduser_utente_inesistente():
