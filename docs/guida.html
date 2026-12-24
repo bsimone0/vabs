@@ -158,7 +158,7 @@ footer{color:var(--soft);font-size:14px}
    <h3>Si può sempre tornare indietro</h3>
    <p>Prima di ogni modifica (anche quelle di Claude e della squadra) V.A.B.S salva un'istantanea privata. Scrivi «annulla l'ultima modifica» o <code>/annulla</code>: torna come prima l'intera richiesta, con un Sì/No. <code>/annulla lista</code> mostra le istantanee recenti.</p>
    <h3>Verifica automatica dopo ogni modifica</h3>
-   <p>Esegue i test collegati ai file cambiati (con limiti di memoria e tempo); se cambia il codice di sicurezza prova 27 comandi pericolosi noti, che non devono mai passare senza conferma; se cambiano file delicati Haiku rilegge il diff. Se qualcosa fallisce, Sonnet corregge una volta e la verifica si ripete.</p>
+   <p>Esegue i test collegati ai file cambiati, dentro la gabbia, senza rete né chiavi e con limiti di memoria e tempo (dove la gabbia non c'è, come su Windows, non partono da soli e V.A.B.S lo dice); se cambia il codice di sicurezza prova 27 comandi pericolosi noti, che non devono mai passare senza conferma; se cambiano file delicati Haiku rilegge il diff. Se qualcosa fallisce, Sonnet corregge una volta e la verifica si ripete.</p>
   </div>
   <div>
    <h3>Segreti e solo gratuito</h3>
@@ -183,6 +183,7 @@ footer{color:var(--soft);font-size:14px}
    <li>Nell'app ADMIN risponde a voce solo se hai parlato; se scrivi, risponde per iscritto.</li>
    <li>«… e avvisami» o <code>/bg</code>: il lavoro gira in background (massimo 2) e ti arriva una notifica che apre il risultato.</li>
    <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); sotto la home ci sono le bandiere 🇮🇹/🇬🇧 per cambiarla. I modelli rispondono nella lingua scelta.</li>
+   <li><b>Chat, modifiche e cartelle</b> (solo admin): <b>💬 chat</b> elenca le chat salvate e ne riprende una; <b>📄 modifiche</b> mostra, file per file, cosa ha cambiato l'ultima richiesta; <code>/cartella</code> cambia cartella di lavoro, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
    <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «esci admin» vuole due tocchi, per non farti uscire per sbaglio.</li>
    <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android non le supporta e nasconde il pulsante 🔔.</li>
    <li><b>App Android</b> (facoltativa): <b>📲 app telefono</b> nell'app web dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia (italiano o inglese). Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
@@ -213,12 +214,12 @@ footer{color:var(--soft);font-size:14px}
  <div>
   <h2>Installare su ogni sistema</h2>
   <p><b>Linux</b> (provato): <code>./setup.sh</code> installa, <code>./update.sh</code> aggiorna, <code>./uninstall.sh</code> toglie servizi, avvii automatici, <code>.venv</code> e log (<code>--purge-data</code> anche i dati, dopo una conferma). <code>.env</code> non viene mai cancellato.</p>
-  <p><b>Windows 10/11 x64</b> (non ancora provato): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
+  <p><b>Windows 10/11 x64</b> (provato in parte su un PC con Windows 11): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (non ancora provato): con Homebrew, <code>./setup.sh</code> poi <code>./vabs.sh</code>, come su Linux; voce con <code>./setup_voice.sh</code>. Passo per passo: MACOS.md.</p>
   <p><b>Android</b> (provato su un Samsung): la web app si apre da Chrome e si installa come «V.A.B.S Web»; in più c'è l'app facoltativa (vedi «Telefono e voce»), che compili sul PC con <code>./android/build.sh</code>.</p>
-  <p><b>App desktop</b> (Linux provata, Mac e Windows non ancora): dopo l'installazione, <code>vabs</code> senza argomenti apre l'app in una finestra (una vera finestra nativa, con la voce locale di V.A.B.S; se non è installata, Chrome/Chromium/Edge in modalità app). Sul PC con V.A.B.S controlla integrità e diagnostica all'avvio e li mostra nella finestra; su un altro PC si installa con <code>--app-client</code> e chiede l'indirizzo del PC.</p>
+  <p><b>App desktop</b> (Linux provata; su Windows provata solo l'apertura della finestra; Mac non ancora): dopo l'installazione, <code>vabs</code> senza argomenti apre l'app in una finestra (una vera finestra nativa, con la voce locale di V.A.B.S; se non è installata, Chrome/Chromium/Edge in modalità app). Sul PC con V.A.B.S controlla integrità e diagnostica all'avvio e li mostra nella finestra; su un altro PC si installa con <code>--app-client</code> e chiede l'indirizzo del PC.</p>
   <p><b>iPhone</b> (non ancora provato): solo la web app, da Safari con Condividi → «Aggiungi alla schermata Home». Niente app nativa né assistente di sistema (Apple li lega a un account a pagamento).</p>
-  <p class="note">Windows <b>non ha la gabbia</b>, quindi V.A.B.S chiude: ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di Claude è spento, e servizi, lavori programmati, avvio vocale e avvio automatico usano l'Utilità di pianificazione e la cartella Esecuzione automatica (macOS: launchd). Non ancora provati. Dettagli: PIATTAFORME.md.</p>
+  <p class="note">Windows <b>non ha la gabbia</b>, quindi V.A.B.S chiude: ogni comando della shell chiede Sì/No (anche in modalità auto), lo strumento Bash di Claude è spento, e servizi, lavori programmati, avvio vocale e avvio automatico usano l'Utilità di pianificazione e la cartella Esecuzione automatica (macOS: launchd). Installazione, comandi e lavori programmati sono stati provati su un PC con Windows 11; app con chat e microfono no. macOS solo sulle macchine di GitHub. Dettagli: PIATTAFORME.md.</p>
  </div>
  <div>
   <h3>Vault</h3>
@@ -303,7 +304,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Guida aggiornata al 24 dicembre 2026 (versione 0.7.2). I test passano anche su macOS, Windows e Linux ARM nella CI di GitHub, con modelli finti; non tutte le funzioni sono state provate dal vero, e nessuna su un Mac, un PC Windows o un iPhone veri.</div></footer>
+<footer class="band"><div class="wrap">Guida aggiornata al 24 dicembre 2026 (versione 0.7.2). I test passano anche su macOS, Windows e Linux ARM nella CI di GitHub, con modelli finti; non tutte le funzioni sono state provate dal vero, nessuna su un Mac o un iPhone veri. Su un PC Windows 11 vero sono state provate installazione, comandi, lavori programmati e sintesi vocale, prima delle ultime correzioni di sicurezza.</div></footer>
 
 <script>
 {
