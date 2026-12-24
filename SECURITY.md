@@ -39,7 +39,7 @@ Supported versions: only the latest version of the main branch.
   Claude/Anthropic credentials and other variables whose names look like secrets.
 - **Windows** has no sandbox and fails closed: every shell command asks Yes/No (also in auto mode), Claude's Bash tool
   is refused, the permission bridge between Claude and V.A.B.S listens only on 127.0.0.1 with a random per-session
-  secret, and keys can be kept in a vault protected by DPAPI (your Windows account). Tested only by simulation.
+  secret, and keys can be kept in a vault protected by DPAPI (your Windows account). Tested on GitHub machines and partly on a real Windows 11 PC.
 - **Claude Code** is started only with permissions enabled (every tool goes through V.A.B.S's rules), without reading
   the project's `.claude/` settings and never with `--dangerously-skip-permissions`. V.A.B.S never reads, stores or
   passes Claude login tokens: Claude uses your `ANTHROPIC_API_KEY` or, where enabled, the login kept by `claude` itself.
@@ -62,15 +62,29 @@ negligence.
 ## Known limitations
 
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
-  architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and this has not
-  been tested on real ARM hardware. Windows has no full sandbox: commands run at low integrity and each one asks Yes/No (see above). macOS uses
-  `sandbox-exec` only if a real self-test at startup passes. Neither is tested on a real machine yet. On macOS and Windows a process that a command leaves running in the background survives the command (on Linux it is killed). On Windows the rule files (`.agentignore`, git hooks, `.claude/`) are not read-only: a command you approve can change them.
+  architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and on ARM
+  the test suite runs on GitHub machines only. Windows has no full sandbox: commands run at low integrity and each one asks Yes/No (see above). macOS uses
+  `sandbox-exec` only if a real self-test at startup passes. macOS has not been tried on a personal Mac yet (GitHub machines only), Windows only in part. Processes left in the background are closed, but on macOS one that detaches with `setsid` can survive. On Windows the rule files (`.agentignore`, git hooks, `.claude/`) are not read-only: a command you approve can change them.
 - `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
   screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
 - `screen_control` (off by default, `/schermo on` from the PC only) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
   window can contain text that tries to steer the model (prompt injection). Every action asks Yes/No (even in auto mode) and the
   voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. A screenshot is a whole-screen image that cannot be
   redacted and goes to a vision model. Keep it off when passwords, banking or private chats are visible. macOS/Windows/Wayland: not yet tested.
+- **Hidden instructions (prompt injection)**: a file, a web page or the output of a command can contain text that
+  misleads the model. Sandbox, filter and Yes/No limit the damage, they do not prevent it: do not use `auto` on other people's projects.
+- **Inside the project there is no protection from code**: in `normal` and `auto`, commands that run code from the folder
+  (`python3 -c`, `PYTHONPATH=.`, `PATH=$PATH:./bin`) start without Yes/No, because they run in the sandbox. They can read
+  and change the whole project, except the protected files.
+- **Rule files**: a `git` command that writes (`checkout`, `merge`, `stash`) can rewrite `CLAUDE.md` and imported files
+  without Yes/No: after switching branch in someone else's project, check them again.
+- **Windows**: low integrity limits writes, not reads or the network. A command you approve can read your files and send
+  them out: the Yes/No is the real protection. A "low" label stays on the working folder.
+- **macOS**: the ban on `open` and `osascript` can be bypassed with a copy of the program.
+- **Secret filter**: it does not recognise a secret that is transformed (`base64`, `rev`), split, or read from a file the
+  command does not name (variables, scripts). Do not keep real keys in the project: use `.agentignore`.
+- **Self-test** (`--autocollaudo`): it runs V.A.B.S's own tests outside the sandbox. Use it only on a copy you trust.
+- The block on private networks over IPv6 was tried in a simulated network, not with a real router.
 - Without a working `systemd-run --user --scope` there are no memory/process limits, only the timeout.
 - Tested on one Linux x86_64 PC (Debian, kernel 6.12) with real bubblewrap, passt and systemd; other distributions,
   AppArmor/SELinux policies and kernels may behave differently. This is not an independent audit.

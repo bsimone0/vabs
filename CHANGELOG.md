@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Security
+- **Important, Windows only, all versions up to 0.7.2:** Windows looks for programs in the current folder first, so a fake `git.exe` placed in the project ran instead of the real one, with no Yes/No. Programs are no longer looked up in the project folder. Until you update, on Windows do not open projects you do not trust.
+- SECURITY.md now lists the known limits that were missing (hidden instructions, code in the project, rule files after a `git` command, Windows, macOS, secret filter, self-test).
+
 ## [0.7.2] — 2026-12-24
 
 ### Security

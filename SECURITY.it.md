@@ -39,7 +39,7 @@ Versioni supportate: solo l'ultima versione del ramo principale.
 - **Windows** non ha gabbia e chiude (fail-closed): ogni comando della shell chiede Sì/No (anche in modalità auto), lo
   strumento Bash di Claude è rifiutato, il ponte dei permessi tra Claude e V.A.B.S ascolta solo su 127.0.0.1 con un
   segreto casuale per sessione, e le chiavi possono stare in un vault protetto da DPAPI (il tuo account Windows).
-  Provato solo per simulazione.
+  Provato sulle macchine di GitHub e in parte su un PC Windows 11 vero.
 - **Claude Code** è avviato solo con i permessi attivi (ogni strumento passa dalle regole di V.A.B.S), senza leggere le
   impostazioni `.claude/` del progetto e mai con `--dangerously-skip-permissions`. V.A.B.S non legge, non conserva e non
   passa mai token di accesso di Claude: Claude usa la tua `ANTHROPIC_API_KEY` o, dove attivo, il login tenuto da
@@ -63,15 +63,30 @@ dell'autore non copre la colpa grave.
 ## Limiti noti
 
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
-  architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file), e non è stato provato
-  su ARM vero. Windows non ha una gabbia completa: i comandi girano a integrità bassa e ognuno chiede Sì/No (vedi sopra). macOS usa
-  `sandbox-exec` solo se una prova vera all'avvio riesce. Nessuno dei due è ancora provato su una macchina vera. Su macOS e Windows un processo che un comando lascia in esecuzione in sottofondo sopravvive al comando (su Linux viene chiuso). Su Windows i file delle regole (`.agentignore`, hook di git, `.claude/`) non sono in sola lettura: un comando che approvi può modificarli.
+  architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file); su ARM la suite gira
+  solo sulle macchine di GitHub. Windows non ha una gabbia completa: i comandi girano a integrità bassa e ognuno chiede Sì/No (vedi sopra). macOS usa
+  `sandbox-exec` solo se una prova vera all'avvio riesce. macOS non è ancora provato su un Mac dell'utente (solo macchine di GitHub), Windows in parte. I processi lasciati in sottofondo vengono chiusi, ma su macOS uno che si stacca con `setsid` può sopravvivere. Su Windows i file delle regole (`.agentignore`, hook di git, `.claude/`) non sono in sola lettura: un comando che approvi può modificarli.
 - `view_image` manda l'immagine intera a un provider gratuito: un'immagine non si può oscurare come il testo, quindi
   non mostrargli screenshot con chiavi o dati personali. Vale `.agentignore`; senza internet usa solo i modelli locali.
 - `screen_control` (spento di serie, `/schermo on` solo dal PC) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o
   una finestra può contenere testo che cerca di guidare il modello (prompt injection). Ogni azione chiede Sì/No (anche in auto) e l'ingresso
   voce e gli ospiti sono negati, ma il Sì/No è la tua protezione: leggi cosa viene scritto. Lo screenshot è un'immagine dell'intero schermo, non
   oscurabile, e va a un modello con visione. Tienilo spento se sono visibili password, home banking o chat private. macOS/Windows/Wayland: non ancora provati.
+- **Istruzioni nascoste (prompt injection)**: un file, una pagina web o l'output di un comando può contenere testo che
+  inganna il modello. Gabbia, filtro e Sì/No limitano i danni, non lo impediscono: con i progetti altrui non usare `auto`.
+- **Dentro il progetto non c'è protezione dal codice**: in `normal` e `auto` i comandi che eseguono codice della cartella
+  (`python3 -c`, `PYTHONPATH=.`, `PATH=$PATH:./bin`) partono senza Sì/No, perché girano nella gabbia. Possono leggere e
+  modificare tutto il progetto, tranne i file protetti.
+- **File delle regole**: un comando `git` che scrive (`checkout`, `merge`, `stash`) può riscrivere `CLAUDE.md` e i file
+  importati senza Sì/No: dopo aver cambiato ramo in un progetto altrui, ricontrollali.
+- **Windows**: l'integrità bassa limita le scritture, non le letture né la rete. Un comando che approvi può leggere i
+  tuoi file e mandarli fuori: il Sì/No è la protezione vera. Sulla cartella di lavoro resta un'etichetta «low».
+- **macOS**: il divieto su `open` e `osascript` si aggira con una copia del programma.
+- **Filtro dei segreti**: non riconosce un segreto trasformato (`base64`, `rev`), spezzato, o letto da un file che il
+  comando non nomina (variabili, script). Non tenere chiavi vere nel progetto: usa `.agentignore`.
+- **Autocollaudo** (`--autocollaudo`): lancia fuori dalla gabbia i test di V.A.B.S stesso. Usalo solo su una copia di
+  cui ti fidi.
+- Il blocco delle reti private in IPv6 è provato in una rete simulata, non con un router vero.
 - Senza `systemd-run --user --scope` funzionante non ci sono limiti di memoria/processi, solo il tempo massimo.
 - Provato su un solo PC Linux x86_64 (Debian, kernel 6.12) con bubblewrap, passt e systemd veri; altre distribuzioni,
   politiche AppArmor/SELinux e kernel possono comportarsi diversamente. Non è un audit indipendente.
