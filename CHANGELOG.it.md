@@ -11,8 +11,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modalità `normal`: un comando che con `git` si limita a leggere (`status`, `diff`, `log`…) non lascia più scrivibili i file di regole, e un `CLAUDE.md`, `CLAUDE.local.md` o file importato mancante creato da un comando senza conferma viene messo da parte (`.vabs-tolto`).
 - Windows: l'integrità bassa per i comandi non veniva mai applicata (ogni comando risultava fuori gabbia). Ora si applica dopo una prova all'avvio con Git Bash, con una cartella temporanea propria; se la prova fallisce non cambia niente. Il Sì/No resta per ogni comando. Lascia un'etichetta «low» permanente sulla cartella di lavoro. Solo prove simulate.
 
+### Novità
+- App: «💬 chat» elenca le chat salvate e ne riprende una con un tocco, mostrando gli ultimi messaggi; «📄 modifiche» mostra, file per file, cosa ha cambiato l'ultima richiesta. Solo admin e in sola lettura; i file di `.agentignore` non si mostrano e i segreti passano dal filtro.
+
 ### Correzioni
 - Windows: `--diagnostica` non dice più «integrità bassa non attiva» prima di averla provata.
+- App Android: «indietro» chiude il pannello, la password o il menu aperto invece di uscire dall'app (serve ricompilare e reinstallare l'APK).
+- App: la chat scorre in fondo quando invii o entri; la casella «tutti» delle Note non finisce più fuori schermo; l'icona di spegnimento si vede anche sui telefoni senza il simbolo ⏻; una finestra di quota Claude scaduta non mostra più un orario passato.
 
 ## [0.7.1] — 2026-12-24
 

@@ -139,7 +139,9 @@ def _quota(core: Any) -> dict[str, Any]:
     wins = []
     for k, w in (q.get("windows") or {}).items():
         r = float(w.get("resetsAt") or 0)
-        used = 0.0 if r and r <= time.time() else float(w.get("utilization", 0))
+        used = float(w.get("utilization", 0))
+        if r and r <= time.time():   # finestra già finita: 0% e nessuna data (prima restava quella passata)
+            used = r = 0.0
         wins.append({"name": names.get(k, k), "used": round(used, 3), "resets_at": r})
     level, used, reset = pressure_of(q) if q else ("ok", 0.0, 0.0)
     return {"known": bool(wins), "windows": wins, "level": level, "used": round(used, 3), "resets_at": reset,

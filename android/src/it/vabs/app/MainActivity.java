@@ -451,8 +451,16 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+    public void onBackPressed() {   // prima la pagina chiude il pannello aperto; se non c'è, o non risponde entro 700 ms, si esce
+        if (web == null || !web.isAttachedToWindow()) { super.onBackPressed(); return; }
+        final boolean[] done = {false};
+        final Runnable leave = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            if (web != null && web.canGoBack()) web.goBack(); else MainActivity.super.onBackPressed();
+        };
+        web.postDelayed(leave, 700);
+        web.evaluateJavascript("!!(window.vabsBack&&window.vabsBack())", r -> { if ("true".equals(r)) done[0] = true; else leave.run(); });
     }
 
     @Override

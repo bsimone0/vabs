@@ -49,7 +49,7 @@ LANG_MARK, CAT_MARK = b"__VABS_LANG__", b"__VABS_I18N__"   # in index.html: ling
 TR_EVENTS = {"choose", "command", "confirm", "device_new", "device_ask", "error", "notice", "status", "tool_end"}
 VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
 # intestazioni di sicurezza per ogni risposta (niente iframe altrui, niente fotocamera/posizione)
-AI_EVENTS = frozenset({"text", "thinking"})   # eventi con testo del modello (AI Act art. 50)
+AI_EVENTS = frozenset({"text", "thinking", "old_reply"})   # eventi con testo del modello (AI Act art. 50)
 SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
                "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"}
 _INLINE_SCRIPT = re.compile(rb"<script>(.*?)</script>", re.S)
@@ -912,6 +912,48 @@ class WebServer:
         return "200 OK", {"Content-Type": "application/vnd.android.package-archive", "Cache-Control": "no-store",
                           "Content-Disposition": 'attachment; filename="vabs.apk"'}, Streamed(open(apk, "rb"), apk.stat().st_size)
 
+    def _chats(self) -> dict[str, Any]:
+        """le chat salvate, dalla più recente. Fuori le deleghe di Claude alla squadra e le chat vuote."""
+        store = getattr(self.commands, "store", None)
+        if store is None:
+            return {"error": "cronologia non disponibile"}
+        jobs = getattr(self.commands, "jobs", None)
+        me = getattr(getattr(self.agent, "session", None), "id", "")
+        cwd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
+        rows = [(m, st) for m, st in store.list(jobs.names() if jobs else frozenset(), limit=500)
+                if m.origin != "claude" and (m.messages or m.id == me)]
+        return {"total": len(rows), "chats": [
+            {"id": m.id, "title": self.redact(m.title or "(senza titolo)")[:120], "updated": m.updated, "messages": m.messages,
+             "state": st, "folder": Path(m.cwd).name or m.cwd, "here": Path(m.cwd) == cwd, "current": m.id == me}
+            for m, st in rows[:60]]}
+
+    def _diff(self) -> dict[str, Any]:
+        """modifiche dell'ultima richiesta. I file di .agentignore non si mostrano; i segreti passano dal filtro."""
+        from . import undo
+        from .agentignore import AgentIgnore
+        if not undo.enabled():
+            return {"error": "istantanee spente (VABS_UNDO=off) o git non installato"}
+        root = Path(getattr(self.agent, "cwd", None) or Path.cwd())
+        ign = AgentIgnore(root)
+        try:
+            d = undo.diff_last(root, ign.is_ignored)
+        except Exception as e:  # noqa: BLE001 — git occupato, cartella troppo grande…
+            return {"error": f"modifiche non leggibili: {self.redact(str(e))[:200]}"}
+        d["request"] = self.redact(d["request"])[:200]
+        for f in d["files"]:
+            f["diff"] = self.redact(f["diff"])
+        return {"project": root.name, **d}
+
+    def _show_resumed(self) -> None:
+        """ripresa una chat, la pagina mostra i suoi ultimi messaggi al posto di quelli della chat di prima."""
+        self.hub.forget(lambda e: "guest" not in e)
+        self.hub.push("cleared")
+        rows = list(getattr(self.agent, "transcript", None) or [])
+        if len(rows) > 40:
+            self.hub.push("notice", text=f"… {len(rows) - 40} messaggi più vecchi non mostrati")
+        for role, text in rows[-40:]:
+            self.hub.push("user" if role == "user" else "old_reply", text=self.redact(str(text))[:20000])
+
     def _notes(self, req: Request) -> dict[str, Any]:
         from . import notes
         v = notes.vault_dir()
@@ -1144,6 +1186,14 @@ class WebServer:
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
             return self._json(await asyncio.to_thread(self._notes, req))
+        if p in ("/api/chats", "/api/diff"):   # elenco delle chat e modifiche dell'ultima richiesta (solo admin, solo lettura)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            if req.method != "GET":
+                return self._json({"error": "solo lettura"}, "405 Method Not Allowed")
+            if p == "/api/diff" and self.busy():
+                return self._json({"error": "sto lavorando: le modifiche si vedono a fine risposta"}, "409 Conflict")
+            return self._json(await asyncio.to_thread(self._chats if p == "/api/chats" else self._diff))
         if p.startswith("/api/push/"):
             return await self._push(req, p, admin)
         if p == "/api/tts" and req.method == "POST":   # voce che risponde (Piper locale); niente = voce del browser
@@ -1230,7 +1280,7 @@ class WebServer:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
             res = await asyncio.to_thread(power.command, str(req.json().get("what") or ""))
             if res.get("scheduled") or (res.get("cancel") and "ANNULLATO" in res["msg"]):
-                self.hub.push("notice", text=("⏻ " if res.get("scheduled") else "✓ ") + res["msg"])
+                self.hub.push("notice", text=("🔌 " if res.get("scheduled") else "✓ ") + res["msg"])
                 push.notify_bg(self.data, "Spegnimento PC", res["msg"], tag="poweroff", urgency="high")
             return self._json(res)
         if p == "/api/pair" and req.method == "POST":   # link + QR per collegare un telefono da fuori casa
@@ -1491,6 +1541,9 @@ class WebServer:
                 return
             else:
                 out = webify(res.text)
+                if cmd == "/resume" and res.text.startswith("✓"):
+                    self._show_resumed()
+                    out = out.splitlines()[0] + "".join("\n" + x for x in out.splitlines()[1:] if "⚠" in x)   # la coda è già in chat
         else:
             out = "comando non disponibile"
         self.hub.push("command", text=self.redact(out))

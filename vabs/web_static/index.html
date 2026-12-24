@@ -98,7 +98,12 @@ textarea:focus{border-color:var(--cy)}
 #usage .day b{display:block;min-height:0}#usage .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px}
 #devs .dev{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}#devs .dev b{flex:1;min-width:120px}
 #devs .dgrp{margin:10px 2px 2px;font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.03em}#devs .dev small{color:var(--dim);width:100%}#devs .dev button{font-size:12px;padding:4px 9px}
+#chats .dev,#diffs .dev{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+#chats .dev small,#diffs small{color:var(--dim)}#chats .dev button{align-self:flex-end;font-size:12px;padding:4px 9px}#chats .now{border-color:var(--acc,#22d3ee)}
+#diffs pre{margin:6px 0 0;font:12px/1.45 ui-monospace,monospace;white-space:pre;overflow-x:auto;max-width:100%}#diffs pre span{display:block;min-width:max-content}
+#diffs .p{color:#4ade80}#diffs .m{color:#f87171}#diffs .h{color:var(--dim)}#diffs summary{cursor:pointer;font-weight:600}
 #notes .dev{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}#notes .dev small{color:var(--dim)}#notes .dev button{align-self:flex-end;font-size:12px;padding:4px 9px}
+#notes input[type=checkbox]{width:auto;margin:0 4px 0 0;vertical-align:middle}#notes #nQ,#notes #nNew{width:auto;min-width:0}
 #notes input,#notes textarea{background:#060b14;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
 #usage .leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
 #gate .doors{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
@@ -311,10 +316,19 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
   <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">💾 salva</button></div>
   <div id="nBody">…</div>
 </div>
+<div class="screen" id="chats" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
+  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">💬 CHAT</h2><button id="hClose" title="chiudi">✕</button></div>
+  <div id="hBody">…</div>
+</div>
+<div class="screen" id="diffs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
+  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📄 MODIFICHE</h2><button id="fClose" title="chiudi">✕</button></div>
+  <div id="fBody">…</div>
+</div>
 <div class="chips" id="chips">
+  <button id="cChats">💬 chat</button><button id="cDiff">📄 modifiche</button>
   <button data-cmd="/status">🩺 stato</button><button data-cmd="/mode strict">👁 sola lettura</button><button data-cmd="/mode auto">⚡ auto</button>
   <button data-cmd="/mode normal">✅ normale</button><button data-cmd="/clear">🆕 nuova chat</button><button data-cmd="/help">❓ aiuto</button>
-  <button id="cVoice">🎙 voce normale</button><button id="cVConf">🗣 Sì/No a voce</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">⏻ spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
+  <button id="cVoice">🎙 voce normale</button><button id="cVConf">🗣 Sì/No a voce</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">🔌 spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
 </div>
 <div id="sug"></div>
 <div id="tray" aria-label="allegati"></div>
@@ -492,6 +506,7 @@ function add(cls, html, raw) {
   el.className = cls; if (raw) el.textContent = html; else el.innerHTML = html;
   log.appendChild(el); if (s) log.scrollTop = log.scrollHeight; return el;
 }
+function toEnd() { log.scrollTop = log.scrollHeight; }   // chi invia o entra in chat vede il fondo (prima la risposta finiva fuori vista)
 function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); $("#send").textContent = b ? T("⏹ Stop") : T("➤ Invia"); if (hudOn && !speaking()) hudState(); }
 function speaking() { return (ttsAudio && !ttsAudio.paused && !ttsAudio.ended) || (window.speechSynthesis && speechSynthesis.speaking); }
 let ttsAudio = null, ttsLocal = true, sayId = 0, replay = false, firstLoad = true;
@@ -749,7 +764,7 @@ window.addEventListener("hashchange", openJob);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
 function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; $("#cVConf").textContent = role.voice_confirm ? "🗣 Sì/No a voce: ACCESI" : "🗣 Sì/No a voce: spenti"; }
 $("#gAdmin").onclick = async () => { if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
-  if (role.admin) { localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); paintAdmin(); return; }
+  if (role.admin) { localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); toEnd(); paintAdmin(); return; }
   $("#apw").classList.add("show"); $("#apass").focus(); };
 async function voicePerms() {   // permesso microfono + sblocco audio al tocco (niente interruttore dell'admin)
   try { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); }
@@ -763,7 +778,7 @@ $("#doadmin").onclick = async () => {
   const d = await api("/api/admin/login", {password: $("#apass").value});
   $("#apass").value = "";
   if (d.ok && d.guest) { role = d; localStorage.vabsMode = "admin"; enterGuest(); }
-  else if (d.ok) { role = d; localStorage.vabsMode = "admin"; cmdsLoaded = false; loadCmds(); $("#gate").classList.remove("show"); paintAdmin(); }
+  else if (d.ok) { role = d; localStorage.vabsMode = "admin"; cmdsLoaded = false; loadCmds(); $("#gate").classList.remove("show"); toEnd(); paintAdmin(); }
   else $("#gerr").textContent = d.error || "errore";
 };
 $("#apass").onkeydown = e => { if (e.key === "Enter") $("#doadmin").click(); };
@@ -787,7 +802,7 @@ async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ �
   if (plain && !confirm(T(`Spegnere il PC ${what ? "tra " + what + " minuti" : "tra 1 minuto"}?\nPoi si riaccende solo a mano (o con la presa smart).`))) return;
   const d = await api("/api/poweroff", {what: what || ""}, 30000);
   if (d.scheduled || /ANNULLATO/.test(d.msg || "")) return;   // lo mostra già l'avviso a tutti i dispositivi
-  add(d.ok ? "sys" : "sys err", "⏻ " + (d.msg || d.error || "errore"), true);
+  add(d.ok ? "sys" : "sys err", "🔌 " +(d.msg || d.error || "errore"), true);
 }
 $("#cOff").onclick = () => powerOff("");
 $("#cVConf").onclick = async () => { const d = await api("/api/admin/voice", {confirm: !role.voice_confirm}); if (d.ok) role = d; paintAdmin(); };
@@ -828,7 +843,7 @@ function renderUsage(u) {
   else if (!q.known) h += kv("quota", "sconosciuta: arriva con la prima risposta di Claude");
   else {
     for (const w of q.windows) { const p = Math.round(w.used * 100), cl = w.used >= .9 ? "e" : w.used >= .7 ? "w" : "";
-      h += kv(w.name, `${p}% · si azzera ${w.resets_at ? hhmm(w.resets_at) : "?"}`) + `<div class="bar"><i class="${cl}" style="width:${Math.min(p, 100)}%"></i></div>`; }
+      h += kv(w.name, `${p}%` + (w.resets_at ? ` · si azzera ${hhmm(w.resets_at)}` : "")) + `<div class="bar"><i class="${cl}" style="width:${Math.min(p, 100)}%"></i></div>`; }
     h += kv("stato", {ok: "normale", risparmio: "RISPARMIO: Claude solo per i casi difficili", stop: "STOP: solo modelli gratuiti"}[q.level] || q.level);
     if (q.paused_until * 1000 > Date.now()) h += kv("in pausa fino a", hhmm(q.paused_until));
   }
@@ -881,6 +896,35 @@ async function openDevs() {
   catch (e) { $("#dBody").textContent = "errore: " + e.message; }
 }
 $("#cDev").onclick = openDevs; $("#dRef").onclick = openDevs; $("#dClose").onclick = () => { $("#devs").style.display = "none"; };
+// elenco delle chat (si riprende con un tocco) e modifiche dell'ultima richiesta
+async function openChats() {
+  const b = $("#hBody"); $("#chats").style.display = "flex"; b.textContent = T("carico…");
+  try {
+    const d = await api("/api/chats"); if (d.error) { b.textContent = d.error; return; }
+    b.innerHTML = d.chats.map(c => `<section class="dev${c.current ? " now" : ""}" data-id="${esc(c.id)}"><b>${esc(c.title)}</b>
+      <small>${esc(hhmm(c.updated))} · ${new Date(c.updated * 1000).toLocaleDateString(LOC)} · ${c.messages} ${esc(T("messaggi"))} · 📁 ${esc(c.folder)}${c.here ? "" : " ⚠"}</small>
+      ${c.current ? `<small>${esc(T("◀ questa chat"))}</small>` : `<button data-a="resume">${esc(T("▶ riprendi"))}</button>`}</section>`).join("") || esc(T("nessuna chat salvata"));
+    b.querySelectorAll("button[data-a=resume]").forEach(x => x.onclick = () => {
+      if (busy) { alert(T("sto già rispondendo: aspetta o premi Stop")); return; }
+      const c = d.chats.find(v => v.id === x.closest("section").dataset.id);
+      if (!c.here && !confirm(T("Questa chat era in un'altra cartella: V.A.B.S resta in quella attuale. Riprenderla?"))) return;
+      $("#chats").style.display = "none"; $("#chips").style.display = "none"; send("/resume " + c.id); });
+  } catch (e) { b.textContent = "errore: " + e.message; }
+}
+function diffHtml(t) { return t.replace(/\n$/, "").split("\n").map(l => `<span class="${l[0] === "+" ? "p" : l[0] === "-" ? "m" : l.startsWith("@@") ? "h" : ""}">${esc(l) || " "}</span>`).join(""); }
+async function openDiff() {
+  const b = $("#fBody"); $("#diffs").style.display = "flex"; b.textContent = T("carico…");
+  try {
+    const d = await api("/api/diff"); if (d.error) { b.textContent = d.error; return; }
+    if (!d.files.length && !d.hidden) { b.textContent = T("nessuna modifica registrata in questa cartella"); return; }
+    const st = {A: "🟢", M: "🟡", D: "🔴"};
+    b.innerHTML = `<small>📁 ${esc(d.project)} · ${esc(hhmm(d.when))} · ${esc(d.request)}</small>` + d.files.map(f => `<details class="dev"${d.files.length < 4 ? " open" : ""}>
+      <summary>${st[f.status] || "•"} ${esc(f.path)}</summary><pre>${diffHtml(f.diff)}</pre>${f.cut ? `<small>${esc(T("… troppo lungo: tagliato"))}</small>` : ""}</details>`).join("")
+      + (d.more ? `<small>+${d.more} file</small>` : "") + (d.hidden ? `<small>🔒 ${d.hidden} ${esc(T("file protetti non mostrati"))}</small>` : "");
+  } catch (e) { b.textContent = "errore: " + e.message; }
+}
+$("#cChats").onclick = openChats; $("#hClose").onclick = () => { $("#chats").style.display = "none"; };
+$("#cDiff").onclick = openDiff; $("#fClose").onclick = () => { $("#diffs").style.display = "none"; };
 // memoria lunga (vault ~/vabs-vault) dal telefono: cerca, leggi, correggi, aggiungi
 function renderNotes(d) {
   $("#nBody").innerHTML = (d.notes || []).map(n => `<section class="dev" data-id="${esc(n.id)}"><b>${esc(n.title)}</b>
@@ -959,6 +1003,7 @@ function handle(e) {
       break;
     }
     case "user": aiEl = null; add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
+    case "old_reply": aiEl = null; add("msg ai", md(e.text)); break;   // risposta di una chat ripresa (non si legge ad alta voce)
     case "cleared": log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
     case "text":
@@ -1101,6 +1146,7 @@ async function send(text, viaVoice = false) {
   text = (text ?? $("#in").value).trim(); if (!text && !tray.length) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
   if (voiceCommand(text)) { $("#in").value = ""; grow(); return; }
+  toEnd();
   text = text.replace(/^\/shutdown\b/i, "/spegni").replace(/^\/pair\b/i, "/collega")   // nomi inglesi dei comandi dell'app
     .replace(/^(\/(?:spegni|collega)\s+)(cancel|status|close)\s*$/i, (m, a, b) => a + {cancel: "annulla", status: "stato", close: "chiudi"}[b.toLowerCase()]);
   const om = text.match(/^\/spegni(?:\s+(\d+(?:[.,]\d+)?|annulla|stop|stato))?\s*$/i);
@@ -1205,6 +1251,14 @@ inp.onkeydown = e => {
   if (e.key === "Tab" && matches().length) { e.preventDefault(); pick(matches()[0].c); return; } if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } };
 document.querySelectorAll("#chips button[data-cmd]").forEach(b => b.onclick = () => send(b.dataset.cmd));
 $("#menu").onclick = () => { const c = $("#chips"); c.style.display = c.style.display === "none" ? "flex" : "none"; };
+// «indietro» dell'app Android: chiude quello che sta sopra (pannello, password, menu). true = fatto, false = l'app esce.
+window.vabsBack = () => {
+  if ($("#pcb").classList.contains("show")) { $("#pcb").classList.remove("show"); return true; }
+  for (const id of ["chats", "diffs", "notes", "devs", "usage"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
+  if ($("#gate").classList.contains("show")) { const w = $("#apw"); if (w.classList.contains("show")) { w.classList.remove("show"); return true; } return false; }
+  if ($("#chips").style.display === "flex") { $("#chips").style.display = "none"; return true; }
+  return false;
+};
 $("#chips").style.display = "none";
 $("#tts").textContent = ttsOn ? "🔊" : "🔇";
 $("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "0"; $("#tts").textContent = ttsOn ? "🔊" : "🔇"; if (!ttsOn) speechSynthesis.cancel(); };

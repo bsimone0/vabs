@@ -260,6 +260,26 @@ def restore(root: Path | str, pv: dict[str, Any]) -> list[str]:
     return [f"↩ ripristinato: {p}" for p in back] + [f"✗ tolto (era nuovo): {p}" for p in gone]
 
 
+def diff_last(root: Path | str, skip: Callable[[str], bool] = lambda p: False, max_files: int = 40,
+              max_chars: int = 20000) -> dict[str, Any]:
+    """cosa è cambiato dall'inizio dell'ultima richiesta con modifiche (le stesse che /annulla toglierebbe), file per
+    file. `skip` = file da non mostrare (.agentignore): se ne dice solo il numero. Sola lettura: nessun file toccato."""
+    root = Path(root)
+    pv = preview(root)
+    if pv is None:
+        return {"files": [], "request": "", "when": 0, "hidden": 0, "more": 0}
+    shown = [(st, p) for st, p in pv["changes"] if not skip(p)]
+    out = []
+    for st, path in shown[:max_files]:
+        txt = _git(root, "diff-tree", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+                   pv["sha"] + "^{tree}", pv["tree"], "--", path).stdout.decode(errors="replace")
+        at = txt.find("\n@@ ")
+        body = txt[at + 1:] if at >= 0 else ("(file binario o vuoto)" if txt else "")
+        out.append({"path": path, "status": st, "diff": body[:max_chars], "cut": len(body) > max_chars})
+    return {"files": out, "request": pv.get("request") or pv["label"], "when": pv["when"],
+            "hidden": len(pv["changes"]) - len(shown), "more": max(0, len(shown) - max_files)}
+
+
 def history(root: Path | str, limit: int = 10) -> list[str]:
     root = Path(root)
     if not (git_dir(root) / "HEAD").exists() or not _rev(root, REF):

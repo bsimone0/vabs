@@ -11,8 +11,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - `normal` mode: a command that only reads with `git` (`status`, `diff`, `log`…) no longer leaves the rule files writable, and a `CLAUDE.md`, `CLAUDE.local.md` or missing imported file created by an unconfirmed command is set aside (`.vabs-tolto`).
 - Windows: low integrity for commands was never actually applied (every command was marked as leaving the box). It is now applied after a start-up test with Git Bash, with its own temporary folder; if the test fails nothing changes. Yes/No is still asked for every command. It leaves a persistent "low" label on the working folder. Simulated tests only.
 
+### Added
+- App: “💬 chats” lists saved chats and resumes one with a tap, showing its last messages; “📄 changes” shows, file by file, what the last request changed. Admin only, read-only; files in `.agentignore` are not shown and secrets go through the filter.
+
 ### Fixed
 - Windows: `--diagnostica` no longer says low integrity is inactive before it has been tried.
+- Android app: Back closes the open panel, password box or menu instead of leaving the app (rebuild and reinstall the APK).
+- App: the chat scrolls to the end when you send or enter it; the “all” checkbox in Notes is no longer off-screen; the shutdown icon shows on phones without the ⏻ symbol; an expired Claude quota window no longer shows a past reset time.
 
 ## [0.7.1] — 2026-12-24
 
