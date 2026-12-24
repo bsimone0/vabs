@@ -114,6 +114,14 @@ def test_giro_completo_torna_al_backup_se_peggiora():
 
 
 def test_verifica_ignora_test_gia_rotti_prima():
+    from vabs import sandbox
+    if not sandbox.available():   # fix260: senza gabbia (Windows) i test collegati non partono da soli, e si dice
+        with env() as e:
+            t = e.work / "test_z.py"
+            t.write_text("raise SystemExit('eseguito fuori dalla gabbia')\n")
+            rep = verify.Report(tests=run(verify.run_tests(e.work, [t])))
+            assert not rep.failed and "NON eseguiti" in rep.summary(), rep.summary()
+        return
     with env() as e:
         root = e.work
         (root / "tests").mkdir()

@@ -146,6 +146,14 @@ def _project(d: Path) -> Path:
 
 
 def test_verifica_test_collegati():
+    from vabs import sandbox
+    if not sandbox.available():   # fix260: senza gabbia (Windows) i test collegati non partono da soli, e si dice
+        with env() as e:
+            t = e.work / "test_z.py"
+            t.write_text("raise SystemExit('eseguito fuori dalla gabbia')\n")
+            rep = verify.Report(tests=run(verify.run_tests(e.work, [t])))
+            assert not rep.failed and "NON eseguiti" in rep.summary(), rep.summary()
+        return
     with env() as e:
         root = _project(e.work)
         undo.begin_turn(root, "cambia f")
