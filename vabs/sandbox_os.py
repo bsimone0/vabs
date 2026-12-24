@@ -59,6 +59,9 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
         out += [f"(allow file-read* (subpath {_q(_real(t))}))" for t in tools]
         out.append(f"(allow file-read* (subpath {_q(r)}))")
         out.append(f"(allow file-read* (literal {_q(h)}))")   # stat della home (molti programmi la cercano)
+        # e delle cartelle fra la home e il progetto (solo stat, non l'elenco): con ~/progetti/app «git init» si
+        # fermava su «Invalid path ~/progetti: Operation not permitted»
+        out += [f"(allow file-read-metadata (literal {_q(str(p))}))" for p in Path(r).parents if str(p).startswith(h + os.sep)]
     git = os.path.join(r, ".git")
     if not git_rw:
         out.append(f"(deny file-write* (subpath {_q(git)}))")

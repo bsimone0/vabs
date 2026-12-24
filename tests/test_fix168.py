@@ -27,6 +27,21 @@ def test_lingua_per_richiesta():
 
 
 def test_lingua_di_sistema():
+    from unittest import mock
+    keep = {k: os.environ.pop(k, None) for k in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG")}
+    try:
+        with mock.patch.object(i18n, "_windows_lang", return_value="it"):   # fix259: Windows italiano, senza LANG
+            assert i18n._from_locale() == "it"
+            os.environ["LANG"] = "de_DE.UTF-8"; assert i18n._from_locale() == "en"   # la variabile, se c'è, vince
+    finally:
+        os.environ.pop("LANG", None)
+        os.environ.update({k: v for k, v in keep.items() if v is not None})
+    assert i18n._windows_lang() in (("it", "en") if os.name == "nt" else ("",))
+    with mock.patch.object(i18n, "_windows_lang", return_value=""):
+        _lingua_dalle_variabili()
+
+
+def _lingua_dalle_variabili():
     keep = {k: os.environ.pop(k, None) for k in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG")}
     try:
         assert i18n._from_locale() == i18n.DEFAULT_LANG

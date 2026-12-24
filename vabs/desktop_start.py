@@ -17,6 +17,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from . import oscompat
+
 CHECK_TIMEOUT = 60
 BLOCKING_CODE = 2
 LOG_TAIL = 8
@@ -92,9 +94,9 @@ def state_from(check: dict[str, Any], lang: str) -> dict[str, Any]:
     errs = [i for i in items if i[0] == "err"]
     warns = [i for i in items if i[0] == "warn"]
     if check["code"] == 99:
-        return {"phase": "error", "title": t["err"], "lines": [["err", f"{t['ctl_fail']}: {check['summary']}"]], "note": t["fix"], "retry": True}
+        return {"phase": "error", "title": t["err"], "lines": [["err", f"{t['ctl_fail']}: {check['summary']}"]], "note": oscompat.hint(t["fix"]), "retry": True}
     if check["blocking"]:
-        return {"phase": "error", "title": t["err"], "lines": [["err", check["summary"]]] + [list(i) for i in errs], "note": t["fix"], "retry": True}
+        return {"phase": "error", "title": t["err"], "lines": [["err", check["summary"]]] + [list(i) for i in errs], "note": oscompat.hint(t["fix"]), "retry": True}
     if warns:
         return {"phase": "warn", "title": t["warn"], "lines": [list(i) for i in warns], "note": check["summary"], "retry": False}
     return {"phase": "ok", "title": t["ok"], "lines": [["ok", check["summary"]]], "note": "", "retry": False}
@@ -107,7 +109,7 @@ def backend_error_state(why: str, root: Path, lang: str) -> dict[str, Any]:
     if tail:
         lines.append(["warn", t["log"] + ":"])
         lines += [["warn", x] for x in tail]
-    return {"phase": "error", "title": t["backend_fail"], "lines": lines, "note": t["fix"], "retry": True}
+    return {"phase": "error", "title": t["backend_fail"], "lines": lines, "note": oscompat.hint(t["fix"]), "retry": True}
 
 
 # ---------------------------------------------------------------------- schermata

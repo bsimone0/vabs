@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import salta_su_windows  # noqa: E402
+from tests import salta_su_windows, solo_linux  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import core, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -57,7 +57,7 @@ def _clean(text: str) -> None:
         assert f"{k}=" not in text, k
 
 
-@salta_su_windows("gabbia bubblewrap (Linux)")
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_wrap_real_bwrap_env():
     need_bwrap()
     with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, SECRETS):

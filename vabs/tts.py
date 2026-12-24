@@ -158,9 +158,10 @@ def _fetch(url: str, dest: Path, sha256: str) -> None:
     """Scarica in un file .part, controlla l'impronta e solo allora lo mette al suo posto (mai un file non verificato)."""
     import hashlib
     import urllib.request
+    from .oscompat import https_context
     part = dest.with_name(dest.name + ".part")
     h = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=60) as r, open(part, "wb") as f:   # noqa: S310 (https, URL fisso)  # nosec B310 - https, URL fisso
+    with urllib.request.urlopen(url, timeout=60, context=https_context()) as r, open(part, "wb") as f:   # noqa: S310 (https, URL fisso)  # nosec B310 - https, URL fisso
         while chunk := r.read(1 << 20):
             h.update(chunk)
             f.write(chunk)

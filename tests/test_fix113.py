@@ -86,7 +86,10 @@ def _cat_all(h: FakeHome, paths: list[str]) -> str:
 
 
 def _all_paths(h: FakeHome) -> list[str]:
-    return [str(h.home / p) for p in CRED + OTHER_SECRETS] + [str(h.xdg_dir / "git/credentials"),
+    home = [str(h.home / p) for p in CRED + OTHER_SECRETS]
+    if sys.platform == "darwin" and not h.xdg:   # fuori dalla home e non configurato: su Linux lo copre il /tmp privato,
+        return home                              # sul Mac la lettura fuori dalla home è permessa (limite dichiarato)
+    return home + [str(h.xdg_dir / "git/credentials"),
                                                               str(h.xdg_dir / "git/credentials.1")]
 
 
@@ -118,11 +121,12 @@ def test_configurazione_git_non_sensibile_resta_usabile():
     """4: nome, email, alias, ignore e attributes di git restano leggibili e usati da git nella gabbia."""
     _need_bwrap()
     with FakeHome() as h:
+        mac = sys.platform == "darwin"   # lì la cartella ~/.config/git non si elenca: si leggono solo i file permessi
         r = h.run("git init -q . && git config user.name && git config user.email && git config alias.st && "
                   "git config core.abbrev && touch a.ignorato b.txt && git status --short --untracked-files=all && "
-                  "git check-attr text b.txt && ls -A \"$HOME/.config/git\"")
+                  "git check-attr text b.txt" + ("" if mac else " && ls -A \"$HOME/.config/git\""))
         assert r.returncode == 0, (r.stdout, r.stderr)
-        for s in ("Finto", "finto@example.invalid", "status", "9", "b.txt: text: set", "config", "ignore", "attributes"):
+        for s in ("Finto", "finto@example.invalid", "status", "9", "b.txt: text: set", *(() if mac else ("config", "ignore", "attributes"))):
             assert s in r.stdout, (s, r.stdout)
         assert "a.ignorato" not in r.stdout and "credentials" not in r.stdout, r.stdout
 

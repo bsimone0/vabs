@@ -31,6 +31,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Tests no longer write to the real Windows Startup folder or leave processes that would run `tailscale` an hour later. If you ran the tests on Windows, delete `vabs-web.cmd` from `shell:startup` if it points to a temporary folder.
 - Windows in languages with accents: text printed by system commands is read with the console code page; before, it could end in an error when closing.
 - Voice: a synthesis error is no longer hidden behind “# channels not specified”.
+- Windows: downloading the voices failed on a fresh PC (`CERTIFICATE_VERIFY_FAILED`); the certificates shipped with certifi are now used as well.
+- Windows: the interface follows the language of Windows (an Italian PC used to start in English), and diagnostics suggests `.\vabs.cmd` and `install.ps1 -Voice` instead of the Linux scripts.
+- macOS sandbox: with a project in a subfolder of the home (`~/progetti/app`), `git init` and other programs failed because the folders in between could not even be checked. Their listing stays hidden.
 - App: paths in command replies and tool lines are shown with `~` instead of a redaction placeholder.
 - Windows: `--diagnostica` no longer says low integrity is inactive before it has been tried.
 - Android app: Back closes the open panel, password box or menu instead of leaving the app (rebuild and reinstall the APK).

@@ -93,6 +93,10 @@ def test_profilo_mac_blocca_home_scritture_rete():
     assert '(deny file-write* (subpath "/Users/u/prog/.git"))' in lines
     p2 = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", net=True, git_rw=True)
     assert "(deny network*)" not in p2 and ".git/" not in p2   # cartella inesistente: niente dentro .git
+    p4 = sandbox_os.mac_profile("/Users/u/a/b/prog", "/Users/u").splitlines()   # fix259: stat (non elenco) delle cartelle in mezzo
+    for mezzo in ("/Users/u/a", "/Users/u/a/b"):
+        assert f'(allow file-read-metadata (literal "{mezzo}"))' in p4 and f'(allow file-read* (literal "{mezzo}"))' not in p4
+    assert not any("file-read-metadata" in x for x in lines)                              # progetto direttamente nella home
     p3 = sandbox_os.mac_profile("/Users/u", "/Users/u")    # --dir ~: la home è il progetto, non si nega tutto
     assert '(deny file-read* (subpath "/Users/u"))' not in p3
     assert sandbox_os._q('a"b\\c') == '"a\\"b\\\\c"'

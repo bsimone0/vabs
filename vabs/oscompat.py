@@ -35,7 +35,7 @@ CLAUDE_BASH_REFUSED = ("su Windows il Bash di Claude è spento (nessun isolament
                        "o la squadra gratuita (strumento delega)")
 
 __all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "LOW_INTEGRITY", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
-           "native_text", "kill_tree", "session_kwargs", "job_for", "close_job", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
+           "native_text", "hint", "https_context", "kill_tree", "session_kwargs", "job_for", "close_job", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
            "linux_only"]
 
 
@@ -114,6 +114,26 @@ def pid_alive(pid: int, win: bool | None = None, kernel32: Any = None) -> bool:
     except (OSError, OverflowError):
         return False
     return True
+
+
+def https_context() -> Any:
+    """certificati del sistema PIÙ quelli di certifi. Un Windows nuovo scarica le autorità solo quando servono a
+    un programma Windows: Python non le trovava e lo scaricamento delle voci falliva (CERTIFICATE_VERIFY_FAILED)."""
+    import ssl
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    except (ImportError, OSError):
+        pass   # restano quelli del sistema: la verifica non si spegne mai
+    return ctx
+
+
+def hint(text: str) -> str:
+    """i consigli nominano gli script Linux; su Windows gli equivalenti che esistono davvero."""
+    if not IS_WIN:
+        return text
+    return text.replace("./setup_voice.sh", "install.ps1 -Voice").replace("./vabs.sh", ".\\vabs.cmd")
 
 
 def native_text() -> dict[str, Any]:

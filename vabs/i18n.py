@@ -55,7 +55,19 @@ def _from_locale() -> str:
         v = os.environ.get(var, "").strip().lower()
         if v and v not in ("c", "posix") and not v.startswith(("c.", "posix.")):
             return "it" if v.startswith("it") else "en"
-    return DEFAULT_LANG
+    return _windows_lang() or DEFAULT_LANG
+
+
+def _windows_lang() -> str:
+    """Windows non imposta LANG: si chiede la lingua dell'interfaccia (0x10 = italiano). '' altrove o se non si sa."""
+    if os.name != "nt":
+        return ""
+    try:
+        import ctypes
+        code = int(ctypes.windll.kernel32.GetUserDefaultUILanguage()) & 0x3FF   # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        return ""
+    return "" if not code else "it" if code == 0x10 else "en"
 
 
 def from_accept(header: str) -> str:

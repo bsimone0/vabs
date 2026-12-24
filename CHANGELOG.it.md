@@ -31,6 +31,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - I test non scrivono più nella vera cartella «Esecuzione automatica» di Windows e non lasciano processi che dopo un'ora lancerebbero `tailscale`. Se hai eseguito i test su Windows, cancella `vabs-web.cmd` da `shell:startup` se punta a una cartella temporanea.
 - Windows in lingue con accenti: il testo dei comandi di sistema si legge con la codepage della console; prima poteva finire in un errore alla chiusura.
 - Voce: un errore di sintesi non viene più coperto da «# channels not specified».
+- Windows: su un PC nuovo lo scaricamento delle voci falliva (`CERTIFICATE_VERIFY_FAILED`); ora si usano anche i certificati di certifi.
+- Windows: l'interfaccia segue la lingua di Windows (un PC italiano partiva in inglese) e la diagnostica consiglia `.\vabs.cmd` e `install.ps1 -Voice` invece degli script Linux.
+- Gabbia macOS: con un progetto in una sottocartella della home (`~/progetti/app`), `git init` e altri programmi fallivano perché le cartelle in mezzo non si potevano nemmeno controllare. Il loro elenco resta nascosto.
 - App: nelle risposte ai comandi e nelle righe degli strumenti i percorsi si leggono con `~` invece che con un segnaposto.
 - Windows: `--diagnostica` non dice più «integrità bassa non attiva» prima di averla provata.
 - App Android: «indietro» chiude il pannello, la password o il menu aperto invece di uscire dall'app (serve ricompilare e reinstallare l'APK).

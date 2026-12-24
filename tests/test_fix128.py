@@ -292,7 +292,7 @@ def test_fix258_windows_vero():
 
 def test_fix259_test_innocui_ed_errore_voce():
     """I test non lasciano avvii automatici né processi Tailscale veri; l'errore della voce non viene coperto da wave."""
-    from vabs import osservice, tts
+    from vabs import oscompat, osservice, tts
     base = Path(os.environ["VABS_TEST_TMP"]).resolve()
     assert osservice.startup_dir().resolve().is_relative_to(base)
     with mock.patch("subprocess.Popen", side_effect=AssertionError("processo vero avviato")), tempfile.TemporaryDirectory() as t:
@@ -300,6 +300,17 @@ def test_fix259_test_innocui_ed_errore_voce():
         assert osservice.pending_delayed("funnel-off", Path(t)) and osservice.cancel_delayed("funnel-off", Path(t))
     r = osservice._run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'attivit\\x85 pronta')"], capture_output=True, text=True)
     assert r.stdout and r.stdout.startswith("attivit") and r.stdout.endswith("pronta"), r.stdout   # cp850: mai None
+    from vabs.diagnostics import WARN, Check
+    riga = Check("voce", WARN, "x", "facoltativo: ./setup_voice.sh; ./vabs.sh --controlli")
+    with mock.patch.object(oscompat, "IS_WIN", True):
+        assert "install.ps1 -Voice" in riga.line() and ".\\vabs.cmd --controlli" in riga.line() and ".sh" not in riga.line()
+    with mock.patch.object(oscompat, "IS_WIN", False):
+        assert "./setup_voice.sh" in riga.line()
+    import ssl
+    ctx = oscompat.https_context()       # certificati anche di certifi, verifica sempre accesa
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname and ctx.cert_store_stats()["x509_ca"] > 50
+    src = (ROOT / "vabs" / "tts.py").read_text(encoding="utf-8") + (ROOT / "vabs" / "freeguard.py").read_text(encoding="utf-8")
+    assert src.count("context=https_context()") == 2
     err = ImportError("onnxruntime non si carica")
     with mock.patch.object(tts, "available", lambda v=None: True), mock.patch.object(tts, "_piper", side_effect=err):
         try:

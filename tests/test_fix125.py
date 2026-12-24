@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tests import salta_su_windows  # noqa: E402
+from tests import salta_su_windows, solo_linux  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import core, diagnostics, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -39,6 +39,7 @@ def _alive(tag: str) -> list[str]:
     return subprocess.run(["pgrep", "-f", tag], capture_output=True, text=True).stdout.split()
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_unita_rete_senza_pasta_rifiuta():
     """[mock] net=True senza pasta: prima rete DELL'HOST (niente --unshare-net); ora il comando è rifiutato."""
     with tempfile.TemporaryDirectory() as d, mock.patch.object(sandbox, "pasta_available", return_value=False):
@@ -59,7 +60,7 @@ def test_unita_jail_refuse_non_esegue():
     assert r.returncode == 126 and "ESEGUITO" not in r.stdout and "pasta" in r.stderr, (r.returncode, r.stdout, r.stderr)
 
 
-@salta_su_windows("gabbia bubblewrap (Linux)")
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_mock_architettura_non_x86():
     """[mock] su un'architettura diversa niente filtro x86_64 (negherebbe ogni syscall) e lo stato lo dichiara."""
     fake = os.uname_result(("Linux", "h", "6", "v", "aarch64"))
@@ -73,6 +74,7 @@ def test_mock_architettura_non_x86():
     assert sandbox.seccomp_supported() == (os.uname().machine in ("x86_64", "amd64"))
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_mock_stato_cpu_non_e_un_tetto_e_limiti_mancanti():
     """[mock] status(): CPUWeight descritto come peso relativo; senza systemd-run lo dice e la diagnostica avvisa."""
     if not ON:
@@ -114,6 +116,7 @@ def test_host_launcher_toglie_le_credenziali():
         assert k not in r.stdout, k
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_bwrap_seccomp_attivo_e_comandi_normali():
     """[bwrap] il filtro è davvero installato (unshare negato) e i comandi comuni funzionano."""
     if not ON:
@@ -127,6 +130,7 @@ def test_bwrap_seccomp_attivo_e_comandi_normali():
         assert "Seccomp:\t2" in r.stdout, r.stdout
 
 
+@solo_linux("gabbia bubblewrap (Linux)")
 def test_bwrap_rete_senza_pasta_rifiutata_davvero():
     """[bwrap] con pasta «assente» la gabbia NON parte (126) e il comando non gira."""
     if not ON:

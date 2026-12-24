@@ -30,7 +30,8 @@ class Check:
 
     def line(self) -> str:
         from .i18n import tr   # lingua dell'interfaccia: si traduce PRIMA di allineare le colonne
-        tail = f"  → {tr(self.fix)}" if self.fix and self.level != OK else ""
+        from .oscompat import hint
+        tail = f"  → {hint(tr(self.fix))}" if self.fix and self.level != OK else ""
         return f"{_ICON[self.level]} {tr(self.level):<10} {tr(self.area):<13} {tr(self.msg)}{tail}"
 
 
