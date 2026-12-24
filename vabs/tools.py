@@ -136,8 +136,13 @@ class ToolBox(ExtTools):
         text = p.read_text(encoding="utf-8", errors="replace")
         a = int(start) if start not in (None, "") else None
         b = int(end) if end not in (None, "") else None
-        body = view_file(text, a, b, self.read_tokens)
+        body = view_file(self._filtered(text), a, b, self.read_tokens)
         return ToolResult(f"# {self.rel(p)}\n{body}", summary=f"{self.rel(p)} ({len(text.splitlines())} righe)")
+
+    def _filtered(self, text: str) -> str:
+        """il filtro segreti vede il file intero, anche se al modello ne va un pezzo."""
+        f = getattr(getattr(self.router, "san", None), "redact_file", None)
+        return f(text) if callable(f) else text
 
     def _walk(self, base: Path):
         for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
@@ -206,12 +211,16 @@ class ToolBox(ExtTools):
             try:
                 if fp.stat().st_size > MAX_GREP_FILE_BYTES or self.guard.is_probably_binary(fp):
                     continue
+                hits = []
                 with fp.open("r", encoding="utf-8", errors="replace") as f:
                     for i, line in enumerate(f, 1):
                         if rx.search(line):
-                            out.append(f"{self.rel(fp)}:{i}: {line.rstrip()[:200]}")
-                            if len(out) >= limit:
+                            hits.append(i)
+                            if len(out) + len(hits) >= limit:
                                 break
+                if hits:   # si mostra la riga del file filtrato per intero
+                    rows = self._filtered(fp.read_text(encoding="utf-8", errors="replace")).split("\n")
+                    out += [f"{self.rel(fp)}:{i}: {rows[i - 1].rstrip()[:200]}" for i in hits if i <= len(rows)]
             except OSError:
                 continue
             if len(out) >= limit:

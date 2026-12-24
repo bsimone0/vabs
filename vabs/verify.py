@@ -136,14 +136,21 @@ def turn_changes(root: Path | str) -> list[str]:
         return []
 
 
-def _diff(root: Path, files: list[str]) -> str:
+def _diff(root: Path, files: list[str], redact: Callable[[str], str] | None = None) -> str:
+    """filtro segreti sui file interi, poi il confronto (undo._file_diff)."""
     try:
         base = _turn_base(root)
         if not base:
             return ""
         tree = undo._current_tree(root)
-        out = undo._git(root, "diff-tree", "-p", "--no-color", base + "^{tree}", tree, "--", *files, check=False).stdout
-        return out.decode(errors="replace")[:DIFF_MAX]
+        old = undo._git(root, "rev-parse", base + "^{tree}").stdout.decode().strip()
+        out = ""
+        for f in files:
+            if len(out) >= DIFF_MAX:
+                break
+            if undo._blob(root, old, f) != undo._blob(root, tree, f):
+                out += f"--- a/{f}\n+++ b/{f}\n" + undo._file_diff(root, old, tree, f, redact or (lambda s: s)).rstrip("\n") + "\n"
+        return out[:DIFF_MAX]
     except (OSError, RuntimeError, ValueError):
         return ""
 
@@ -365,7 +372,7 @@ async def verify(root: Path | str, files: list[str] | None = None,
         rep.attacks = await attack_check(root)
     if redteam is not None:
         code = [f for f in files if not _is_test(f)]
-        diff = _diff(root, code) if code else ""
+        diff = _diff(root, code, redact) if code else ""
         if diff.strip():
             try:
                 r = await redteam(REDTEAM_PROMPT, "Diff:\n" + (redact or (lambda s: s))(diff)[:60000])
@@ -376,7 +383,7 @@ async def verify(root: Path | str, files: list[str] | None = None,
                 return rep
     sens = sensitive(files)
     if sens and haiku is not None:
-        diff = _diff(root, sens)
+        diff = _diff(root, sens, redact)
         if diff.strip():
             try:
                 r = await haiku(REVIEW_PROMPT, "Diff:\n" + (redact or (lambda s: s))(diff))

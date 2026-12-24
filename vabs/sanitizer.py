@@ -275,6 +275,14 @@ class Sanitizer:
         text = self._sub(text, _HOME_RE, "USER")
         return text
 
+    def redact_file(self, text: str) -> str:
+        """un file INTERO filtrato riga per riga (stesso numero di righe), da cui poi mostrare solo un pezzo: la riga
+        con il nome della chiave, o «BEGIN PRIVATE KEY», può restare fuori dal pezzo."""
+        if not self.enabled or not text:
+            return text
+        out = self.redact(_PEM_RE.sub(lambda m: self._hide_lines(m.group(0), "key", False), text))
+        return out if out.count("\n") == text.count("\n") else text
+
     @staticmethod
     def _assign_kind(m: re.Match[str]) -> str:
         n = m.group("name").lower()

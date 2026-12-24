@@ -82,7 +82,7 @@ def csp_for(body: bytes) -> str:
 VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, dove nessuno può dare Sì/No. Se per farla serve una conferma "
               "(scrivere o modificare file, eseguire comandi, cancellare, spegnere, scaricare file…) NON provarci: rispondi in una frase "
               "che a voce non puoi fare quel tipo di richieste. Le domande e le letture vanno bene.]")
-WEB_SKIP = {"/voice", "/copy", "/cartella", "/allega", "/schermo"}  # comandi del terminale che dal web non hanno senso
+WEB_SKIP = {"/voice", "/copy", "/allega", "/schermo"}  # comandi del terminale che dal web non hanno senso
 
 
 def static_version() -> str:
@@ -616,6 +616,7 @@ class WebServer:
         self.last = time.monotonic()      # ultima richiesta (per lo spegnimento dopo inattività)
         self.wake_phrase = ""                # frase di avvio vocale (la stessa del PC): l'app la ascolta finché è aperta
         self.version = static_version()   # cambia quando cambiano i file dell'app → l'app installata si ricarica
+        self.base: Path | None = None      # cartella del servizio (/cartella parte da qui)
         self.bg: Any = None                # background.BgManager (G3): «fai X e avvisami», /bg
         self.guests = GuestChats(hub, None, self.redact)   # G9: chat dei dispositivi non fidati (agente impostato da serve)
 
@@ -925,7 +926,7 @@ class WebServer:
         rows.sort(key=lambda r: Path(r[0].cwd) != cwd)   # prima quelle di questa cartella (poi per data, come prima)
         return {"total": len(rows), "chats": [
             {"id": m.id, "title": self.redact(m.title or "(senza titolo)")[:120], "updated": m.updated, "messages": m.messages,
-             "state": st, "folder": Path(m.cwd).name or m.cwd, "here": Path(m.cwd) == cwd, "current": m.id == me}
+             "state": st, "folder": Path(m.cwd).name or m.cwd, "here": Path(m.cwd) == cwd, "go": Path(m.cwd) != cwd and self.may_go(m.cwd), "current": m.id == me}
             for m, st in rows[:60]]}
 
     def _diff(self) -> dict[str, Any]:
@@ -1500,6 +1501,36 @@ class WebServer:
             if reply and time.monotonic() - t0 >= PUSH_AFTER and not text.startswith("/"):
                 push.notify_bg(self.data, "V.A.B.S ha risposto", self.redact(reply)[:200], tag="reply")
 
+    def may_go(self, path: Path | str) -> bool:
+        """l'app può lavorare in quella cartella? Mai con lavori in background aperti: usano la cartella attuale."""
+        from . import web_folders
+        if self.data is None or self.base is None or (self.bg is not None and self.bg.running()):
+            return False
+        real, bad = web_folders.check(path, self.base, self.data)
+        return not bad and real == Path(path)
+
+    async def _folder(self, rest: str) -> str:
+        """/cartella dall'app (solo admin: i comandi «/» lo sono tutti). Senza argomenti: dove siamo e dove si può andare."""
+        from . import web_folders
+        if self.data is None or self.base is None or self.commands is None:
+            return "comando non disponibile"
+        here = Path(getattr(self.agent, "cwd", None) or self.base)
+        rest = rest.strip().strip("\"'")
+        if not rest:
+            rows = [f"- `{p}`" + (" ◀" if p == here else "") for p in web_folders.choices(self.base, self.data)]
+            return "\n".join([f"cartella di lavoro: {here}", "cambiala con: /cartella NOME oppure /cartella PERCORSO", *rows,
+                              "per aggiungerne altre, dal PC: ./vabs.sh --web-cartelle aggiungi PERCORSO"])
+        if self.bg is not None and self.bg.running():
+            return "✗ ci sono lavori in background nella cartella attuale: aspetta che finiscano o fermali (/bg)"
+        real, bad = web_folders.check(rest, self.base, self.data)
+        if bad:
+            return f"✗ {real}: {bad}"
+        res = await self.commands._c_cartella(str(real))
+        if res.text.startswith("✓"):
+            self.hub.forget(lambda e: "guest" not in e)
+            self.hub.push("cleared")
+        return res.text
+
     async def _command(self, line: str) -> None:
         cmd, _, rest = line.partition(" ")
         rest = rest.strip()
@@ -1520,8 +1551,8 @@ class WebServer:
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
         elif cmd == "/schermo":   # lo schermo del PC si accende solo dal PC
             out = "il controllo dello schermo si accende solo dal PC (/schermo on): dall'app web non si può"
-        elif cmd == "/cartella":   # dal web la cartella è quella del servizio (mai la home)
-            out = "dal web la cartella di lavoro non si cambia: è quella scelta sul PC con --web-setup --dir"
+        elif cmd == "/cartella":   # solo cartelle autorizzate (mai la home)
+            out = await self._folder(rest)
         elif cmd in ("/telefono", "/dispositivi", "/notifiche", "/consumi", "/esci-admin"):
             out = "questo comando apre un pannello dell'app: usa l'app (o il pulsante con lo stesso nome)"
         elif cmd == "/collega":   # nell'app lo gestisce la pagina (/api/pair); quello del PC non è per il web
@@ -1542,7 +1573,7 @@ class WebServer:
                 out = webify(res.text)
                 if cmd == "/resume" and res.text.startswith("✓"):
                     self._show_resumed()
-                    out = out.splitlines()[0] + "".join("\n" + x for x in out.splitlines()[1:] if "⚠" in x)   # la coda è già in chat
+                    out = out.splitlines()[0] + "".join("\n" + x for x in out.splitlines()[1:] if x.startswith(("⚠", "✓ cartella")))   # la coda è già in chat
         else:
             out = "comando non disponibile"
         self.hub.push("command", text=self.redact(out))
@@ -1573,9 +1604,12 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     store.mark_live(agent.session.id)
     srv = WebServer(ensure_token(data), ui, hub, agent, commands, toolbox, router, san.redact, data)
     srv.port = port
+    srv.base = Path(workdir).resolve()   # cartella del servizio, punto di partenza di /cartella
+    commands.follow = srv.may_go
 
     def make_bg_agent(bg_ui: Any, confirm: Any) -> tuple[Any, Any]:
-        tb = ToolBox(workdir, guard, confirm, mode=toolbox.mode, router=router, free=free, data=data)
+        workdir = agent.cwd   # quella attuale, con un guard suo
+        tb = ToolBox(workdir, AgentIgnore(workdir, allow_outside_read=guard.allow_outside_read), confirm, mode=toolbox.mode, router=router, free=free, data=data)
         tb.choose = ui.choose
         bg_core = make_core(workdir, data)
         meta = store.new(workdir, toolbox.mode, "smart", origin="background")

@@ -215,6 +215,7 @@ class Commands:
     def __init__(self, agent: Any, router: Any, toolbox: Any, free: FreeGuard, store: SessionStore, data: Path, workdir: Path) -> None:
         self.agent, self.router, self.toolbox, self.free, self.store = agent, router, toolbox, free, store
         self.data, self.workdir = data, workdir
+        self.follow: Any = None   # (cartella) → bool; l'app web dice se una chat ripresa può riportare alla sua cartella
         self.jobs = scheduler.JobStore(data)
         if hasattr(agent, "learner") and agent.learner.path is None:   # l'orchestratore ricorda ciò che impara anche dopo il riavvio
             agent.learner = Learner(data / "orchestrator.json")
@@ -375,7 +376,11 @@ class Commands:
         import os
         if pid and pid != os.getpid():
             return CmdResult([f"Questa chat è attiva nel processo {pid}: chiudila prima di riprenderla qui."])
-        if Path(meta.cwd) != self.workdir:
+        follow = getattr(self, "follow", None)
+        if Path(meta.cwd) != self.workdir and follow is not None and follow(Path(meta.cwd)):
+            self.workdir = self.agent.change_dir(meta.cwd)
+            note = [f"✓ cartella di lavoro: {self.workdir}"]
+        elif Path(meta.cwd) != self.workdir:
             note = [f"⚠ la chat era nella cartella {meta.cwd}, ora sei in {self.workdir}"]
         else:
             note = []

@@ -902,12 +902,13 @@ async function openChats() {
   try {
     const d = await api("/api/chats"); if (d.error) { b.textContent = d.error; return; }
     b.innerHTML = d.chats.map(c => `<section class="dev${c.current ? " now" : ""}" data-id="${esc(c.id)}"><b>${esc(c.title)}</b>
-      <small>${esc(hhmm(c.updated))} · ${new Date(c.updated * 1000).toLocaleDateString(LOC)} · ${c.messages} ${esc(T("messaggi"))} · 📁 ${esc(c.folder)}${c.here ? "" : " ⚠"}</small>
+      <small>${esc(hhmm(c.updated))} · ${new Date(c.updated * 1000).toLocaleDateString(LOC)} · ${c.messages} ${esc(T("messaggi"))} · 📁 ${esc(c.folder)}${c.here || c.go ? "" : " ⚠"}</small>
       ${c.current ? `<small>${esc(T("◀ questa chat"))}</small>` : `<button data-a="resume">${esc(T("▶ riprendi"))}</button>`}</section>`).join("") || esc(T("nessuna chat salvata"));
     b.querySelectorAll("button[data-a=resume]").forEach(x => x.onclick = () => {
       if (busy) { alert(T("sto già rispondendo: aspetta o premi Stop")); return; }
       const c = d.chats.find(v => v.id === x.closest("section").dataset.id);
-      if (!c.here && !confirm(T("Questa chat era in un'altra cartella: V.A.B.S resta in quella attuale. Riprenderla?"))) return;
+      if (c.go && !confirm(T("Questa chat è di un'altra cartella: V.A.B.S si sposta lì. Riprenderla?") + "\n📁 " + c.folder)) return;
+      if (!c.here && !c.go && !confirm(T("Questa chat era in un'altra cartella: V.A.B.S resta in quella attuale. Riprenderla?"))) return;
       $("#chats").style.display = "none"; $("#chips").style.display = "none"; send("/resume " + c.id); });
   } catch (e) { b.textContent = "errore: " + e.message; }
 }

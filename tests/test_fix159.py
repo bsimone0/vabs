@@ -59,7 +59,7 @@ def test_comandi_pannello_app_e_cartella_tolta():
     names = [c.split()[0] for c, _ in webui.web_rows()]
     for c in ("/telefono", "/dispositivi", "/notifiche", "/consumi", "/esci-admin"):
         assert c in names, c
-    assert "/cartella" not in names and "/copy" not in names
+    assert "/cartella" in names and "/copy" not in names   # fix255: dall'app si può, solo fra le cartelle autorizzate
     html = (ROOT / "vabs/web_static/index.html").read_text()
     for b in ("cPhone", "cDev", "cPush", "cUsage", "cExit"):
         assert f'id="{b}"' in html and b in html[html.index("const APPCMD"):][:200], b

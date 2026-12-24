@@ -16,6 +16,7 @@ Uso:
   ./vabs.sh --vault-forget-token FILE   elimina dal vault un vecchio token di Claude (le altre chiavi restano)
   ./vabs.sh --web-pubblico [ORE|off|stato]   link dell'app aperto a internet per qualche ora (Funnel)
   ./vabs.sh --dispositivi [AZIONE ID [NOME]]  dispositivi dell'app: elenco, fidati, revoca, nome, principale, togli
+  ./vabs.sh --web-cartelle [aggiungi|togli PERCORSO]   cartelle che l'app può usare oltre a ~/progetti
   ./vabs.sh --ollama-permesso     regola polkit: V.A.B.S accende Ollama da solo a ogni avvio (una volta, con sudo)
   ./vabs.sh --admin-password      password ADMIN dell'app web (l'altro ingresso, VOCE con HUD, si accende dall'admin)
   ./vabs.sh --diagnostica [--live] controllo di salute (senza LLM; --live = ping ai provider)
@@ -593,6 +594,8 @@ def main() -> None:
     ap.add_argument("--vault-create", metavar="FILE", help="cifra con una password il .env del progetto in FILE (vault locale)")
     ap.add_argument("--dispositivi", "--devices", nargs="*", metavar="ARG", default=None,
                     help="dispositivi dell'app web: elenco, oppure fidati|revoca|nome|principale|togli ID [NOME]")
+    ap.add_argument("--web-cartelle", "--web-folders", nargs="*", metavar="ARG", default=None,
+                    help="cartelle che l'app può usare oltre a quella del servizio: elenco, oppure aggiungi|togli PERCORSO")
     ap.add_argument("--ollama-permesso", "--ollama-permission", action="store_true",
                     help="prepara la regola polkit per accendere Ollama a ogni avvio di V.A.B.S senza password")
     ap.add_argument("--admin-password", action="store_true", help="imposta la password ADMIN dell'app web (l'altro ingresso è solo voce)")
@@ -653,6 +656,10 @@ def main() -> None:
         from vabs import devices
         from vabs.config import data_dir
         sys.exit(devices.cli(data_dir(), args.dispositivi))
+    if args.web_cartelle is not None:
+        from vabs import web_folders
+        from vabs.config import data_dir
+        sys.exit(web_folders.cli(data_dir(), args.web_cartelle))
     if args.ollama_permesso:
         from vabs import local_models
         from vabs.config import data_dir
