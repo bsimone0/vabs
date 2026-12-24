@@ -93,6 +93,7 @@ def test_profilo_mac_blocca_home_scritture_rete():
     assert '(deny file-write* (subpath "/Users/u/prog/.git"))' in lines
     p2 = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", net=True, git_rw=True)
     assert "(deny network*)" not in p2 and ".git/" not in p2   # cartella inesistente: niente dentro .git
+    assert '(allow file-read-metadata (literal "/Users/u"))' in lines and '(allow file-read* (literal "/Users/u"))' not in lines
     p4 = sandbox_os.mac_profile("/Users/u/a/b/prog", "/Users/u").splitlines()   # fix259: stat (non elenco) delle cartelle in mezzo
     for mezzo in ("/Users/u/a", "/Users/u/a/b"):
         assert f'(allow file-read-metadata (literal "{mezzo}"))' in p4 and f'(allow file-read* (literal "{mezzo}"))' not in p4
@@ -456,7 +457,7 @@ def test_mac_niente_open_osascript_launchctl():
     assert "lsopen" not in p                                   # i divieti meno sicuri solo se la prova li accetta
     full = sandbox_os.mac_profile("/Users/u/prog", "/Users/u", extra=True)
     assert all(x in full for x in ("(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)", "(deny signal)", "(allow signal (target same-sandbox))"))
-    assert "signal" not in p and '(allow file-read* (literal "/Users/u"))' not in p and '(allow file-read-metadata (literal "/Users/u"))' in p
+    assert "signal" not in p
     provati = []
 
     def probe(wrap_fn, *_a, **_k):   # il Mac non conosce un'operazione: si ripiega sul profilo di base
