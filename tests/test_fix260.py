@@ -4,6 +4,7 @@ i test collegati partivano da soli sul PC vero, con tutto l'ambiente."""
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,7 +92,8 @@ check("nessuna trappola scattata", traps() == [], traps())
 # --- test collegati: nella gabbia, senza chiavi; senza gabbia non partono
 proj = base / "prog"
 (proj / "tests").mkdir(parents=True)
-out = base / "FUORI"
+fuori = Path(tempfile.mkdtemp(prefix=".vabs-test-", dir=Path.home()))   # nella home: su Mac le cartelle temporanee sono scrivibili
+out = fuori / "FUORI"
 (proj / "app.py").write_text("x = 1\n")
 (proj / "tests" / "test_app.py").write_text(
     f"import os\ntry:\n    open({str(out)!r}, 'w').write('x')\nexcept OSError:\n    pass\nprint('CHIAVE', os.environ.get('GROQ_API_KEY'))\n")
@@ -110,6 +112,8 @@ with mock.patch.dict(os.environ, {"GROQ_API_KEY": "finta-solo-prova"}):
         (proj / "tests" / "test_lento.py").write_text("import time\ntime.sleep(60)\n")
         res = asyncio.run(verify.run_tests(proj, [proj / "tests" / "test_lento.py"], timeout=3))
         check("timeout", not res[0][1] and "interrotto" in res[0][2], res)
+
+shutil.rmtree(fuori, ignore_errors=True)
 
 # --- filtro segreti
 K = "wJalrXUtnFEMIK7MDENGbPxRfiCYzzQWERTY12"
