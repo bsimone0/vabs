@@ -10,13 +10,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Security
 - `normal` mode: a command that only reads with `git` (`status`, `diff`, `log`…) no longer leaves the rule files writable, and a `CLAUDE.md`, `CLAUDE.local.md` or missing imported file created by an unconfirmed command is set aside (`.vabs-tolto`).
 - Windows: low integrity for commands was never actually applied (every command was marked as leaving the box). It is now applied after a start-up test with Git Bash, with its own temporary folder; if the test fails nothing changes. Yes/No is still asked for every command. It leaves a persistent "low" label on the working folder. Simulated tests only.
-- Secrets in YAML `|`/`>` blocks are now also redacted inside diffs and `grep` output; the app's “📄 changes” filters the whole file before comparing. Partial reads, `grep` and the automatic reviewers' diffs are filtered on the whole file too. A shell command that prints only part of a file (`sed -n`, `tail`) without the line with the key name can still show the value to the model.
+- Secrets in YAML `|`/`>` blocks are now also redacted inside diffs and `grep` output; the app's “📄 changes” filters the whole file before comparing. Partial reads, `grep` and the automatic reviewers' diffs are filtered on the whole file too. The same goes for commands that print a piece of a file they name (`sed -n`, `tail`, `head`), up to 20 files and 2 MB in total. Not covered: files a command reaches without naming them (`find -exec`, variables) and split lines (`cut`, `awk`).
 
 ### Added
 - App: “💬 chats” lists saved chats and resumes one with a tap, showing its last messages; “📄 changes” shows, file by file, what the last request changed. Admin only, read-only; files in `.agentignore` are not shown and secrets go through the filter. Files changed after the request are not shown as its work, only counted (undo would revert them too).
 - App: `/cartella` (/folder in English) changes the working folder and a resumed chat takes V.A.B.S back to its folder. Admin only, and only inside the service folder (`~/progetti`) or folders you allow on the PC with `./vabs.sh --web-cartelle aggiungi PERCORSO` (or --web-folders add PATH); never the whole home, hidden or system folders, or V.A.B.S itself.
 
 ### Changed
+- CI: the `tests` workflow runs with a read-only GitHub token.
 - CI: the Apple Silicon job runs once a week (and on demand) instead of on every push, because GitHub often had no free machine; Intel Mac, Windows and Linux ARM still run on every push.
 
 ### Fixed

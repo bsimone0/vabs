@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import subprocess
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -159,6 +160,29 @@ def test_letture_parziali_senza_segreti():
             assert S1 not in r and "hkiG9w" not in r and "c.yml:5: fine: 2" in r, r
             box.router = None                                                 # senza filtro (test, avvio) come prima
             assert S1 in (await box._t_read_file("c.yml", 4, 5)).text
+    asyncio.run(go())
+
+
+def test_fix257_comandi_che_mostrano_un_pezzo_di_file():
+    async def go():
+        with tempfile.TemporaryDirectory() as t:
+            work, san = Path(t).resolve(), _san()
+            (work / "sub").mkdir()
+            text = f"porta: 1\npassword: |\n  riga-uno-abc\n  {S1}\nfine: 2\n"
+            (work / "c.yml").write_text(text)
+            (work / "sub" / "d.yml").write_text(text)
+            (work / "corto.yml").write_text("password: |\n  abcdef\naltro: abcdefg\n")
+            box = _box(work, san)
+            for cmd in ("sed -n '4,5p' c.yml", "tail -n 2 c.yml", "tail -2 < c.yml", "cd sub && tail -n 2 d.yml", "tail -n 2 *.yml",
+                        "cat -n c.yml | tail -2", "head -4 c.yml | tail -1; echo 'fine: 2'", "tail -n 2 'c.yml'\necho ok"):
+                r = box._hide_file_lines(cmd, subprocess.run(["bash", "-c", cmd], cwd=work, capture_output=True, text=True).stdout)
+                assert S1 not in r and "fine: 2" in r, (cmd, r)
+                assert S1 in san.restore(r)
+            r = box._hide_file_lines("tail -2 corto.yml", "  abcdef\naltro: abcdefg")
+            assert r.endswith("altro: abcdefg") and "  abcdef\n" not in r, r      # un valore corto non rovina le altre righe
+            assert box._hide_file_lines("echo 'x", "x") == "x" and box._hide_file_lines("ls [", "a") == "a"
+            r = (await box._t_run_bash("tail -n 2 c.yml")).text               # il percorso vero, gabbia compresa
+            assert S1 not in r and "fine: 2" in r, r
     asyncio.run(go())
 
 

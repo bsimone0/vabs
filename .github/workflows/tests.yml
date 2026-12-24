@@ -1,5 +1,7 @@
 name: tests
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     if: github.repository == 'bsimone0/vabs'   # solo la copia pubblica (la privata ha test legati alla macchina)

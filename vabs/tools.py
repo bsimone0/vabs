@@ -12,8 +12,10 @@ from __future__ import annotations
 import asyncio
 import difflib
 import fnmatch
+import itertools
 import os
 import re
+import shlex
 import signal
 import time
 from pathlib import Path
@@ -34,6 +36,8 @@ ConfirmFn = Callable[[str, str], Awaitable[bool]]
 
 JUNK_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".vabs", ".idea", ".vscode", "dist", "build", ".tox"}
 MAX_READ_BYTES = 5_000_000
+MAX_CMD_FILES = 20   # file nominati in un comando da filtrare per intero
+MAX_CMD_BYTES = 2_000_000   # … e quanto testo in tutto (oltre, resta il filtro normale sull'uscita)
 MAX_GREP_FILE_BYTES = 1_500_000
 _SENSITIVE_ENV = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL|PRIVATE)", re.I)
 
@@ -143,6 +147,53 @@ class ToolBox(ExtTools):
         """il filtro segreti vede il file intero, anche se al modello ne va un pezzo."""
         f = getattr(getattr(self.router, "san", None), "redact_file", None)
         return f(text) if callable(f) else text
+
+    def _hide_file_lines(self, command: str, out: str) -> str:
+        """`sed -n`, `tail`, `head`… mostrano un pezzo di file senza la riga col nome della chiave. Si filtrano per intero
+        i file nominati nel comando e le righe che ne risultano oscurate si oscurano anche nell'uscita."""
+        if not out:
+            return out
+        try:
+            words = shlex.split(command.replace("\n", " ; "), comments=False)
+        except ValueError:
+            words = command.split()
+        words = [w for t in words for w in re.split(r"[;|&<>()=]+", t) if w and not w.startswith("-")][:200]
+        bases, files, left = [self.root], {}, MAX_CMD_BYTES
+        for w in words:
+            try:
+                for b in list(bases):
+                    found = list(itertools.islice(b.glob(w), MAX_CMD_FILES)) if "**" not in w and re.search(r"[*?\[]", w) and not os.path.isabs(w) else [b / os.path.expanduser(w)]
+                    for p in found:
+                        if p.is_dir() and len(bases) < 5:
+                            bases.append(p)          # `cd sotto && tail f`
+                        elif p.is_file() and len(files) < MAX_CMD_FILES and p.resolve() not in files and p.stat().st_size <= left:
+                            left -= p.stat().st_size
+                            files[p.resolve()] = None
+            except (OSError, ValueError, NotImplementedError, RuntimeError):
+                continue
+        hidden: dict[str, str] = {}
+        for p in files:
+            try:
+                text = p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            done = self._filtered(text)
+            if done != text:
+                hidden.update((x.strip(), y.strip()) for x, y in zip(text.split("\n"), done.split("\n")) if x != y and x.strip())
+        if not hidden:
+            return out
+        long = [k for k in sorted(hidden, key=len, reverse=True) if len(k) >= 8]   # corte: solo se sono l'intera riga
+        rx = re.compile("|".join(map(re.escape, long))) if long else None
+        lines = []
+        for line in out.split("\n"):
+            bare = re.sub(r"^\s*\d+[\t:\- ]\s*", "", line).strip()
+            hit = next((k for k in (line.strip(), bare) if k in hidden), None)
+            if hit is not None:
+                line = line.replace(hit, hidden[hit])
+            elif rx is not None:
+                line = rx.sub(lambda m: hidden[m.group(0)], line)
+            lines.append(line)
+        return "\n".join(lines)
 
     def _walk(self, base: Path):
         for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
@@ -449,7 +500,8 @@ class ToolBox(ExtTools):
         if boxed and sandbox.KILL_GROUP:   # Mac: niente resta in sottofondo, e prima della pulizia
             kill()
         oscompat.close_job(job)   # Windows: idem per il comando a integrità bassa
-        text = truncate_tool_output(buf.decode("utf-8", errors="replace").rstrip(), self.output_tokens)
+        text = await asyncio.to_thread(self._hide_file_lines, command, buf.decode("utf-8", errors="replace").rstrip())
+        text = truncate_tool_output(text, self.output_tokens)
         notes = []
         if timed_out:
             notes.append(f"[TIMEOUT dopo {secs}s: comando interrotto]")

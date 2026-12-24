@@ -10,13 +10,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ### Sicurezza
 - Modalità `normal`: un comando che con `git` si limita a leggere (`status`, `diff`, `log`…) non lascia più scrivibili i file di regole, e un `CLAUDE.md`, `CLAUDE.local.md` o file importato mancante creato da un comando senza conferma viene messo da parte (`.vabs-tolto`).
 - Windows: l'integrità bassa per i comandi non veniva mai applicata (ogni comando risultava fuori gabbia). Ora si applica dopo una prova all'avvio con Git Bash, con una cartella temporanea propria; se la prova fallisce non cambia niente. Il Sì/No resta per ogni comando. Lascia un'etichetta «low» permanente sulla cartella di lavoro. Solo prove simulate.
-- I segreti nei blocchi YAML `|`/`>` ora vengono oscurati anche dentro i diff e l'uscita di `grep`; «📄 modifiche» dell'app filtra il file intero prima del confronto. Anche le letture parziali, `grep` e i diff dei revisori automatici passano dal filtro sul file intero. Un comando che stampa solo un pezzo di file (`sed -n`, `tail`) senza la riga con il nome della chiave può ancora mostrare il valore al modello.
+- I segreti nei blocchi YAML `|`/`>` ora vengono oscurati anche dentro i diff e l'uscita di `grep`; «📄 modifiche» dell'app filtra il file intero prima del confronto. Anche le letture parziali, `grep` e i diff dei revisori automatici passano dal filtro sul file intero. Lo stesso vale per i comandi che stampano un pezzo di un file che nominano (`sed -n`, `tail`, `head`), fino a 20 file e 2 MB in tutto. Restano fuori i file che il comando raggiunge senza nominarli (`find -exec`, variabili) e le righe spezzate (`cut`, `awk`).
 
 ### Novità
 - App: «💬 chat» elenca le chat salvate e ne riprende una con un tocco, mostrando gli ultimi messaggi; «📄 modifiche» mostra, file per file, cosa ha cambiato l'ultima richiesta. Solo admin e in sola lettura; i file di `.agentignore` non si mostrano e i segreti passano dal filtro. I file cambiati dopo la richiesta non le vengono attribuiti: se ne dice solo il numero (/annulla riporterebbe indietro anche quelli).
 - App: `/cartella` cambia la cartella di lavoro e una chat ripresa riporta V.A.B.S nella sua. Solo admin, e solo dentro la cartella del servizio (`~/progetti`) o in quelle che autorizzi dal PC con `./vabs.sh --web-cartelle aggiungi PERCORSO`; mai la home intera, cartelle nascoste o di sistema, né V.A.B.S stesso.
 
 ### Modifiche
+- CI: il flusso `tests` gira con il token GitHub in sola lettura.
 - CI: il job Apple Silicon gira una volta a settimana (e a mano) invece che a ogni push, perché GitHub spesso non aveva macchine libere; Mac Intel, Windows e Linux ARM girano ancora a ogni push.
 
 ### Correzioni
