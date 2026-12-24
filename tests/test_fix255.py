@@ -102,6 +102,18 @@ def test_comando_cartella_dall_app():
     asyncio.run(go())
 
 
+def test_percorsi_leggibili():
+    assert webui.tilde("a /home/u/progetti e /home/u", "/home/u") == "a ~/progetti e ~"
+    hub = webui.Hub()
+    webui.WebUI(hub, _san().redact).notice(f"Write {Path.home()}/progetti/a.txt")
+    assert "Write ~" in hub.events[-1]["text"] and "REDACTED" not in hub.events[-1]["text"], hub.events[-1]
+    with tempfile.TemporaryDirectory() as t:                                  # V.A.B.S: il motivo vero, non «autorizzala dal PC»
+        base, other, data = _dirs(t)
+        assert "V.A.B.S" in web_folders.check(web_folders.APP_HOME, base, data)[1]
+        assert "non autorizzata" in web_folders.check(other, base, data)[1]
+    assert webui.tilde("/home/u2/x /home/u-b", "/home/u") == "/home/u2/x /home/u-b" and webui.tilde("/x", "/") == "/x"
+
+
 def test_riprendere_segue_la_cartella_solo_se_autorizzata():
     async def go():
         with tempfile.TemporaryDirectory() as t:

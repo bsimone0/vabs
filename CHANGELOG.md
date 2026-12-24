@@ -16,7 +16,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - App: “💬 chats” lists saved chats and resumes one with a tap, showing its last messages; “📄 changes” shows, file by file, what the last request changed. Admin only, read-only; files in `.agentignore` are not shown and secrets go through the filter. Files changed after the request are not shown as its work, only counted (undo would revert them too).
 - App: `/cartella` (/folder in English) changes the working folder and a resumed chat takes V.A.B.S back to its folder. Admin only, and only inside the service folder (`~/progetti`) or folders you allow on the PC with `./vabs.sh --web-cartelle aggiungi PERCORSO` (or --web-folders add PATH); never the whole home, hidden or system folders, or V.A.B.S itself.
 
+### Changed
+- CI: the Apple Silicon job runs once a week (and on demand) instead of on every push, because GitHub often had no free machine; Intel Mac, Windows and Linux ARM still run on every push.
+
 ### Fixed
+- App: paths in command replies and tool lines are shown with `~` instead of a redaction placeholder.
 - Windows: `--diagnostica` no longer says low integrity is inactive before it has been tried.
 - Android app: Back closes the open panel, password box or menu instead of leaving the app (rebuild and reinstall the APK).
 - App: the chat scrolls to the end when you send or enter it; the “all” checkbox in Notes is no longer off-screen; the shutdown icon shows on phones without the ⏻ symbol; an expired Claude quota window no longer shows a past reset time.

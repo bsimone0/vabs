@@ -92,6 +92,12 @@ def static_version() -> str:
     return h.hexdigest()[:10]
 
 
+def tilde(text: str, home: str | None = None) -> str:
+    """«~/progetti» invece di «/home/[REDACTED_USER_1]/progetti» nelle risposte ai comandi: leggibile e senza nome utente."""
+    home = home or str(Path.home())
+    return re.sub(re.escape(home) + r"(?![\w.\-])", "~", text) if len(home) > 1 else text
+
+
 def web_rows() -> list[tuple[str, str]]:
     from vabs.commands import CORE_ROWS, HELP_ROWS
     core = [r for r in CORE_ROWS if r[0].split()[0] not in ("/ctx", "/allow-outside", "/quit")]
@@ -317,7 +323,7 @@ class WebUI(UI):
 
     def __init__(self, hub: Hub, redact: Any = None) -> None:
         self.hub = hub
-        self.redact = redact or (lambda s: s)
+        self.redact = (lambda s: redact(tilde(s))) if redact else (lambda s: s)   # «~» anche nelle righe degli strumenti
         self.pending: dict[str, asyncio.Future[bool]] = {}
         self.voice_cids: set[str] = set()   # richieste che si possono confermare a voce (le decide il server)
         self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
@@ -1576,7 +1582,7 @@ class WebServer:
                     out = out.splitlines()[0] + "".join("\n" + x for x in out.splitlines()[1:] if x.startswith(("⚠", "✓ cartella")))   # la coda è già in chat
         else:
             out = "comando non disponibile"
-        self.hub.push("command", text=self.redact(out))
+        self.hub.push("command", text=self.redact(tilde(out)))
 
 
 async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, san: Any, *, mode: str = "normal",

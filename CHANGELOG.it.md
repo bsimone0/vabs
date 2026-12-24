@@ -16,7 +16,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - App: «💬 chat» elenca le chat salvate e ne riprende una con un tocco, mostrando gli ultimi messaggi; «📄 modifiche» mostra, file per file, cosa ha cambiato l'ultima richiesta. Solo admin e in sola lettura; i file di `.agentignore` non si mostrano e i segreti passano dal filtro. I file cambiati dopo la richiesta non le vengono attribuiti: se ne dice solo il numero (/annulla riporterebbe indietro anche quelli).
 - App: `/cartella` cambia la cartella di lavoro e una chat ripresa riporta V.A.B.S nella sua. Solo admin, e solo dentro la cartella del servizio (`~/progetti`) o in quelle che autorizzi dal PC con `./vabs.sh --web-cartelle aggiungi PERCORSO`; mai la home intera, cartelle nascoste o di sistema, né V.A.B.S stesso.
 
+### Modifiche
+- CI: il job Apple Silicon gira una volta a settimana (e a mano) invece che a ogni push, perché GitHub spesso non aveva macchine libere; Mac Intel, Windows e Linux ARM girano ancora a ogni push.
+
 ### Correzioni
+- App: nelle risposte ai comandi e nelle righe degli strumenti i percorsi si leggono con `~` invece che con un segnaposto.
 - Windows: `--diagnostica` non dice più «integrità bassa non attiva» prima di averla provata.
 - App Android: «indietro» chiude il pannello, la password o il menu aperto invece di uscire dall'app (serve ricompilare e reinstallare l'APK).
 - App: la chat scorre in fondo quando invii o entri; la casella «tutti» delle Note non finisce più fuori schermo; l'icona di spegnimento si vede anche sui telefoni senza il simbolo ⏻; una finestra di quota Claude scaduta non mostra più un orario passato.
