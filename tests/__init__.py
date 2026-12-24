@@ -23,6 +23,9 @@ if not _os.environ.get("VABS_TEST_TMP"):
 # fix100: archivi di annullamento SOLO nella cartella temporanea del giro (prima finivano in ~/.local/share/vabs/undo)
 _os.environ["VABS_UNDO_DIR"] = _os.path.join(_os.environ["VABS_TEST_TMP"], "undo")
 
+# fix259: mai scrivere nella cartella «Esecuzione automatica» vera (un test aveva lasciato vabs-web.cmd su Windows)
+_os.environ["VABS_STARTUP_DIR"] = _os.path.join(_os.environ["VABS_TEST_TMP"], "Startup")
+
 # fix140: Groq si usa solo dopo la conferma dell'utente (--groq-terms). I test simulano la conferma in memoria, MAI
 # scrivendola nei dati veri; test_fix140 prova la funzione vera (provider_terms.real_groq_ok).
 from vabs import provider_terms as _pt   # noqa: E402
@@ -44,6 +47,8 @@ if not hasattr(_os_service, "real_detached"):
         text = _json.dumps([str(x) for x in argv]).lower()
         if any(word in text for word in ("shutdown", "shut down", "restart-computer", "stop-computer", "reboot")):
             raise RuntimeError("test: spegnimento/riavvio vero bloccato")
+        if "tailscale" in text:   # fix259: sul PC Windows vero restavano processi che dopo 1 h avrebbero toccato Tailscale
+            return 0              # pid 0 = niente da fermare per cancel_delayed
         return _os_service.real_detached(argv, *a, **k)
 
     _os_service.detached = _safe_detached

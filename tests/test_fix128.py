@@ -290,6 +290,26 @@ def test_fix258_windows_vero():
     assert b"$LASTEXITCODE -lt 0" in ps and b'PYTHONUTF8 = "1"' in ps
 
 
+def test_fix259_test_innocui_ed_errore_voce():
+    """I test non lasciano avvii automatici né processi Tailscale veri; l'errore della voce non viene coperto da wave."""
+    from vabs import osservice, tts
+    base = Path(os.environ["VABS_TEST_TMP"]).resolve()
+    assert osservice.startup_dir().resolve().is_relative_to(base)
+    with mock.patch("subprocess.Popen", side_effect=AssertionError("processo vero avviato")), tempfile.TemporaryDirectory() as t:
+        osservice.delayed("funnel-off", 3600, [["C:/x/tailscale.exe", "serve", "--bg", "http://127.0.0.1:1"]], Path(t))
+        assert osservice.pending_delayed("funnel-off", Path(t)) and osservice.cancel_delayed("funnel-off", Path(t))
+    r = osservice._run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'attivit\\x85 pronta')"], capture_output=True, text=True)
+    assert r.stdout and r.stdout.startswith("attivit") and r.stdout.endswith("pronta"), r.stdout   # cp850: mai None
+    err = ImportError("onnxruntime non si carica")
+    with mock.patch.object(tts, "available", lambda v=None: True), mock.patch.object(tts, "_piper", side_effect=err):
+        try:
+            tts.synth("ciao")
+        except Exception as e:  # noqa: BLE001
+            assert e is err, repr(e)
+        else:
+            raise AssertionError("errore nascosto")
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

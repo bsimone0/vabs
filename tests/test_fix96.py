@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 __import__("tests")  # noqa: E402,F401
@@ -76,6 +77,46 @@ def test_m4_rete_concessa_solo_internet_pubblica():
     r = _box("ip route del blackhole 100.64.0.0/10", d, net=True)                  # la gabbia non toglie i blocchi
     assert r.returncode != 0
     assert safety.classify_command("curl https://example.org", "normal", d).net
+
+
+JAIL_SRC = """
+import json, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from vabs import sandbox
+def ip(*a): return subprocess.run(["ip", *a], check=True, capture_output=True, text=True).stdout
+ip("link", "add", "eth9", "type", "dummy"); ip("link", "set", "eth9", "up")
+ip("addr", "add", "10.1.0.5/20", "dev", "eth9", "metric", "100")
+ip("route", "add", "10.1.0.0/20", "dev", "eth9", "proto", "kernel", "scope", "link", "metric", "50")
+ip("route", "add", "default", "via", "10.1.0.1", "dev", "eth9", "proto", "dhcp", "metric", "100")
+ip("route", "add", "10.1.0.1", "dev", "eth9", "proto", "dhcp", "scope", "link", "metric", "100")
+ip("route", "add", "169.254.169.254", "via", "10.1.0.1", "dev", "eth9", "proto", "dhcp", "metric", "100")
+sandbox._net_jail()
+print(json.dumps({d: subprocess.run(["ip", "route", "get", d], capture_output=True).returncode
+                  for d in ("10.1.0.1", "10.1.0.9", "169.254.169.254", "192.168.1.1", "1.1.1.1")}))
+"""
+
+
+def test_fix259_rotte_dhcp_e_doppie():
+    """Rete finta in un namespace proprio (quella del PC non si tocca): router e metadati bloccati, internet no."""
+    if not (ON and sandbox.net_jail_available() and shutil.which("unshare")
+            and subprocess.run(["unshare", "-rn", "ip", "link", "add", "x", "type", "dummy"], capture_output=True).returncode == 0):
+        print("SALTATO: test_fix259_rotte_dhcp_e_doppie (serve unshare -rn con interfacce dummy)")
+        return
+    r = subprocess.run(["unshare", "-rn", sys.executable, "-c", JAIL_SRC, str(Path(__file__).resolve().parent.parent)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-400:]
+    got = json.loads(r.stdout)
+    assert got.pop("1.1.1.1") == 0 and all(got.values()), got
+
+
+def test_fix259_lanciatore_per_apparmor():
+    """Ubuntu 25.10+: env è un link fuori da /usr/bin, che il profilo AppArmor di pasta nega → si passa da sh."""
+    real = os.path.realpath
+    fake = lambda p, **k: "/usr/lib/cargo/bin/coreutils/env" if p == "/usr/bin/env" else real(p, **k)   # noqa: E731
+    with mock.patch("os.path.realpath", fake):
+        cmd = sandbox._via_env(["/bin/echo", "a b", "$HOME"])
+    if sys.platform.startswith("linux"):
+        assert cmd[0] == "/bin/sh" and subprocess.run(cmd, capture_output=True, text=True).stdout == "a b $HOME\n", cmd
 
 
 def test_m5_temporanei_privati_per_ogni_esecuzione():
@@ -172,6 +213,9 @@ def test_b2_seccomp_e_compatibilita():
                             "for n,a in ((250,(0,0,0,0)),(321,(0,0,0)),(298,(0,0,0,0,0)),(272,(0x10000000,)),"
                             "(425,(1,0)),(323,(0,))):\n r=l.syscall(n,*a);print(n,r,ctypes.get_errno())\n")
     r = _box("grep Seccomp: /proc/self/status; python3 s.py; unshare -U true; echo un=$?", d)
+    if os.uname().machine != "x86_64":   # il filtro è solo x86_64 (lo dichiara sandbox.degraded): prova impossibile qui
+        print("SALTATO: test_b2_seccomp_e_compatibilita (seccomp solo x86_64)")
+        return
     assert "Seccomp:\t2" in r.stdout, r.stdout + r.stderr
     lines = dict((x.split()[0], x.split()[1:]) for x in r.stdout.splitlines() if x[:1].isdigit())
     assert all(lines[k] == ["-1", "1"] for k in ("250", "321", "298", "272", "323")), lines

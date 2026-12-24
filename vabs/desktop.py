@@ -1261,7 +1261,8 @@ def install_launcher(root: Path, data: Path, home: Path | None = None, client: b
         ps = shutil.which("powershell") or shutil.which("pwsh") or "powershell"
         script = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:VABS_LNK); $s.TargetPath=$env:VABS_TARGET; "
                   "$s.Arguments=$env:VABS_ARGS; $s.WorkingDirectory=$env:VABS_CWD; $s.Description='V.A.B.S'; $s.Save()")
-        r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, text=True, check=False,
+        from . import oscompat
+        r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, check=False, **oscompat.native_text(),
                            env={**os.environ, "VABS_LNK": str(lnk), "VABS_TARGET": str(pyw), "VABS_ARGS": f'"{root / "main.py"}" {flag}',
                                 "VABS_CWD": str(root)})
         return [f"✓ collegamento «V.A.B.S» nel menu Start: {lnk}"] if r.returncode == 0 else [f"✗ collegamento non creato: {(r.stderr or r.stdout).strip()[:200]}"]

@@ -36,6 +36,9 @@ TS_PATHS = {"mac": ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/us
 
 def _run(*a: Any, **k: Any) -> Any:
     """subprocess.run letto al momento della chiamata (le prove lo sostituiscono)."""
+    if k.get("text") and "encoding" not in k:
+        from .oscompat import native_text
+        k = {**k, **native_text()}
     return subprocess.run(*a, **k)
 
 

@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from vabs import undo, verify, web_folders, webui
+from vabs import oscompat, undo, verify, web_folders, webui
 from vabs.agentignore import AgentIgnore
 from vabs.commands import CmdResult, Commands
 from vabs.sanitizer import Sanitizer
@@ -175,7 +175,7 @@ def test_fix257_comandi_che_mostrano_un_pezzo_di_file():
             box = _box(work, san)
             for cmd in ("sed -n '4,5p' c.yml", "tail -n 2 c.yml", "tail -2 < c.yml", "cd sub && tail -n 2 d.yml", "tail -n 2 *.yml",
                         "cat -n c.yml | tail -2", "head -4 c.yml | tail -1; echo 'fine: 2'", "tail -n 2 'c.yml'\necho ok"):
-                r = box._hide_file_lines(cmd, subprocess.run(["bash", "-c", cmd], cwd=work, capture_output=True, text=True).stdout)
+                r = box._hide_file_lines(cmd, subprocess.run([oscompat.find_bash() or "bash", "-c", cmd], cwd=work, capture_output=True, text=True).stdout)
                 assert S1 not in r and "fine: 2" in r, (cmd, r)
                 assert S1 in san.restore(r)
             r = box._hide_file_lines("tail -2 corto.yml", "  abcdef\naltro: abcdefg")

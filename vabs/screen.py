@@ -143,9 +143,11 @@ def _which(name: str) -> str | None:
 
 
 def _run(argv: list[str], env: dict[str, str] | None = None, timeout: float = 20) -> tuple[bool, str]:
+    from . import oscompat
     try:
         full = None if env is None else {**os.environ, **env}
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False, stdin=subprocess.DEVNULL, env=full)
+        r = subprocess.run(argv, capture_output=True, timeout=timeout, check=False, stdin=subprocess.DEVNULL, env=full,
+                           **oscompat.native_text())
     except (OSError, subprocess.SubprocessError) as e:
         return False, f"{type(e).__name__}: {e}"[:200]
     out = (r.stdout or "").strip()

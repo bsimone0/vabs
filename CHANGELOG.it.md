@@ -11,6 +11,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modalità `normal`: un comando che con `git` si limita a leggere (`status`, `diff`, `log`…) non lascia più scrivibili i file di regole, e un `CLAUDE.md`, `CLAUDE.local.md` o file importato mancante creato da un comando senza conferma viene messo da parte (`.vabs-tolto`).
 - Windows: l'integrità bassa per i comandi non veniva mai applicata (ogni comando risultava fuori gabbia). Ora si applica dopo una prova all'avvio con Git Bash, con una cartella temporanea propria; se la prova fallisce non cambia niente. Il Sì/No resta per ogni comando. Lascia un'etichetta «low» permanente sulla cartella di lavoro. Solo prove simulate.
 - I segreti nei blocchi YAML `|`/`>` ora vengono oscurati anche dentro i diff e l'uscita di `grep`; «📄 modifiche» dell'app filtra il file intero prima del confronto. Anche le letture parziali, `grep` e i diff dei revisori automatici passano dal filtro sul file intero. Lo stesso vale per i comandi che stampano un pezzo di un file che nominano (`sed -n`, `tail`, `head`), fino a 20 file e 2 MB in tutto. Restano fuori i file che il comando raggiunge senza nominarli (`find -exec`, variabili) e le righe spezzate (`cut`, `awk`).
+- Gabbia Linux, comandi con rete concessa: erano bloccate solo la sottorete del PC e le reti private. Le rotte più specifiche ricevute via DHCP o dal router (il router come indirizzo singolo, `169.254.169.254` sulle macchine cloud, i prefissi IPv6) restavano raggiungibili. Ora sono bloccate tutte le rotte specifiche; internet pubblica funziona ancora.
 
 ### Novità
 - App: «💬 chat» elenca le chat salvate e ne riprende una con un tocco, mostrando gli ultimi messaggi; «📄 modifiche» mostra, file per file, cosa ha cambiato l'ultima richiesta. Solo admin e in sola lettura; i file di `.agentignore` non si mostrano e i segreti passano dal filtro. I file cambiati dopo la richiesta non le vengono attribuiti: se ne dice solo il numero (/annulla riporterebbe indietro anche quelli).
@@ -26,6 +27,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Windows: `install.ps1` avvisa se il controllo finale si interrompe, invece di dire «fatto». Al modello viene detto che Python si chiama `python`.
 - Diagnostica: non conta più i modelli locali se Ollama non c'è; le righe della voce sono tradotte in inglese.
 - CI: un file di test che stampa `FAIL` ma esce con 0 ora fa fallire il giro. Su Windows questo nascondeva alcune prove fallite (quasi tutte pensate solo per Linux, ora dichiarate saltate).
+- Gabbia Linux: da Ubuntu 25.10 ogni comando con rete concessa falliva con «Permission denied» (`env` è in un percorso che il profilo AppArmor di pasta nega); con la stessa rete elencata due volte il comando veniva rifiutato.
+- I test non scrivono più nella vera cartella «Esecuzione automatica» di Windows e non lasciano processi che dopo un'ora lancerebbero `tailscale`. Se hai eseguito i test su Windows, cancella `vabs-web.cmd` da `shell:startup` se punta a una cartella temporanea.
+- Windows in lingue con accenti: il testo dei comandi di sistema si legge con la codepage della console; prima poteva finire in un errore alla chiusura.
+- Voce: un errore di sintesi non viene più coperto da «# channels not specified».
 - App: nelle risposte ai comandi e nelle righe degli strumenti i percorsi si leggono con `~` invece che con un segnaposto.
 - Windows: `--diagnostica` non dice più «integrità bassa non attiva» prima di averla provata.
 - App Android: «indietro» chiude il pannello, la password o il menu aperto invece di uscire dall'app (serve ricompilare e reinstallare l'APK).

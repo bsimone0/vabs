@@ -1065,9 +1065,13 @@ def home_private(root: Path, home: Path | None = None) -> bool:
 def _via_env(cmd: list[str]) -> list[str]:
     """il profilo AppArmor di pasta (Debian/Ubuntu) lascia eseguire solo /usr/bin/** e /bin/**. Un Python fuori
     da lì (pyenv, uv, conda, venv in /tmp) dava «Failed to start command or shell: Permission denied» a ogni comando con
-    rete: /usr/bin/env è permesso e lancia l'interprete vero."""
-    env = "/usr/bin/env"
-    return [env] + cmd if os.path.isfile(env) and os.access(env, os.X_OK) else cmd
+    rete: /usr/bin/env è permesso e lancia l'interprete vero. AppArmor guarda il percorso VERO, e da Ubuntu 25.10
+    env è un link a /usr/lib/cargo/bin/coreutils/env (negato): in quel caso si passa da sh, che resta in /usr/bin."""
+    for exe, args in (("/usr/bin/env", []), ("/bin/sh", ["-c", 'exec "$@"', "sh"])):
+        real = os.path.realpath(exe)
+        if real.startswith(("/usr/bin/", "/bin/")) and os.path.isfile(real) and os.access(real, os.X_OK):
+            return [exe, *args, *cmd]
+    return cmd
 
 
 def _in_old_modules(path: Path, objects: set) -> bool:
@@ -1323,11 +1327,15 @@ def _net_jail() -> None:
         for r in routes:
             if r.get("dst") == "default" and r.get("gateway"):
                 run_ip(fam, "route", "replace", "default", "via", r["gateway"], "dev", r["dev"], "onlink")
-        for r in routes:
-            dst = str(r.get("dst", ""))
-            if dst != "default" and r.get("protocol") == "kernel" and not dst.startswith("fe80"):
-                run_ip(fam, "route", "del", dst, "dev", r["dev"])
-                run_ip(fam, "route", "add", "blackhole", dst)
+        # TUTTE le rotte specifiche, non solo «proto kernel»: quelle DHCP/RA (router /32, 169.254.169.254 dei
+        # cloud, prefissi IPv6) sono più precise dei blocchi e restavano aperte. Prima si tolgono tutte, poi un blocco per
+        # destinazione: la stessa rete due volte (metriche diverse) dava «File exists» e il comando era rifiutato.
+        local = [r for r in routes if r.get("dst") != "default" and r.get("type", "unicast") == "unicast"
+                 and not str(r.get("dst", "")).startswith("fe80")]
+        for r in local:
+            run_ip(fam, "route", "del", str(r["dst"]), "dev", r["dev"])
+        for dst in dict.fromkeys(str(r["dst"]) for r in local):
+            run_ip(fam, "route", "add", "blackhole", dst)
         have = {str(r.get("dst")) for r in json.loads(run_ip("-j", fam, "route", "show") or "[]")}
         for c in ranges:
             if c not in have:

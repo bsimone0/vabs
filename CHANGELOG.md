@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - `normal` mode: a command that only reads with `git` (`status`, `diff`, `log`…) no longer leaves the rule files writable, and a `CLAUDE.md`, `CLAUDE.local.md` or missing imported file created by an unconfirmed command is set aside (`.vabs-tolto`).
 - Windows: low integrity for commands was never actually applied (every command was marked as leaving the box). It is now applied after a start-up test with Git Bash, with its own temporary folder; if the test fails nothing changes. Yes/No is still asked for every command. It leaves a persistent "low" label on the working folder. Simulated tests only.
 - Secrets in YAML `|`/`>` blocks are now also redacted inside diffs and `grep` output; the app's “📄 changes” filters the whole file before comparing. Partial reads, `grep` and the automatic reviewers' diffs are filtered on the whole file too. The same goes for commands that print a piece of a file they name (`sed -n`, `tail`, `head`), up to 20 files and 2 MB in total. Not covered: files a command reaches without naming them (`find -exec`, variables) and split lines (`cut`, `awk`).
+- Linux sandbox, commands allowed on the network: only the PC's own subnet and the private ranges were blocked. More specific routes received by DHCP or router advertisement (the router as a single address, `169.254.169.254` on cloud machines, IPv6 prefixes) stayed reachable. All specific routes are now blocked; the public internet still works.
 
 ### Added
 - App: “💬 chats” lists saved chats and resumes one with a tap, showing its last messages; “📄 changes” shows, file by file, what the last request changed. Admin only, read-only; files in `.agentignore` are not shown and secrets go through the filter. Files changed after the request are not shown as its work, only counted (undo would revert them too).
@@ -26,6 +27,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Windows: `install.ps1` warns if the final check is interrupted instead of saying it is done. The model is told that Python is called `python`.
 - Diagnostics: local models are no longer counted when Ollama is missing; the voice lines are translated into English.
 - CI: a test file that prints `FAIL` but exits with 0 now fails the run. On Windows this hid some failed tests (almost all Linux-only, now declared as skipped).
+- Linux sandbox: on Ubuntu 25.10 and later every command allowed on the network failed with “Permission denied” (`env` moved to a path that pasta's AppArmor profile denies); with the same network listed twice the command was refused.
+- Tests no longer write to the real Windows Startup folder or leave processes that would run `tailscale` an hour later. If you ran the tests on Windows, delete `vabs-web.cmd` from `shell:startup` if it points to a temporary folder.
+- Windows in languages with accents: text printed by system commands is read with the console code page; before, it could end in an error when closing.
+- Voice: a synthesis error is no longer hidden behind “# channels not specified”.
 - App: paths in command replies and tool lines are shown with `~` instead of a redaction placeholder.
 - Windows: `--diagnostica` no longer says low integrity is inactive before it has been tried.
 - Android app: Back closes the open panel, password box or menu instead of leaving the app (rebuild and reinstall the APK).

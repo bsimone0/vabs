@@ -146,10 +146,11 @@ def synth(text: str, voice: str | None = None) -> bytes | None:
     if not t or not available(voice):
         return None
     with _LOCK:
+        cfg = _piper().SynthesisConfig(length_scale=1.0 / speed())   # prima di wave.open, che chiudendosi vuoto
+        engine = _voice(voice)                                       # copriva l'errore vero con «# channels not specified»
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
-            cfg = _piper().SynthesisConfig(length_scale=1.0 / speed())
-            _voice(voice).synthesize_wav(t, w, syn_config=cfg)
+            engine.synthesize_wav(t, w, syn_config=cfg)
         return buf.getvalue()
 
 

@@ -327,8 +327,9 @@ def _is_ollama_pid(pid: int) -> bool:
             argv = r.stdout.split()
             return bool(argv) and Path(argv[0]).name == "ollama" and "serve" in argv[1:]   # come su Linux
         if sys.platform == "win32":   # tasklist dà solo il nome dell'eseguibile
+            from . import oscompat
             r = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/FO", "CSV", "/NH"], capture_output=True,
-                               text=True, timeout=20)
+                               timeout=20, **oscompat.native_text())
             return r.stdout.strip().lower().startswith('"ollama.exe"')
         argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
     except (OSError, subprocess.SubprocessError):

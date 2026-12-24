@@ -35,7 +35,7 @@ CLAUDE_BASH_REFUSED = ("su Windows il Bash di Claude è spento (nessun isolament
                        "o la squadra gratuita (strumento delega)")
 
 __all__ = ["IS_WIN", "TOKEN_ENV", "NO_SANDBOX", "LOW_INTEGRITY", "CLAUDE_BASH_REFUSED", "data_base", "venv_bin", "find_bash",
-           "kill_tree", "session_kwargs", "job_for", "close_job", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
+           "native_text", "kill_tree", "session_kwargs", "job_for", "close_job", "perm_server", "perm_request", "lock_file", "child_limits", "LINUX_ONLY", "NOT_NEEDED",
            "linux_only"]
 
 
@@ -114,6 +114,12 @@ def pid_alive(pid: int, win: bool | None = None, kernel32: Any = None) -> bool:
     except (OSError, OverflowError):
         return False
     return True
+
+
+def native_text() -> dict[str, Any]:
+    """come leggere il testo dei comandi di sistema. Windows scrive nella codepage della console (cp850 in Italia:
+    «attività» → 0x85), non in UTF-8: subprocess lasciava stdout=None e chi lo leggeva andava in errore."""
+    return {"encoding": "oem", "errors": "replace"} if os.name == "nt" else {"text": True, "errors": "replace"}
 
 
 def kill_tree(pid: int, hard: bool = False, run: Callable[..., Any] = subprocess.run) -> None:
