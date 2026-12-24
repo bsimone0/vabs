@@ -244,9 +244,13 @@ def status() -> str:
     if os.name == "nt":
         from . import sandbox_os
         low = sandbox_os._state.get("win:" + str(Path.cwd().resolve()))
-        return ("Windows: nessuna gabbia completa, ogni esecuzione di codice chiede Sì/No"
-                + ("; i comandi girano a integrità BASSA (non scrivono fuori dalla cartella)" if low else
-                   "; integrità bassa non attiva" + (f" ({sandbox_os.why_not()})" if sandbox_os.why_not() else "")))
+        if low:
+            state = "; i comandi girano a integrità BASSA (non scrivono fuori dalla cartella)"
+        elif low is None and os.getenv("VABS_WIN_LOWIL", "").lower() not in ("off", "0", "no"):
+            state = "; integrità bassa: si prova al primo comando"   # prima della prova non è «non attiva»
+        else:
+            state = "; integrità bassa non attiva" + (f" ({sandbox_os.why_not()})" if sandbox_os.why_not() else "")
+        return "Windows: nessuna gabbia completa, ogni esecuzione di codice chiede Sì/No" + state
     from . import sandbox_os
     why = f" (prova macOS fallita: {sandbox_os.why_not()})" if sys.platform == "darwin" and sandbox_os.why_not() else ""
     return "isolamento NON disponibile (manca bubblewrap o non è Linux)" + why + ": ogni esecuzione di codice chiede Sì/No"

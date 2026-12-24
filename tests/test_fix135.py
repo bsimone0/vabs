@@ -687,6 +687,18 @@ def test_fix250_gabbia_vera_regole_ed_esclusi():
         assert not (root / "sub" / "CLAUDE.md").exists() and "sub/CLAUDE.md" in nota, (rc, nota)
 
 
+def test_fix251_diagnostica_windows_prima_della_prova():
+    fake = SimpleNamespace(name="nt", getenv=os.getenv)
+    chiave = "win:" + str(Path.cwd().resolve())
+    with mock.patch.object(sandbox, "available", lambda: False), mock.patch.object(sandbox, "os", fake), \
+            mock.patch.object(sandbox_os, "why_not", lambda: ""):
+        for stato, spento, atteso in (({}, "", "si prova al primo comando"), ({chiave: False}, "", "non attiva"),
+                                      ({chiave: True}, "", "BASSA"), ({}, "off", "non attiva")):
+            with mock.patch.object(sandbox_os, "_state", stato), mock.patch.dict(os.environ, {"VABS_WIN_LOWIL": spento}):
+                detto = sandbox.status()
+            assert atteso in detto, (stato, spento, detto)
+
+
 def test_fix250_windows_il_comando_passa_dalla_integrita_bassa():
     viste, chiesto = [], []
 
