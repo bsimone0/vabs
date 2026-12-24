@@ -478,8 +478,8 @@ def win_mic(ff: str, run: Callable[..., Any] = _run) -> str:
     """Il primo microfono che ffmpeg vede su Windows (DirectShow)."""
     try:
         r = run([ff, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
-                capture_output=True, text=True, timeout=15)
-    except (OSError, subprocess.SubprocessError):
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)   # ffmpeg scrive in UTF-8,
+    except (OSError, subprocess.SubprocessError):                                                 # non nella codepage
         return ""
     for ln in (getattr(r, "stderr", "") or "").splitlines():
         m = re.search(r'"([^"]+)"\s*\(audio\)', ln)

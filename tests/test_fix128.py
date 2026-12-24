@@ -311,6 +311,19 @@ def test_fix259_test_innocui_ed_errore_voce():
     assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname and ctx.cert_store_stats()["x509_ca"] > 50
     src = (ROOT / "vabs" / "tts.py").read_text(encoding="utf-8") + (ROOT / "vabs" / "freeguard.py").read_text(encoding="utf-8")
     assert src.count("context=https_context()") == 2
+    visti: list[dict] = []   # ffmpeg e lo script del titolo scrivono in UTF-8: la codepage rovinerebbe i nomi
+
+    def finto(argv, **k):
+        visti.append(k)
+        testo = '[dshow] "Microfono (Intel® Smart)" (audio)\n'.encode()
+        return subprocess.CompletedProcess(argv, 0, testo.decode(k.get("encoding") or "cp850"), testo.decode(k.get("encoding") or "cp850"))
+    from vabs import screen
+    with mock.patch.object(oscompat, "native_text", lambda: {"encoding": "cp850", "errors": "replace"}), mock.patch("subprocess.run", finto):
+        assert osservice.win_mic("ffmpeg") == "Microfono (Intel® Smart)"
+        assert "Intel®" in screen._run(["powershell", "-Command", screen._PS_TITLE])[1]
+        screen._run(["powershell", "-Command", screen._PS_SIZE])
+        osservice._run(["schtasks"], text=True)
+    assert [k["encoding"] for k in visti] == ["utf-8", "utf-8", "cp850", "cp850"], visti
     err = ImportError("onnxruntime non si carica")
     with mock.patch.object(tts, "available", lambda v=None: True), mock.patch.object(tts, "_piper", side_effect=err):
         try:

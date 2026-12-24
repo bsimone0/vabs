@@ -144,10 +144,11 @@ def _which(name: str) -> str | None:
 
 def _run(argv: list[str], env: dict[str, str] | None = None, timeout: float = 20) -> tuple[bool, str]:
     from . import oscompat
+    enc = {"encoding": "utf-8", "errors": "replace"} if any("OutputEncoding" in a for a in argv) else oscompat.native_text()
     try:
         full = None if env is None else {**os.environ, **env}
         r = subprocess.run(argv, capture_output=True, timeout=timeout, check=False, stdin=subprocess.DEVNULL, env=full,
-                           **oscompat.native_text())
+                           **enc)
     except (OSError, subprocess.SubprocessError) as e:
         return False, f"{type(e).__name__}: {e}"[:200]
     out = (r.stdout or "").strip()
