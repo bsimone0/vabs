@@ -88,7 +88,8 @@ def check_config(home: Path) -> list[Check]:
             out.append(Check("config", ERR, f"providers.json illeggibile: {e}"[:200], "correggilo o: git checkout -- providers.json"))
     env = home / ".env"
     try:
-        if env.is_file() and stat.S_IMODE(env.stat().st_mode) & 0o077:
+        # su Windows i bit POSIX dicono sempre 666 (falso allarme a ogni avvio): lì valgono le ACL messe da install.ps1
+        if os.name != "nt" and env.is_file() and stat.S_IMODE(env.stat().st_mode) & 0o077:
             os.chmod(env, 0o600)
             out.append(Check("config", WARN, ".env era leggibile da altri utenti: permessi corretti a 600"))
     except OSError as e:

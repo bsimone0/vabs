@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -89,6 +90,7 @@ def _all_paths(h: FakeHome) -> list[str]:
                                                               str(h.xdg_dir / "git/credentials.1")]
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_credenziali_illeggibili_home_privata():
     """1-3, 7: ~/.config/git/credentials, varianti con suffisso, ~/.git-credentials, store --file, GCM, cache, altri
     segreti: nulla di leggibile (progetto dentro la home → home privata)."""
@@ -99,6 +101,7 @@ def test_credenziali_illeggibili_home_privata():
             assert FAKE not in r.stdout, (xdg, r.stdout)
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_credenziali_illeggibili_progetto_uguale_alla_home():
     """--dir ~ : la home intera è visibile, le credenziali sono coperte una per una (anche i suffissi)."""
     _need_bwrap()
@@ -110,6 +113,7 @@ def test_credenziali_illeggibili_progetto_uguale_alla_home():
             assert "progetto-ok" in r.stdout and ".gitconfig" in r.stdout, r.stdout   # il resto resta usabile
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_configurazione_git_non_sensibile_resta_usabile():
     """4: nome, email, alias, ignore e attributes di git restano leggibili e usati da git nella gabbia."""
     _need_bwrap()
@@ -123,6 +127,7 @@ def test_configurazione_git_non_sensibile_resta_usabile():
         assert "a.ignorato" not in r.stdout and "credentials" not in r.stdout, r.stdout
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_symlink_non_aggirano_la_protezione():
     """5: symlink dal progetto, symlink al posto del file e strumenti aggiunti a mano non portano alle credenziali."""
     _need_bwrap()
@@ -157,6 +162,7 @@ def test_symlink_non_aggirano_la_protezione():
         assert str(h.home / ".config/git") not in sandbox.home_tools(h.home)
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_git_fuori_dalla_gabbia_invariato():
     """6: fuori dalla gabbia git legge la sua configurazione e le credenziali come prima; nessun file toccato."""
     with FakeHome() as h:
@@ -175,6 +181,7 @@ def test_git_fuori_dalla_gabbia_invariato():
         assert (h.home / ".gitconfig").read_text().startswith("[user]")
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_elenco_dei_percorsi():
     """I percorsi trovati: noti, suffissi, XDG, store --file, cache --socket; nessuna configurazione non sensibile."""
     with FakeHome(xdg=True) as h:

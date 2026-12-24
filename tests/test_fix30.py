@@ -97,7 +97,7 @@ def test_integrity_blocks_on_broken_code_and_unsafe_env():
         env_f.chmod(0o644)
         (e.home / "providers.json").write_text("{rotto", encoding="utf-8")
         cs = integrity.check_config(e.home)
-        assert posix_mode(env_f, 0o600) == 0o600 and any(c.level == WARN for c in cs)
+        assert posix_mode(env_f, 0o600) == 0o600 and any(c.level == WARN for c in cs) == (os.name != "nt")
         assert any(c.level == ERR and "providers.json" in c.msg for c in cs)
         checks = [Check("codice", ERR, "x"), Check("RAM", ERR, "poca"), Check("slot", WARN, "y")]
         assert [c.area for c in integrity.blocking(checks)] == ["codice"]

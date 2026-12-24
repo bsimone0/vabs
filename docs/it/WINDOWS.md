@@ -2,7 +2,9 @@
 
 **Lingua / Language:** Italiano · [English](../en/WINDOWS.md)
 
-> **Stato: non ancora provato su un computer Windows vero.**
+> **Stato: provato in parte su un computer vero** (24/12/2026, Windows 11 Home, Celeron, 4 GB): installazione, diagnostica, avvio dell'app web e comandi con integrità bassa. **Non ancora provati:** finestra dell'app, voce, lavori programmati e disinstallazione.
+>
+> Se la voce non si carica, aggiorna Visual C++: https://aka.ms/vs/17/release/vc_redist.x64.exe. Non avviare V.A.B.S come amministratore: l'integrità bassa non si applica (V.A.B.S se ne accorge e il Sì/No resta su ogni comando).
 
 ## 1. Cosa serve
 

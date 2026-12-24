@@ -13,6 +13,7 @@ su 127.0.0.1 con un segreto casuale per sessione (confronto a tempo costante), p
 from __future__ import annotations
 
 import asyncio
+import functools
 import hmac
 import os
 import secrets
@@ -20,6 +21,7 @@ import shutil
 import shlex
 import signal
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -254,6 +256,23 @@ async def perm_request(address: str, req: dict[str, Any], timeout: float, token:
         return json.loads(await asyncio.wait_for(r.readline(), timeout) or b"{}")
     finally:
         w.close()
+
+
+@functools.lru_cache(maxsize=None)
+def native_loads(name: str) -> bool:
+    """importare `name` fa crollare il processo? Su Windows con un Visual C++ vecchio onnxruntime chiude Python con
+    0xC0000005 (visto su un PC vero): nessun `except` lo ferma, quindi la prima prova si fa in un processo a parte."""
+    if not IS_WIN or name in sys.modules:
+        return True
+    try:
+        r = subprocess.run([sys.executable, "-c", f"import {name}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+VCREDIST = "aggiorna Visual C++: https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
 
 def module_available(name: str) -> bool:

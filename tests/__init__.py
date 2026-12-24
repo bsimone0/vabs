@@ -56,6 +56,13 @@ from pathlib import Path   # noqa: E402
 
 from vabs import attachments as _attachments   # noqa: E402
 
+if _os.name == "nt":   # fix258: come sul PC vero. File di lock ancora aperti a fine prova; Git Bash fuori dal PATH
+    import tempfile as _tf
+    _tf.TemporaryDirectory.__init__.__defaults__ = (None, None, None, True)
+    from vabs import oscompat as _osc
+    if _osc.find_bash():
+        _os.environ["PATH"] = _os.path.dirname(_osc.find_bash()) + _os.pathsep + _os.environ.get("PATH", "")
+
 if _os.name == "nt":   # Windows: le cartelle «conosciute» sono quelle VERE dell'utente anche con una home finta
     _attachments._known_folder = lambda i: None
 

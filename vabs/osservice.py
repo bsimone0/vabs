@@ -112,6 +112,9 @@ def agent_path(env_path: str | None = None) -> str:
 
 def ensure_streams(name: str, data: Path | None = None) -> None:
     """pythonw.exe (lavori, app web e avvio vocale su Windows) non ha stdout/stderr: si scrive in logs/<name>.log."""
+    for s in (sys.stdout, sys.stderr):   # su Windows un file o una pipe usano cp1252 e il primo «✓» farebbe crollare tutto
+        if s is not None and "utf" not in (getattr(s, "encoding", None) or "utf").lower() and hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8", errors="replace")
     if sys.stdout is not None and sys.stderr is not None:
         return
     if data is None:

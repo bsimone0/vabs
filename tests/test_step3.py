@@ -115,7 +115,7 @@ async def test_agent():
         # 1) flusso normale: crea file -> esegue -> risponde
         def brain1(msgs, tools, n):
             if n == 1: yield {"type": "tool_calls", "calls": [call(1, "write_file", path="hello.py", content="print('ciao')\n")]}
-            elif n == 2: yield {"type": "tool_calls", "calls": [call(2, "run_bash", command="python3 hello.py")]}
+            elif n == 2: yield {"type": "tool_calls", "calls": [call(2, "run_bash", command=("python" if os.name == "nt" else "python3") + " hello.py")]}
             else: yield {"type": "text", "delta": "Fatto: stampa ciao."}
         ui = RecUI(); a = Agent(FakeRouter(brain1), ToolBox(root, AgentIgnore(root), Confirm()), ui, root, pivot_log=logs)
         await a.run_turn("crea hello.py")

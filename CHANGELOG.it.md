@@ -21,6 +21,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - CI: il job Apple Silicon gira una volta a settimana (e a mano) invece che a ogni push, perché GitHub spesso non aveva macchine libere; Mac Intel, Windows e Linux ARM girano ancora a ogni push.
 
 ### Correzioni
+- Windows, dalla prima prova su un PC vero: con un Visual C++ vecchio la libreria della voce chiudeva V.A.B.S senza messaggi; ora la voce resta spenta e la diagnostica dice cosa aggiornare. L'uscita verso un file o una pipe non si interrompe più al primo «✓».
+- Windows: la diagnostica non segnala più a ogni avvio `.env` «leggibile da altri utenti» quando non lo è.
+- Windows: `install.ps1` avvisa se il controllo finale si interrompe, invece di dire «fatto». Al modello viene detto che Python si chiama `python`.
+- Diagnostica: non conta più i modelli locali se Ollama non c'è; le righe della voce sono tradotte in inglese.
+- CI: un file di test che stampa `FAIL` ma esce con 0 ora fa fallire il giro. Su Windows questo nascondeva alcune prove fallite (quasi tutte pensate solo per Linux, ora dichiarate saltate).
 - App: nelle risposte ai comandi e nelle righe degli strumenti i percorsi si leggono con `~` invece che con un segnaposto.
 - Windows: `--diagnostica` non dice più «integrità bassa non attiva» prima di averla provata.
 - App Android: «indietro» chiude il pannello, la password o il menu aperto invece di uscire dall'app (serve ricompilare e reinstallare l'APK).

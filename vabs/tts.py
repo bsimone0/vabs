@@ -88,6 +88,9 @@ def _model(name: str) -> Path:
 
 def _piper() -> Any:
     """Il pacchetto si chiama piper_tts dalla 1.9 (prima piper)."""
+    from . import oscompat
+    if oscompat.module_available("onnxruntime") and not oscompat.native_loads("onnxruntime"):
+        raise ImportError("onnxruntime non si carica: " + oscompat.VCREDIST)   # importarla chiuderebbe V.A.B.S
     try:
         import piper_tts as mod
     except ImportError:

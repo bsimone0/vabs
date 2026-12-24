@@ -49,7 +49,7 @@ def os_facts(os_name: str | None = None) -> dict[str, str]:
     from . import osservice
     os_name = os_name or osservice.current()
     if os_name == "win":
-        return {"os_name": f"Windows {platform.release()} (i comandi di run_bash girano in Git Bash)",
+        return {"os_name": f"Windows {platform.release()} (i comandi di run_bash girano in Git Bash; Python si chiama `python`, non `python3`)",
                 "py": "python", "venv_py": "./.venv/Scripts/python.exe"}
     if os_name == "mac":
         return {"os_name": f"macOS {platform.mac_ver()[0]}".strip(), "py": "python3", "venv_py": "./.venv/bin/python"}

@@ -2,6 +2,7 @@
 
 Senza argomenti li esegue tutti; con dei nomi (o VABS_CI_TESTS="test_a test_b") solo quelli."""
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -50,6 +51,20 @@ def run_one(module, timeout=TIMEOUT, cwd=ROOT):
         return rc, log.read().decode("utf-8", errors="replace") + note
 
 
+def hidden_failure(out):
+    """Una riga «FAIL …», oppure l'ultimo riepilogo X/Y con X diverso da Y."""
+    if re.search(r"(?m)^\s*FAIL\b", out):
+        return True
+    xy = re.findall(r"(?m)^(?:test_\w+: )?(\d+)/(\d+)\b", out)
+    return bool(xy) and xy[-1][0] != xy[-1][1]
+
+
+def only_symlinks(out):
+    """Windows senza diritti di amministratore (l'utente normale): ogni errore del file è «WinError 1314» nel creare un link."""
+    errors = re.findall(r"(?m)^\w*(?:Error|Exception|Interrupt|Exit)\b.*", out)
+    return bool(errors) and all("WinError 1314" in e for e in errors)
+
+
 def main(names):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # console Windows cp1252: senza, il riepilogo si rompe
     files = [Path(n).stem for n in names] or sorted(f.stem for f in (ROOT / "tests").glob("test_*.py"))
@@ -63,6 +78,11 @@ def main(names):
         rc, out = run_one(f"tests.{name}")
         for line in dict.fromkeys(x for x in out.splitlines() if x.startswith("SALTATO")):
             skipped.append(f"{name}: {line}")
+        if not rc and hidden_failure(out):   # fix258: tanti file stampano FAIL ma escono con 0, e la CI era verde lo stesso
+            rc = "0, ma con prove fallite"
+        if rc and only_symlinks(out):
+            skipped.append(f"{name}: SALTATO in parte: l'utente Windows non può creare link simbolici")
+            rc = 0
         if rc:
             failed.append(name)
             print(f"FALLITO: {name} (codice {rc})\n" + "\n".join(out.strip().splitlines()[-200:]), flush=True)

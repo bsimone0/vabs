@@ -78,10 +78,29 @@ def check_slots(router: Any) -> list[Check]:
     return out
 
 
+def _ollama_here(slots: list[Any]) -> bool:
+    """Ollama è installato, o risponde all'indirizzo di uno degli slot locali."""
+    import shutil
+    import socket
+    from urllib.parse import urlsplit
+    if shutil.which("ollama"):
+        return True
+    for base in {str(getattr(getattr(s, "provider", None), "base_url", "")) for s in slots}:
+        try:
+            u = urlsplit(base)
+            with socket.create_connection((u.hostname or "", u.port or 80), timeout=0.5):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def check_network(router: Any) -> list[Check]:
     """G4: senza internet funzionano solo i modelli locali."""
     from . import netcheck
     local = [s for s in getattr(router, "slots", []) if getattr(s, "local", False)]
+    if local and not _ollama_here(local):   # gli slot locali sono configurati di serie, Ollama può non esserci
+        local = []
     if netcheck.online(force=True):
         return [Check("rete", OK, "in linea" + (f" · offline userei {len(local)} modello/i locale/i" if local else " · nessun modello locale per l'offline"))]
     if local:
@@ -285,7 +304,9 @@ def check_voice() -> list[Check]:
                else Check("voce: trascrittore", WARN, "faster-whisper assente (ripiego Whisper per l'app)", "./setup_voice.sh"))
     try:
         from . import tts
-        out.append(Check("voce: sintesi", OK, "voce locale (Piper) disponibile") if tts.available()
+        broken = oscompat.module_available("onnxruntime") and not oscompat.native_loads("onnxruntime")
+        out.append(Check("voce: sintesi", WARN, "la libreria della voce (onnxruntime) non si carica su questo PC", oscompat.VCREDIST) if broken
+                   else Check("voce: sintesi", OK, "voce locale (Piper) disponibile") if tts.available()
                    else Check("voce: sintesi", WARN, "voce locale assente: si usa quella del browser/telefono", "facoltativo: ./setup_voice.sh (Piper)"))
     except Exception as e:  # noqa: BLE001
         out.append(Check("voce: sintesi", WARN, f"controllo non riuscito ({type(e).__name__})", ""))

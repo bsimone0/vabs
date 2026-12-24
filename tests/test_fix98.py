@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -65,6 +66,7 @@ def _need_bwrap() -> bool:
     return True
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_home_privata_niente_dati_personali():
     with FakeHome() as h:
         if not _need_bwrap():
@@ -76,6 +78,7 @@ def test_home_privata_niente_dati_personali():
         assert names <= {".local", ".gitconfig", "progetti"}, names        # solo strumenti e strada del progetto
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_progetto_e_strumenti_funzionano():
     with FakeHome() as h:
         r = h.run("python3 main.py && echo nuovo > scritto.txt && cat scritto.txt && strumento-finto && "
@@ -116,6 +119,7 @@ def test_symlink_non_escono():
             os.environ.pop("VABS_SANDBOX_HOME_ALLOW", None)
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_tmp_e_home_temporanea_restano_isolate():
     with FakeHome() as h:
         r = h.run('echo t > /tmp/fix98_probe && echo c > "$HOME/creato_in_gabbia" && cat /tmp/fix98_probe "$HOME/creato_in_gabbia"')
@@ -132,6 +136,7 @@ def test_progetto_uguale_alla_home_limite_dichiarato():
         assert FAKE not in r.stdout, r.stdout
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_home_reale_non_leggibile():
     """Con la HOME vera (sola lettura: si confrontano solo i NOMI visibili, mai i contenuti)."""
     if not _need_bwrap():

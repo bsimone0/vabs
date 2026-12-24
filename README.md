@@ -12,8 +12,8 @@ permission (isolated in a sandbox on Linux), and can be reached from your phone.
 *A real run (`vabs -p`, free models only, Claude Code off); pauses longer than 1.5 s are shortened. The interface is
 also available in Italian (`/language it`).*
 
-> **Platform:** tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
-> supported natively (no WSL) and **macOS** (Apple Silicon) too, both **not yet tested**: same features as Linux (table
+> **Platform:** fully tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
+> supported natively (no WSL) and **macOS** (Apple Silicon) too; Windows is **partly tested**, macOS **not yet tested**: same features as Linux (table
 > below), but no full sandbox on Windows (every command asks Yes/No). Details:
 > [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
@@ -21,8 +21,8 @@ also available in Italian (`/language it`).*
 
 - **Spares your Claude quota**: measured against a real Claude Code setup, V.A.B.S cost 58% less at the same speed
   (table [below](#claude-code-with-far-fewer-tokens)).
-- **Linux, macOS and Windows**: one install per system, the same features everywhere (macOS and Windows not yet
-  tested on real hardware, see the note above).
+- **Linux, macOS and Windows**: one install per system, the same features everywhere (macOS not yet tested
+  on real hardware, Windows only partly: see the note above).
 - **Private by design**: API keys and secrets are filtered out before anything reaches a model, `.agentignore` hides
   files from it, and chats, notes and settings stay on your PC.
 - **Your models, free works fine**: connect the models you want (free-tier providers, local models with Ollama,
@@ -132,7 +132,7 @@ open -e .env
 `setup.sh` installs Python 3.13, git and ripgrep with Homebrew, then the same hashed packages as on Linux.
 Step by step: [docs/en/MACOS.md](docs/en/MACOS.md).
 
-### Windows 10/11 x64 (not yet tested)
+### Windows 10/11 x64 (partly tested on a real PC (Windows 11 Home, 4 GB))
 
 Needs Python from python.org (not the Microsoft Store one) and Git for Windows (it brings Git Bash for the shell
 tool). In **PowerShell**, not as administrator:
@@ -287,7 +287,7 @@ memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). Th
 ## Linux, macOS and Windows
 
 The same features on all three systems; only the plumbing changes. Linux is tested on a real computer (Debian 13);
-macOS and Windows: **not yet tested**.
+macOS: **not yet tested**. Windows: **partly tested** (see the Windows guide).
 
 | What you can do | Linux | macOS | Windows |
 |---|---|---|---|
@@ -306,8 +306,8 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 
 ## Known limitations
 
-- Tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11 and macOS: not yet
-  tested. Linux aarch64: package resolution only ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
+- Fully tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows: partly, on one PC.
+  macOS: not yet tested. Linux aarch64: package resolution only ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
@@ -324,7 +324,7 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 | Complete guide (HTML page) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
 | Installation (Linux, Windows), settings | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
 | Platforms and limits | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
-| Windows step by step (not yet tested on a real PC) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| Windows step by step (partly tested on a real PC (Windows 11 Home, 4 GB)) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
 | macOS step by step (not yet tested on a real Mac) | [docs/en/MACOS.md](docs/en/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
 | Security and privacy | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |

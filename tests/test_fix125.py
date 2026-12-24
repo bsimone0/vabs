@@ -20,6 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import core, diagnostics, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -49,6 +50,7 @@ def test_unita_rete_senza_pasta_rifiuta():
             assert "RIFIUTATO" in sandbox.status() or not ON
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_unita_jail_refuse_non_esegue():
     """[unità] _jail con --refuse-net esce con 126 senza fare exec (processo figlio, nessuna gabbia necessaria)."""
     code = ("import sys; sys.path.insert(0, %r); from vabs.sandbox import _jail; "
@@ -57,6 +59,7 @@ def test_unita_jail_refuse_non_esegue():
     assert r.returncode == 126 and "ESEGUITO" not in r.stdout and "pasta" in r.stderr, (r.returncode, r.stdout, r.stderr)
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_mock_architettura_non_x86():
     """[mock] su un'architettura diversa niente filtro x86_64 (negherebbe ogni syscall) e lo stato lo dichiara."""
     fake = os.uname_result(("Linux", "h", "6", "v", "aarch64"))

@@ -18,6 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from urllib.request import url2pathname  # noqa: E402
+from tests import salta_su_windows  # noqa: E402
 from vabs import desktop, desktop_start as ds, devices  # noqa: E402
 from tests import posix_mode   # noqa: E402
 
@@ -27,6 +29,7 @@ WARN = "controlli d'integrità: 2 OK · 1 avviso/i\n! WARN       locali        O
 BAD = "✗ controlli d'integrità: 1 errore/i, V.A.B.S NON parte\n✗ ERR        sicurezza     .env leggibile da altri → chmod 600 .env\n✓ OK         codice        ok\ndettagli: ./vabs.sh --controlli\n"
 
 
+@salta_su_windows("user agent del PC Linux")
 def test_canale_pc_e_principale_per_canale():
     ua = desktop.desktop_ua()
     assert "VabsDesktop" in ua and "Linux" in ua and devices.guess_name(ua) == "PC Linux" and devices.guess_kind(ua) == "computer"
@@ -260,6 +263,7 @@ def _exec_argv(line: str) -> list[str]:
     return [a.replace("%%", "%") for a in out]
 
 
+@salta_su_windows("nome di cartella vietato da Windows")
 def test_lanciatore_linux_con_cartella_difficile():
     import shutil, subprocess as sp
     with tempfile.TemporaryDirectory() as t:
@@ -429,7 +433,7 @@ def test_browser_predefinito_errore_apre_la_pagina_con_il_motivo():
         with tempfile.TemporaryDirectory() as t:
             out = []
             assert desktop._run_host_fallback(ROOT, Path(t), Path(t), "it", 8765, "browser", out.append) == 1
-            page = Path(seen["url"][len("file://"):])
+            page = Path(url2pathname(seen["url"][len("file://"):]))
             assert page.name == "avvio-errore.html" and ".env leggibile" in page.read_text() and any(".env" in o for o in out)
     finally:
         wb.open = old_open
@@ -628,6 +632,7 @@ def test_una_sola_app_aperta_e_biglietto_per_la_sveglia():
         assert "signal.signal(signal.SIGUSR" not in (ROOT / "vabs" / "desktop.py").read_text()   # WebKit usa SIGUSR1: segnali nostri = crash
 
 
+@salta_su_windows("registratore finto POSIX")
 def test_voce_streaming_vosk_con_registratore_finto():
     """Il ponte nativo usa Vosk in streaming (testo mentre parli) e termina sul silenzio; senza modello ripiega su Whisper."""
     import math, struct

@@ -322,7 +322,7 @@ def test_dimensioni_jpeg_e_cartella_privata():
         assert screen.jpeg_size(p) == (2560, 1440)
         assert screen.jpeg_size(Path(d) / "manca.jpg") is None
         pd = screen.private_dir(Path(d))
-        assert pd.is_dir() and (pd.stat().st_mode & 0o077) == 0
+        assert pd.is_dir() and (os.name == "nt" or (pd.stat().st_mode & 0o077) == 0)   # Windows: niente permessi POSIX
 
 
 def test_comando_schermo_e_web():

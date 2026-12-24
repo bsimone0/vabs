@@ -165,8 +165,9 @@ def _toolbox(root: Path, mode: str, answers: list[bool]):
 
 
 def test_windows_shell_sempre_confermata():
+    bash = shutil.which("bash") or oscompat.find_bash()   # fix258: su Windows vero Git Bash non è nel PATH
     with tempfile.TemporaryDirectory() as d, mock.patch.object(oscompat, "IS_WIN", True), \
-         mock.patch.object(oscompat, "find_bash", lambda: shutil.which("bash")), \
+         mock.patch.object(oscompat, "find_bash", lambda: bash), \
          mock.patch.object(oscompat, "session_kwargs", lambda: {"start_new_session": True}), \
          mock.patch("vabs.sandbox_os.win_available", lambda root: False):   # fix250: qui il caso senza integrità bassa
         for mode in ("normal", "auto"):
@@ -248,6 +249,45 @@ def test_script_windows_e_linux():
                 print(f"  (pwsh non avviabile qui: sintassi di {f} non controllata)")
                 continue
             assert "PARSE-OK" in r.stdout, (f, r.stdout)
+
+
+def test_fix258_windows_vero():
+    """Difetti trovati su un PC Windows 11 reale: uscita cp1252, libreria nativa che fa crollare Python, installatore."""
+    code = "from vabs import osservice; osservice.ensure_streams('x'); print('\u2713 fatto')"
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    assert r.returncode == 0 and "\u2713 fatto" in r.stdout.decode("utf-8"), r.stderr[-300:]
+    from vabs import diagnostics, oscompat, tts
+    old = oscompat.IS_WIN, oscompat.native_loads, oscompat.module_available
+    with tempfile.TemporaryDirectory() as t:
+        Path(t, "vabs_crolla.py").write_text("import os; os._exit(5)")
+        path = os.environ.get("PYTHONPATH")
+        os.environ["PYTHONPATH"] = t
+        try:
+            oscompat.IS_WIN = True
+            old[1].cache_clear()
+            assert oscompat.native_loads("vabs_crolla") is False and oscompat.native_loads("json") is True
+            oscompat.native_loads = lambda n: False
+            oscompat.module_available = lambda n: n == "onnxruntime" or old[2](n)
+            assert tts._installed() is False                     # non la importa: V.A.B.S resta in piedi
+            c = [c for c in diagnostics.check_voice() if c.area == "voce: sintesi"]
+            assert len(c) == 1 and c[0].level == diagnostics.WARN and "vc_redist" in c[0].fix, c
+        finally:
+            oscompat.IS_WIN, oscompat.native_loads, oscompat.module_available = old
+            old[1].cache_clear()
+            os.environ.pop("PYTHONPATH") if path is None else os.environ.__setitem__("PYTHONPATH", path)
+    import socket
+    from types import SimpleNamespace as NS
+    with mock.patch("shutil.which", lambda n, **k: None), socket.create_server(("127.0.0.1", 0)) as srv:   # Ollama non installato
+        slot = lambda port: NS(provider=NS(base_url=f"http://127.0.0.1:{port}/v1"))   # noqa: E731
+        port = srv.getsockname()[1]
+        assert diagnostics._ollama_here([slot(port)]) is True
+        srv.close()
+        assert diagnostics._ollama_here([slot(port)]) is False
+    from vabs.i18n_en import EN
+    assert all(k in EN for k in ("voce: sintesi", "la libreria della voce (onnxruntime) non si carica su questo PC"))
+    ps = (ROOT / "install.ps1").read_bytes()
+    assert ps.isascii()                                          # PowerShell 5.1 senza BOM: «» diventavano Â«
+    assert b"$LASTEXITCODE -lt 0" in ps and b'PYTHONUTF8 = "1"' in ps
 
 
 if __name__ == "__main__":

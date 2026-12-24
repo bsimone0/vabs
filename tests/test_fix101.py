@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import core, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -56,6 +57,7 @@ def _clean(text: str) -> None:
         assert f"{k}=" not in text, k
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_wrap_real_bwrap_env():
     need_bwrap()
     with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, SECRETS):
@@ -68,6 +70,7 @@ def test_wrap_real_bwrap_env():
         assert "PATH=" in r.stdout and "VABS_SANDBOX_ACTIVE=1" in r.stdout and "TMPDIR=/tmp" in r.stdout
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_claude_bash_launcher_env():
     """Come il Bash di Claude: la shell di Claude (con le credenziali) esegue la riga di wrap_shell."""
     need_bwrap()
@@ -81,6 +84,7 @@ def test_claude_bash_launcher_env():
         assert "SSH_AUTH_SOCK" not in r.stdout and "DBUS_SESSION_BUS_ADDRESS" not in r.stdout
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_claude_host_launcher_env():
     """Comando approvato FUORI dalla gabbia: niente credenziali, ma ssh-agent e D-Bus restano (push, systemctl)."""
     line = sandbox.wrap_host_shell("env")
@@ -91,6 +95,7 @@ def test_claude_host_launcher_env():
     assert "SSH_AUTH_SOCK=/run/finto/ssh" in r.stdout and "DBUS_SESSION_BUS_ADDRESS=" in r.stdout
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_run_bash_env():
     need_bwrap()
 
@@ -105,6 +110,7 @@ def test_run_bash_env():
         assert "TERM=dumb" in r.text and "GIT_TERMINAL_PROMPT=0" in r.text   # ambiente di _clean_env conservato
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_decide_full_rewrites_host_and_box():
     need_bwrap()
 

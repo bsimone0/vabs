@@ -104,7 +104,7 @@ def test_dirty_tests_leave_real_undo_untouched():
     before = _entries(real)
     for t in DIRTY:
         r = subprocess.run([sys.executable, "-m", f"tests.{t}"], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, timeout=300)
+                           capture_output=True, text=True, errors="replace", timeout=300)
         last = (r.stdout.strip().splitlines() or [""])[-1]
         print(f"    {t}: {last}")
     new = _entries(real) - before

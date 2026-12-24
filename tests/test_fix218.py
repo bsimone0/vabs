@@ -93,5 +93,9 @@ else:
     check("mac: cartelle di sistema vietate anche col percorso reale",
           all(commands.forbidden_workdir(Path(p)) for p in ("/private/etc", "/private/etc/ssh", "/private/var/db", "/private/var/root")))
 check("mac: la cartella temporanea resta usabile", not commands.forbidden_workdir(Path("/private/var/folders/x/T/progetto")))
+check("fix258: un FAIL con uscita 0 si vede", run_all.hidden_failure("  PASS  a\n  FAIL  b\ntest_x: 1/2 OK") and run_all.hidden_failure("test_x: 6/8 OK")
+      and not run_all.hidden_failure("  PASS  a\ntest_x: 8/8 OK\n[turno] fine") and not run_all.hidden_failure("SALTATO: x"))
+check("fix258: link simbolici vietati = saltato, altri errori no", run_all.only_symlinks("x\nOSError: [WinError 1314] privilegio\n")
+      and not run_all.only_symlinks("OSError: [WinError 1314] p\nAssertionError: y\n") and not run_all.only_symlinks("ok"))
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

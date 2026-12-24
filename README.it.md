@@ -12,8 +12,8 @@ tuo permesso (isolati in una gabbia su Linux) e si raggiunge anche dal telefono.
 *Esecuzione vera (`vabs -p`, solo modelli gratuiti, Claude Code spento) con l'interfaccia italiana (`/lingua it`); di
 base l'interfaccia è in inglese.*
 
-> **Piattaforma:** provato su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
-> supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), entrambi **non ancora provati**: stesse
+> **Piattaforma:** provato a fondo su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
+> supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), il primo **provato in parte**, il secondo **non ancora provato**: stesse
 > funzioni di Linux (tabella più sotto), ma su Windows niente gabbia completa (ogni comando chiede Sì/No). Dettagli:
 > [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
@@ -21,8 +21,8 @@ base l'interfaccia è in inglese.*
 
 - **Risparmia la quota di Claude**: misurato contro un Claude Code reale, V.A.B.S è costato il 58% in meno a parità di
   velocità (tabella [più sotto](#claude-code-con-molti-meno-token)).
-- **Linux, macOS e Windows**: un'installazione per sistema, stesse funzioni ovunque (macOS e Windows non ancora provati
-  su hardware vero, vedi la nota sopra).
+- **Linux, macOS e Windows**: un'installazione per sistema, stesse funzioni ovunque (macOS non ancora provato
+  su hardware vero, Windows solo in parte: vedi la nota sopra).
 - **Privato per progetto**: chiavi e segreti vengono tolti prima che qualcosa arrivi a un modello, `.agentignore` gli
   nasconde i file, e chat, note e impostazioni restano sul tuo PC.
 - **I tuoi modelli, il gratuito basta**: colleghi i modelli che vuoi (provider gratuiti, modelli locali con Ollama,
@@ -135,7 +135,7 @@ open -e .env
 `setup.sh` installa Python 3.13, git e ripgrep con Homebrew, poi gli stessi pacchetti con hash di Linux.
 Passo per passo: [docs/it/MACOS.md](docs/it/MACOS.md).
 
-### Windows 10/11 x64 (non ancora provato)
+### Windows 10/11 x64 (provato in parte su un PC vero (Windows 11 Home, 4 GB))
 
 Servono Python da python.org (non quello del Microsoft Store) e Git for Windows (porta Git Bash per lo strumento
 shell). In **PowerShell**, non come amministratore:
@@ -287,7 +287,7 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 ## Linux, macOS e Windows
 
 Le stesse funzioni sui tre sistemi; cambiano solo i meccanismi. Linux è provato su un computer vero (Debian 13);
-macOS e Windows: **non ancora provati**.
+macOS: **non ancora provato**. Windows: **provato in parte** (vedi la guida Windows).
 
 | Cosa puoi fare | Linux | macOS | Windows |
 |---|---|---|---|
@@ -306,8 +306,8 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 
 ## Limitazioni note
 
-- Provato su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows 10/11 e macOS: non ancora
-  provati. Linux aarch64: solo risoluzione dei pacchetti ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
+- Provato a fondo su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows: in parte, su un PC.
+  macOS: non ancora provato. Linux aarch64: solo risoluzione dei pacchetti ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
@@ -324,7 +324,7 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 | Guida completa (pagina HTML) | [docs/guida.html](docs/guida.html) | [docs/guide.html](docs/guide.html) |
 | Installazione (Linux, Windows), impostazioni | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) | [docs/en/INSTALL.md](docs/en/INSTALL.md) |
 | Piattaforme e limiti | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) |
-| Windows passo per passo (non ancora provato su un PC vero) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) |
+| Windows passo per passo (provato in parte su un PC vero (Windows 11 Home, 4 GB)) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) |
 | macOS passo per passo (non ancora provato su un Mac vero) | [docs/it/MACOS.md](docs/it/MACOS.md) | [docs/en/MACOS.md](docs/en/MACOS.md) |
 | Sicurezza e privacy | [SECURITY.it.md](SECURITY.it.md) | [SECURITY.md](SECURITY.md) |
 | Contribuire | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |

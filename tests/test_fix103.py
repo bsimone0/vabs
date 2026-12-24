@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests import salta_su_windows  # noqa: E402
 __import__("tests")  # noqa: E402,F401
 from vabs import agentignore, sandbox  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
@@ -85,6 +86,7 @@ def test_tools_read_and_list():
         assert FAKE not in r.text, r.text
 
 
+@salta_su_windows("gabbia bubblewrap (Linux)")
 def test_real_sandbox_hides_variants():
     if not sandbox.available():
         raise AssertionError("bubblewrap assente: prova obbligatoria non eseguibile")

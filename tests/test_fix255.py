@@ -87,7 +87,7 @@ def test_comando_cartella_dall_app():
             srv, agent, _, moves = _server(base, data)
             srv.hub.push("user", text="vecchia")
             await srv._command("/cartella")
-            assert str(base / "sito") in srv.hub.events[-1]["text"] and not moves
+            assert webui.tilde(str(base / "sito")) in srv.hub.events[-1]["text"] and not moves   # su Windows i temporanei stanno nella home
             await srv._command(f"/cartella {other}")
             assert "non autorizzata" in srv.hub.events[-1]["text"] and not moves
             srv.bg = SimpleNamespace(running=lambda: [1])

@@ -21,6 +21,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - CI: the Apple Silicon job runs once a week (and on demand) instead of on every push, because GitHub often had no free machine; Intel Mac, Windows and Linux ARM still run on every push.
 
 ### Fixed
+- Windows, from the first test on a real PC: with an old Visual C++ the voice library closed V.A.B.S with no message; now voice stays off and diagnostics says what to update. Output to a file or pipe no longer stops at the first “✓”.
+- Windows: startup checks no longer report `.env` as “readable by other users” every time when it is not.
+- Windows: `install.ps1` warns if the final check is interrupted instead of saying it is done. The model is told that Python is called `python`.
+- Diagnostics: local models are no longer counted when Ollama is missing; the voice lines are translated into English.
+- CI: a test file that prints `FAIL` but exits with 0 now fails the run. On Windows this hid some failed tests (almost all Linux-only, now declared as skipped).
 - App: paths in command replies and tool lines are shown with `~` instead of a redaction placeholder.
 - Windows: `--diagnostica` no longer says low integrity is inactive before it has been tried.
 - Android app: Back closes the open panel, password box or menu instead of leaving the app (rebuild and reinstall the APK).

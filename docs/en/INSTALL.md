@@ -82,7 +82,7 @@ Voice: `./setup_voice.sh` (installs ffmpeg with Homebrew). Scheduled jobs, autos
 use launchd agents in `~/Library/LaunchAgents`. Command sandbox with `sandbox-exec`, only if a real self-test at
 startup passes; otherwise every command asks Yes/No. Intel Macs: some pinned packages have no ready-made build.
 
-## Windows 10/11 x64 (not yet tested)
+## Windows 10/11 x64 (partly tested)
 
 Step by step, with security limits and troubleshooting: [WINDOWS.md](WINDOWS.md). In short:
 

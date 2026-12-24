@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tests import salta_su_windows  # noqa: E402
 from vabs import desktop, websession  # noqa: E402
 from tests import posix_mode   # noqa: E402
 
@@ -314,6 +315,7 @@ def test_cli_host_sempre_locale_client_con_scelta():
         desktop.Chooser.start, desktop.Chooser.close = old_start, old_close
 
 
+@salta_su_windows("permessi e percorsi del Mac")
 def test_lanciatori_mac_e_windows():
     old_plat, old_run = desktop.PLATFORM, subprocess.run
     calls = []
@@ -344,6 +346,7 @@ def test_lanciatori_mac_e_windows():
         desktop.PLATFORM, subprocess.run = old_plat, old_run
 
 
+@salta_su_windows("lanciatore Linux")
 def test_installer_e_lanciatore_linux():
     sh = (ROOT / "setup_desktop.sh").read_text()
     assert "--app" in sh and "Cambia PC" in sh and "--app-cambia" in sh and "--terminal" in sh

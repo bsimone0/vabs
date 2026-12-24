@@ -12,6 +12,7 @@ import sys
 import tempfile
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_fix32 import _srv  # noqa: E402
@@ -177,7 +178,7 @@ def test_voice_switch_and_follow_up():
     assert "voice: localStorage.ttsVoice" in h
     assert "followUp = true; $(\"#mic\").click()" in h                               # resta in ascolto dopo la risposta
     old = (tts.available, tts._voice)
-    seen = []
+    old_piper, seen = tts._piper, []
 
     class _V:
         def synthesize_wav(self, t, w, syn_config=None):
@@ -186,9 +187,12 @@ def test_voice_switch_and_follow_up():
     try:
         tts.available = lambda voice=None: True
         tts._voice = lambda name=None: seen.append(name) or _V()
+        if not tts._installed():   # fix258: PC dove la libreria vera non si carica
+            tts._piper = lambda: SimpleNamespace(SynthesisConfig=lambda **k: None)
         tts.synth("ciao", "it_IT-riccardo-x_low"); tts.synth("ciao", "../../etc/passwd")
         assert seen == ["it_IT-riccardo-x_low", None]                                 # solo voci note
     finally:
+        tts._piper = old_piper
         tts.available, tts._voice = old
 
 

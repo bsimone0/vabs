@@ -2,7 +2,9 @@
 
 **Language:** English · [Italiano](../it/WINDOWS.md)
 
-> **Status: not yet tested on a real Windows computer.**
+> **Status: partly tested on a real computer** (2026-12-24, Windows 11 Home, Celeron, 4 GB): installation, diagnostics, web app start and low-integrity commands. **Not yet tested:** the app window, voice, scheduled jobs and uninstalling.
+>
+> If voice does not load, update Visual C++: https://aka.ms/vs/17/release/vc_redist.x64.exe. Do not run V.A.B.S as administrator: low integrity does not apply (V.A.B.S detects it, and every command still asks Yes/No).
 
 ## 1. What you need
 

@@ -72,7 +72,7 @@ Info "pip alla versione fissata (hash verificato)..."
 & $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements-pip.lock
 if ($LASTEXITCODE -ne 0) { Die "aggiornamento di pip non riuscito." }
 Info "dipendenze (hash SHA-256 verificati)..."
-# Installatore veloce (uv, fissato con hash; facoltativo): con la cache calda è molto più rapido di pip. Se non c'è o fallisce, pip (stesso lock).
+# Installatore veloce (uv, fissato con hash; facoltativo): con la cache calda e' molto piu' rapido di pip. Se non c'e' o fallisce, pip (stesso lock).
 $haveUv = $false
 if (Test-Path (Join-Path $Root "requirements-uv.lock")) {
     & $venvPy -m pip install --disable-pip-version-check --quiet --require-hashes --no-deps -r requirements-uv.lock 2>$null
@@ -143,9 +143,15 @@ if ($Voice) {   # voce anche su Windows (stessi pacchetti e hash di Linux/macOS)
     Info "voce pronta. Microfono diverso dal primo trovato: variabile VABS_MIC_DEVICE (nome come in ffmpeg -list_devices)."
 }
 
+$env:PYTHONUTF8 = "1"   # come vabs.cmd: senza, con l'uscita su file o pipe Python usa cp1252
 Info "icona dell'app nel menu Start..."
 if ($Client) { & $venvPy (Join-Path $Root "main.py") --app-installa --client } else { & $venvPy (Join-Path $Root "main.py") --app-installa }
+if ($LASTEXITCODE -ne 0) { Warn "icona non creata (codice $LASTEXITCODE): avvia con .\vabs.cmd" }
 
 Info "controllo finale..."
 & $venvPy (Join-Path $Root "main.py") --diagnostica
-Info "fatto. Apri l'app «V.A.B.S» dal menu Start (oppure .\vabs.cmd). Terminale: .\vabs.cmd --tui"
+if ($LASTEXITCODE -lt 0 -or $LASTEXITCODE -gt 2) {   # crollo (es. 0xC0000005): non e' un avviso della diagnostica
+    Warn "il controllo finale si e' interrotto (codice $LASTEXITCODE). Riavvia il PC, installa Visual C++ da https://aka.ms/vs/17/release/vc_redist.x64.exe e riprova: .\vabs.cmd --diagnostica"
+    exit 1
+}
+Info "fatto. Apri l'app V.A.B.S dal menu Start (oppure .\vabs.cmd). Terminale: .\vabs.cmd --tui"

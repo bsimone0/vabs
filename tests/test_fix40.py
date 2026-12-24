@@ -121,7 +121,8 @@ def test_agent_skips_claude_offline():
 
 
 def test_diagnostics_network_never_blocks():
-    with env() as e:
+    from unittest import mock
+    with env() as e, mock.patch.object(diagnostics, "_ollama_here", lambda slots: True):   # fix258: anche dove Ollama non c'è
         with offline():
             c = diagnostics.check_network(e.router)[0]
             assert c.level == diagnostics.WARN and "nessun modello locale" in c.msg

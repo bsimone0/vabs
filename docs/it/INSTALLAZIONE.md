@@ -76,7 +76,7 @@ Voce: `./setup_voice.sh` (installa ffmpeg con Homebrew). Lavori programmati, avv
 usano agenti launchd in `~/Library/LaunchAgents`. Gabbia dei comandi con `sandbox-exec`, solo se una prova vera
 all'avvio riesce; altrimenti ogni comando chiede Sì/No. Mac Intel: alcuni pacchetti bloccati non hanno versioni pronte.
 
-## Windows 10/11 x64 (non ancora provato)
+## Windows 10/11 x64 (provato in parte)
 
 Passo per passo, con limiti di sicurezza e problemi: [WINDOWS.md](WINDOWS.md). In breve:
 
