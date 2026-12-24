@@ -1,4 +1,5 @@
 """fix201: screen_control senza titolo = niente tastiera; titolo Windows; installatore veloce (uv); stile «umano» dell'app web."""
+import os
 import re
 import sys
 from pathlib import Path
@@ -24,6 +25,11 @@ calls = []
 old = screen._run
 screen._run = lambda argv, **k: (calls.append(argv) or (True, "Finestra X\n"))
 screen._powershell = lambda: "powershell"
+vero = screen._win_title
+check("titolo diretto solo su Windows", isinstance(vero(), str) if os.name == "nt" else vero() is None)   # fix259
+screen._win_title = lambda: " Diretto \n"
+check("lettura diretta senza PowerShell", screen.active_title("win") == "Diretto" and not calls)
+screen._win_title = lambda: None   # ripiego via PowerShell
 check("active_title win legge e ripulisce", screen.active_title("win") == "Finestra X" and calls and "-Command" in calls[0])
 screen._run = old
 check("active_title wayland: vuoto", screen.active_title("wayland") == "")

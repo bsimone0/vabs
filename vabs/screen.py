@@ -300,6 +300,23 @@ _PS_TITLE = ("Add-Type @'\nusing System; using System.Text; using System.Runtime
              "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $s.ToString()")
 
 
+def _win_title() -> str | None:
+    """titolo chiesto direttamente a Windows. Via PowerShell servivano 15-17 s su un PC lento (Add-Type compila) e
+    scadeva il tempo: titolo vuoto, cioè tastiera rifiutata e controllo delle finestre di password saltato per mouse e foto. None = non disponibile."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        u = ctypes.windll.user32   # type: ignore[attr-defined]
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        u.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+        buf = ctypes.create_unicode_buffer(256)
+        u.GetWindowTextW(u.GetForegroundWindow(), buf, 256)
+        return buf.value
+    except (AttributeError, OSError):
+        return None
+
+
 def active_title(be: str) -> str:
     """Titolo della finestra attiva (X11; altrove vuoto = non si sa)."""
     if be == "x11":
@@ -308,7 +325,10 @@ def active_title(be: str) -> str:
     if be == "mac":
         ok, out = _run(["osascript", "-e", 'tell application "System Events" to get name of first application process whose frontmost is true'], timeout=5)
         return out[:200] if ok else ""
-    if be == "win":   # titolo della finestra in primo piano (GetForegroundWindow); NON provato su Windows vero
+    if be == "win":   # titolo della finestra in primo piano (GetForegroundWindow)
+        t = _win_title()
+        if t is not None:
+            return t.strip()[:200]
         ok, out = _run([_powershell() or "powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_TITLE], timeout=15)
         return out.strip()[:200] if ok else ""
     return ""
