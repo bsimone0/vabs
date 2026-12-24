@@ -481,17 +481,21 @@ class Agent:
         from .provider_terms import guest_exclusions   # allowlist ospiti (solo provider verificati) + esclusioni fisse
         tok = EXCLUDE.set(EXCLUDE.get() | guest_exclusions(getattr(self.router, "_by_provider", {}))) if self.guest else None
         try:
-            await self._run_turn(user_text)
-        finally:
-            if tok is not None:
-                EXCLUDE.reset(tok)
-        if self._turn_began and self.verify_on and not self.guest and not self.delegated and not self.unattended:
             try:
-                await self._verify_turn(user_text)
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:  # noqa: BLE001 - la verifica non deve mai rompere la chat
-                self.ui.notice(f"verifica automatica non riuscita ({type(e).__name__})")
+                await self._run_turn(user_text)
+            finally:
+                if tok is not None:
+                    EXCLUDE.reset(tok)
+            if self._turn_began and self.verify_on and not self.guest and not self.delegated and not self.unattended:
+                try:
+                    await self._verify_turn(user_text)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:  # noqa: BLE001 - la verifica non deve mai rompere la chat
+                    self.ui.notice(f"verifica automatica non riuscita ({type(e).__name__})")
+        finally:   # anche se interrotta; dopo la correzione automatica, che è ancora lavoro di V.A.B.S
+            if self._turn_began:
+                await asyncio.to_thread(undo.mark_after, self.tools.root)
 
     async def _verify_turn(self, user_text: str) -> None:
         from . import verify

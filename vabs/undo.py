@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -23,6 +24,8 @@ from .config import data_dir
 __all__ = ["begin_turn", "snapshot", "asnapshot", "preview", "restore", "history", "undo_last", "is_undo_request"]
 
 REF, REDO = "refs/vabs/undo", "refs/vabs/redo"
+AFTER = "refs/vabs/after"   # com'era la cartella a fine richiesta (per non attribuirle quello che cambia dopo)
+SHOW_MAX = 300_000          # byte: oltre, un file non si mostra nel diff
 EXCLUDES = [".git/", ".venv/", "venv/", "node_modules/", "__pycache__/", "*.pyc", ".vabs/", "logs/",
             ".env", ".env.*", "*.vault", ".mypy_cache/", ".pytest_cache/"]   # niente segreti né roba rigenerabile
 MAX_FILES = 20000
@@ -260,24 +263,82 @@ def restore(root: Path | str, pv: dict[str, Any]) -> list[str]:
     return [f"↩ ripristinato: {p}" for p in back] + [f"✗ tolto (era nuovo): {p}" for p in gone]
 
 
+def mark_after(root: Path | str) -> None:
+    """fine della richiesta in corso. Si segna com'è la cartella solo se la richiesta ha fatto istantanee: una
+    domanda senza modifiche non tocca il segno di quella prima. Mai un errore."""
+    root = Path(root)
+    try:
+        if not enabled() or not _ok_root(root) or not (git_dir(root) / "HEAD").exists():
+            return
+        turn, text = _turn_of(root)
+        head = _rev(root, REF)
+        if not turn or not head or _info(root, head)[2] != turn:
+            return
+        sha = _git(root, "commit-tree", _current_tree(root), "-m", f"{int(time.time())} dopo\n\nturn: {turn} {text}").stdout.decode().strip()
+        _git(root, "update-ref", AFTER, sha)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        pass
+
+
+def _blob(root: Path, tree: str, path: str) -> bytes | None:
+    """Contenuto del file in quell'albero (vuoto se non c'è), None se è oltre SHOW_MAX."""
+    spec = f"{tree}:{path}"
+    size = _git(root, "cat-file", "-s", spec, check=False)
+    if size.returncode != 0:
+        return b""
+    if int(size.stdout or b"0") > SHOW_MAX:
+        return None
+    return _git(root, "cat-file", "blob", spec, check=False).stdout
+
+
+def _file_diff(root: Path, old: str, new: str, path: str, redact: Callable[[str], str]) -> str:
+    """Il filtro segreti passa sui due file INTERI e il confronto si fa dopo: in un pezzo di diff la riga con il nome
+    della chiave può essere rimasta fuori."""
+    a, b = _blob(root, old, path), _blob(root, new, path)
+    if a is None or b is None:
+        return "(file troppo grande: non mostrato)"
+    if b"\0" in a or b"\0" in b or not (a or b):
+        return "(file binario o vuoto)"
+    ta, tb = (redact(x.decode(errors="replace")) for x in (a, b))
+    if ta == tb:
+        return "(cambiata solo una parte oscurata)" if a != b else "(cambiati solo i permessi)"
+    with tempfile.TemporaryDirectory(prefix="vabs-diff-") as t:   # solo testo già filtrato
+        fa, fb = Path(t) / "a", Path(t) / "b"
+        fa.write_bytes(ta.encode(errors="replace"))
+        fb.write_bytes(tb.encode(errors="replace"))
+        txt = _git(root, "diff", "--no-index", "--text", "--no-color", "--no-ext-diff", "--no-textconv", "--", str(fa), str(fb),
+                   check=False).stdout.decode(errors="replace")
+    at = txt.find("\n@@ ")
+    if at < 0:
+        raise RuntimeError(f"confronto non riuscito: {path}")
+    return txt[at + 1:]
+
+
 def diff_last(root: Path | str, skip: Callable[[str], bool] = lambda p: False, max_files: int = 40,
-              max_chars: int = 20000) -> dict[str, Any]:
-    """cosa è cambiato dall'inizio dell'ultima richiesta con modifiche (le stesse che /annulla toglierebbe), file per
-    file. `skip` = file da non mostrare (.agentignore): se ne dice solo il numero. Sola lettura: nessun file toccato."""
+              max_chars: int = 20000, redact: Callable[[str], str] = lambda s: s) -> dict[str, Any]:
+    """/254: cosa ha cambiato l'ultima richiesta con modifiche, file per file, fino alla sua fine (mark_after).
+    `later` = file cambiati DOPO: non si mostrano, ma /annulla riporta indietro anche quelli. `exact` falso = fine della
+    richiesta sconosciuta (richieste vecchie): si confronta con adesso. `skip` = file da non mostrare (.agentignore): se ne
+    dice solo il numero. Sola lettura: nessun file toccato."""
     root = Path(root)
     pv = preview(root)
     if pv is None:
-        return {"files": [], "request": "", "when": 0, "hidden": 0, "more": 0}
-    shown = [(st, p) for st, p in pv["changes"] if not skip(p)]
+        return {"files": [], "request": "", "when": 0, "hidden": 0, "more": 0, "later": 0, "exact": True}
+    end, later, exact = pv["tree"], 0, False
+    after, turn = _rev(root, AFTER), _info(root, pv["sha"])[2]
+    if after and turn and _info(root, after)[2] == turn:
+        end, exact = after + "^{tree}", True
+        end = _git(root, "rev-parse", end).stdout.decode().strip()
+        later = len(_changes(root, after, pv["tree"]))
+    changes = _changes(root, pv["sha"], end)
+    base = _git(root, "rev-parse", pv["sha"] + "^{tree}").stdout.decode().strip()
+    shown = [(st, p) for st, p in changes if not skip(p)]
     out = []
     for st, path in shown[:max_files]:
-        txt = _git(root, "diff-tree", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-                   pv["sha"] + "^{tree}", pv["tree"], "--", path).stdout.decode(errors="replace")
-        at = txt.find("\n@@ ")
-        body = txt[at + 1:] if at >= 0 else ("(file binario o vuoto)" if txt else "")
+        body = _file_diff(root, base, end, path, redact)
         out.append({"path": path, "status": st, "diff": body[:max_chars], "cut": len(body) > max_chars})
-    return {"files": out, "request": pv.get("request") or pv["label"], "when": pv["when"],
-            "hidden": len(pv["changes"]) - len(shown), "more": max(0, len(shown) - max_files)}
+    return {"files": out, "request": pv.get("request") or pv["label"], "when": pv["when"], "later": later, "exact": exact,
+            "hidden": len(changes) - len(shown), "more": max(0, len(shown) - max_files)}
 
 
 def history(root: Path | str, limit: int = 10) -> list[str]:

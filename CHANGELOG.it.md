@@ -10,9 +10,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ### Sicurezza
 - Modalità `normal`: un comando che con `git` si limita a leggere (`status`, `diff`, `log`…) non lascia più scrivibili i file di regole, e un `CLAUDE.md`, `CLAUDE.local.md` o file importato mancante creato da un comando senza conferma viene messo da parte (`.vabs-tolto`).
 - Windows: l'integrità bassa per i comandi non veniva mai applicata (ogni comando risultava fuori gabbia). Ora si applica dopo una prova all'avvio con Git Bash, con una cartella temporanea propria; se la prova fallisce non cambia niente. Il Sì/No resta per ogni comando. Lascia un'etichetta «low» permanente sulla cartella di lavoro. Solo prove simulate.
+- I segreti nei blocchi YAML `|`/`>` ora vengono oscurati anche dentro i diff e l'uscita di `grep`; «📄 modifiche» dell'app filtra il file intero prima del confronto. Un diff o una lettura parziale senza la riga con il nome della chiave può ancora mostrare il valore al modello.
 
 ### Novità
-- App: «💬 chat» elenca le chat salvate e ne riprende una con un tocco, mostrando gli ultimi messaggi; «📄 modifiche» mostra, file per file, cosa ha cambiato l'ultima richiesta. Solo admin e in sola lettura; i file di `.agentignore` non si mostrano e i segreti passano dal filtro.
+- App: «💬 chat» elenca le chat salvate e ne riprende una con un tocco, mostrando gli ultimi messaggi; «📄 modifiche» mostra, file per file, cosa ha cambiato l'ultima richiesta. Solo admin e in sola lettura; i file di `.agentignore` non si mostrano e i segreti passano dal filtro. I file cambiati dopo la richiesta non le vengono attribuiti: se ne dice solo il numero (/annulla riporterebbe indietro anche quelli).
 
 ### Correzioni
 - Windows: `--diagnostica` non dice più «integrità bassa non attiva» prima di averla provata.

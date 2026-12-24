@@ -916,11 +916,12 @@ async function openDiff() {
   const b = $("#fBody"); $("#diffs").style.display = "flex"; b.textContent = T("carico…");
   try {
     const d = await api("/api/diff"); if (d.error) { b.textContent = d.error; return; }
-    if (!d.files.length && !d.hidden) { b.textContent = T("nessuna modifica registrata in questa cartella"); return; }
+    if (!d.files.length && !d.hidden && !d.later) { b.textContent = T("nessuna modifica registrata in questa cartella"); return; }
     const st = {A: "🟢", M: "🟡", D: "🔴"};
     b.innerHTML = `<small>📁 ${esc(d.project)} · ${esc(hhmm(d.when))} · ${esc(d.request)}</small>` + d.files.map(f => `<details class="dev"${d.files.length < 4 ? " open" : ""}>
       <summary>${st[f.status] || "•"} ${esc(f.path)}</summary><pre>${diffHtml(f.diff)}</pre>${f.cut ? `<small>${esc(T("… troppo lungo: tagliato"))}</small>` : ""}</details>`).join("")
-      + (d.more ? `<small>+${d.more} file</small>` : "") + (d.hidden ? `<small>🔒 ${d.hidden} ${esc(T("file protetti non mostrati"))}</small>` : "");
+      + (d.more ? `<small>+${d.more} file</small>` : "") + (d.hidden ? `<small>🔒 ${d.hidden} ${esc(T("file protetti non mostrati"))}</small>` : "")
+      + (d.later ? `<small>⚠ ${d.later} ${esc(T("file cambiati dopo la richiesta: /annulla riporterebbe indietro anche quelli"))}</small>` : "") + (d.exact ? "" : `<small>⚠ ${esc(T("richiesta vecchia: può comprendere modifiche fatte dopo"))}</small>`);
   } catch (e) { b.textContent = "errore: " + e.message; }
 }
 $("#cChats").onclick = openChats; $("#hClose").onclick = () => { $("#chats").style.display = "none"; };

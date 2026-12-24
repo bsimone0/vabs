@@ -2351,4 +2351,6 @@ WEB = {
     'sto già rispondendo: aspetta o premi Stop': 'already answering: wait or press Stop',
     'nessuna modifica registrata in questa cartella': 'no recorded changes in this folder',
     '… troppo lungo: tagliato': '… too long: cut', 'file protetti non mostrati': 'protected files not shown',
+    'file cambiati dopo la richiesta: /annulla riporterebbe indietro anche quelli': 'files changed after the request: /undo would revert those too',
+    'richiesta vecchia: può comprendere modifiche fatte dopo': 'old request: it may include later changes',
 }

@@ -10,9 +10,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Security
 - `normal` mode: a command that only reads with `git` (`status`, `diff`, `log`…) no longer leaves the rule files writable, and a `CLAUDE.md`, `CLAUDE.local.md` or missing imported file created by an unconfirmed command is set aside (`.vabs-tolto`).
 - Windows: low integrity for commands was never actually applied (every command was marked as leaving the box). It is now applied after a start-up test with Git Bash, with its own temporary folder; if the test fails nothing changes. Yes/No is still asked for every command. It leaves a persistent "low" label on the working folder. Simulated tests only.
+- Secrets in YAML `|`/`>` blocks are now also redacted inside diffs and `grep` output; the app's “📄 changes” filters the whole file before comparing. A partial diff or read that does not include the line with the key name can still show the value to the model.
 
 ### Added
-- App: “💬 chats” lists saved chats and resumes one with a tap, showing its last messages; “📄 changes” shows, file by file, what the last request changed. Admin only, read-only; files in `.agentignore` are not shown and secrets go through the filter.
+- App: “💬 chats” lists saved chats and resumes one with a tap, showing its last messages; “📄 changes” shows, file by file, what the last request changed. Admin only, read-only; files in `.agentignore` are not shown and secrets go through the filter. Files changed after the request are not shown as its work, only counted (undo would revert them too).
 
 ### Fixed
 - Windows: `--diagnostica` no longer says low integrity is inactive before it has been tried.

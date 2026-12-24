@@ -922,6 +922,7 @@ class WebServer:
         cwd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
         rows = [(m, st) for m, st in store.list(jobs.names() if jobs else frozenset(), limit=500)
                 if m.origin != "claude" and (m.messages or m.id == me)]
+        rows.sort(key=lambda r: Path(r[0].cwd) != cwd)   # prima quelle di questa cartella (poi per data, come prima)
         return {"total": len(rows), "chats": [
             {"id": m.id, "title": self.redact(m.title or "(senza titolo)")[:120], "updated": m.updated, "messages": m.messages,
              "state": st, "folder": Path(m.cwd).name or m.cwd, "here": Path(m.cwd) == cwd, "current": m.id == me}
@@ -936,12 +937,10 @@ class WebServer:
         root = Path(getattr(self.agent, "cwd", None) or Path.cwd())
         ign = AgentIgnore(root)
         try:
-            d = undo.diff_last(root, ign.is_ignored)
+            d = undo.diff_last(root, ign.is_ignored, redact=self.redact)
         except Exception as e:  # noqa: BLE001 — git occupato, cartella troppo grande…
             return {"error": f"modifiche non leggibili: {self.redact(str(e))[:200]}"}
         d["request"] = self.redact(d["request"])[:200]
-        for f in d["files"]:
-            f["diff"] = self.redact(f["diff"])
         return {"project": root.name, **d}
 
     def _show_resumed(self) -> None:

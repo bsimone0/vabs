@@ -111,6 +111,24 @@ _YAML_RE = re.compile(
     r"(?P=kq)[ \t]*:[ \t]*[|>][+\-0-9]{0,3}(?:[ \t]+#[^\r\n]*)?[ \t]*\r?\n"
 )
 _NUM_RE = re.compile(r"[ \t]*\d+\t")
+# lo stesso blocco dentro un diff (+, -, spazio in prima colonna) o nell'uscita di grep, con o senza -n
+# (file:12: / file-13- / 12: / file: / file-). Il corpo deve avere lo STESSO nome di file dell'intestazione (_grep_col).
+_HUNK_RE = re.compile(r"(?m)^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@")
+_DIFF_COL_RE = re.compile(r"[+\- ]")
+_YAML_TAIL = _YAML_RE.pattern.split(r"(?P<num>[ \t]*\d+\t)?", 1)[1]
+_YAML_DIFF_RE = re.compile(r"(?im)^(?P<num>[+\- ])" + _YAML_TAIL)
+_YAML_GREP_RE = re.compile(r"(?im)^(?P<num>(?:[^\s:][^:\r\n]{0,300}:)?\d{1,7}:|[^\s:][^:\r\n]{0,300}:|"
+                           r"(?:[^\s:][^:\r\n]{0,300}?-)?\d{1,7}-)" + _YAML_TAIL)
+
+
+def _grep_col(head: str) -> re.Pattern[str]:
+    """Prefisso delle righe che seguono «head» (file:12:, 12:, file:): stesso file, altro numero, «:» o «-»."""
+    m = re.fullmatch(r"(?:(.*)[:\-])?\d{1,7}[:\-]", head)
+    if m is None:
+        return re.compile(re.escape(head[:-1]) + r"[:\-]")
+    return re.compile((re.escape(m.group(1)) + r"[:\-]" if m.group(1) else "") + r"\d{1,7}[:\-]")
+
+
 _REF_RE = re.compile(r"\$\{\{[^}]*\}\}|\$\{?\w+\}?|\{[\w.\[\]]*\}|\\")   # riferimenti, non segreti
 _PH_SPLIT_RE = re.compile(f"({_PH_RE.pattern})")
 _OPEN_LINES = 100   # stringa non chiusa (lettura parziale): quante righe oscurare al massimo
@@ -283,8 +301,10 @@ class Sanitizer:
     def _redact_blocks(self, text: str) -> str:
         """stringhe tra triple virgolette e blocchi YAML sotto una chiave segreta. Un segnaposto per riga:
         numeri di riga e rientri restano fuori, così il ripristino non li riscrive nei file."""
-        text = self._redact_triple(text)
-        return self._redact_yaml(text)
+        text = self._redact_yaml(self._redact_triple(text))
+        if _HUNK_RE.search(text):
+            return self._redact_yaml(text, _YAML_DIFF_RE, _DIFF_COL_RE)
+        return self._redact_yaml(text, _YAML_GREP_RE, None)
 
     def _redact_triple(self, text: str) -> str:
         out, done = [], 0
@@ -308,11 +328,13 @@ class Sanitizer:
             done = end
         return "".join(out) + text[done:] if out else text
 
-    def _redact_yaml(self, text: str) -> str:
+    def _redact_yaml(self, text: str, head_re: re.Pattern[str] = _YAML_RE,
+                     col_re: re.Pattern[str] | None = _NUM_RE) -> str:
         out, done = [], 0
-        for m in _YAML_RE.finditer(text):
+        for m in head_re.finditer(text):
             if m.start() < done:
                 continue
+            num_re = col_re or _grep_col(m.group("num"))
             numbered, base = m.group("num") is not None, len(m.group("ind"))
             pos = end = m.end()
             first = 0
@@ -320,8 +342,11 @@ class Sanitizer:
                 nl = text.find("\n", pos)
                 nxt = len(text) if nl < 0 else nl + 1
                 line = text[pos:nxt]
-                num = _NUM_RE.match(line) if numbered else None
+                num = num_re.match(line) if numbered else None
                 if numbered and not num:
+                    if num_re is _DIFF_COL_RE and (line.startswith("\\ ") or not line.strip()):   # «\ No newline at end of file»
+                        pos = nxt
+                        continue
                     break
                 line = line[num.end():] if num else line
                 if line.strip():
@@ -332,17 +357,18 @@ class Sanitizer:
                     end = nxt
                 pos = nxt
             if end > m.end():
-                out += [text[done:m.end()], self._hide_lines(text[m.end():end], m.group("name"), numbered)]
+                out += [text[done:m.end()], self._hide_lines(text[m.end():end], m.group("name"), numbered, num_re=num_re)]
                 done = end
         return "".join(out) + text[done:] if out else text
 
-    def _hide_lines(self, body: str, name: str, numbered: bool, first_numbered: bool = True) -> str:
+    def _hide_lines(self, body: str, name: str, numbered: bool, first_numbered: bool = True,
+                    num_re: re.Pattern[str] = _NUM_RE) -> str:
         lines = []   # (prefisso, contenuto, coda)
         for i, line in enumerate(body.split("\n")):
-            num = _NUM_RE.match(line) if numbered and (i or first_numbered) else None
+            num = num_re.match(line) if numbered and (i or first_numbered) else None
             head = num.group(0) if num else ""
             rest = line[len(head):]
-            core = rest.strip()
+            core = rest.strip() if num or num_re is not _DIFF_COL_RE else ""   # «\ No newline…» non è un segreto
             head += rest[: len(rest) - len(rest.lstrip())]
             lines.append((head, core, line[len(head) + len(core):]))
         if sum(len(c) for _, c, _ in lines) < 6:
