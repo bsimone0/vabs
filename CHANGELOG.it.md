@@ -7,6 +7,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non ancora pubblicato]
 
+## [0.8.0] — 2026-12-26
+
 ### Aggiunto
 - App: **due porte, Chat e Code**, al posto di «Controllo». **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la sua cartella (`~/progetti/Chat`). Il divieto sta nel codice, non nelle istruzioni al modello, e vale per Claude e per i modelli gratuiti, anche nei lavori in background e programmati che partono da una Chat. **Code** è il «Controllo» di prima, con cartella e modalità sempre in vista sopra la casella del messaggio. Ogni porta ha il suo elenco di chat; la ricerca guarda in tutte e due. Se in Chat chiedi un lavoro da Code compare «Continua in Code»: apre una chat nuova con la richiesta già scritta, e la mandi tu. Le chat fatte finora sono tutte in Code. Nel terminale non cambia nulla: è sempre Code. Cosa Chat non garantisce: SECURITY.it.md.
 - App: **barra laterale con tutte le chat**, divise per data, con ricerca anche nel testo (`Ctrl+K`), rinomina ed elimina. Su schermo largo resta fissa e si può chiudere; sul telefono si apre dal pulsante in alto a sinistra. Sostituisce il pannello «💬 chat», che ne mostrava solo 60. Cambiare chat non cancella più il messaggio che stavi scrivendo. Solo admin. Eliminare una chat non toglie i file creati, gli allegati, le note di memoria e le trascrizioni che Claude Code tiene per conto suo in `~/.claude/projects`.

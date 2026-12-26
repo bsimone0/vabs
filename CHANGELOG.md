@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-26
+
 ### Added
 - App: **two doors, Chat and Code**, in place of “Control”. **Chat** is for questions, writing, web search, photos and files: it runs no commands, does not see your projects and only uses its own folder (`~/progetti/Chat`). The ban is in the code, not in the instructions to the model, and applies to Claude and to the free models, including background and scheduled jobs started from a Chat. **Code** is the old “Control”, with folder and mode always visible above the message box. Each door has its own list of chats; search looks in both. If you ask a Chat for something that needs Code, a “Continue in Code” button opens a new chat with your request already written, and you send it. All existing chats are in Code. Nothing changes in the terminal: it is always Code. What Chat does not guarantee: SECURITY.md.
 - App: **sidebar with all your chats**, grouped by date, with search inside the text too (`Ctrl+K`), rename and delete. On wide screens it stays docked and can be closed; on the phone it opens with the button at the top left. It replaces the “💬 chats” panel, which showed only 60. Switching chat no longer clears the message you were typing. Admin only. Deleting a chat does not remove created files, attachments, memory notes or the transcripts Claude Code keeps on its own in `~/.claude/projects`.
