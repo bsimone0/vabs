@@ -89,7 +89,7 @@ def test_comando_allega_e_android_e_html():
     assert h.index('id="att"') < h.index('id="mic"') < h.index('id="in"')   # il «+» è il primo a sinistra della chat
     up = h[h.index("async function uploadTray"):]
     up = up[:up.index("\n}\n")]
-    assert up.count('"X-Vabs": "1"') == 2, "ogni POST dell'app vuole X-Vabs (CSRF)"   # dal file e dal PC
+    assert up.count("fetch(") == 1 and 'headers: {"X-Vabs": "1",' in up, "ogni POST dell'app vuole X-Vabs (CSRF)"   # dal file e dal PC
     assert 'id="tray"' in h and "tray.splice" in h and "clearTray" in h and "URL.createObjectURL" in h   # ripiano: anteprima, peso, ✕
     assert "scrollbar-width:none" in h   # la barra di scorrimento del campo (quadrato grigio nell'app)
     assert "isCaptureEnabled" in j and "MediaStore.ACTION_IMAGE_CAPTURE" in j

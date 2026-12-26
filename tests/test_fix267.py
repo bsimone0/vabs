@@ -80,11 +80,11 @@ async def test_lavoro_programmato_si_vede_tutto(w):
         assert "ricordami di bere\n" + tail in asked[1] and len(asked[1]) < 700, (kind, asked[1])
         r = await w.tb.execute("schedule_job", {**job, "prompt": "x" * 2001})
         assert not r.ok and len(asked) == 2 and "2000" in r.text, (kind, r.text)
-    assert asked[0].index("limiti di Chat") < asked[0].index("ricordami"), asked[0]   # l'avviso sta prima: un testo lungo non lo spinge in fondo
+    assert asked[0].index("limiti di Chat") < asked[0].index("ricordami"), asked[0]   # i limiti stanno prima: un testo lungo non li spinge in fondo
     with mock.patch.dict(os.environ, {"VABS_LANG": "en"}):
         for d in asked:
             t = str(i18n.tr(d))
-            assert "Schedule" not in t[:5] and "Quando" not in t and "⚠ The job runs" in t and "limiti" not in t, t
+            assert "Schedule" not in t[:5] and "Quando" not in t and "The job runs" in t and "limiti" not in t, t
 
 
 @web

@@ -154,6 +154,7 @@ class Team:
         self.free: Any = None
         self.san: Any = None
         self.calls: list[dict[str, Any]] = []
+        self.kind = kinds.CODE   # lo imposta Server
 
     @property
     def data(self) -> Path:
@@ -261,7 +262,8 @@ class Team:
         from . import notes
         if notes.vault_dir() is None:
             return "ERRORE: memoria lunga spenta (VABS_NOTES=off)"
-        hits = notes.search(str(query), None if tutti_i_progetti else self.workdir)
+        chat = self.kind == kinds.CHAT   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
+        hits = notes.search(str(query), None if tutti_i_progetti and not chat else self.workdir, others="nota" if tutti_i_progetti else "")
         self._log("cerca_note", True, 0)
         return self.redact(notes.format_hits(hits))
 
@@ -401,6 +403,7 @@ class Server:
     """Gestore JSON-RPC MCP (indipendente dal trasporto: testabile in memoria)."""
     def __init__(self, team: Any, kind: str = kinds.CODE) -> None:
         self.team, self.chat = team, kind == kinds.CHAT
+        team.kind = kind
         self.tools = [t for t in TOOLS if t["name"] in kinds.CHAT_MCP] if self.chat else TOOLS   # da una Chat gli altri non esistono
         self.handlers: dict[str, Callable[..., Awaitable[str]]] = {t["name"]: getattr(team, t["name"]) for t in self.tools}
 

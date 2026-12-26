@@ -964,7 +964,7 @@ class WebServer:
         cwd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
         rows = [(m, st) for m, st in store.list(jobs.names() if jobs else frozenset(), limit=100_000)
                 if m.origin != "claude" and (m.messages or m.id == me) and only in (None, kinds.kind_of(m))]
-        total, hits, may = len(rows), {}, {}
+        total, hits, may, more = len(rows), {}, {}, False
         if want:
             found = []
             for m, st in rows:
@@ -972,16 +972,16 @@ class WebServer:
                     hits[m.id] = self._find_in(store, m.id, want)
                     if hits[m.id] is None:
                         continue
-                found.append((m, st))
-                if len(found) >= self.CHATS_FOUND:
+                if more := len(found) == self.CHATS_FOUND:   # fermarsi senza dirlo faceva credere che le altre non ci fossero
                     break
+                found.append((m, st))
             rows, total = found, len(found)
         else:
             rows = rows[:n] + [r for r in rows[n:] if r[0].id == me]   # quella aperta c'è sempre
         for m, _ in rows:
             if m.cwd not in may:
                 may[m.cwd] = Path(m.cwd) != cwd and self.may_go(m.cwd)
-        return {"total": total, "chats": [
+        return {"total": total, **({"more": True} if more else {}), "chats": [
             {"id": m.id, "kind": kinds.kind_of(m), "title": i18n.raw(self.redact(m.title or "(senza titolo)")[:120]), "updated": m.updated, "messages": m.messages,
              "state": st, "folder": i18n.raw(Path(m.cwd).name or m.cwd), "here": Path(m.cwd) == cwd, "go": may[m.cwd],
              "current": m.id == me, "open": st == "attiva" and m.id != me, "hit": [i18n.raw(x) for x in hits.get(m.id) or []]}
@@ -1003,6 +1003,14 @@ class WebServer:
     # ── Chat e Code ──
     def _kind(self) -> str:
         return getattr(self.agent, "kind", kinds.CODE)
+
+    def _moved(self, was: Any) -> dict[str, Any] | None:
+        """l'agente è uno solo e un altro dispositivo può averlo spostato: ciò che era per una Chat non parte in Code (lì ci sono i comandi)."""
+        now = self._kind()
+        if was not in kinds.KINDS or was == now:
+            return None
+        a, b = was.capitalize(), now.capitalize()
+        return {"error": f"questo messaggio era per {a}, ma ora V.A.B.S è in {b} (l'ha cambiato un altro dispositivo): premi ancora Invia per mandarlo qui, o torna in {a}", "kind": now}
 
     def _kind_info(self) -> dict[str, Any]:
         """Dove siamo e, per Code, le cartelle fra cui scegliere."""
@@ -1066,6 +1074,8 @@ class WebServer:
             if found and kinds.kind_of(found[0]) == kind:
                 self.agent.restore(*found)
             self._show_resumed()
+            if found and Path(found[0].cwd) != self.agent.cwd:   # come /resume
+                self.hub.push("command", text=self.redact(tilde(f"⚠ la chat era nella cartella {found[0].cwd}, ora sei in {self.agent.cwd}")))
         out = {"ok": True, **self._kind_info()}
         if kind == kinds.CODE and new and isinstance(body.get("files"), list):
             out["files"] = self._bring(body["files"])
@@ -1469,10 +1479,8 @@ class WebServer:
                     return self._json({"error": "ingresso vocale spento: lo accende l'admin"}, "403 Forbidden")
                 if text.startswith("/"):
                     return self._json({"error": "i comandi «/» sono solo per l'admin"}, "403 Forbidden")
-            was, now = req.json().get("kind"), self._kind()
-            if admin and was in kinds.KINDS and was != now:   # l'agente è uno solo e un altro dispositivo può averlo spostato: in Code ci sono i comandi
-                a, b = was.capitalize(), now.capitalize()
-                return self._json({"error": f"questo messaggio era per {a}, ma ora V.A.B.S è in {b} (l'ha cambiato un altro dispositivo): premi ancora Invia per mandarlo qui, o torna in {a}", "kind": now}, "409 Conflict")
+            if admin and (moved := self._moved(req.json().get("kind"))):
+                return self._json(moved, "409 Conflict")
             return self._json(*self.send(text, admin))
         if p == "/api/download":   # un file del PC (cartelle dell'utente) sul dispositivo che lo chiede; solo admin
             if not admin:
@@ -1491,6 +1499,8 @@ class WebServer:
         if p == "/api/upload" and req.method == "POST":   # allegati, solo admin dal dispositivo fidato
             if not admin or self.data is None:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
+            if moved := self._moved(req.headers.get("x-kind")):   # scelto in una Chat non deve finire in un progetto
+                return self._json(moved, "409 Conflict")
             from urllib.parse import unquote
             wd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
             pc = unquote(req.headers.get("x-from-pc", ""))   # file scelto tra le cartelle del PC

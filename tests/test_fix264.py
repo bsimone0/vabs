@@ -293,13 +293,13 @@ def test_da_chat_mai_il_vecchio_ponte():
 
 
 def test_lavoro_programmato_da_chat_chiede_sempre():
-    """Il lavoro gira poi da solo con tutti gli strumenti: serve un Sì anche in auto, e la domanda lo deve dire."""
+    """Il lavoro gira poi da solo, ogni volta: serve un Sì anche in auto, e la domanda dice con quali limiti (fix268: quelli di Chat)."""
     with tempfile.TemporaryDirectory() as t:
         tb, ask, base = _box(t, mode="auto", answer=False)
         args = {"name": "notizie", "schedule": "daily 08:00", "prompt": "riassumi le notizie"}
         r = run(tb.execute("schedule_job", args))
         assert r.refused and len(ask.asked) == 1 and not (base.parent / "dati" / "jobs.json").exists()
-        assert "fuori dai limiti di Chat" in ask.asked[0][1] and str(tb.root) in ask.asked[0][1]
+        assert "resta nei limiti di Chat" in ask.asked[0][1] and str(tb.root) in ask.asked[0][1]
         tb.kind = "code"
         run(tb.execute("schedule_job", args))
         assert "limiti di Chat" not in ask.asked[1][1]

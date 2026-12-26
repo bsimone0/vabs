@@ -546,7 +546,8 @@ class ExtTools:
         from . import notes
         if notes.vault_dir() is None:
             return ToolResult("Memoria lunga spenta (VABS_NOTES=off).", False)
-        hits = notes.search(str(query), None if all_projects else self.root)   # type: ignore[attr-defined]
+        chat = self.kind == "chat"   # type: ignore[attr-defined]   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
+        hits = notes.search(str(query), None if all_projects and not chat else self.root, others="nota" if all_projects else "")   # type: ignore[attr-defined]
         return ToolResult(notes.format_hits(hits), summary=f"{len(hits)} note")
 
     # ------------------------------------------------------------------ lavori programmati
@@ -558,7 +559,8 @@ class ExtTools:
                               "Per aprire V.A.B.S in un terminale all'accensione dì all'utente di eseguire:  ./vabs.sh --autostart on   "
                               "(per toglierlo: ./vabs.sh --autostart off). Non creare altro.", False, refused=True, summary="usa --autostart")
         d = self.guard.require(directory, "list")                      # type: ignore[attr-defined]
-        job = scheduler.Job(name=name, schedule=schedule, prompt=prompt, directory=str(d), policy=policy if policy in scheduler.POLICIES else "readonly")
+        job = scheduler.Job(name=name, schedule=schedule, prompt=prompt, directory=str(d), policy=policy if policy in scheduler.POLICIES else "readonly",
+                            kind="chat" if self.kind == "chat" else "")   # type: ignore[attr-defined]   #
         try:
             scheduler.parse_schedule(schedule)
             if not scheduler.NAME_RE.match(name):
@@ -571,8 +573,7 @@ class ExtTools:
         detail = (f"Nome: {name}\nQuando: {schedule}\nCartella: {d}\nPolicy: {job.policy} "
                   f"({'sola lettura' if job.policy == 'readonly' else 'può scrivere nella cartella; comandi pericolosi rifiutati'})\n"
                   f"Ogni esecuzione consuma quota gratuita dei provider e parte solo se il FreeGuard è a posto.\n"
-                  + ("" if self.kind != "chat" else "⚠ Il lavoro gira da solo, fuori dai limiti di Chat: "   # type: ignore[attr-defined]   #
-                     + ("ha gli strumenti di Code, in sola lettura.\n" if job.policy == "readonly" else "ha gli strumenti di Code, comandi compresi.\n"))
+                  + ("Il lavoro gira da solo e resta nei limiti di Chat: niente comandi né progetti.\n" if job.kind else "")
                   + f"\nCosa farà (testo intero):\n{seen}")
         if not await self.confirm("Programmare questo lavoro?", detail):  # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO la programmazione.", False, refused=True, summary="rifiutato")

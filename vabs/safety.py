@@ -130,8 +130,10 @@ def _is_system_path(p: str) -> bool:
 _THIRD_SKILLS = re.compile(r"skills/+terzi(/|\b)")
 # accendere il controllo dello schermo spetta all'utente. Opzione (anche abbreviata: argparse la accetta), comando /schermo,
 # variabile, file che lo accende, funzioni che lo fanno. Prudente: vale anche se il testo è solo citato.
-_SCREEN_ON = re.compile(r"(?:--(?:scher(?:mo?)?|scr(?:e(?:en?)?)?)|/schermo|/screen)[\s=]+(?:on|acceso|attiva)\b|\bVABS_SCREEN\s*=|"
-                        r"(?<!\w)screen_on\b|\bscreen\.(?:set_enabled|switch|cli)\b", re.I)
+# anche l'opzione presa da una variabile e il modulo importato (con un altro nome non si vedrebbero più le sue funzioni).
+_SCREEN_ON = re.compile(r"(?:--(?:scher(?:mo?)?|scr(?:e(?:en?)?)?)|/schermo|/screen)[\s=]+(?:(?:on|acceso|attiva)\b|[$`])|\bVABS_SCREEN\s*=|"
+                        r"(?<!\w)screen_on\b|\bscreen\.(?:set_enabled|switch|cli)\b|\bvabs\.screen\b(?!\.py)|"
+                        r"\bfrom\s+vabs\s+import\s*(?:\([^)]*|[^\n;]*)\bscreen\b|\bscreen\s+import\b[^\n;]*(?:\b(?:set_enabled|switch|cli)\b|\*)", re.I)
 SCREEN_ON_REASON = "accende il controllo dello schermo (mouse e tastiera): di solito lo fai tu, dal terminale"
 
 

@@ -149,8 +149,9 @@ def _terms(text: str) -> list[str]:
     return [w[:5] for w in _WORD.findall(text) if w not in _STOP]
 
 
-def search(query: str, cwd: Path | str | None = None, k: int = 5) -> list[tuple[Path, float, str]]:
-    """[(file, punteggio, testo)] dal più vicino. cwd = solo quel progetto (+ note libere dell'utente nella radice)."""
+def search(query: str, cwd: Path | str | None = None, k: int = 5, others: str = "") -> list[tuple[Path, float, str]]:
+    """[(file, punteggio, testo)] dal più vicino. cwd = solo quel progetto (+ note libere dell'utente nella radice).
+    others = tipo delle note da prendere anche dagli altri progetti: «nota» = ricordate su richiesta, senza i riassunti del lavoro."""
     v = vault_dir()
     if v is None or not v.is_dir():
         return []
@@ -163,14 +164,18 @@ def search(query: str, cwd: Path | str | None = None, k: int = 5) -> list[tuple[
         rel = p.relative_to(v).parts
         if any(x.startswith(".") for x in rel):          # .obsidian, .trash
             continue
-        if proj is not None and len(rel) > 1 and v / rel[0] != proj:
+        away = proj is not None and len(rel) > 1 and v / rel[0] != proj
+        if away and not others:
             continue
         if len(rel) == 1 and (v / p.stem).is_dir():   # indice di un progetto: solo un elenco di link
             continue
         try:
-            body = _body(p.read_text(encoding="utf-8", errors="replace")[:20_000])
+            text = p.read_text(encoding="utf-8", errors="replace")[:20_000]
         except OSError:
             continue
+        if away and not text.startswith(f"---\ntipo: {others}\n"):
+            continue
+        body = _body(text)
         docs.append((p, body, _terms(p.stem + " " + body)))
     if not docs:
         return []

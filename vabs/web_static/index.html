@@ -1010,7 +1010,7 @@ function sidePaint() {
     html += sideRow(c);
   }
   const more = side.d.total - side.d.chats.length;
-  box.innerHTML = html ? html + "</ul>" + (more > 0 ? `<button id="sMore" data-a="more">${esc(T("Mostra altre"))} (${more})</button>` : "")
+  box.innerHTML = html ? html + "</ul>" + (side.q && side.d.more ? `<p>${esc(T("Ci sono altri risultati: aggiungi una parola per restringere la ricerca."))}</p>` : more > 0 ? `<button id="sMore" data-a="more">${esc(T("Mostra altre"))} (${more})</button>` : "")
     : `<p>${esc(side.q ? T("nessuna chat trovata") : T("nessuna chat salvata"))}</p>` + (!side.q && kd.now === "chat" ? `<button id="sOld" data-a="tocode">${esc(T("Le chat di prima sono in Code"))}</button>` : "");
   if (back) { const x = [...box.querySelectorAll("li")].find(v => v.dataset.id === back[0]), y = x && x.querySelector(`[data-a="${back[1]}"]`); if (y) y.focus(); }
 }
@@ -1054,7 +1054,7 @@ $("#sList").onclick = e => {
     const i = li.querySelector("form input"); i.value = c.title; i.select();
     li.querySelector("form").onsubmit = ev => { ev.preventDefault(); const t = i.value.trim(); if (!t || t === c.title) sideDone(c.id); else sideDo("rename", {id: c.id, title: t}); };
   } else if (a === "del") {
-    sideEdit(li, `<div class="acts"><p>${esc(T("Eliminare per sempre questa chat? I file creati e le note di memoria restano."))}</p><button class="bad" data-a="delok">${esc(T("Elimina"))}</button><button data-a="no">${esc(T("Annulla"))}</button></div>`, "[data-a=no]");
+    sideEdit(li, `<div class="acts"><p>${esc(T("Eliminare per sempre questa chat? I file creati, gli allegati e le note di memoria restano."))}</p><button class="bad" data-a="delok">${esc(T("Elimina"))}</button><button data-a="no">${esc(T("Annulla"))}</button></div>`, "[data-a=no]");
   } else if (a === "delok") { b.disabled = true; sideDo("delete", {id: c.id}); }
   else if (a === "no") sideDone(c.id);
 };
@@ -1078,13 +1078,13 @@ document.addEventListener("keydown", e => {
 // FINE BARRA CHAT
 // CHAT E CODE: due porte, Chat e Code (vabs/kinds.py). Il tipo lo dice SEMPRE il server: se non lo dice non è ancora stato riavviato, e resta la sola Code, come il vecchio «Controllo».
 const MODES = {strict: ["👁 sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["✅ normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["⚡ auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
-const kd = {now: "", wait: false, rows: [], wrote: "", files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const kd = {now: "", at: "", wait: false, rows: [], wrote: "", files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // la porta toccata: serve dopo la password
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
   put($("#kName"), now && kindName(now)); put($("#kMode b"), m ? T(m[0]) : s.mode || "");
-  put($("#kDir b"), String(s.cwd || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
+  const dir = String(s.cwd || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop(); put($("#kDir b"), dir); kd.at = now + "/" + dir;   // il servizio può stare su Windows
   $("#kChat").setAttribute("aria-pressed", now === "chat"); $("#kCode").setAttribute("aria-pressed", now === "code");
   if (was === now) return;
   log.dataset.t = now && kindName(now); log.dataset.d = !now ? "" : now === "chat" ? T("Domande, testi, ricerche sul web, foto e file. Per lavorare sui tuoi progetti c'è Code.") : T("V.A.B.S lavora nella cartella scritta qui sotto: legge, modifica e prova i file.");
@@ -1123,7 +1123,7 @@ function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la ri
   const files = [...ask.matchAll(/^\[allegato: (.*)\]\s*$/gm)].map(m => m[1]);   // gli allegati seguono la richiesta
   c.querySelector("button").onclick = async () => {
     const why = await setKind("code", true, files); if (why) { kindErr(why); return; }
-    for (const f of kd.files) tray.push({path: f.path, name: f.name, size: f.size, url: ""}); if (kd.files.length) renderTray();
+    for (const f of kd.files) tray.push({path: f.path, name: f.name, size: f.size, url: "", at: kd.at}); if (kd.files.length) renderTray();
     const lost = files.map(f => f.split("/").pop()).filter(n => !kd.files.some(f => f.name === n)); if (lost.length) kindErr(T("allegati non copiati in Code, riaggiungili con «+»:") + " " + lost.join(", "));
     const t = ask.replace(/\n?\[allegato: .*\]/g, "").trim(), mine = inp.value.trim();
     inp.value = !mine || mine === t ? t : t + "\n\n" + mine; grow(); paintSug(); inp.focus();
@@ -1402,12 +1402,13 @@ async function send(text, viaVoice = false) {
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
+  if (hudOn) await talkInCode();   // (prima di caricare gli allegati, o resterebbero fra quelli della Chat)
+  const to = (hudOn ? "" : kd.wrote) || kd.now;   // se intanto V.A.B.S è passato all'altro tipo il server lo dice; il secondo Invio lo manda qui
   if (tray.length && !text.startsWith("/")) {
-    const marks = await uploadTray(); if (marks === null) return;
+    const marks = await uploadTray(to); if (marks === null) { kd.wrote = ""; return; }
     text = (text || "Guarda gli allegati.") + "\n" + marks;
   } else if (!text) return;
-  if (hudOn) await talkInCode();
-  const d = await api("/api/send", {text, kind: (hudOn ? "" : kd.wrote) || kd.now || undefined}); kd.wrote = "";   // se intanto V.A.B.S è passato all'altro tipo il server lo dice; il secondo Invio lo manda qui
+  const d = await api("/api/send", {text, kind: to || undefined}); kd.wrote = "";
   if (d.ok) { clearTray(); $("#in").value = ""; grow(); paintSug(); setBusy(true); }
   else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
 }
@@ -1440,15 +1441,16 @@ function attach(f) {
   if (f.size > 10 * 1024 * 1024) return add("sys err", "file troppo grande (massimo 10 MB)", true);
   tray.push({file: f, name: f.name || "foto.jpg", size: f.size, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : ""}); renderTray();
 }
-async function uploadTray() {   // → righe «[allegato: …]» da mettere nel messaggio; null se un caricamento fallisce
+async function uploadTray(to) {   // → righe «[allegato: …]» da mettere nel messaggio; null se un caricamento fallisce
   for (const it of tray) {
-    if (it.path) continue;
+    if (it.path && it.at === kd.at) continue;   // caricato altrove (altro tipo o progetto) = qui quel file non c'è, si ricarica
+    if (!it.file && !it.pc) { add("sys err", it.name + ": " + T("allegato non disponibile qui: riaggiungilo con «+»"), true); return null; }
     try {
       const r = await fetch("/api/upload", {method: "POST", credentials: "same-origin",
-        headers: it.pc ? {"X-Vabs": "1", "X-From-PC": encodeURIComponent(it.pc)} : {"X-Vabs": "1", "X-Filename": encodeURIComponent(it.name)}, body: it.pc ? undefined : it.file});
+        headers: {"X-Vabs": "1", "X-Kind": to || "", ...(it.pc ? {"X-From-PC": encodeURIComponent(it.pc)} : {"X-Filename": encodeURIComponent(it.name)})}, body: it.pc ? undefined : it.file});
       const d = await r.json();
       if (!r.ok) { add("sys err", it.name + ": " + (d.error || "errore"), true); return null; }
-      it.path = d.path;
+      it.path = d.path; it.at = kd.at;
     } catch (e) { add("sys err", "caricamento non riuscito", true); return null; }
   }
   return tray.map(it => "[allegato: " + it.path + "]").join("\n");

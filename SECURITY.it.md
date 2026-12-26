@@ -75,9 +75,10 @@ dell'autore non copre la colpa grave.
 - **Istruzioni nascoste (prompt injection)**: un file, una pagina web o l'output di un comando può contenere testo che
   inganna il modello. Gabbia, filtro e Sì/No limitano i danni, non lo impediscono: con i progetti altrui non usare `auto`.
 - **Chat non è una seconda gabbia**: toglie strumenti, non rende affidabile il modello. In una Chat non ci sono comandi né accesso ai tuoi progetti (lo controlla il codice, per Claude e per i modelli gratuiti), ma il modello può
-  ancora cercare sul web e aprire pagine senza Sì/No (in `normal` e `auto`), leggere e scrivere in `~/progetti/Chat`, leggere le note della memoria lunga e chiederti conferma per un lavoro programmato, un'azione sullo
+  ancora cercare sul web e aprire pagine senza Sì/No (in `normal` e `auto`), leggere e scrivere in `~/progetti/Chat`, leggere le note di memoria (degli altri progetti solo ciò che hai chiesto di ricordare, non i riassunti del lavoro) e chiederti conferma per un lavoro programmato, un'azione sullo
   schermo o la copia di un file in Documenti (in `auto` la copia non chiede). Un'istruzione nascosta in una pagina può quindi fargli dare una risposta sbagliata, o mettere un pezzo della conversazione nell'indirizzo che
-  apre: le chiavi sono filtrate, il testo personale no. Un lavoro programmato accettato da una Chat gira con gli strumenti di Code (il Sì/No lo dice).
+  apre: le chiavi sono filtrate, il testo personale no. Un lavoro programmato da una Chat resta nei limiti di Chat.
+  Due cose restano possibili: i comandi «/» li scrivi tu e valgono anche in Chat (per esempio `/watch` e `/jobs run`), e col controllo dello schermo acceso il modello può, dopo il tuo Sì, scrivere in qualsiasi finestra, anche in un terminale aperto.
 - **Chat e Code hanno lo stesso amministratore**: chi ha in mano il tuo telefono sbloccato passa dall'una all'altra e cerca in tutti e due gli elenchi.
 - **Dentro il progetto non c'è protezione dal codice**: in `normal` e `auto` i comandi che eseguono codice della cartella
   (`python3 -c`, `PYTHONPATH=.`, `PATH=$PATH:./bin`) partono senza Sì/No, perché girano nella gabbia. Possono leggere e

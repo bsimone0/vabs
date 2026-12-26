@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import oscompat, progress, scheduler, selfimprove, watcher
+from . import kinds, oscompat, progress, scheduler, selfimprove, watcher
 from .agent import Agent, UI
 from .agentignore import AgentIgnore
 from .commands import history_lines
@@ -130,6 +130,7 @@ async def run_job(name: str, router: Any, free: FreeGuard, san: Any, home: Path,
 
         toolbox = ToolBox(workdir, AgentIgnore(workdir), deny, mode="strict" if job.policy == "readonly" else "normal",
                           router=router, free=free, ask_secret=None, data=data, unattended=True)
+        toolbox.kind = kinds.CODE if job.kind in ("", kinds.CODE) else kinds.CHAT   # nel dubbio i limiti restano
         toolbox.web_ok = True   # lavoro approvato dall'utente: leggere il web non chiede conferma
         store = SessionStore(data)
         loaded = store.load(job.session) if (job.session and not job.fresh) else None

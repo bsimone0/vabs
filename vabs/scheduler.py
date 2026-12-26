@@ -49,6 +49,7 @@ class Job:
     enabled: bool = True
     session: str = ""              # id della chat del lavoro (compare in /history come "programmata")
     notify: list[str] | None = None   # G9b: dove arriva l'avviso ("pc" + id dispositivi fidati); None = ovunque (lavori di prima)
+    kind: str = ""                 # "chat" = programmato da una Chat, gira con i suoi limiti; vuoto = Code
 
 
 def parse_schedule(text: str) -> list[str]:
@@ -107,7 +108,9 @@ class JobStore:
         return out
 
     def _save(self, jobs: list[Job]) -> None:
-        atomic_write(self.file, json.dumps([asdict(j) for j in jobs], indent=1, ensure_ascii=False))
+        # `kind` si scrive solo se serve: una versione di prima salta i lavori con campi che non conosce, e poi li perde
+        rows = [{k: v for k, v in asdict(j).items() if k != "kind" or v} for j in jobs]
+        atomic_write(self.file, json.dumps(rows, indent=1, ensure_ascii=False))
 
     def get(self, name: str) -> Job | None:
         return next((j for j in self.all() if j.name == name), None)

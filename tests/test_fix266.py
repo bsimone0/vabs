@@ -96,11 +96,10 @@ async def test_avviso_del_lavoro_dice_il_vero(w):
     await w.kind("chat")
     for policy in ("readonly", "write"):
         await w.tb.execute("schedule_job", {"name": "prova", "schedule": "daily 08:00", "prompt": "leggi", "policy": policy})
-    assert "fuori dai limiti di Chat" in asked[0] and "in sola lettura." in asked[0] and "comandi compresi" not in asked[0], asked[0]
-    assert "comandi compresi" in asked[1], asked[1]
+    assert all("resta nei limiti di Chat: niente comandi né progetti." in x and "strumenti di Code" not in x for x in asked), asked   # fix268
     with mock.patch.dict(os.environ, {"VABS_LANG": "en"}):
         for d in asked:
-            assert "⚠ The job runs" in (t := str(i18n.tr(d))) and "limiti" not in t, t
+            assert "The job runs on its own and stays within the limits of Chat" in (t := str(i18n.tr(d))) and "limiti" not in t, t
 
 
 # ---------------------------------------------------------------- 4. «Nuova chat»
