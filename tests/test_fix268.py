@@ -158,43 +158,47 @@ let dictated = false, lastVoice = false, cmds = [1], cmdsRetry = 0; const APPCMD
 function stopTalk() {} function voiceCommand() { return false; } document.createElement = t => new El(t); El.prototype.append = El.prototype.appendChild = function () {};
 async function fetch(p, o) { ups.push([decodeURIComponent(o.headers["X-Filename"] || o.headers["X-From-PC"]), o.headers["X-Kind"]]); dove.push(decodeURIComponent(o.headers["X-Cwd"] || "")); const d = upload(ups.length); return {ok: !d.error, status: d.error ? 409 : 200, json: async () => d}; }
 const scrivi = t => { inp.value = t; inp.oninput(); }, file = n => ({name: n, size: 3, type: ""}), mandati = () => calls.filter(c => c[0] === "/api/send").map(c => c[1]), inviati = () => mandati().map(({cwd, ...r}) => r);   // cwd: la prova test_fix269
-const pulisci = s => { reset(s); ups.length = dove.length = tray.length = 0; upload = n => ({ok: true, path: kd.now + "/" + n}); reply["/api/send"] = {ok: true}; };
+let ora = null, partiti = []; const ALTRO = {...CODE, cwd: "/home/x/progetti/altro"};   // il servizio finto sa dove si trova e rifiuta come quello vero
+const no = (k, d) => ora.kind && (k !== ora.kind || d !== ora.cwd) ? {error: "era per " + k + " " + d, ...ora} : null, sta = s => { ora = s; kindSeen(s); };   // sta = un altro dispositivo lo sposta e la pagina lo sa già
+const invio = b => { const r = b.text[0] === "/" && !b.kind ? null : no(b.kind, b.cwd); if (!r) partiti.push(b); return r || {ok: true}; }, carica = n => no(ups[n - 1][1], dove[n - 1]) || {ok: true, path: ora.kind + "/" + n};
+const pulisci = s => { reset(ora = s); ups.length = dove.length = tray.length = partiti.length = 0; pin(); upload = carica; reply["/api/send"] = invio; reply["/api/kind"] = b => { ora = b.kind === "chat" ? CHAT : CODE; return goes(b); }; };
 """
 
 
 def _page(cases: str) -> dict | None:
-    return _run(cases, UP + _cut("async function send(text, viaVoice = false) {", "// allegati — menu") + _cut("const tray = [];", 'for (const id of ["attf"') + _cut("inp.oninput = () => {", "inp.onkeydown"))
+    return _run(cases, UP + _cut("function grow() {", "// Anteprima dei comandi") + _cut("async function send(text, viaVoice = false) {", "// allegati — menu") + _cut("const tray = [];", 'for (const id of ["attf"') + _cut("inp.oninput = () => {", "inp.onkeydown"))
 
 
 def test_pagina_allegati_e_cambio_di_tipo():
     o = _page(r"""
-      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda");   // un altro dispositivo passa a Code mentre la pagina non lo sa ancora
-      upload = () => ({error: "questo messaggio era per Chat", kind: "code"}); await send();
-      out.fermo = [ups.slice(), inviati(), said.map(x => x[1]), tray.length, inp.value];
-      kindSeen(CODE); upload = n => ({ok: true, path: kd.now + "/" + n}); await send(); out.secondo = [ups.slice(1), inviati(), tray.length];
+      const chi = () => partiti.map(({text, kind}) => [text, kind]);
+      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); ora = CODE;   // un altro dispositivo passa a Code e la pagina non lo sa ancora
+      await send(); out.fermo = [ups.slice(), inviati(), said.map(x => x[1]), tray.length, inp.value];
+      await send(); out.secondo = [ups.slice(1), chi(), tray.length];
 
-      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); reply["/api/send"] = {error: "aspetta"}; await send(); await send();   // caricato, messaggio non partito: stesso posto = non si ricarica
-      out.una = ups.length; kindSeen(CODE); kindSeen(CHAT); await send(); out.tornato = ups.length;
-      kindSeen(CODE); scrivi("Guarda"); await send(); out.altrove = [ups.slice(), inviati().pop()];
-      kindSeen({...CODE, cwd: "/home/u/progetti/altro"}); await send(); out.cartella = ups.length;   // anche un altro progetto è un altro posto
+      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); reply["/api/send"] = BUSY; await send(); await send(); out.una = ups.length;   // caricato, messaggio non partito: stesso posto = non si ricarica
+      sta(CODE); sta(CHAT); await send(); out.tornato = ups.length;
+      reply["/api/send"] = invio; sta(CODE); await send(); await send(); out.altrove = [ups.map(x => x[1]), chi()];
+      pulisci(CODE); attach(file("a.jpg")); scrivi("Guarda"); reply["/api/send"] = BUSY; await send(); reply["/api/send"] = invio; sta(ALTRO); await send(); await send(); out.cartella = [dove.slice(), chi()];   // anche un altro progetto è un altro posto
 
-      pulisci(CHAT); reply["/api/kind"] = b => ({...goes(b), files: [{path: "p/a.png", name: "a.png", size: 3}]}); toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click();
-      out.portato = tray.length; kindSeen(CHAT); await send(); out.perso = [inviati(), said.slice(1).map(x => x[1]), tray.length, ups.length]; kindSeen(CODE); await send(); out.ritrovato = inviati();
+      pulisci(CHAT); reply["/api/kind"] = b => { ora = CODE; return {...goes(b), files: [{path: "p/a.png", name: "a.png", size: 3}]}; }; toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click();
+      out.portato = tray.length; sta(CHAT); await send(); await send(); out.perso = [chi(), said[said.length - 1][1], tray.length, ups.length]; sta(CODE); await send(); await send(); out.ritrovato = [chi(), ups.length];
 
-      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); kindSeen(CODE); upload = () => ({error: "era per Chat"}); await send(); await send(); out.bozza = ups.map(x => x[1]);   // la pagina sa già del cambio, ma la bozza era per Chat
-      pulisci(CODE); attach(file("a.jpg")); upload = n => { kindSeen(CHAT); return {ok: true, path: "sito/1"}; }; await send(); out.solo_foto = inviati();   // senza testo, tipo cambiato DURANTE il caricamento: resta per Code, il server lo ferma
-      pulisci(CHAT); hudOn = true; attach(file("a.jpg")); await send("guarda", true); out.voce = [ups.slice(), inviati()];   // da Parla: prima si passa a Code, poi si carica""")
+      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); sta(CODE); await send(); await send(); out.bozza = ups.map(x => x[1]);   // la pagina sa già del cambio, ma la bozza era per Chat
+      pulisci(CODE); attach(file("a.jpg")); upload = n => { const r = carica(n); sta(CHAT); return r; }; await send(); out.solo_foto = [chi(), tray.length]; upload = carica; await send(); out.poi = [ups.map(x => x[1]), chi()];   // solo un allegato, V.A.B.S spostato DURANTE il caricamento: si ferma, e il secondo Invio lo ricarica dove serve
+      pulisci(CHAT); hudOn = true; attach(file("a.jpg")); await send("guarda", true); out.voce = [ups.slice(), chi()];   // da Parla: prima si passa a Code, poi si carica""")
     if not o:
         return
-    assert o["fermo"][0] == [["a.jpg", "chat"]] and o["fermo"][1] == [] and any("era per Chat" in x for x in o["fermo"][2]) and o["fermo"][3:] == [1, "Guarda"], o["fermo"]
-    assert o["secondo"] == [[["a.jpg", "code"]], [{"text": "Guarda\n[allegato: code/2]", "kind": "code"}], 0], o["secondo"]
+    assert o["fermo"][0] == [["a.jpg", "chat"]] and o["fermo"][1] == [] and "era per chat" in o["fermo"][2][0] and o["fermo"][3:] == [1, "Guarda"], o["fermo"]
+    assert o["secondo"] == [[["a.jpg", "code"]], [["Guarda\n[allegato: code/2]", "code"]], 0], o["secondo"]
     assert o["una"] == 1 and o["tornato"] == 1, o
-    assert o["altrove"][0][-1] == ["a.jpg", "code"] and o["altrove"][1] == {"text": "Guarda\n[allegato: code/2]", "kind": "code"} and o["cartella"] == 3, o
-    assert o["portato"] == 1 and o["perso"][0] == [] and "a.png" in o["perso"][1][-1] and o["perso"][2:] == [1, 0], o["perso"]   # copiato in Code: di qua non c'è, e lo si dice
-    assert o["ritrovato"] == [{"text": "Mettilo\n[allegato: p/a.png]", "kind": "code"}], o["ritrovato"]
+    assert o["altrove"] == [["chat", "code"], [["Guarda\n[allegato: code/2]", "code"]]], o["altrove"]
+    assert [x.split("/")[-1] for x in o["cartella"][0]] == ["sito", "altro"] and o["cartella"][1] == [["Guarda\n[allegato: code/2]", "code"]], o["cartella"]
+    assert o["portato"] == 1 and o["perso"][0] == [] and "a.png: allegato non disponibile qui" in o["perso"][1] and o["perso"][2:] == [1, 0], o["perso"]   # copiato in Code: di qua non c'è, e lo si dice
+    assert o["ritrovato"] == [[["Mettilo\n[allegato: p/a.png]", "code"]], 0], o["ritrovato"]
     assert o["bozza"] == ["chat", "code"], o["bozza"]
-    assert [x["kind"] for x in o["solo_foto"]] == ["code"], o["solo_foto"]
-    assert o["voce"] == [[["a.jpg", "code"]], [{"text": "guarda\n[allegato: code/1]", "kind": "code"}]], o["voce"]
+    assert o["solo_foto"] == [[], 1] and o["poi"] == [["code", "chat"], [["Guarda gli allegati.\n[allegato: chat/2]", "chat"]]], o
+    assert o["voce"] == [[["a.jpg", "code"]], [["guarda\n[allegato: code/1]", "code"]]], o["voce"]
 
 
 # ---------------------------------------------------------------- 5. chat riaperta in un'altra cartella

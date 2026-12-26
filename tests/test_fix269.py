@@ -4,6 +4,7 @@
    progetti con lo stesso nome in cartelle diverse sembravano lo stesso posto anche per gli allegati.
 2. Una nota «ricorda che…» ritoccata in Obsidian non si trovava più da una Chat (contava la forma esatta della prima riga).
 3. Dopo un 409 la pagina aspettava il giro successivo per sapere dov'è V.A.B.S: con la rete lenta anche il secondo Invio veniva respinto.
+   Dopo un altro rifiuto («sto già rispondendo») dimenticava invece per quale progetto era il messaggio.
 4. Uso: in una Chat le righe tecniche su chi risponde sembravano errori; non era chiaro cosa cambia fra Parla, Chat e Code né a cosa serve il selettore.
 Esegui: python -m tests.test_fix269
 """
@@ -51,7 +52,7 @@ async def test_messaggio_scritto_per_un_altro_progetto(w):
     before = w.now()
     for text in (HARD + "la home", "/undo"):   # anche un comando: annullerebbe nel progetto sbagliato
         s, r = await send(text, kind="code", cwd=str(a))
-        assert s == 409 and r["kind"] == "code" and here in r["error"] and there in r["error"], (s, r)
+        assert s == 409 and here in r["error"] and there in r["error"] and (r["kind"], r["cwd"], r["mode"]) == ("code", str(b), w.tb.mode), (s, r)
         assert w.now() == before and not w.srv.busy()
     with mock.patch.dict(os.environ, {"VABS_LANG": "en"}):
         en = str(i18n.tr(r["error"]))
@@ -70,19 +71,16 @@ async def test_messaggio_scritto_per_un_altro_progetto(w):
 
 def test_pagina_messaggio_per_un_altro_progetto():
     o = _page(r"""
-      const qui = (d, busy = false) => ({kind: "code", cwd: "/home/x/" + d + "/sito", mode: "normal", busy}), A = qui("a"), B = qui("b"), dove_ = () => mandati().filter(x => x.text[0] !== "/").map(x => x.cwd);
-      const solo = c => { reply["/api/send"] = b => b.text[0] === "/" || b.cwd === c.cwd ? {ok: true} : {error: "era per l'altra", kind: "code"}; reply["/api/state"] = c; };
-      pulisci(A); solo(B); scrivi("Guarda"); kindSeen(B); await send(); out.fermo = [dove_(), inp.value, said.map(x => x[1])]; await send(); out.secondo = [dove_(), inp.value];
-      pulisci(A); solo(B); scrivi("Guarda"); await send(); await send(); out.tardi = dove_();   // la pagina non lo sapeva ancora
-      pulisci(A); solo(B); scrivi("Guarda"); await sideCmd("/cartella ~/b/sito"); inp.oninput(); kindSeen(qui("b", true)); kindSeen(B); busy = false; await send(); out.mia = [dove_(), inp.value];   // cambiata da qui: la bozza la segue
-      pulisci(A); solo(A); scrivi("Guarda"); await sideCmd("/mode auto"); kindSeen(qui("a", true)); kindSeen(A); busy = false; kindSeen(B); await send(); out.dopo = dove_();   // il comando di prima non c'entra: il cambio è di un altro
-      pulisci(A); attach(file("a.jpg")); kindSeen(B); await send(); out.foto = [dove.slice(), dove_()];
+      const qui = (d, busy = false) => ({kind: "code", cwd: "/home/x/" + d + "/sito", mode: "normal", busy}), A = qui("a"), B = qui("b"), chi = () => partiti.filter(x => x.text[0] !== "/").map(x => x.cwd.split("/")[3]).join(""), prove = () => mandati().filter(x => x.text[0] !== "/").length;
+      pulisci(A); scrivi("Guarda"); sta(B); await send(); out.fermo = [chi(), inp.value, said.map(x => x[1])]; await send(); out.secondo = [chi(), inp.value, prove()];
+      pulisci(A); scrivi("Guarda"); ora = B; await send(); await send(); out.tardi = [chi(), prove()];   // la pagina non lo sapeva ancora
+      pulisci(A); scrivi("Guarda"); await sideCmd("/cartella ~/b/sito"); inp.oninput(); sta(qui("b", true)); sta(B); busy = false; await send(); out.mia = [chi(), inp.value, prove()];   // cambiata da qui: la bozza la segue
+      pulisci(A); scrivi("Guarda"); await sideCmd("/mode auto"); sta(qui("a", true)); sta(A); busy = false; sta(B); await send(); out.dopo = chi();   // il comando di prima non c'entra: il cambio è di un altro
       pulisci({cwd: "/home/x/sito", mode: "normal"}); scrivi("ciao"); await send(); out.vecchio = mandati();""")
     if o:
-        a, b = "/home/x/a/sito", "/home/x/b/sito"
-        assert o["fermo"] == [[a], "Guarda", ["era per l'altra"]] and o["secondo"] == [[a, b], ""], o
-        assert o["tardi"] == [a, b] and o["mia"] == [[b], ""] and o["dopo"] == [a], o
-        assert o["foto"] == [[b], [b]] and o["vecchio"] == [{"text": "ciao"}], o
+        assert o["fermo"] == ["", "Guarda", ["era per code /home/x/a/sito"]] and o["secondo"] == ["b", "", 2], o
+        assert o["tardi"] == ["b", 2] and o["mia"] == ["b", "", 1] and o["dopo"] == "", o
+        assert o["vecchio"] == [{"text": "ciao"}], o
 
 
 @web
@@ -94,14 +92,33 @@ async def test_il_cambio_dice_la_cartella_intera(w):
 
 def test_pagina_cartelle_con_lo_stesso_nome():
     o = _page(r"""
-      const qui = d => ({kind: "code", cwd: d, mode: "normal"});
-      pulisci(qui("/home/x/progetti/cliente-a/sito")); attach(file("a.jpg")); scrivi("Guarda"); reply["/api/send"] = {error: "aspetta"}; await send(); await send(); out.fermo = ups.length;
-      kindSeen(qui("/home/x/progetti/cliente-b/sito")); await send(); out.altro = ups.length;
-      pulisci(CHAT); const la = "/home/x/progetti/sito"; reply["/api/kind"] = b => ({...goes(b), cwd: la, files: [{path: "p/a.png", name: "a.png", size: 3}]}); toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click();
-      kindSeen(qui(la)); await send(); out.portato = inviati(); out.cartella = $("#kDir b").textContent;""")
+      const qui = d => ({kind: "code", cwd: d, mode: "normal"}), A = qui("/home/x/progetti/cliente-a/sito"), B = qui("/home/x/progetti/cliente-b/sito");
+      pulisci(A); attach(file("a.jpg")); scrivi("Guarda"); reply["/api/send"] = BUSY; await send(); await send(); out.fermo = ups.length; reply["/api/send"] = invio; sta(B); await send(); await send(); out.altro = [dove.slice(), partiti.length];
+      pulisci(CHAT); reply["/api/kind"] = b => { ora = A; return {...goes(b), cwd: A.cwd, files: [{path: "p/a.png", name: "a.png", size: 3}]}; }; toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click();
+      sta(A); await send(); out.portato = [partiti.map(x => x.text), ups.length, $("#kDir b").textContent];""")
     if o:
-        assert o["fermo"] == 1 and o["altro"] == 2, o
-        assert o["portato"] == [{"text": "Mettilo\n[allegato: p/a.png]", "kind": "code"}] and o["cartella"] == "sito", o
+        assert o["fermo"] == 1 and [x.split("/")[-2] for x in o["altro"][0]] == ["cliente-a", "cliente-b"] and o["altro"][1] == 1, o
+        assert o["portato"] == [["Mettilo\n[allegato: p/a.png]"], 0, "sito"], o
+
+
+def test_pagina_un_rifiuto_non_fa_dimenticare_per_chi_era():
+    """Gemini e DeepSeek (26/12, terzo giro): dopo «sto già rispondendo», o con un testo scritto dalla pagina, il messaggio partiva dove V.A.B.S era in quel momento."""
+    o = _page(r"""
+      const qui = d => ({kind: "code", cwd: "/home/x/" + d + "/sito", mode: "normal"}), A = qui("a"), B = qui("b"), C = qui("c"), sigla = l => l.map(x => x.split("/")[3]).join(""), chi = () => sigla(partiti.map(x => x.cwd));
+      const occupato = async () => { reply["/api/send"] = BUSY; await send(); reply["/api/send"] = invio; };
+      pulisci(A); scrivi("Guarda"); await occupato(); sta(B); await send(); out.occupato = [chi(), inp.value]; await send(); out.poi = [chi(), inp.value, kd.wrote];
+      pulisci(A); inp.value = "dettato"; grow(); sta(B); await send(); out.dettato = chi();   // scritto dal microfono, non dalla tastiera
+      pulisci(CHAT); reply["/api/kind"] = b => { ora = A; return {...goes(b), cwd: A.cwd}; }; toCode("Rifai la home"); await $("riga0 button").click(); sta(B); await send(); out.continua = [chi(), inp.value];
+      pulisci(A); scrivi("Guarda"); sta(B); await send(); sta(C); await send(); out.due = chi(); await send(); out.tre = chi();   // spostato ancora dopo l'avviso, che parlava di un altro posto
+      pulisci(A); attach(file("a.jpg")); sta(B); await send(); out.foto = [sigla(dove), chi(), tray.length]; await send(); out.foto2 = [sigla(dove), chi(), tray.length];   // solo un allegato, senza testo
+      pulisci(A); attach(file("a.jpg")); tray.length = 0; renderTray(); sta(B); scrivi("Nuovo"); await send(); out.tolto = chi();   // allegato tolto: quel che si scrive dopo è per dove si è
+      pulisci(A); sta({}); scrivi("presto"); sta(A); await send(); out.presto = [chi(), partiti[0].kind];   // scritto prima che la pagina sapesse dov'è V.A.B.S
+      pulisci(A); scrivi("bozza"); hudOn = true; sta(B); await send("che ore sono", true); out.voce = chi();""")
+    if o:
+        assert o["occupato"] == ["", "Guarda"] and o["poi"] == ["b", "", None], o   # si ferma prima di partire nel progetto sbagliato
+        assert o["dettato"] == "" and o["continua"] == ["", "Rifai la home"] and o["due"] == "" and o["tre"] == "c", o
+        assert o["foto"] == ["a", "", 1] and o["foto2"] == ["ab", "b", 0], o
+        assert o["tolto"] == "b" and o["voce"] == "b" and o["presto"] == ["a", "code"], o
 
 
 # ---------------------------------------------------------------- 2. note ritoccate a mano
@@ -110,8 +127,8 @@ def test_note_ritoccate_in_obsidian():
         here, d = tmp / "Chat", tmp / "vault" / "casa"
         here.mkdir()
         d.mkdir(parents=True)
-        good = {"accento": "\ufeff---\ntipo: nota\n---\n", "windows": "---\r\ntipo: nota\r\ndata: 2026\r\n---\r\n", "campi": "---\naliases: [x]\ntags:\n  - vabs\ntipo: \"nota\"\n---\n", "spazi": "---\ntipo:   nota  \n---\n"}
-        bad = {"lavoro": "---\ntipo: chat\n---\n", "nel-testo": "---\ntipo: chat\n---\ntipo: nota\n", "senza": "tipo: nota\n", "aperta": "---\ntipo: nota\n", "simile": "---\ntipo: nota-lavoro\n---\n", "altro-campo": "---\nsottotipo: nota\n---\n"}
+        good = {"accento": "\ufeff---\ntipo: nota\n---\n", "windows": "---\r\ntipo: nota\r\ndata: 2026\r\n---\r\n", "campi": "---\naliases: [x]\ntags:\n  - vabs\ntipo: \"nota\"\n---\n", "spazi": "---\ntipo:   nota  \n---\n", "commento": "---\ntipo: nota # promemoria mio\n---\n"}
+        bad = {"lavoro": "---\ntipo: chat\n---\n", "nel-testo": "---\ntipo: chat\n---\ntipo: nota\n", "senza": "tipo: nota\n", "aperta": "---\ntipo: nota\n", "simile": "---\ntipo: nota-lavoro\n---\n", "altro-campo": "---\nsottotipo: nota\n---\n", "due-parole": "---\ntipo: nota lavoro\n---\n", "attaccato": "---\ntipo: nota#x\n---\n"}
         for name, head in {**good, **bad}.items():
             (d / f"{name}.md").write_bytes((head + f"lampione {name}\n").encode())
         found = {p.stem for p, _, _ in notes.search("lampione", here, k=20, others="nota")}
@@ -120,16 +137,15 @@ def test_note_ritoccate_in_obsidian():
 
 
 # ---------------------------------------------------------------- 3. dopo un 409
-def test_pagina_dopo_un_rifiuto_chiede_dove_e():
+def test_pagina_il_rifiuto_dice_dove_si_e():
     o = _page(r"""
-      pulisci(CHAT); scrivi("Guarda"); reply["/api/state"] = CODE;   // il giro degli eventi non è ancora arrivato
-      reply["/api/send"] = b => b.kind === "code" ? {ok: true} : {error: "era per Chat", kind: "code"}; await send(); await send(); out.messaggio = [inviati().map(x => x.kind), kd.now, inp.value];
-      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); reply["/api/state"] = CODE; upload = n => n === 1 ? {error: "era per Chat", kind: "code"} : {ok: true, path: "p"}; await send(); await send(); out.allegato = [ups.map(x => x[1]), inviati().map(x => x.kind)];
-      pulisci(CHAT); scrivi("Guarda"); reply["/api/send"] = {error: "aspetta"}; await send(); out.altro = calls.filter(c => c[0] === "/api/state").length;""")
+      pulisci(CHAT); scrivi("Guarda"); ora = CODE; await send(); out.subito = [kd.now, $("#kDir b").textContent, inp.value]; await send(); out.poi = [partiti.map(x => x.kind), inp.value, calls.filter(c => c[0] === "/api/state").length];   // il giro degli eventi non è ancora arrivato
+      pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); ora = CODE; await send(); await send(); out.allegato = [ups.map(x => x[1]), partiti.map(x => x.kind)];
+      pulisci(CHAT); scrivi("Guarda"); reply["/api/send"] = BUSY; await send(); out.altro = [kd.now, $("#kDir b").textContent];""")
     if o:
-        assert o["messaggio"] == [["chat", "code"], "code", ""], o["messaggio"]
+        assert o["subito"] == ["code", "sito", "Guarda"] and o["poi"] == [["code"], "", 0], o
         assert o["allegato"] == [["chat", "code"], ["code"]], o["allegato"]
-        assert o["altro"] == 0, o   # gli altri errori non c'entrano con il tipo
+        assert o["altro"] == ["chat", "Chat"], o   # gli altri rifiuti non spostano niente
 
 
 # ---------------------------------------------------------------- 4. schermate

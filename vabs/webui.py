@@ -1014,10 +1014,11 @@ class WebServer:
         now, here = self._kind(), str(getattr(self.agent, "cwd", "") or "")
         if was not in kinds.KINDS or (was == now and (not cwd or not isinstance(cwd, str) or cwd == here)):
             return None
+        at = {"kind": now, "cwd": here, "mode": getattr(self.toolbox, "mode", "")}   # come state(): la pagina si riallinea subito
         if was == now:
-            return {"error": self.redact(tilde(f"questo messaggio era per la cartella {cwd}, ma ora V.A.B.S è in {here} (l'ha cambiata un altro dispositivo): premi ancora Invia per mandarlo qui")), "kind": now}
+            return {"error": self.redact(tilde(f"questo messaggio era per la cartella {cwd}, ma ora V.A.B.S è in {here} (l'ha cambiata un altro dispositivo): premi ancora Invia per mandarlo qui")), **at}
         a, b = was.capitalize(), now.capitalize()
-        return {"error": f"questo messaggio era per {a}, ma ora V.A.B.S è in {b} (l'ha cambiato un altro dispositivo): premi ancora Invia per mandarlo qui, o torna in {a}", "kind": now}
+        return {"error": f"questo messaggio era per {a}, ma ora V.A.B.S è in {b} (l'ha cambiato un altro dispositivo): premi ancora Invia per mandarlo qui, o torna in {a}", **at}
 
     def _kind_info(self) -> dict[str, Any]:
         """Dove siamo e, per Code, le cartelle fra cui scegliere."""

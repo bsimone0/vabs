@@ -1080,14 +1080,14 @@ document.addEventListener("keydown", e => {
 // FINE BARRA CHAT
 // CHAT E CODE: due porte, Chat e Code (vabs/kinds.py). Il tipo lo dice SEMPRE il server: se non lo dice non è ancora stato riavviato, e resta la sola Code, come il vecchio «Controllo».
 const MODES = {strict: ["👁 sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["✅ normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["⚡ auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
-const kd = {now: "", at: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const placeOf = p => (p.kind || "") + "/" + (p.cwd || ""), kd = {now: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // la porta toccata: serve dopo la password
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
   put($("#kName"), now && kindName(now)); put($("#kMode b"), m ? T(m[0]) : s.mode || "");
-  const cwd = String(s.cwd || ""), at = now + "/" + cwd; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
-  if (at !== kd.at) { kd.at = at; kd.here = now ? {kind: now, cwd} : {}; if (kd.own && kd.wrote) kd.wrote = kd.here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
+  const cwd = String(s.cwd || ""), here = now ? {kind: now, cwd} : {}; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
+  if (placeOf(here) !== placeOf(kd.here)) { kd.here = here; if (kd.own && kd.wrote) kd.wrote = here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
   if (!s.busy) kd.own = false;
   put($("#kWhat"), !now ? "" : now === "chat" ? T("scrivi: domande, testi, ricerche, foto e file") : T("lavora sui tuoi progetti e ne cambia i file"));
   $("#kChat").setAttribute("aria-pressed", now === "chat"); $("#kCode").setAttribute("aria-pressed", now === "code");
@@ -1095,9 +1095,10 @@ function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (an
   log.dataset.t = now && kindName(now); log.dataset.d = !now ? "" : now === "chat" ? T("Domande, testi, ricerche sul web, foto e file. Per lavorare sui tuoi progetti c'è Code.") : T("V.A.B.S lavora nella cartella scritta qui sotto: legge, modifica e prova i file.");
   popClose(); side.d = side.edit = null; side.key = $("#sList").textContent = ""; sideLoad();
 }
-async function where() { try { const s = await api("/api/state"); if ("cwd" in s) kindSeen(s); } catch (e) {} }   // dov'è ora V.A.B.S, senza aspettare il prossimo giro
+function pin() { kd.wrote = (inp.value.trim() || tray.length) && (kd.wrote || (kd.here.kind ? kd.here : null)) || null; }   // finché c'è una bozza (anche dettata, o solo allegati) resta scritta per dove è cominciata, qualunque rifiuto arrivi
+function moved(d) { if (d.kind) { kindSeen(d); kd.wrote = null; pin(); } }   // rifiutato perché V.A.B.S si è spostato: il server dice dove, l'utente l'ha letto e da qui la bozza è per lì
 async function setKind(k, fresh = false, files = []) {   // "" = fatto (o già lì), altrimenti il motivo: nulla è cambiato
-  if (!kd.now) await where();   // dispositivo nuovo dopo la password o pagina appena aperta, il tipo non è ancora arrivato
+  if (!kd.now) try { const s = await api("/api/state"); if ("cwd" in s) kindSeen(s); } catch (e) {}   // dispositivo nuovo dopo la password o pagina appena aperta, il tipo non è ancora arrivato
   if (!kd.now || (k === kd.now && !fresh)) return "";
   if (busy) return T("sto già rispondendo: aspetta o premi Stop");
   let d; try { d = await api("/api/kind", {kind: k, new: fresh, ...(files.length ? {files} : {})}); } catch (e) { d = {}; }
@@ -1129,7 +1130,7 @@ function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la ri
   const files = [...ask.matchAll(/^\[allegato: (.*)\]\s*$/gm)].map(m => m[1]);   // gli allegati seguono la richiesta
   c.querySelector("button").onclick = async () => {
     const why = await setKind("code", true, files); if (why) { kindErr(why); return; }
-    for (const f of kd.files) tray.push({path: f.path, name: f.name, size: f.size, url: "", at: kd.at}); if (kd.files.length) renderTray();
+    for (const f of kd.files) tray.push({path: f.path, name: f.name, size: f.size, url: "", at: placeOf(kd.here)}); if (kd.files.length) renderTray();
     const lost = files.map(f => f.split("/").pop()).filter(n => !kd.files.some(f => f.name === n)); if (lost.length) kindErr(T("allegati non copiati in Code, riaggiungili con «+»:") + " " + lost.join(", "));
     const t = ask.replace(/\n?\[allegato: .*\]/g, "").trim(), mine = inp.value.trim();
     inp.value = !mine || mine === t ? t : t + "\n\n" + mine; grow(); paintSug(); inp.focus();
@@ -1411,12 +1412,12 @@ async function send(text, viaVoice = false) {
   if (hudOn) await talkInCode();   // (prima di caricare gli allegati, o resterebbero fra quelli della Chat)
   const to = (!hudOn && kd.wrote) || kd.here;   // se intanto V.A.B.S è passato all'altro tipo (o a un altro progetto) il server lo dice; il secondo Invio lo manda qui
   if (tray.length && !text.startsWith("/")) {
-    const marks = await uploadTray(to); if (marks === null) { kd.wrote = null; return; }
+    const marks = await uploadTray(to); if (marks === null) return;
     text = (text || "Guarda gli allegati.") + "\n" + marks;
   } else if (!text) return;
-  const d = await api("/api/send", {text, ...to}); kd.wrote = null;
+  const d = await api("/api/send", {text, ...to});
   if (d.ok) { clearTray(); $("#in").value = ""; grow(); paintSug(); setBusy(true); }
-  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } if (d.kind) await where(); }
+  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } moved(d); }
 }
 // allegati — menu «+» (file, foto, fotocamera, PC), trascina e incolla; tutto passa da /api/upload (admin)
 const attMenu = $("#attm");
@@ -1440,6 +1441,7 @@ function renderTray() {
     x.onclick = () => { if (it.url) URL.revokeObjectURL(it.url); tray.splice(i, 1); renderTray(); };
     el.append(th, nm, x); box.appendChild(el);
   });
+  pin();
 }
 function clearTray() { tray.forEach(it => it.url && URL.revokeObjectURL(it.url)); tray.length = 0; renderTray(); }
 function attach(f) {
@@ -1448,15 +1450,16 @@ function attach(f) {
   tray.push({file: f, name: f.name || "foto.jpg", size: f.size, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : ""}); renderTray();
 }
 async function uploadTray(to) {   // → righe «[allegato: …]» da mettere nel messaggio; null se un caricamento fallisce
+  const at = placeOf(to);
   for (const it of tray) {
-    if (it.path && it.at === kd.at) continue;   // caricato altrove (altro tipo o progetto) = qui quel file non c'è, si ricarica
-    if (!it.file && !it.pc) { add("sys err", it.name + ": " + T("allegato non disponibile qui: riaggiungilo con «+»"), true); return null; }
+    if (it.path && it.at === at) continue;   // caricato altrove (altro tipo o progetto) = lì quel file non c'è, si ricarica
+    if (!it.file && !it.pc) { add("sys err", it.name + ": " + T("allegato non disponibile qui: riaggiungilo con «+»"), true); kd.wrote = null; pin(); return null; }
     try {
       const r = await fetch("/api/upload", {method: "POST", credentials: "same-origin",
         headers: {"X-Vabs": "1", "X-Kind": to.kind || "", "X-Cwd": encodeURIComponent(to.cwd || ""), ...(it.pc ? {"X-From-PC": encodeURIComponent(it.pc)} : {"X-Filename": encodeURIComponent(it.name)})}, body: it.pc ? undefined : it.file});
       const d = await r.json();
-      if (!r.ok) { add("sys err", it.name + ": " + (d.error || "errore"), true); if (d.kind) await where(); return null; }
-      it.path = d.path; it.at = kd.at;
+      if (!r.ok) { add("sys err", it.name + ": " + (d.error || "errore"), true); moved(d); return null; }
+      it.path = d.path; it.at = at;   // dov'è finito davvero, anche se intanto V.A.B.S si è spostato
     } catch (e) { add("sys err", "caricamento non riuscito", true); return null; }
   }
   return tray.map(it => "[allegato: " + it.path + "]").join("\n");
@@ -1481,7 +1484,7 @@ async function pcOpen(rel) {
 $("#pcx").onclick = () => { $("#pcb").classList.remove("show"); };
 $("#send").onclick = () => busy ? api("/api/stop", {}) : send();
 const inp = $("#in");
-function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; }
+function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; pin(); }   // si chiama a ogni cambio del testo, anche da programma
 // Anteprima dei comandi: scrivendo «/» compare l'elenco (comando + significato), che si accorcia lettera dopo lettera.
 let cmds = [];
 let wakePhrase = "agente svegliati";
@@ -1499,7 +1502,7 @@ function paintSug() {
   box.querySelectorAll("button").forEach(b => b.onclick = () => pick(b.dataset.c));
   box.classList.toggle("show", m.length > 0);
 }
-inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false; kd.wrote = inp.value.trim() ? kd.wrote || kd.here : null;
+inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false;
   if (inp.value.startsWith("/") && !cmds.length && Date.now() - cmdsRetry > 3000) { cmdsRetry = Date.now(); loadCmds().then(paintSug); } };
 inp.onkeydown = e => {
   if (e.key === "Tab" && matches().length) { e.preventDefault(); pick(matches()[0].c); return; } if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } };

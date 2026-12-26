@@ -145,9 +145,9 @@ def _body(text: str) -> str:
 
 
 def _kind(text: str) -> str:
-    """Il «tipo» fra le proprietà in cima alla nota, anche ritoccate in Obsidian (altri campi prima, virgolette, spazi). "" se non c'è."""
+    """Il «tipo» fra le proprietà in cima alla nota, anche ritoccate in Obsidian (altri campi prima, virgolette, spazi, commenti). "" se non c'è."""
     end = text.find("\n---", 3) if text.startswith("---\n") else -1
-    m = re.search(r"^tipo:[ \t]*([\"']?)([\w-]+)\1[ \t]*$", text[:max(end, 0)], re.M)
+    m = re.search(r"^tipo:[ \t]*([\"']?)([\w-]+)\1[ \t]*(?:[ \t]#.*)?$", text[:max(end, 0)], re.M)
     return m.group(2) if m else ""
 
 

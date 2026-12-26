@@ -37,7 +37,7 @@ const scrivi = t => { inp.value = t; inp.oninput(); };
 
 
 def _page(cases: str) -> dict | None:
-    return _run(cases, SEND + _cut("async function send(text, viaVoice = false) {", "// allegati — menu") + _cut("inp.oninput = () => {", "inp.onkeydown"))
+    return _run(cases, SEND + _cut("function grow() {", "// Anteprima dei comandi") + _cut("async function send(text, viaVoice = false) {", "// allegati — menu") + _cut("inp.oninput = () => {", "inp.onkeydown"))
 
 
 # ---------------------------------------------------------------- 1. la porta toccata è quella che si apre
