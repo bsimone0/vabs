@@ -377,6 +377,10 @@ class WebUI(UI):
     def notice(self, message: str) -> None:
         self.hub.push("notice", text=self.redact(message))
 
+    def how(self, message: str) -> None:
+        """Chi risponde e perché: la pagina lo mette fra i dettagli del turno («ⓘ»)."""
+        self.hub.push("notice", text=self.redact(message), meta=True)
+
     def tool_start(self, name: str, args: dict[str, Any]) -> None:
         self.hub.push("tool_start", name=name, args=self.redact(short(args)))
 
@@ -1004,11 +1008,14 @@ class WebServer:
     def _kind(self) -> str:
         return getattr(self.agent, "kind", kinds.CODE)
 
-    def _moved(self, was: Any) -> dict[str, Any] | None:
-        """l'agente è uno solo e un altro dispositivo può averlo spostato: ciò che era per una Chat non parte in Code (lì ci sono i comandi)."""
-        now = self._kind()
-        if was not in kinds.KINDS or was == now:
+    def _moved(self, was: Any, cwd: Any = "") -> dict[str, Any] | None:
+        """l'agente è uno solo e un altro dispositivo può averlo spostato: ciò che era per una Chat non parte in Code (lì ci sono i comandi).
+        né ciò che era per un progetto parte in un altro."""
+        now, here = self._kind(), str(getattr(self.agent, "cwd", "") or "")
+        if was not in kinds.KINDS or (was == now and (not cwd or not isinstance(cwd, str) or cwd == here)):
             return None
+        if was == now:
+            return {"error": self.redact(tilde(f"questo messaggio era per la cartella {cwd}, ma ora V.A.B.S è in {here} (l'ha cambiata un altro dispositivo): premi ancora Invia per mandarlo qui")), "kind": now}
         a, b = was.capitalize(), now.capitalize()
         return {"error": f"questo messaggio era per {a}, ma ora V.A.B.S è in {b} (l'ha cambiato un altro dispositivo): premi ancora Invia per mandarlo qui, o torna in {a}", "kind": now}
 
@@ -1017,7 +1024,7 @@ class WebServer:
         from . import web_folders
         here = Path(getattr(self.agent, "cwd", None) or Path.cwd())
         rows = web_folders.choices(self.base, self.data) if self.base is not None and self.data is not None else []
-        return {"kind": self._kind(), "mode": getattr(self.toolbox, "mode", ""), "folder": tilde(str(here)),
+        return {"kind": self._kind(), "mode": getattr(self.toolbox, "mode", ""), "folder": tilde(str(here)), "cwd": str(here),
                 "folders": [{"name": p.name, "path": tilde(str(p)), "here": p == here} for p in rows]}
 
     def _switch(self, kind: str, folder: Path | None = None) -> str:
@@ -1479,7 +1486,7 @@ class WebServer:
                     return self._json({"error": "ingresso vocale spento: lo accende l'admin"}, "403 Forbidden")
                 if text.startswith("/"):
                     return self._json({"error": "i comandi «/» sono solo per l'admin"}, "403 Forbidden")
-            if admin and (moved := self._moved(req.json().get("kind"))):
+            if admin and (moved := self._moved(req.json().get("kind"), req.json().get("cwd"))):
                 return self._json(moved, "409 Conflict")
             return self._json(*self.send(text, admin))
         if p == "/api/download":   # un file del PC (cartelle dell'utente) sul dispositivo che lo chiede; solo admin
@@ -1499,9 +1506,9 @@ class WebServer:
         if p == "/api/upload" and req.method == "POST":   # allegati, solo admin dal dispositivo fidato
             if not admin or self.data is None:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
-            if moved := self._moved(req.headers.get("x-kind")):   # scelto in una Chat non deve finire in un progetto
-                return self._json(moved, "409 Conflict")
             from urllib.parse import unquote
+            if moved := self._moved(req.headers.get("x-kind"), unquote(req.headers.get("x-cwd", ""))):   # scelto in una Chat non deve finire in un progetto
+                return self._json(moved, "409 Conflict")
             wd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
             pc = unquote(req.headers.get("x-from-pc", ""))   # file scelto tra le cartelle del PC
             if pc:

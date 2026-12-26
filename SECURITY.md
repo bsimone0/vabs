@@ -71,6 +71,7 @@ negligence.
   window can contain text that tries to steer the model (prompt injection). Every action asks Yes/No (even in auto mode) and the
   voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. On X11 it never types or clicks in the V.A.B.S window (it cannot answer its own prompts) nor clicks on password windows, even inactive ones. A screenshot is a whole-screen image that cannot be
   redacted and goes to a vision model. Keep it off when passwords, banking or private chats are visible. macOS/Windows/Wayland: not yet tested.
+  V.A.B.S recognises commands that try to turn it on, not scripts already written that do so: the sandbox stops those, because V.A.B.S's own data cannot be changed from inside it. Where there is no sandbox, every command asks Yes/No: read what you are approving.
 - **Hidden instructions (prompt injection)**: a file, a web page or the output of a command can contain text that
   misleads the model. Sandbox, filter and Yes/No limit the damage, they do not prevent it: do not use `auto` on other people's projects.
 - **Chat is not a second sandbox**: it removes tools, it does not make the model trustworthy. A Chat has no commands and no access to your projects (checked in the code, for Claude and for the free models), but the model can

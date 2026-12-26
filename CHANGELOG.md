@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Background jobs from the app: files, phone actions and notifications reach the phone as in the chat, even while a voice request is running.
 - App: every time the service started it stayed silent for a few seconds, because the PC was drawing the icon; and, before the first message, an idle page made hundreds of requests per second, using battery and CPU.
 - App: when the service restarted while the page was still open (for example after turning off when idle), the page stayed still for up to 25 seconds and messages that arrived meanwhile never appeared. Now it catches up at once and tells you that a new chat starts.
+- App, with two devices at the same time: if one changes folder while you are writing on the other for the previous project, the message no longer starts in the new project. It stops and says so; a second Send sends it there. The same goes for attachments.
 - App: when Claude rejects a free model's answer, the rejected one stays marked “discarded answer” and the right one arrives separately; before, they were joined in the same bubble, and by voice you heard both.
 
 ## [0.7.3] — 2026-12-24

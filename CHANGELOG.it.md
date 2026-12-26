@@ -27,6 +27,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Lavori in background dall'app: file, azioni sul telefono e notifiche arrivano al telefono come nella chat, anche mentre è in corso una richiesta a voce.
 - App: a ogni accensione del servizio restava muta per alcuni secondi, perché il PC disegnava l'icona; e, prima del primo messaggio, la pagina ferma faceva centinaia di richieste al secondo, consumando batteria e processore.
 - App: se il servizio ripartiva con la pagina ancora aperta (per esempio dopo lo spegnimento per inattività), la pagina restava ferma fino a 25 secondi e i messaggi arrivati intanto non comparivano più. Ora si riallinea subito e avvisa che comincia una chat nuova.
+- App, con due dispositivi insieme: se uno cambia cartella mentre sull'altro stai scrivendo per il progetto di prima, il messaggio non parte più nel progetto nuovo. Si ferma e lo dice; un secondo Invia lo manda lì. Vale anche per gli allegati.
 - App: quando Claude boccia la risposta di un modello gratuito, quella bocciata resta segnata «risposta scartata» e quella giusta arriva separata; prima finivano attaccate nello stesso fumetto, e a voce si sentivano tutte e due.
 
 ## [0.7.3] — 2026-12-24

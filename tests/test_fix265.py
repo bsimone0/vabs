@@ -57,7 +57,7 @@ function setBusy(b) { busy = b; } function hudMsg(t) { said.push(["hud", t]); } 
 async function loadRole() { return role; } function paintAdmin() { sideInit(); } function enterGuest() { said.push(["ospite"]); }
 const tap = (box, d) => $(box).onclick({target: {closest: () => ({dataset: d, closest: () => ({dataset: {id: d.id}, querySelector: () => null})})}, stopPropagation() {}});
 const CODE = {kind: "code", cwd: "/home/x/progetti/sito", mode: "normal"}, CHAT = {kind: "chat", cwd: "/home/x/progetti/Chat", mode: "normal"};
-const goes = b => ({ok: true, kind: b.kind, folder: b.kind === "chat" ? "~/progetti/Chat" : "~/progetti/sito", mode: "normal", folders: []});
+const goes = b => ({ok: true, kind: b.kind, folder: b.kind === "chat" ? "~/progetti/Chat" : "~/progetti/sito", cwd: (b.kind === "chat" ? CHAT : CODE).cwd, mode: "normal", folders: []});
 const BUSY = {ok: false, status: 409, error: "sto già rispondendo: aspetta o premi Stop"};
 const reset = s => { calls.length = said.length = asked.length = 0; focused = ""; busy = false; hudOn = false; role = {admin: true}; reply = {"/api/kind": goes, "/api/send": {ok: true}, "/api/chats": {total: 0, chats: []}}; localStorage = {};
   $("#gate").c.add("show"); $("#apw").c.clear(); inp.value = ""; document.body.c.clear(); side.q = ""; side.edit = null; if (s) kindSeen(s); calls.length = 0; };

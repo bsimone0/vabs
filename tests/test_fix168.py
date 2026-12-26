@@ -91,8 +91,8 @@ def test_scelta_lingua_con_bandiere():
 
 
 def test_home_tradotta():
-    for k in ("PARLA", "CHAT", "CODE", "il tuo agente, sul tuo PC", "collegato al tuo PC", "tocca e parla con V.A.B.S",
-              "domande, testi, ricerche, foto e file", "lavora sui file dei tuoi progetti", "➤ Invia", "💾 salva", "📲 app telefono"):
+    for k in ("PARLA", "CHAT", "CODE", "il tuo agente, sul tuo PC", "collegato al tuo PC", "a voce: tocca e parla",
+              "scrivi: domande, testi, ricerche, foto e file", "lavora sui tuoi progetti e ne cambia i file", "➤ Invia", "💾 salva", "📲 app telefono"):
         assert k in WEB, k
 
 

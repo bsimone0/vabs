@@ -131,7 +131,7 @@ async def test_messaggio_scritto_nell_altro_tipo(w):
 
 def test_pagina_dice_dove_e_stato_scritto():
     o = _page(r"""
-      const sent = () => calls.filter(c => c[0] === "/api/send").map(c => c[1]);
+      const sent = () => calls.filter(c => c[0] === "/api/send").map(c => { const {cwd, ...r} = c[1]; return r; });   // cwd: la prova test_fix269
       reset(CHAT); scrivi("ciao"); kindSeen(CODE); reply["/api/send"] = {ok: false, status: 409, kind: "code", error: "era per Chat"}; await send();
       out.prima = [sent(), inp.value, said.map(x => x[1])]; calls.length = 0; reply["/api/send"] = {ok: true}; await send(); out.ancora = [sent(), inp.value];
       reset(CHAT); scrivi("ciao"); kindSeen(CODE); scrivi("ciao!"); await send(); out.ritoccata = sent();
@@ -246,7 +246,7 @@ def test_pagina_porta_gli_allegati():
       out.manca = await go("Mettilo\n[allegato: allegati/x/a.png]\n[allegato: allegati/x/b.pdf]", [{path: "allegati/y/a.png", name: "a.png", size: 3}]);
       out.senza = await go("Rifai la home");
       out.vecchio = await go("Mettilo\n[allegato: allegati/x/a.png]");
-      reset(CHAT); tray.length = 0; reply["/api/kind"] = b => ({...goes(b), files: [{path: "p/a.png", name: "a.png", size: 3}]}); toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click(); await send(); out.inviata = calls.filter(c => c[0] === "/api/send").map(c => c[1]);""")
+      reset(CHAT); tray.length = 0; reply["/api/kind"] = b => ({...goes(b), files: [{path: "p/a.png", name: "a.png", size: 3}]}); toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click(); await send(); out.inviata = calls.filter(c => c[0] === "/api/send").map(c => { const {cwd, ...r} = c[1]; return r; });""")
     if not o:
         return
     posts, box, tray, said, _, drawn = o["uno"]

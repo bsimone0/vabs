@@ -144,6 +144,13 @@ def _body(text: str) -> str:
     return re.sub(r"\n\s*Progetto: \[\[[^\]]*\]\]\s*$", "", text).strip()
 
 
+def _kind(text: str) -> str:
+    """Il «tipo» fra le proprietà in cima alla nota, anche ritoccate in Obsidian (altri campi prima, virgolette, spazi). "" se non c'è."""
+    end = text.find("\n---", 3) if text.startswith("---\n") else -1
+    m = re.search(r"^tipo:[ \t]*([\"']?)([\w-]+)\1[ \t]*$", text[:max(end, 0)], re.M)
+    return m.group(2) if m else ""
+
+
 def _terms(text: str) -> list[str]:
     text = unicodedata.normalize("NFKC", text.lower())
     return [w[:5] for w in _WORD.findall(text) if w not in _STOP]
@@ -170,10 +177,10 @@ def search(query: str, cwd: Path | str | None = None, k: int = 5, others: str = 
         if len(rel) == 1 and (v / p.stem).is_dir():   # indice di un progetto: solo un elenco di link
             continue
         try:
-            text = p.read_text(encoding="utf-8", errors="replace")[:20_000]
+            text = p.read_text(encoding="utf-8-sig", errors="replace")[:20_000]
         except OSError:
             continue
-        if away and not text.startswith(f"---\ntipo: {others}\n"):
+        if away and _kind(text) != others:
             continue
         body = _body(text)
         docs.append((p, body, _terms(p.stem + " " + body)))

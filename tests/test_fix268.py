@@ -82,7 +82,8 @@ def test_il_lavoro_di_code_resta_come_prima():
     with env() as e:
         e.free.attest("groq")
         tb = _run_job(e, policy="write")
-        assert tb.kind == "code" and not tb.guard.sealed and run(tb.execute("run_bash", {"command": "echo ciao"})).ok
+        r = run(tb.execute("run_bash", {"command": "echo ciao"}))
+        assert tb.kind == "code" and not tb.guard.sealed and r.text != kinds.DENIED and (r.ok or os.name == "nt"), r.text   # su Windows niente gabbia: ogni comando chiede conferma, e qui non c'è nessuno
         (meta, _), = SessionStore(e.data).list({"report"})
         assert kinds.kind_of(meta) == "code"
     with env() as e:   # valore strano nel file (scritto a mano o da una versione futura): nel dubbio i limiti restano
@@ -153,11 +154,11 @@ async def test_allegato_scritto_per_l_altro_tipo(w):
 
 
 UP = r"""
-let dictated = false, lastVoice = false, cmds = [1], cmdsRetry = 0; const APPCMD = {}, NATIVE = false, DESKTOP_APP = false, ups = [], URL = {revokeObjectURL() {}, createObjectURL: () => "blob:"}; let upload = () => ({ok: true, path: "p"});
+let dictated = false, lastVoice = false, cmds = [1], cmdsRetry = 0; const APPCMD = {}, NATIVE = false, DESKTOP_APP = false, ups = [], dove = [], URL = {revokeObjectURL() {}, createObjectURL: () => "blob:"}; let upload = () => ({ok: true, path: "p"});
 function stopTalk() {} function voiceCommand() { return false; } document.createElement = t => new El(t); El.prototype.append = El.prototype.appendChild = function () {};
-async function fetch(p, o) { ups.push([decodeURIComponent(o.headers["X-Filename"] || o.headers["X-From-PC"]), o.headers["X-Kind"]]); const d = upload(ups.length); return {ok: !d.error, status: d.error ? 409 : 200, json: async () => d}; }
-const scrivi = t => { inp.value = t; inp.oninput(); }, file = n => ({name: n, size: 3, type: ""}), inviati = () => calls.filter(c => c[0] === "/api/send").map(c => c[1]);
-const pulisci = s => { reset(s); ups.length = tray.length = 0; upload = n => ({ok: true, path: kd.now + "/" + n}); reply["/api/send"] = {ok: true}; };
+async function fetch(p, o) { ups.push([decodeURIComponent(o.headers["X-Filename"] || o.headers["X-From-PC"]), o.headers["X-Kind"]]); dove.push(decodeURIComponent(o.headers["X-Cwd"] || "")); const d = upload(ups.length); return {ok: !d.error, status: d.error ? 409 : 200, json: async () => d}; }
+const scrivi = t => { inp.value = t; inp.oninput(); }, file = n => ({name: n, size: 3, type: ""}), mandati = () => calls.filter(c => c[0] === "/api/send").map(c => c[1]), inviati = () => mandati().map(({cwd, ...r}) => r);   // cwd: la prova test_fix269
+const pulisci = s => { reset(s); ups.length = dove.length = tray.length = 0; upload = n => ({ok: true, path: kd.now + "/" + n}); reply["/api/send"] = {ok: true}; };
 """
 
 
@@ -178,7 +179,7 @@ def test_pagina_allegati_e_cambio_di_tipo():
       kindSeen({...CODE, cwd: "/home/u/progetti/altro"}); await send(); out.cartella = ups.length;   // anche un altro progetto è un altro posto
 
       pulisci(CHAT); reply["/api/kind"] = b => ({...goes(b), files: [{path: "p/a.png", name: "a.png", size: 3}]}); toCode("Mettilo\n[allegato: allegati/x/a.png]"); await $("riga0 button").click();
-      out.portato = tray.length; kindSeen(CHAT); await send(); out.perso = [inviati(), said.slice(1).map(x => x[1]), tray.length, ups.length]; kindSeen({...CODE, cwd: "/x/" + String(goes({kind: "code"}).folder).split("/").pop()}); await send(); out.ritrovato = inviati();
+      out.portato = tray.length; kindSeen(CHAT); await send(); out.perso = [inviati(), said.slice(1).map(x => x[1]), tray.length, ups.length]; kindSeen(CODE); await send(); out.ritrovato = inviati();
 
       pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); kindSeen(CODE); upload = () => ({error: "era per Chat"}); await send(); await send(); out.bozza = ups.map(x => x[1]);   // la pagina sa già del cambio, ma la bozza era per Chat
       pulisci(CODE); attach(file("a.jpg")); upload = n => { kindSeen(CHAT); return {ok: true, path: "sito/1"}; }; await send(); out.solo_foto = inviati();   // senza testo, tipo cambiato DURANTE il caricamento: resta per Code, il server lo ferma

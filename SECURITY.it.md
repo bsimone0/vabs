@@ -72,6 +72,7 @@ dell'autore non copre la colpa grave.
   una finestra può contenere testo che cerca di guidare il modello (prompt injection). Ogni azione chiede Sì/No (anche in auto) e l'ingresso
   voce e gli ospiti sono negati, ma il Sì/No è la tua protezione: leggi cosa viene scritto. Su X11 non scrive né clicca nella finestra di V.A.B.S (non può rispondersi da solo) né clicca su finestre di password anche se non sono quella attiva. Lo screenshot è un'immagine dell'intero schermo, non
   oscurabile, e va a un modello con visione. Tienilo spento se sono visibili password, home banking o chat private. macOS/Windows/Wayland: non ancora provati.
+  V.A.B.S riconosce i comandi che provano ad accenderlo, non gli script già scritti che lo fanno: quelli li ferma la gabbia, da dove i dati di V.A.B.S non si possono cambiare. Dove la gabbia non c'è, ogni comando chiede Sì/No: leggi cosa approvi.
 - **Istruzioni nascoste (prompt injection)**: un file, una pagina web o l'output di un comando può contenere testo che
   inganna il modello. Gabbia, filtro e Sì/No limitano i danni, non lo impediscono: con i progetti altrui non usare `auto`.
 - **Chat non è una seconda gabbia**: toglie strumenti, non rende affidabile il modello. In una Chat non ci sono comandi né accesso ai tuoi progetti (lo controlla il codice, per Claude e per i modelli gratuiti), ma il modello può

@@ -575,7 +575,7 @@ class Agent:
                 res = await self.tools.execute("remember", {"note": nota})
                 reply = ("✓ Ricordato: " + nota + "\n" + res.text) if res.ok else "✗ Non salvato: " + res.text
             elif conto is not None:
-                self.ui.notice("risposta di V.A.B.S, senza modelli (conto o orologio del PC)")
+                self._how("risposta di V.A.B.S, senza modelli (conto o orologio del PC)")
                 reply = conto
             else:   # «annulla l'ultima modifica»: niente LLM, istantanea git + Sì/No
                 reply = await undo.undo_last(self.tools.root, self.tools.confirm)
@@ -621,7 +621,7 @@ class Agent:
         if self.auto:
             self.turn_task, why = classify(user_text, self.ctx.total_tokens() - len(user_text) // 3, self.learner.active())
             if self.turn_task != "smart":
-                self.ui.notice(f"orchestratore: task {self.turn_task} ({why})")
+                self._how(f"orchestratore: task {self.turn_task} ({why})")
         else:
             self.turn_task = self.task
         continued, cont_text = 0, ""   # riprese dopo una risposta tagliata (finish_reason «length»)
@@ -634,7 +634,7 @@ class Agent:
             if self._core_on():
                 route, effort, why, model = await self._core_route(user_text, hard)
                 if why:
-                    self.ui.notice(why)
+                    self._how(why)
                 self._last_core = None
                 if route == "claude":
                     self._turn_who = model or getattr(self.core, "model", None) or "sonnet"
@@ -759,8 +759,8 @@ class Agent:
                 if self.auto and self.turn_task == "fast":   # non era banale: servono strumenti -> modelli migliori
                     self.turn_task = "smart"
                     new = self.learner.learn(user_text)   # classificazione sbagliata: impara dalle parole di questo messaggio
-                    self.ui.notice("orchestratore: servono strumenti, passo al task smart"
-                                   + (f" · imparato: {', '.join(new)}" if new else ""))
+                    self._how("orchestratore: servono strumenti, passo al task smart"
+                              + (f" · imparato: {', '.join(new)}" if new else ""))
 
                 audit = False
                 to_claude: dict[str, Any] | None = None
@@ -889,6 +889,10 @@ class Agent:
         except Exception:  # noqa: BLE001 - un'interfaccia senza pannello non deve fermare il turno
             pass
 
+    def _how(self, text: str) -> None:
+        """Chi risponde e perché. In una Chat va fra i dettagli del turno: a chi non programma sembrava un errore."""
+        (getattr(self.ui, "how", self.ui.notice) if self.kind == kinds.CHAT else self.ui.notice)(text)
+
     def _mname(self, alias: str | None) -> str:
         for m in (self.models.models if self.models is not None else []):
             if m["alias"] == alias:
@@ -924,8 +928,8 @@ class Agent:
             return
         learned = self.triage.punish(q)
         self.ui.rejected()
-        self.ui.notice(f"Haiku: risposta dei gratuiti non affidabile ({why}) → risponde Claude"
-                       + (f" · a Claude finché non c'è un modello gratuito migliore: {', '.join(learned)}" if learned else ""))
+        self._how(f"Haiku: risposta dei gratuiti non affidabile ({why}) → risponde Claude"
+                  + (f" · a Claude finché non c'è un modello gratuito migliore: {', '.join(learned)}" if learned else ""))
         await self._escalate(user_text, "risposta dei modelli gratuiti bocciata da Haiku: " + why)
 
     async def _via_core(self, user_text: str, effort: str | None = None, model: str | None = None) -> bool:

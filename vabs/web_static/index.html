@@ -272,6 +272,7 @@ body.adm[data-kind=chat] #kName,body.adm[data-kind=code] #kName{display:inline-b
 body[data-kind=chat] #kinds,body[data-kind=code] #kinds{display:flex}
 #kinds button{flex:1;min-height:36px;padding:4px 8px;border:0!important;border-radius:10px;background:none!important;box-shadow:none!important;color:var(--dim)}
 #kinds button[aria-pressed=true]{background:var(--cy)!important;color:var(--acc-ink,#04222a);font-weight:650}
+#kWhat{flex:1 1 100%;margin:0 4px;font-size:12.5px;line-height:1.35;color:var(--dim)}#kWhat:empty{display:none}   /* cosa cambia fra i due: non è un filtro dell'elenco */
 body:not([data-kind=chat]):not([data-kind=code]) #side #sNew{flex:1;order:-1}
 #krow{display:none}
 body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:6px;padding:6px 10px}
@@ -286,7 +287,7 @@ body[data-mode=auto] #kMode b{color:var(--warn)}
 #kpop button[aria-checked=true]::before{content:"✓";position:absolute;left:12px;color:var(--cy);font-weight:700}
 #kpop b{display:block;font-weight:550;font-size:14px;overflow-wrap:anywhere}#kpop small,#kpop p{font-size:12px;color:var(--dim);overflow-wrap:anywhere}#kpop p{margin:6px 12px 8px}
 .msg.ai.ko{opacity:.6;border-style:dashed}.msg.ai.ko::before{content:attr(data-t);display:block;margin-bottom:4px;font-size:12px;color:var(--warn)}
-.tocode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}.tocode small{color:var(--dim)}
+.tocode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}.tocode small{font-size:13px;color:var(--dim)}
 body.adm #log:empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
 body.adm #log:empty::before{content:attr(data-t);font-size:22px;font-weight:650}body.adm #log:empty::after{content:attr(data-d);max-width:36ch;color:var(--dim);font-size:14px;text-wrap:balance}
 </style>
@@ -353,8 +354,9 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 <body>
 <div id="scrim"></div>
 <aside id="side" aria-label="Chat salvate">
-  <div class="stop"><div id="kinds" role="group" aria-label="Chat o Code"><button id="kChat" aria-pressed="false">Chat</button><button id="kCode" aria-pressed="false">Code</button></div>
+  <div class="stop"><div id="kinds" role="group" aria-label="Chat o Code" aria-describedby="kWhat"><button id="kChat" aria-pressed="false">Chat</button><button id="kCode" aria-pressed="false">Code</button></div>
     <button class="ghost" id="sClose" title="chiudi la barra delle chat" aria-label="chiudi la barra delle chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+    <p id="kWhat"></p>
     <button id="sNew"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.600l-3.700.900.900-3.700z"/></svg><span>Nuova chat</span></button></div>
   <input id="sQ" type="search" placeholder="Cerca nelle chat…" aria-label="Cerca nelle chat…" maxlength="80" autocomplete="off">
   <div id="sMsg" role="status"></div>
@@ -425,9 +427,9 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 <div class="screen" id="gate">
   <div class="hero"><div class="reactor"></div><h1>V.A.B.S</h1><p class="tag" id="greet">il tuo agente, sul tuo PC</p><p class="stat"><i class="dot on"></i> <span>collegato al tuo PC</span></p></div>
   <div class="doors">
-    <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">tocca e parla con V.A.B.S</span></button>
-    <button class="door" id="gChat"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></span><b>CHAT</b><span>domande, testi, ricerche, foto e file</span></button>
-    <button class="door" id="gCode"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg></span><b>CODE</b><span>lavora sui file dei tuoi progetti</span></button>
+    <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">a voce: tocca e parla</span></button>
+    <button class="door" id="gChat"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></span><b>CHAT</b><span>scrivi: domande, testi, ricerche, foto e file</span></button>
+    <button class="door" id="gCode"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg></span><b>CODE</b><span>lavora sui tuoi progetti e ne cambia i file</span></button>
   </div>
     <div class="aspbar"><button type="button" id="bLang" aria-expanded="false" aria-controls="langs">🌐 Lingua</button><button type="button" id="bTheme" aria-expanded="false" aria-controls="themes">🎨 Aspetto</button></div>
     <div class="langs" id="langs" hidden><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
@@ -752,7 +754,7 @@ Object.entries(THEMES).forEach(([k, [nm, t]]) => {
 if (FLAT) { $("#hst").textContent = "Pronto"; $("#hstop").textContent = "Ferma"; $("#hexit").textContent = "Esci"; }
 function gate() {
   $("#gVoice").disabled = !role.voice;
-  $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta: si accende dal menu ⋯";
+  $("#gVoiceNote").textContent = role.voice ? "a voce: tocca e parla" : "voce spenta: si accende dal menu ⋯";
   { const h = new Date().getHours();
     const g = {it: ["Buonanotte", "Buongiorno", "Buon pomeriggio", "Buonasera", "il tuo agente, sul tuo PC"], en: ["Good night", "Good morning", "Good afternoon", "Good evening", "your agent, on your PC"],
       es: ["Buenas noches", "Buenos días", "Buenas tardes", "Buenas noches", "tu agente, en tu PC"], fr: ["Bonne nuit", "Bonjour", "Bon après-midi", "Bonsoir", "votre agent, sur votre PC"],
@@ -1030,7 +1032,7 @@ async function sideCmd(line, tell = sideMsg) {   // come scriverlo in chat, ma s
   if (busy) { tell(T("sto già rispondendo: aspetta o premi Stop")); return; }
   let d; try { d = await api("/api/send", {text: line}); } catch (e) { d = {}; }
   if (!d.ok) { tell(d.error || T("non riuscito: riprova")); return; }
-  sideMsg(""); setBusy(true); if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
+  kd.own = true; sideMsg(""); setBusy(true); if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
 }
 $("#sList").onclick = e => {
   const b = e.target.closest("button"); if (!b || !side.d) return;
@@ -1078,25 +1080,29 @@ document.addEventListener("keydown", e => {
 // FINE BARRA CHAT
 // CHAT E CODE: due porte, Chat e Code (vabs/kinds.py). Il tipo lo dice SEMPRE il server: se non lo dice non è ancora stato riavviato, e resta la sola Code, come il vecchio «Controllo».
 const MODES = {strict: ["👁 sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["✅ normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["⚡ auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
-const kd = {now: "", at: "", wait: false, rows: [], wrote: "", files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const kd = {now: "", at: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // la porta toccata: serve dopo la password
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
   put($("#kName"), now && kindName(now)); put($("#kMode b"), m ? T(m[0]) : s.mode || "");
-  const dir = String(s.cwd || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop(); put($("#kDir b"), dir); kd.at = now + "/" + dir;   // il servizio può stare su Windows
+  const cwd = String(s.cwd || ""), at = now + "/" + cwd; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
+  if (at !== kd.at) { kd.at = at; kd.here = now ? {kind: now, cwd} : {}; if (kd.own && kd.wrote) kd.wrote = kd.here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
+  if (!s.busy) kd.own = false;
+  put($("#kWhat"), !now ? "" : now === "chat" ? T("scrivi: domande, testi, ricerche, foto e file") : T("lavora sui tuoi progetti e ne cambia i file"));
   $("#kChat").setAttribute("aria-pressed", now === "chat"); $("#kCode").setAttribute("aria-pressed", now === "code");
   if (was === now) return;
   log.dataset.t = now && kindName(now); log.dataset.d = !now ? "" : now === "chat" ? T("Domande, testi, ricerche sul web, foto e file. Per lavorare sui tuoi progetti c'è Code.") : T("V.A.B.S lavora nella cartella scritta qui sotto: legge, modifica e prova i file.");
   popClose(); side.d = side.edit = null; side.key = $("#sList").textContent = ""; sideLoad();
 }
+async function where() { try { const s = await api("/api/state"); if ("cwd" in s) kindSeen(s); } catch (e) {} }   // dov'è ora V.A.B.S, senza aspettare il prossimo giro
 async function setKind(k, fresh = false, files = []) {   // "" = fatto (o già lì), altrimenti il motivo: nulla è cambiato
-  if (!kd.now) try { const s = await api("/api/state"); if ("cwd" in s) kindSeen(s); } catch (e) {}   // dispositivo nuovo dopo la password o pagina appena aperta, il tipo non è ancora arrivato
+  if (!kd.now) await where();   // dispositivo nuovo dopo la password o pagina appena aperta, il tipo non è ancora arrivato
   if (!kd.now || (k === kd.now && !fresh)) return "";
   if (busy) return T("sto già rispondendo: aspetta o premi Stop");
   let d; try { d = await api("/api/kind", {kind: k, new: fresh, ...(files.length ? {files} : {})}); } catch (e) { d = {}; }
   if (!d.ok) return d.error || T("non riuscito: riprova");
-  kindSeen({kind: d.kind, cwd: d.folder, mode: d.mode}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.now; return "";   // cambiato da qui: la bozza lo segue
+  kindSeen({kind: d.kind, cwd: d.cwd, mode: d.mode}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.here; return "";   // cambiato da qui: la bozza lo segue
 }
 async function enterKind(k) {   // se il cambio non riesce si entra lo stesso, dove V.A.B.S sta lavorando (lì c'è Stop), e si dice perché
   const why = await setKind(k);
@@ -1119,7 +1125,7 @@ function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la ri
   document.querySelectorAll("#log .tocode").forEach(x => x.remove());
   const b = [...document.querySelectorAll("#log .msg.ai")].pop();   // il modello scrive anche il nome del pulsante: basta il pulsante
   if (b) b.innerHTML = b.innerHTML.replace(new RegExp(`([.!?…])\\s*(?:<b>)?[«"“]?(?:${T("Continua in Code")}|Continua in Code)[»"”]?(?:</b>)?\\.?\\s*$`, "i"), "$1");
-  const c = add("tocode", `<button class="pri">${esc(T("Continua in Code"))}</button><small>${esc(T("apre una chat nuova con la tua richiesta già scritta: la mandi tu"))}</small>`);
+  const c = add("tocode", `<button class="pri">${esc(T("Continua in Code"))}</button><small>${esc(T("apre una chat nuova in Code, che può modificare i tuoi file: la richiesta è già scritta, la invii tu"))}</small>`);
   const files = [...ask.matchAll(/^\[allegato: (.*)\]\s*$/gm)].map(m => m[1]);   // gli allegati seguono la richiesta
   c.querySelector("button").onclick = async () => {
     const why = await setKind("code", true, files); if (why) { kindErr(why); return; }
@@ -1250,7 +1256,7 @@ function handle(e) {
     case "provider": $("#sub").dataset.p = `${e.name} · ${e.model}`; paintSub(); break;
     case "to_code": toCode(e.text); break;
     case "status": $("#sub").dataset.s = e.text; paintSub(); break;
-    case "notice": if (isMeta(e.text)) addMeta(e.text); else add("sys", e.text, true); break;
+    case "notice": if (e.meta || isMeta(e.text)) addMeta(e.text); else add("sys", e.text, true); break;
     case "error": add("sys err", "✗ " + e.text, true); break;
     case "command": add("msg ai", md(e.text)); break;
     case "tool_start": aiEl = null; tools.push(add("tool", `⚙ ${esc(e.name)} ${esc(e.args || "")}`)); break;
@@ -1403,14 +1409,14 @@ async function send(text, viaVoice = false) {
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
   if (hudOn) await talkInCode();   // (prima di caricare gli allegati, o resterebbero fra quelli della Chat)
-  const to = (hudOn ? "" : kd.wrote) || kd.now;   // se intanto V.A.B.S è passato all'altro tipo il server lo dice; il secondo Invio lo manda qui
+  const to = (!hudOn && kd.wrote) || kd.here;   // se intanto V.A.B.S è passato all'altro tipo (o a un altro progetto) il server lo dice; il secondo Invio lo manda qui
   if (tray.length && !text.startsWith("/")) {
-    const marks = await uploadTray(to); if (marks === null) { kd.wrote = ""; return; }
+    const marks = await uploadTray(to); if (marks === null) { kd.wrote = null; return; }
     text = (text || "Guarda gli allegati.") + "\n" + marks;
   } else if (!text) return;
-  const d = await api("/api/send", {text, kind: to || undefined}); kd.wrote = "";
+  const d = await api("/api/send", {text, ...to}); kd.wrote = null;
   if (d.ok) { clearTray(); $("#in").value = ""; grow(); paintSug(); setBusy(true); }
-  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
+  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } if (d.kind) await where(); }
 }
 // allegati — menu «+» (file, foto, fotocamera, PC), trascina e incolla; tutto passa da /api/upload (admin)
 const attMenu = $("#attm");
@@ -1447,9 +1453,9 @@ async function uploadTray(to) {   // → righe «[allegato: …]» da mettere ne
     if (!it.file && !it.pc) { add("sys err", it.name + ": " + T("allegato non disponibile qui: riaggiungilo con «+»"), true); return null; }
     try {
       const r = await fetch("/api/upload", {method: "POST", credentials: "same-origin",
-        headers: {"X-Vabs": "1", "X-Kind": to || "", ...(it.pc ? {"X-From-PC": encodeURIComponent(it.pc)} : {"X-Filename": encodeURIComponent(it.name)})}, body: it.pc ? undefined : it.file});
+        headers: {"X-Vabs": "1", "X-Kind": to.kind || "", "X-Cwd": encodeURIComponent(to.cwd || ""), ...(it.pc ? {"X-From-PC": encodeURIComponent(it.pc)} : {"X-Filename": encodeURIComponent(it.name)})}, body: it.pc ? undefined : it.file});
       const d = await r.json();
-      if (!r.ok) { add("sys err", it.name + ": " + (d.error || "errore"), true); return null; }
+      if (!r.ok) { add("sys err", it.name + ": " + (d.error || "errore"), true); if (d.kind) await where(); return null; }
       it.path = d.path; it.at = kd.at;
     } catch (e) { add("sys err", "caricamento non riuscito", true); return null; }
   }
@@ -1493,7 +1499,7 @@ function paintSug() {
   box.querySelectorAll("button").forEach(b => b.onclick = () => pick(b.dataset.c));
   box.classList.toggle("show", m.length > 0);
 }
-inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false; kd.wrote = inp.value.trim() ? kd.wrote || kd.now : "";
+inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false; kd.wrote = inp.value.trim() ? kd.wrote || kd.here : null;
   if (inp.value.startsWith("/") && !cmds.length && Date.now() - cmdsRetry > 3000) { cmdsRetry = Date.now(); loadCmds().then(paintSug); } };
 inp.onkeydown = e => {
   if (e.key === "Tab" && matches().length) { e.preventDefault(); pick(matches()[0].c); return; } if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } };
