@@ -63,7 +63,7 @@ def test_cartelle_consentite():
 
 def _server(base: Path, data: Path):
     moves: list[Path] = []
-    agent = SimpleNamespace(cwd=base, session=None, transcript=[])
+    agent = SimpleNamespace(cwd=base, session=None, transcript=[], kind="code")
 
     def change_dir(new):
         agent.cwd = Path(new).resolve()
@@ -121,7 +121,7 @@ def test_riprendere_segue_la_cartella_solo_se_autorizzata():
             base, other, data = _dirs(t)
             srv, agent, cmds, moves = _server(base, data)
             where = {"a": base / "sito", "b": other}
-            cmds.store = SimpleNamespace(live_pid=lambda i: 1 if i == "viva" else 0, load=lambda i: (
+            cmds.store = SimpleNamespace(live_pid=lambda i: 1 if i == "viva" else 0, load=lambda i, kind=None: (
                 SimpleNamespace(id=i, cwd=str(where.get(i, base / "sito")), title=i, messages=1), [], ""))
             agent.restore = lambda *a: None
             r = await cmds._c_resume("viva")

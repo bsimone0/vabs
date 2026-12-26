@@ -23,6 +23,7 @@ import os
 import secrets
 import threading
 import time
+import unicodedata
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -30,6 +31,7 @@ from typing import Any
 
 from . import aimark
 from .config import atomic_write
+from .kinds import kind_of
 from .oscompat import pid_alive
 
 __all__ = ["SessionStore", "SessionMeta", "pid_alive"]
@@ -96,6 +98,24 @@ def _locked(fn):  # type: ignore[no-untyped-def]
 
 PACKED = ("json", "transcript.jsonl")   # dentro lo zip; .meta e .live restano fuori
 IDLE_ARCHIVE = 600                       # s: all'avvio si archiviano le chiuse non toccate da almeno 10 min
+
+
+# ricerca nelle chat senza badare ad accenti e maiuscole. Una lettera resta una lettera (le posizioni valgono anche nell'originale).
+_FOLD = {c: b for c in range(0xC0, 0x250) if (b := unicodedata.normalize("NFD", chr(c))[0]).isascii()}
+
+
+def fold(text: str) -> str:
+    return text.translate(_FOLD).lower()
+
+
+def find_text(text: str, want: str, around: int = 60) -> list[str] | None:
+    """[prima, trovato, dopo] del primo punto in cui compare `want` (già passato da fold), o None."""
+    flat = " ".join(text.split())
+    i = fold(flat).find(want)
+    if i < 0:
+        return None
+    j, a = i + len(want), max(0, i - around // 2)
+    return [("…" if a else "") + flat[a:i], flat[i:j], flat[j:j + around] + ("…" if len(flat) > j + around else "")]
 
 
 @dataclass
@@ -228,7 +248,10 @@ class SessionStore:
     # ------------------------------------------------------------------ creazione / salvataggio
     def new(self, cwd: str | Path, mode: str = "normal", task: str = "smart", origin: str = "interactive", title: str = "") -> SessionMeta:
         now = time.time()
-        sid = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + "-" + secrets.token_hex(2)
+        while True:
+            sid = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + "-" + secrets.token_hex(2)
+            if not (self.dir / f"{sid}.meta").exists():   # due chat nello stesso secondo potevano avere lo stesso id
+                break
         return SessionMeta(sid, str(cwd), now, now, title, mode, task, origin)
 
     @_locked
@@ -264,7 +287,10 @@ class SessionStore:
 
     # ------------------------------------------------------------------ stato "attiva"
     def mark_live(self, sid: str) -> None:
-        atomic_write(self.dir / f"{sid}.live", str(os.getpid()))
+        try:
+            atomic_write(self.dir / f"{sid}.live", str(os.getpid()))
+        except OSError:   # disco pieno = la chat funziona lo stesso (come il salvataggio); un errore qui la lasciava a metà
+            pass
 
     def release(self, sid: str) -> None:
         try:
@@ -314,18 +340,33 @@ class SessionStore:
             rows = [r for r in rows if r[1] == state]
         return rows[:limit]
 
-    def find(self, key: str) -> SessionMeta | None:
+    def find(self, key: str, kind: str | None = None) -> SessionMeta | None:
+        """`kind` vale solo per «ultima»: l'ultima di quel tipo."""
         metas = self._metas()
         if key in ("ultima", "last", ""):
-            return metas[0] if metas else None
+            return next((m for m in metas if kind in (None, kind_of(m))), None)
         exact = [m for m in metas if m.id == key]
         if exact:
             return exact[0]
         part = [m for m in metas if m.id.startswith(key)]
         return part[0] if len(part) == 1 else None
 
-    def load(self, key: str) -> tuple[SessionMeta, list[dict[str, Any]], str] | None:
-        meta = self.find(key)
+    def get(self, sid: Any) -> SessionMeta | None:
+        """solo l'id ESATTO. find accetta anche l'inizio e «ultima»: mai usarla per rinominare o eliminare."""
+        return next((m for m in self._metas() if m.id == sid), None) if isinstance(sid, str) and sid else None
+
+    @_locked
+    def rename(self, sid: str, title: str) -> bool:
+        """Cambia solo il titolo: la data resta (la chat non sale in cima) e il contenuto archiviato non si tocca."""
+        meta = self.get(sid)
+        if meta is None:
+            return False
+        meta.title = title
+        atomic_write(self.dir / f"{meta.id}.meta", json.dumps(asdict(meta), ensure_ascii=False))
+        return True
+
+    def load(self, key: str, kind: str | None = None) -> tuple[SessionMeta, list[dict[str, Any]], str] | None:
+        meta = self.find(key, kind)
         if meta is None:
             return None
         try:

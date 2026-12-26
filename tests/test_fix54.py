@@ -168,7 +168,7 @@ def test_voice_speed_and_app_restart_to_gate():
         del os.environ["VABS_VOICE_SPEED"]
     h = (ROOT / "vabs" / "web_static" / "index.html").read_text()
     assert "function freshStart()" in h and "freshStart();" in h                 # ogni apertura: scelta ADMIN / VOCE
-    assert "replay = firstLoad;" in h and "function chunks(t)" in h                  # niente rilettura; voce a frasi
+    assert "replay = firstLoad || !!d.gap;" in h and "function chunks(t)" in h                  # niente rilettura; voce a frasi
     assert 'if (!role.admin) await loadRole();' in h                             # ADMIN non chiede la password per fretta
 
 

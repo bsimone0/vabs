@@ -44,7 +44,8 @@ def test_squadra_mcp_e_traduzioni():
     assert desc in i18n_en.EN
 
     async def go():
-        r = await mcp_server.Server.handle(None, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        team = type("Team", (), {"__getattr__": lambda self, name: None})()
+        r = await mcp_server.Server(team).handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
         text = r["result"]["instructions"]
         assert "letture grandi e compiti lunghi o ripetitivi" in text and text in i18n_en.EN
     run(go())

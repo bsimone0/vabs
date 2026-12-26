@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import i18n, scheduler, selfimprove, voice, watcher
+from . import i18n, kinds, scheduler, selfimprove, voice, watcher
 from .freeguard import FreeGuard, FreeGuardLocked
 from .orchestrator import Learner
 from .sessions import SessionStore
@@ -189,6 +189,7 @@ class CmdResult:
     lines: list[str] = field(default_factory=list)
     submit: str | None = None     # da inviare all'agente come prompt
     fill: str | None = None       # da mettere nel campo di input (es. testo dettato), senza inviarlo
+    go_code: bool = False         # in una Chat non si può fare: l'app mostra «Continua in Code» con questo comando
 
     @property
     def text(self) -> str:
@@ -336,6 +337,8 @@ class Commands:
             return CmdResult(lines)
         if rest.lower() in ("solo", "no", "senza") or core is None or not core.active:
             return CmdResult(lines + ["(Claude non coinvolto: correggi a mano o usa /ripara con il cervello acceso)"])
+        if self.agent.kind == kinds.CHAT:
+            return CmdResult(lines + ["→ per farli correggere a Claude serve Code"], go_code=True)
         return CmdResult(lines + ["→ passo i problemi a Claude (ogni modifica rischiosa ti chiede Sì/No)"],
                          submit=rep.claude_prompt(Path(self.router.home)))
 
@@ -368,16 +371,18 @@ class Commands:
         return CmdResult(history_lines(self.store, self.jobs.names(), wanted, self.agent.session.id if self.agent.session else ""))
 
     async def _c_resume(self, rest: str, *_: Any) -> CmdResult:
-        found = self.store.load(rest or "ultima")
+        found = self.store.load(rest or "ultima", self.agent.kind)
         if found is None:
             return CmdResult(["Chat non trovata (o prefisso ambiguo): vedi /history."])
         meta, msgs, summary = found
+        if kinds.kind_of(meta) != self.agent.kind:   # nell'app ci ha già pensato webui._cross
+            return CmdResult([kinds.NOT_HERE])
         pid = self.store.live_pid(meta.id)
         import os
         if pid and pid != os.getpid():
             return CmdResult([f"Questa chat è attiva nel processo {pid}: chiudila prima di riprenderla qui."])
         follow = getattr(self, "follow", None)
-        if Path(meta.cwd) != self.workdir and follow is not None and follow(Path(meta.cwd)):
+        if Path(meta.cwd) != self.workdir and self.agent.kind == kinds.CODE and follow is not None and follow(Path(meta.cwd)):
             self.workdir = self.agent.change_dir(meta.cwd)
             note = [f"✓ cartella di lavoro: {self.workdir}"]
         elif Path(meta.cwd) != self.workdir:
@@ -406,7 +411,10 @@ class Commands:
                               "sistema): scegli la cartella di un progetto"])
         if new == self.workdir:
             return CmdResult([f"sei già in {new}"])
-        self.agent.change_dir(new)
+        try:
+            self.agent.change_dir(new)
+        except (OSError, ValueError) as e:   # niente è cambiato
+            return CmdResult([f"✗ la cartella non si può aprire: {e}"])
         self.workdir = new
         return CmdResult([f"✓ cartella di lavoro: {new}", "  chat nuova (la precedente è in /history); .agentignore e "
                           "VABS.md sono quelli di questa cartella"])
@@ -649,20 +657,7 @@ class Commands:
     async def _c_schermo(self, rest: str = "", *_: Any) -> CmdResult:
         """accende/spegne lo strumento screen_control (opt-in; ogni azione chiede comunque Sì/No)."""
         from . import screen
-        word = rest.strip().lower()
-        if word in ("on", "acceso", "attiva", "off", "spento", "disattiva"):
-            if os.getenv("VABS_SCREEN", "").strip():
-                return CmdResult(["La variabile VABS_SCREEN ha la precedenza: toglila dall'ambiente per usare /schermo."])
-            screen.set_enabled(self.data, word in ("on", "acceso", "attiva"))
-        on = screen.enabled(self.data)
-        be, why = screen.backend()
-        lines = [i18n.tr("Controllo dello schermo: {0}").format(i18n.tr("ACCESO (ogni azione chiede Sì/No)") if on else i18n.tr("spento (di serie)"))]
-        lines.append(i18n.tr("Sistema: {0}").format(be) if be else "! " + why)
-        if be and be != "x11":   # il blocco per finestre di password/pagamenti si basa sul titolo, che si legge solo su X11
-            lines.append(i18n.tr("! Su questo sistema il titolo della finestra non si legge: il blocco automatico per password e pagamenti NON funziona, guarda tu cosa c'è sullo schermo prima di dire Sì."))
-        if on:
-            lines.append(i18n.tr("Non usarlo con password, pagamenti o dati bancari; spegnilo con /schermo off."))
-        return CmdResult(lines)
+        return CmdResult(screen.switch(self.data, rest))
 
     async def _c_memory(self, *_: Any) -> CmdResult:
         p = self.workdir / "VABS.md"

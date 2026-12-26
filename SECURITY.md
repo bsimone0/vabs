@@ -67,12 +67,17 @@ negligence.
   `sandbox-exec` only if a real self-test at startup passes. macOS has not been tried on a personal Mac yet (GitHub machines only), Windows only in part. Processes left in the background are closed, but on macOS one that detaches with `setsid` can survive. On Windows the rule files (`.agentignore`, git hooks, `.claude/`) are not read-only: a command you approve can change them.
 - `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
   screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
-- `screen_control` (off by default, `/schermo on` from the PC only) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
+- `screen_control` (off by default, turned on only from a terminal on the PC with `./vabs.sh --schermo on`; used by the free models and by Claude) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
   window can contain text that tries to steer the model (prompt injection). Every action asks Yes/No (even in auto mode) and the
-  voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. A screenshot is a whole-screen image that cannot be
+  voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. On X11 it never types or clicks in the V.A.B.S window (it cannot answer its own prompts) nor clicks on password windows, even inactive ones. A screenshot is a whole-screen image that cannot be
   redacted and goes to a vision model. Keep it off when passwords, banking or private chats are visible. macOS/Windows/Wayland: not yet tested.
 - **Hidden instructions (prompt injection)**: a file, a web page or the output of a command can contain text that
   misleads the model. Sandbox, filter and Yes/No limit the damage, they do not prevent it: do not use `auto` on other people's projects.
+- **Chat is not a second sandbox**: it removes tools, it does not make the model trustworthy. A Chat has no commands and no access to your projects (checked in the code, for Claude and for the free models), but the model can
+  still search the web and open pages without Yes/No (in `normal` and `auto`), read and write in `~/progetti/Chat`, read the long-term notes, and ask you to confirm a scheduled job, a screen action or the copy of a file to
+  Documents (in `auto` the copy does not ask). A hidden instruction in a page can therefore make it answer wrongly, or put a piece of the conversation in the address it opens: keys are filtered, personal text is not.
+  A scheduled job accepted from a Chat runs with Code's tools (the Yes/No says so).
+- **Chat and Code have the same administrator**: whoever holds your unlocked phone can switch from one to the other and search both lists.
 - **Inside the project there is no protection from code**: in `normal` and `auto`, commands that run code from the folder
   (`python3 -c`, `PYTHONPATH=.`, `PATH=$PATH:./bin`) start without Yes/No, because they run in the sandbox. They can read
   and change the whole project, except the protected files.

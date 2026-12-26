@@ -113,7 +113,7 @@ async def describe(router: Any, p: Path, question: str = "", offline: bool | Non
             continue
         try:
             r = await client.chat.completions.create(
-                model=model, max_tokens=900, temperature=0.1,
+                model=model, max_tokens=2000, temperature=0.1,   # 900 non bastavano per una pagina di testo
                 messages=[{"role": "user", "content": [{"type": "text", "text": q},
                                                         {"type": "image_url", "image_url": {"url": url}}]}])
             text = (r.choices[0].message.content or "").strip() if r.choices else ""
@@ -123,6 +123,8 @@ async def describe(router: Any, p: Path, question: str = "", offline: bool | Non
         if text:
             if san is not None:
                 text = san.redact(san.restore(text))
+            if getattr(r.choices[0], "finish_reason", "") == "length":
+                text += "\n…[RISPOSTA TRONCATA: c'era altro da leggere; chiedi una parte per volta]"
             return True, text, f"{prov}/{model}"
         errors.append(f"{prov}/{model}: risposta vuota")
     hint = ("nessun modello gratuito con visione disponibile" + (" senza internet (installa un modello locale con "

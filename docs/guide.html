@@ -115,7 +115,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
  <div>
   <h3>A chat lasts 10 replies</h3>
-  <p>Every reply shows <code>[Turno N/10]</code> (turn N of 10); at the 8th and 9th it warns you, at the 10th it wraps up the work and updates <code>STATO.md</code>. Then type <code>/clear</code>: the new chat starts again from <code>STATO.md</code> and from the summaries of the previous chats, without losing the thread.</p>
+  <p>Every reply shows <code>[Turno N/10]</code> (turn N of 10); at the 8th and 9th it warns you, at the 10th it wraps up the work and updates <code>STATO.md</code>. Then type <code>/clear</code>: the new chat starts again from <code>STATO.md</code> and from the summaries of the previous chats, without losing the thread. In Chat, in the app, there is no <code>STATO.md</code>: the finished one stays in the list and you open a new one.</p>
   <h3>The same rules as Claude Code</h3>
   <p>V.A.B.S reads the same <code>CLAUDE.md</code> files (global and per project, with the <code>@imported</code> files): the rules you give Claude also apply to it.</p>
  </div>
@@ -179,12 +179,14 @@ footer{color:var(--soft);font-size:14px}
   <h2>Phone and voice</h2>
   <p>The web app goes through Tailscale, over HTTPS. <code>./vabs.sh --web-setup</code> prints the link with the QR code; <code>--admin-password</code> sets the password.</p>
   <ul>
-   <li><b>ADMIN</b>: the full chat, with the buttons for status, read-only, auto, usage, devices, notifications, voice.</li>
-   <li><b>VOCE</b> (voice): large screen, you speak and it answers by voice (Piper: in English the voices LJSpeech or Norman, in Italian Paola or Riccardo; say "change voice"). After the answer it keeps listening for 7 seconds.</li>
-   <li>In the ADMIN app it answers by voice only if you spoke; if you type, it answers in writing.</li>
+   <li><b>TALK</b>: large screen, you speak and it answers by voice (Piper: in English the voices LJSpeech or Norman, in Italian Paola or Riccardo; say "change voice"). After the answer it keeps listening for 7 seconds.</li>
+   <li><b>CHAT</b> (admin): questions, writing, web search, photos and files. It runs no commands and does not see your projects; the files it writes stay in <code>~/progetti/Chat</code>. When more is needed, <b>Continue in Code</b> appears: it opens Code with your request already written, and you send it.</li>
+   <li><b>CODE</b> (admin): it works in the folder shown above the message box: it reads, changes and tests the files. One tap on the folder or on the mode changes them; the <b>⋯</b> menu has status, usage, devices, notifications, voice.</li>
+   <li>In Chat and Code it answers by voice only if you spoke; if you type, it answers in writing.</li>
    <li>«… e avvisami» ("… and let me know") or <code>/bg</code>: the job runs in the background (at most 2) and you get a notification that opens the result.</li>
-   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); flags 🇮🇹/🇬🇧 under the home screen switch it. The models answer in the chosen language.</li>
-   <li><b>Chats, changes and folders</b> (admin only): <b>💬 chats</b> lists saved chats and resumes one; <b>📄 changes</b> shows, file by file, what the last request changed; <code>/cartella</code> changes the working folder, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
+   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); <b>Language</b> under the home screen changes it (Italian, English, Spanish, French, German, Portuguese). The models answer in the chosen language.</li>
+   <li><b>Saved chats</b>: the <b>sidebar on the left</b> has Chat and Code at the top, each with its own list grouped by date: one tap reopens a chat, search looks in both and also inside the text (<code>Ctrl+K</code>), the <b>⋯</b> menu renames or deletes. On the phone it opens with the button at the top left. Chats made before 0.8.0 are all in Code.</li>
+   <li><b>Changes and folders</b> (Code): <b>📄 changes</b> shows, file by file, what the last request changed; the folder is changed from there or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
    <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. "Exit admin" needs two taps, so you do not leave by accident.</li>
    <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app does not support them and hides the 🔔 button.</li>
    <li><b>Android app</b> (optional): <b>📲 phone app</b> in the web app shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language (Italian or English). There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
@@ -286,7 +288,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 159 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 165 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, autostart, other PCs: they need your hands</li>
   </ul>
@@ -328,7 +330,7 @@ const opts = [
  ["--tui", "panel interface"], ["-p \"…\"", "a single request, then exits"], ["--dir CARTELLA", "working folder"], ["--mode strict|normal|auto", "confirmation mode at start"],
  ["--resume [ID]", "resumes a chat (without ID the last one)"], ["--history", "list of chats"], ["--diagnostica [--live]", "health check (0 ok, 1 warning, 2 errors)"],
  ["--controlli", "the integrity checks done at start"], ["--backup", "data backup now"], ["--autocollaudo [rapido|ripristina]", "(development environment only) full self-test (see below)"], ["--web", "server for the phone app"], ["--web-setup", "link and QR code of the app"],
- ["--admin-password", "password of the ADMIN entrance"], ["--wake on|off|status|prova", "voice wake phrase (prova = test)"],  ["--autostart on|off|status", "opens V.A.B.S at every desktop login"], ["--desktop", "desktop shortcut"], ["--ollama-permesso", "rule to start the Ollama system service without a password (only needed if ~/.ollama/models is empty)"],
+ ["--admin-password", "password of Chat and Code in the app"], ["--wake on|off|status|prova", "voice wake phrase (prova = test)"],  ["--autostart on|off|status", "opens V.A.B.S at every desktop login"], ["--desktop", "desktop shortcut"], ["--ollama-permesso", "rule to start the Ollama system service without a password (only needed if ~/.ollama/models is empty)"],
  ["--vault-create FILE", "encrypts the keys of .env in a local vault (--dpapi on Windows)"], ["--vault-check FILE", "lists the keys of the vault"], ["--vault-forget-token FILE", "deletes an old Claude token"], ["--gemini-terms", "Google's terms for Gemini: confirm or revoke"], ["--vault FILE", "uses the keys of a vault"],
  ["--jobs · --job-add · --job-remove", "scheduled jobs (with --schedule and --job-prompt)"], ["--maintain · --tune [--apply]", "maintenance of the free models"],
  ["--watch …", "watching a folder"], ["--free", "\"free only\" status"]

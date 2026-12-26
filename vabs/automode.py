@@ -172,6 +172,9 @@ def auto_reason(command: str, root: Path | str, guard: Any, risk: Any) -> str | 
     oltre agli effetti fuori cartella, chiedono sempre i comandi che girano fuori dall'isolamento (risk.host:
     sudo, pacchetti, push, ssh…), quelli che usano la rete e, senza isolamento, qualunque esecuzione di codice."""
     why = outside_effect(command, root, guard)
+    from .safety import SCREEN_ON_REASON, turns_on_screen
+    if turns_on_screen(command):   # esce dalla cartella per definizione (dati di V.A.B.S)
+        why = SCREEN_ON_REASON
     if why is None and getattr(risk, "host", False):
         why = "gira FUORI dall'isolamento (" + "; ".join(getattr(risk, "reasons", []))[:160] + ")"
     if why is None and getattr(risk, "net", False):

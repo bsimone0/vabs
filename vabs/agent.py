@@ -31,7 +31,7 @@ from .context import ContextManager
 from .escalate import TOOL_NAME as CLAUDE_TOOL, TOOL_SCHEMA as CLAUDE_SCHEMA, ClaudeBridge, is_hard, ASKED
 from .triage import hard_tier, is_code_change, is_security
 from .freeguard import FreeGuard, FreeGuardLocked
-from . import calc, i18n, lean_tools, netcheck, undo
+from . import calc, i18n, kinds, lean_tools, netcheck, undo
 from .claude_models import CREDITS_RE
 from .orchestrator import Learner, classify, is_general, is_greeting
 
@@ -74,6 +74,7 @@ METODO:
 2. Leggi un file prima di modificarlo. Preferisci edit_file (modifiche mirate) a write_file.
 3. Dopo ogni modifica verifica con run_bash (test, compilazione, esecuzione).
 4. Se un comando fallisce: leggi l'errore per intero, formula un'ipotesi, correggi. Mai ripetere lo stesso tentativo identico.
+5. Di' «fatto» solo per ciò che hai visto riuscire: un comando solo partito non basta. Se ti manca lo strumento, dillo subito.
 REGOLA ANTI-STALLO: se un approccio, una libreria o un comando fallisce 4 volte di fila, ABBANDONALO e cambia completamente strategia (altra libreria, altro strumento, riscrittura diversa) oppure spiega all'utente cosa ti blocca.
 REGOLE:
 - Usa {py} per Python. Niente sudo, niente comandi interattivi: i comandi non hanno stdin e hanno un timeout.
@@ -118,6 +119,7 @@ class UI:
     def text(self, delta: str) -> None: ...
     def thinking(self, delta: str) -> None: ...
     def reset(self) -> None: ...
+    def rejected(self) -> None: ...   # la risposta mostrata finora è scartata, ne arriva un'altra
     def fallback(self, source: str, reason: str) -> None: ...
     def status(self, message: str) -> None: ...
     def notice(self, message: str) -> None: ...
@@ -299,6 +301,11 @@ class Agent:
         self._attempts: list[str] = []
         self._last_sigs: list[str] = []
 
+    @property
+    def kind(self) -> str:
+        """«chat» o «code». Sta nella ToolBox, che fa rispettare i divieti: qui si legge soltanto."""
+        return self.tools.kind
+
     # ------------------------------------------------------------------ system prompt + memoria di progetto
     def _memory_text(self, limit: int = 6000) -> str:
         """VABS.md (note + riassunti automatici delle chat, G6): condiviso da gratuiti e cervello Claude."""
@@ -358,7 +365,8 @@ class Agent:
     def _system_text(self, chat: bool = False) -> str:
         if getattr(self, "guest", False):
             return GUEST_PROMPT
-        text = SYSTEM_PROMPT.format(cwd=self.cwd, **os_facts())
+        talk = self.kind == kinds.CHAT   # niente regole di progetto né STATO.md; memoria e contatore sì
+        text = kinds.CHAT_SYSTEM.format(cwd=self.cwd) if talk else SYSTEM_PROMPT.format(cwd=self.cwd, **os_facts())
         if self.unattended:
             text += UNATTENDED_NOTE
         try:   # slot piccolo (es. locale da 6000 token): memoria e regole ridotte, il resto si legge con read_file
@@ -370,10 +378,10 @@ class Agent:
             text += f"\n\n## Memoria di progetto ({MEMORY_FILE})\n{note}"
         if self.rules_on:
             from . import rules
-            if rt := rules.load(self.cwd, 2000 if small else rules.MAX_CHARS):
+            if not talk and (rt := rules.load(self.cwd, 2000 if small else rules.MAX_CHARS)):
                 text += "\n\n## Regole (le stesse di Claude Code: valgono anche per te)\n" + rt + RULES_NOTE
             if self.replies and not chat:   # una chiacchiera non tocca STATO.md; il 3B locale ripeteva la nota
-                text += "\n\n## Turno\n" + rules.turn_note(self.replies)
+                text += "\n\n## Turno\n" + rules.turn_note(self.replies, project=not talk)
         # lingua dell'interfaccia (VABS_LANG > /lingua > predefinita) anche per i modelli gratuiti, IN FONDO: vale
         # anche contro regole (CLAUDE.md) che chiedono l'italiano. Prima solo Claude (core.py) la riceveva.
         return text + i18n.reply_rule()
@@ -399,12 +407,15 @@ class Agent:
         if self.store and self.session and self.ctx.messages:
             try:
                 self.session.mode, self.session.task = self.tools.mode, self.task
+                self.session.extra["kind"] = self.kind
                 self.store.save(self.session, self.ctx.messages, self.ctx.summary)
             except Exception:  # noqa: BLE001 - salvare la cronologia non deve mai rompere un turno
                 pass
 
     def restore(self, meta: SessionMeta, messages: list[dict[str, Any]], summary: str = "") -> None:
-        """Riprende una chat salvata: sostituisce la conversazione corrente."""
+        """Riprende una chat salvata: sostituisce la conversazione corrente. Solo dello stesso tipo: prima serve set_kind."""
+        if kinds.kind_of(meta) != self.kind:
+            raise ValueError(kinds.NOT_HERE)
         if self.store and self.session and self.session.id != meta.id:
             self.store.release(self.session.id)
         self.ctx.clear()
@@ -434,19 +445,26 @@ class Agent:
             self.store.transcript_add(self.session.id, role, text)
 
     def change_dir(self, new: str | Path) -> Path:
-        """ (/cartella): nuova cartella di lavoro senza riavviare. Stesso guard (condiviso con interfacce e
-        strumenti: si reinizializza sul posto, .agentignore della cartella nuova), cervello Claude riaperto lì, chat nuova."""
-        new = Path(new).expanduser().resolve()
+        """ (/cartella): nuova cartella di lavoro senza riavviare, chat nuova."""
+        self.set_kind(self.kind, new)
+        return self.cwd
+
+    def set_kind(self, kind: str, folder: str | Path) -> None:
+        """tipo (Chat/Code), cartella, .agentignore, cervello Claude e conversazione cambiano insieme.
+        Prima tutto ciò che può fallire: un errore a metà lascerebbe una Chat con i permessi di un progetto."""
+        if kind not in kinds.KINDS:
+            raise ValueError(f"tipo di chat sconosciuto: {kind!r}")
+        new = Path(folder).expanduser().resolve()
         g = self.tools.guard
-        g.__init__(new, allow_outside_read=g.allow_outside_read, allow_write_roots=g.write_roots[1:])
-        self.tools.root = new
-        self.cwd = new
+        fresh = type(g)(new, allow_outside_read=g.allow_outside_read, allow_write_roots=g.write_roots[1:])
+        os.chdir(new)
+        # da qui in poi niente può fallire
+        g.__dict__.update(fresh.__dict__)   # stesso oggetto: è condiviso con interfacce e strumenti
+        self.tools.root = self.cwd = new
+        self.tools.kind = kind              # dopo il guardiano: ne decide anche i limiti
         if self.core is not None:
             self.core.workdir = new
-            self.core.reset()
-        os.chdir(new)
-        self.new_session()
-        return new
+        self.new_session()                  # chiude anche il cervello: riparte lì, con gli strumenti di quel tipo
 
     def new_session(self) -> None:
         if self.store:
@@ -486,7 +504,7 @@ class Agent:
             finally:
                 if tok is not None:
                     EXCLUDE.reset(tok)
-            if self._turn_began and self.verify_on and not self.guest and not self.delegated and not self.unattended:
+            if self._turn_began and self.verify_on and self.kind == kinds.CODE and not self.guest and not self.delegated and not self.unattended:
                 try:
                     await self._verify_turn(user_text)
                 except asyncio.CancelledError:
@@ -542,10 +560,10 @@ class Agent:
             from .rules import TURN_LIMIT, turn_banner
             if self.replies >= TURN_LIMIT and not undo.is_undo_request(user_text):   # oltre il limite niente modelli
                 self.ui.notice(f"[Turno {TURN_LIMIT}/{TURN_LIMIT}] limite raggiunto: scrivi /clear per una chat nuova "
-                               "(il lavoro resta in STATO.md e VABS.md). Questo messaggio non è stato inviato.")
+                               + ("(questa resta nell'elenco)" if self.kind == kinds.CHAT else "(il lavoro resta in STATO.md e VABS.md)") + ". Questo messaggio non è stato inviato.")
                 return
             self.replies += 1
-            self.ui.notice(turn_banner(self.replies))
+            self.ui.notice(turn_banner(self.replies, project=self.kind == kinds.CODE))
         if not self.guest and not self.delegated and not undo.is_undo_request(user_text) and calc.answer(user_text) is None:
             undo.begin_turn(self.tools.root, user_text)   # «annulla» toglie tutte le modifiche di una richiesta
             self._turn_began = True
@@ -628,7 +646,8 @@ class Agent:
             if hard and self._claude_on():
                 await self._escalate(user_text, hard)
                 return
-            tools = TOOL_SCHEMAS + [CLAUDE_SCHEMA] if self._claude_on() else TOOL_SCHEMAS
+            usable = [t for t in TOOL_SCHEMAS if t["function"]["name"] in kinds.CHAT_TOOLS] if self.kind == kinds.CHAT else TOOL_SCHEMAS
+            tools = usable + [CLAUDE_SCHEMA] if self._claude_on() else usable
             if self.guest:
                 tools = [t for t in TOOL_SCHEMAS if t["function"]["name"] in GUEST_TOOLS]
             if self.is_chat(user_text):
@@ -820,7 +839,7 @@ class Agent:
         asked = hard == ASKED and self.triage is not None   # «chiedi a Claude» → Claude, modello dal triage
         if hard and not asked:
             model = cat.fit(cat.best(hard_tier(user_text)), cap) if cat is not None else "sonnet"
-            self._skills_now = self.skills.pick(user_text) if self.skills is not None else []
+            self._skills_now = self._skill_index.pick(user_text) if self._skill_index is not None else []
             eff = EFFORT_HARD
             if cat is not None and cat.tier(model) >= 3:   # opus (o superiore) sui compiti difficili → xhigh se c'è
                 from .core import EFFORT_TOP
@@ -857,8 +876,8 @@ class Agent:
         model = cat.fit(d.chi, cap) if cat is not None else d.chi
         if model != d.chi:
             how += f"; {self._mname(d.chi)} non disponibile o quota alta"
-        if self.skills is not None:
-            self._skills_now = d.skills if d.skills is not None else self.skills.pick(user_text)
+        if self._skill_index is not None:
+            self._skills_now = d.skills if d.skills is not None else self._skill_index.pick(user_text)
         effort = cat.effort(model, d.effort) if cat is not None else d.effort
         return "claude", effort, f"Claude {self._mname(model)}, ragionamento {effort} ({how}){self._skill_note()}", model
 
@@ -875,6 +894,11 @@ class Agent:
             if m["alias"] == alias:
                 return str(m["name"])
         return (alias or "").capitalize()
+
+    @property
+    def _skill_index(self) -> Any:
+        """le skill sono istruzioni per lavorare sul codice (test, comandi): in una Chat non servono."""
+        return None if self.kind == kinds.CHAT else self.skills
 
     def _skill_note(self) -> str:
         return f" · skill: {', '.join(self._skills_now)}" if self._skills_now else ""
@@ -899,6 +923,7 @@ class Agent:
         if ok:
             return
         learned = self.triage.punish(q)
+        self.ui.rejected()
         self.ui.notice(f"Haiku: risposta dei gratuiti non affidabile ({why}) → risponde Claude"
                        + (f" · a Claude finché non c'è un modello gratuito migliore: {', '.join(learned)}" if learned else ""))
         await self._escalate(user_text, "risposta dei modelli gratuiti bocciata da Haiku: " + why)
@@ -910,8 +935,9 @@ class Agent:
         prompt = user_text
         if self._rules_active():   # il cervello è isolato dalla memoria dell'utente: le regole gliele passa V.A.B.S
             from . import rules
-            head = rules.turn_note(self.replies)
-            if not self._core_rules_sent and (rt := rules.card(self.cwd)):   # scheda progetto compatta
+            talk = self.kind == kinds.CHAT   # in una Chat solo il contatore, niente scheda del progetto
+            head = rules.turn_note(self.replies, project=not talk)
+            if not talk and not self._core_rules_sent and (rt := rules.card(self.cwd)):   # scheda progetto compatta
                 head = "Scheda del progetto: regole (le stesse di Claude Code, valgono anche per te), mappa e stato recente:\n" \
                     + rt + "\n\n" + head
             prompt = f"({head})\n\n{prompt}"
@@ -921,7 +947,7 @@ class Agent:
             hist = self._recent_history(3000, missed)
             if hist:
                 prompt = f"(Nel frattempo, con i modelli gratuiti:\n{hist})\n\n{prompt}"
-        if self.skills is not None and self._skills_now:   # solo le skill scelte per questo messaggio
+        if self._skill_index is not None and self._skills_now:   # solo le skill scelte per questo messaggio
             prompt = self.skills.inject(self._skills_now, self._skills_sent) + prompt
             self._skills_last = (list(self._skills_now), user_text)
         san = getattr(self.router, "san", None)
@@ -972,18 +998,22 @@ class Agent:
         return "\n".join(out)[-limit_chars:]
 
     async def _escalate(self, user_text: str, reason: str, details: str = "") -> None:
-        assert self.claude is not None or self._core_on()
+        assert self.claude is not None or self._core_on() or self.kind == kinds.CHAT
         tried = "\n".join(self._tried[-8:]) + (("\n" + details) if details else "")
         prompt = ClaudeBridge.build_prompt(user_text, reason, self._recent_history(), tried)
         san = getattr(self.router, "san", None)
         if self._core_on():   # V.A.B.S 2: la richiesta difficile va al cervello (stessa sessione, ragionamento alto)
             from .core import EFFORT_FIX
-            prompt += SQUAD_NOTE
+            if self.kind == kinds.CODE:   # cercare e scaricare modelli non è da Chat
+                prompt += SQUAD_NOTE
             self._show_claude(self.models.best(2) if self.models is not None else "sonnet", EFFORT_FIX)
             out = await self.core.ask(prompt, self.ui, san.redact if san is not None else None, effort=EFFORT_FIX,
                                         model=self.models.best(2) if self.models is not None else "sonnet")  # type: ignore[union-attr]
             if out.ok:
                 self._core_seen = len(self.ctx.messages) + 1
+        elif self.kind == kinds.CHAT:   # il vecchio ponte aveva comandi e modifiche: da una Chat mai
+            from .core import Outcome
+            out = Outcome(False, "Claude ora non è disponibile: riprova più tardi")
         else:
             assert self.claude is not None
             out = await self.claude.run(prompt, self.cwd, self.ui, reason, san.redact if san is not None else None)

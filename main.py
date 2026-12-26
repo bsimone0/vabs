@@ -17,6 +17,7 @@ Uso:
   ./vabs.sh --web-pubblico [ORE|off|stato]   link dell'app aperto a internet per qualche ora (Funnel)
   ./vabs.sh --dispositivi [AZIONE ID [NOME]]  dispositivi dell'app: elenco, fidati, revoca, nome, principale, togli
   ./vabs.sh --web-cartelle [aggiungi|togli PERCORSO]   cartelle che l'app può usare oltre a ~/progetti
+  ./vabs.sh --schermo [on|off]    controllo di schermo, mouse e tastiera (spento di serie; ogni azione chiede Sì/No)
   ./vabs.sh --ollama-permesso     regola polkit: V.A.B.S accende Ollama da solo a ogni avvio (una volta, con sudo)
   ./vabs.sh --admin-password      password ADMIN dell'app web (l'altro ingresso, VOCE con HUD, si accende dall'admin)
   ./vabs.sh --diagnostica [--live] controllo di salute (senza LLM; --live = ping ai provider)
@@ -52,7 +53,7 @@ sys.path.insert(0, str(HERE))
 
 from vabs.agent import Agent, UI  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
-from vabs import aimark, i18n  # noqa: E402
+from vabs import aimark, i18n, kinds, safety  # noqa: E402
 from vabs.cli_admin import run_admin  # noqa: E402
 from vabs.commands import HELP_ROWS, Commands  # noqa: E402
 from vabs.config import data_dir  # noqa: E402
@@ -182,7 +183,8 @@ class RichUI(UI):
     async def confirm(self, title: str, detail: str) -> bool:
         self.close()
         looks_diff = detail.startswith(("---", "+", "@@")) or "\n@@" in detail
-        body: Any = Syntax(detail[:3000], "diff", theme="ansi_dark", word_wrap=True) if looks_diff else Text(detail[:3000])
+        seen = safety.shown(detail, 3000)
+        body: Any = Syntax(seen, "diff", theme="ansi_dark", word_wrap=True) if looks_diff else Text(seen)
         console.print(Panel(i18n.raw(body), title=f"⚠ {title}", border_style="yellow"))   # ciò che si approva resta esatto
         self.disarm_sigint()  # durante il prompt Ctrl+C deve annullare la domanda (= N), non il turno
         try:
@@ -362,9 +364,11 @@ async def amain(args: argparse.Namespace) -> int:
     ui.agent = agent
     commands = Commands(agent, router, toolbox, free, store, data, workdir)
     if args.resume is not None:
-        found = store.load(args.resume or "ultima")
+        found = store.load(args.resume or "ultima", kinds.CODE)
         if found is None:
             console.print("[yellow]nessuna chat da riprendere (vedi --history): parto da una nuova[/]")
+        elif kinds.kind_of(found[0]) != kinds.CODE:
+            console.print(f"[yellow]{kinds.NOT_HERE}[/]")
         elif store.live_pid(found[0].id):
             console.print(f"[yellow]la chat {found[0].id} è attiva in un altro processo: parto da una nuova[/]")
         else:
@@ -596,6 +600,8 @@ def main() -> None:
                     help="dispositivi dell'app web: elenco, oppure fidati|revoca|nome|principale|togli ID [NOME]")
     ap.add_argument("--web-cartelle", "--web-folders", nargs="*", metavar="ARG", default=None,
                     help="cartelle che l'app può usare oltre a quella del servizio: elenco, oppure aggiungi|togli PERCORSO")
+    ap.add_argument("--schermo", "--screen", nargs="?", const="stato", metavar="on|off|stato",
+                    help="controllo di schermo, mouse e tastiera: on, off o stato (spento di serie; ogni azione chiede Sì/No)")
     ap.add_argument("--ollama-permesso", "--ollama-permission", action="store_true",
                     help="prepara la regola polkit per accendere Ollama a ogni avvio di V.A.B.S senza password")
     ap.add_argument("--admin-password", action="store_true", help="imposta la password ADMIN dell'app web (l'altro ingresso è solo voce)")
@@ -660,6 +666,10 @@ def main() -> None:
         from vabs import web_folders
         from vabs.config import data_dir
         sys.exit(web_folders.cli(data_dir(), args.web_cartelle))
+    if args.schermo is not None:
+        from vabs import screen
+        from vabs.config import data_dir
+        sys.exit(screen.cli(data_dir(), args.schermo, lambda s: print(i18n.tr(s))))
     if args.ollama_permesso:
         from vabs import local_models
         from vabs.config import data_dir

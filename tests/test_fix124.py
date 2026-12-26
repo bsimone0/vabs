@@ -213,8 +213,13 @@ def test_claude_reply_language() -> None:
         assert "reply to the user in English" in i18n.prompt_suffix()
     with Lang("it"):
         assert i18n.prompt_suffix() == ""
-    src = (ROOT / "vabs" / "core.py").read_text(encoding="utf-8")
-    assert "CORE_PROMPT + i18n.prompt_suffix()" in src
+    from types import SimpleNamespace
+    from vabs import core
+    with Lang("en"), tempfile.TemporaryDirectory() as t:
+        c = core.ClaudeCore(t, home=t, binary="/bin/true", data=t)
+        for c.perms in (None, SimpleNamespace(kind="chat")):   # Code e Chat (fix264)
+            a = c.argv()
+            assert a[a.index("--append-system-prompt") + 1].endswith(i18n.prompt_suffix())
 
 
 @come_linux

@@ -38,7 +38,7 @@ base l'interfaccia è in inglese.*
 - **Comandi controllati, poi isolati**: i comandi rischiosi chiedono Sì/No, le chiavi non vanno mai ai modelli, ogni
   modifica si annulla e su Linux ogni comando gira in una gabbia `bubblewrap`. Limiti e dettagli:
   [SECURITY.it.md](SECURITY.it.md).
-- **In locale e a distanza**: modelli locali facoltativi (Ollama; V.A.B.S propone solo quelli adatti a RAM/GPU), app web
+- **In locale e a distanza**: modelli locali facoltativi (Ollama; V.A.B.S propone solo quelli adatti a RAM/GPU), app web con Chat e Code separate,
   per telefono o altri PC (via Tailscale), comandi vocali offline, lavori programmati, memoria del progetto e note.
 
 ## Per chi è
@@ -228,6 +228,10 @@ foto basta il nome del file: lo guarda un modello gratuito che vede le immagini 
 
 Apri il link sul telefono (con Tailscale installato e lo stesso account). Ogni dispositivo nuovo entra come ospite finché
 non lo approvi dal dispositivo principale o dal PC.
+
+**Due porte, Chat e Code.** **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la
+sua cartella (`~/progetti/Chat`). **Code** lavora nella cartella che scegli, come nel terminale. Ognuna ha il suo elenco di chat; se a una Chat serve
+di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla** è lo schermo della voce.
 
 **Android e iPhone.** Il lavoro lo fa il PC; il telefono è la finestra, via Tailscale.
 - **Android**: apri il link in Chrome e installa l'app web (PWA, anche l'unico posto con le notifiche Web Push), oppure

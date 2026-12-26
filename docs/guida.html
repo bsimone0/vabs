@@ -114,7 +114,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
  <div>
   <h3>Una chat dura 10 risposte</h3>
-  <p>Ogni risposta mostra <code>[Turno N/10]</code>; all'8ª e alla 9ª avvisa, alla 10ª chiude il lavoro e aggiorna <code>STATO.md</code>. Poi scrivi <code>/clear</code>: la chat nuova riparte da <code>STATO.md</code> e dai riassunti delle chat precedenti, senza perdere il filo.</p>
+  <p>Ogni risposta mostra <code>[Turno N/10]</code>; all'8ª e alla 9ª avvisa, alla 10ª chiude il lavoro e aggiorna <code>STATO.md</code>. Poi scrivi <code>/clear</code>: la chat nuova riparte da <code>STATO.md</code> e dai riassunti delle chat precedenti, senza perdere il filo. In Chat, nell'app, <code>STATO.md</code> non c'è: quella finita resta nell'elenco e ne apri una nuova.</p>
   <h3>Le stesse regole di Claude Code</h3>
   <p>V.A.B.S legge gli stessi <code>CLAUDE.md</code> (globale e del progetto, con i file <code>@importati</code>): le regole che dai a Claude valgono anche per lui.</p>
  </div>
@@ -178,12 +178,14 @@ footer{color:var(--soft);font-size:14px}
   <h2>Telefono e voce</h2>
   <p>L'app web passa da Tailscale, in HTTPS. <code>./vabs.sh --web-setup</code> stampa il link con il QR; <code>--admin-password</code> imposta la password.</p>
   <ul>
-   <li><b>ADMIN</b>: la chat completa, con i pulsanti stato, sola lettura, auto, consumi, dispositivi, notifiche, voce.</li>
-   <li><b>VOCE</b>: schermo grande, parli e ti risponde a voce (Piper: voci Paola o Riccardo in italiano, LJSpeech o Norman in inglese; «cambia voce»). Dopo la risposta ascolta ancora 7 secondi.</li>
-   <li>Nell'app ADMIN risponde a voce solo se hai parlato; se scrivi, risponde per iscritto.</li>
+   <li><b>PARLA</b>: schermo grande, parli e ti risponde a voce (Piper: voci Paola o Riccardo in italiano, LJSpeech o Norman in inglese; «cambia voce»). Dopo la risposta ascolta ancora 7 secondi.</li>
+   <li><b>CHAT</b> (admin): domande, testi, ricerche sul web, foto e file. Non lancia comandi e non vede i tuoi progetti; i file che scrive restano in <code>~/progetti/Chat</code>. Se serve altro compare <b>Continua in Code</b>: apre Code con la richiesta già scritta, e la mandi tu.</li>
+   <li><b>CODE</b> (admin): lavora nella cartella scritta sopra la casella del messaggio: legge, modifica e prova i file. Un tocco sulla cartella o sulla modalità le cambia; nel menu <b>⋯</b> ci sono stato, consumi, dispositivi, notifiche, voce.</li>
+   <li>In Chat e Code risponde a voce solo se hai parlato; se scrivi, risponde per iscritto.</li>
    <li>«… e avvisami» o <code>/bg</code>: il lavoro gira in background (massimo 2) e ti arriva una notifica che apre il risultato.</li>
-   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); sotto la home ci sono le bandiere 🇮🇹/🇬🇧 per cambiarla. I modelli rispondono nella lingua scelta.</li>
-   <li><b>Chat, modifiche e cartelle</b> (solo admin): <b>💬 chat</b> elenca le chat salvate e ne riprende una; <b>📄 modifiche</b> mostra, file per file, cosa ha cambiato l'ultima richiesta; <code>/cartella</code> cambia cartella di lavoro, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
+   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); sotto la home c'è <b>Lingua</b> per cambiarla (italiano, inglese, spagnolo, francese, tedesco, portoghese). I modelli rispondono nella lingua scelta.</li>
+   <li><b>Chat salvate</b>: la <b>barra a sinistra</b> ha in cima Chat e Code, ognuna col suo elenco diviso per data: un tocco riapre una chat, la ricerca guarda in tutte e due e anche nel testo (<code>Ctrl+K</code>), il menu <b>⋯</b> rinomina o elimina. Sul telefono si apre col pulsante in alto a sinistra. Le chat fatte prima della 0.8.0 sono tutte in Code.</li>
+   <li><b>Modifiche e cartelle</b> (Code): <b>📄 modifiche</b> mostra, file per file, cosa ha cambiato l'ultima richiesta; la cartella si cambia da lì o con <code>/cartella</code>, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
    <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «esci admin» vuole due tocchi, per non farti uscire per sbaglio.</li>
    <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android non le supporta e nasconde il pulsante 🔔.</li>
    <li><b>App Android</b> (facoltativa): <b>📲 app telefono</b> nell'app web dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia (italiano o inglese). Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
@@ -285,7 +287,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 159 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 165 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, autoavvio, altri PC: servono le tue mani</li>
   </ul>
@@ -327,7 +329,7 @@ const opts = [
  ["--tui", "interfaccia a pannelli"], ["-p \"…\"", "una sola richiesta, poi esce"], ["--dir CARTELLA", "cartella di lavoro"], ["--mode strict|normal|auto", "modalità di conferma all'avvio"],
  ["--resume [ID]", "riprende una chat (senza ID l'ultima)"], ["--history", "elenco delle chat"], ["--diagnostica [--live]", "controllo di salute (0 ok, 1 attenzione, 2 errori)"],
  ["--controlli", "i controlli d'integrità dell'avvio"], ["--backup", "copia dei dati adesso"], ["--autocollaudo [rapido|ripristina]", "(solo ambiente di sviluppo) autocollaudo completo (vedi sotto)"], ["--web", "server per l'app sul telefono"], ["--web-setup", "link e QR dell'app"],
- ["--admin-password", "password dell'ingresso ADMIN"], ["--wake on|off|status|prova", "frase di avvio a voce"],  ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere senza password il servizio di sistema di Ollama (serve solo se ~/.ollama/models è vuoto)"],
+ ["--admin-password", "password di Chat e Code nell'app"], ["--wake on|off|status|prova", "frase di avvio a voce"],  ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere senza password il servizio di sistema di Ollama (serve solo se ~/.ollama/models è vuoto)"],
  ["--vault-create FILE", "cifra le chiavi di .env in un vault locale (--dpapi su Windows)"], ["--vault-check FILE", "elenca le chiavi del vault"], ["--vault-forget-token FILE", "elimina un vecchio token di Claude"], ["--gemini-terms", "condizioni di Google per Gemini: conferma o revoca"], ["--vault FILE", "usa le chiavi di un vault"],
  ["--jobs · --job-add · --job-remove", "lavori programmati (con --schedule e --job-prompt)"], ["--maintain · --tune [--apply]", "manutenzione dei modelli gratuiti"],
  ["--watch …", "sorveglianza di una cartella"], ["--free", "stato «solo gratuito»"]

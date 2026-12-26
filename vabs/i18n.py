@@ -386,7 +386,7 @@ def cmd_label(label: str) -> str:
 
 
 IT_OPTIONS = {"--diagnostica", "--controlli", "--autocollaudo", "--web-token-nuovo", "--web-pubblico",
-              "--dispositivi", "--ollama-permesso"}   # hanno un alias inglese in main.py
+              "--dispositivi", "--ollama-permesso", "--web-cartelle", "--schermo"}   # hanno un alias inglese in main.py
 METAVARS = {"TESTO": "TEXT", "STATO": "STATE", "PORTA": "PORT", "AZIONE": "ACTION", "NOME": "NAME",
             "ORE|off|stato": "HOURS|off|status", "completo|rapido|parallelo|ripristina": "full|quick|parallel|restore",
             "CARTELLA": "FOLDER", "MINUTI": "MINUTES"}

@@ -28,7 +28,7 @@ from .results import ToolResult
 from .sanitizer import _PH_RE
 from . import sandbox
 from .safety import classify_command, risky_parts, uses_git
-from . import undo
+from . import kinds, undo
 from .tools_ext import EXT_SCHEMAS, AskSecretFn, ExtTools
 
 __all__ = ["ToolBox", "ToolResult", "TOOL_SCHEMAS", "GUEST_TOOLS"]  # ToolResult è definito in results.py
@@ -106,10 +106,24 @@ class ToolBox(ExtTools):
         self.read_tokens = read_tokens
         self.output_tokens = output_tokens
         self.guest = False              # G9: True = chat ospite, solo GUEST_TOOLS
+        self.kind = kinds.CODE          # «chat» = solo CHAT_TOOLS e solo la sua cartella
         self.choose: Any = None         # G9b: async (titolo, [(id, etichetta)], preselezionati) -> list[id] | None (scelta multipla)
+
+    @property
+    def kind(self) -> str:
+        return self._kind
+
+    @kind.setter
+    def kind(self, kind: str) -> None:
+        if kind not in kinds.KINDS:
+            raise ValueError(f"tipo di chat sconosciuto: {kind!r}")
+        self._kind = kind
+        self.guard.sealed = kind == kinds.CHAT
 
     # ------------------------------------------------------------------ dispatcher
     async def execute(self, name: str, args: dict[str, Any] | None, args_error: str | None = None) -> ToolResult:
+        if self.kind == kinds.CHAT and name not in kinds.CHAT_TOOLS:
+            return ToolResult(kinds.DENIED, False, refused=True, summary="solo in Code")
         if args_error:
             return ToolResult(f"ERRORE: {args_error}. Richiama lo strumento con JSON valido.", False, summary="argomenti non validi")
         if self.guest and name not in GUEST_TOOLS:

@@ -139,8 +139,9 @@ def test_cartella_senza_riavviare():
 
         def change_dir(new):
             from vabs.agent import Agent
-            fake = SimpleNamespace(tools=SimpleNamespace(guard=guard, root=a), cwd=a, core=SimpleNamespace(
-                workdir=a, reset=lambda: changed.append("reset")), new_session=lambda: changed.append("new"))
+            fake = SimpleNamespace(tools=SimpleNamespace(guard=guard, root=a), cwd=a, core=SimpleNamespace(workdir=a), kind="code",
+                                   new_session=lambda: changed.append("new"))   # new_session chiude anche il cervello
+            fake.set_kind = lambda kind, folder: Agent.set_kind(fake, kind, folder)   # fix264
             Agent.change_dir(fake, new)
             changed.append(fake)
         c = commands.Commands.__new__(commands.Commands)
@@ -151,7 +152,7 @@ def test_cartella_senza_riavviare():
             assert res.lines[0] == f"✓ cartella di lavoro: {b.resolve()}" and c.workdir == b.resolve()
             fake = changed[-1]
             assert fake.tools.root == b.resolve() and fake.cwd == b.resolve() and fake.core.workdir == b.resolve()
-            assert changed[:2] == ["reset", "new"] and Path(os.getcwd()) == b.resolve()
+            assert changed[0] == "new" and Path(os.getcwd()) == b.resolve()
             assert guard.root == b.resolve()
             assert not guard.check(b / "segreto.txt", "read").ok          # .agentignore della cartella NUOVA
         finally:

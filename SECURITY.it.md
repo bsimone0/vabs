@@ -68,12 +68,17 @@ dell'autore non copre la colpa grave.
   `sandbox-exec` solo se una prova vera all'avvio riesce. macOS non è ancora provato su un Mac dell'utente (solo macchine di GitHub), Windows in parte. I processi lasciati in sottofondo vengono chiusi, ma su macOS uno che si stacca con `setsid` può sopravvivere. Su Windows i file delle regole (`.agentignore`, hook di git, `.claude/`) non sono in sola lettura: un comando che approvi può modificarli.
 - `view_image` manda l'immagine intera a un provider gratuito: un'immagine non si può oscurare come il testo, quindi
   non mostrargli screenshot con chiavi o dati personali. Vale `.agentignore`; senza internet usa solo i modelli locali.
-- `screen_control` (spento di serie, `/schermo on` solo dal PC) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o
+- `screen_control` (spento di serie, si accende solo da un terminale del PC con `./vabs.sh --schermo on`; lo usano i modelli gratuiti e Claude) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o
   una finestra può contenere testo che cerca di guidare il modello (prompt injection). Ogni azione chiede Sì/No (anche in auto) e l'ingresso
-  voce e gli ospiti sono negati, ma il Sì/No è la tua protezione: leggi cosa viene scritto. Lo screenshot è un'immagine dell'intero schermo, non
+  voce e gli ospiti sono negati, ma il Sì/No è la tua protezione: leggi cosa viene scritto. Su X11 non scrive né clicca nella finestra di V.A.B.S (non può rispondersi da solo) né clicca su finestre di password anche se non sono quella attiva. Lo screenshot è un'immagine dell'intero schermo, non
   oscurabile, e va a un modello con visione. Tienilo spento se sono visibili password, home banking o chat private. macOS/Windows/Wayland: non ancora provati.
 - **Istruzioni nascoste (prompt injection)**: un file, una pagina web o l'output di un comando può contenere testo che
   inganna il modello. Gabbia, filtro e Sì/No limitano i danni, non lo impediscono: con i progetti altrui non usare `auto`.
+- **Chat non è una seconda gabbia**: toglie strumenti, non rende affidabile il modello. In una Chat non ci sono comandi né accesso ai tuoi progetti (lo controlla il codice, per Claude e per i modelli gratuiti), ma il modello può
+  ancora cercare sul web e aprire pagine senza Sì/No (in `normal` e `auto`), leggere e scrivere in `~/progetti/Chat`, leggere le note della memoria lunga e chiederti conferma per un lavoro programmato, un'azione sullo
+  schermo o la copia di un file in Documenti (in `auto` la copia non chiede). Un'istruzione nascosta in una pagina può quindi fargli dare una risposta sbagliata, o mettere un pezzo della conversazione nell'indirizzo che
+  apre: le chiavi sono filtrate, il testo personale no. Un lavoro programmato accettato da una Chat gira con gli strumenti di Code (il Sì/No lo dice).
+- **Chat e Code hanno lo stesso amministratore**: chi ha in mano il tuo telefono sbloccato passa dall'una all'altra e cerca in tutti e due gli elenchi.
 - **Dentro il progetto non c'è protezione dal codice**: in `normal` e `auto` i comandi che eseguono codice della cartella
   (`python3 -c`, `PYTHONPATH=.`, `PATH=$PATH:./bin`) partono senza Sì/No, perché girano nella gabbia. Possono leggere e
   modificare tutto il progetto, tranne i file protetti.

@@ -71,6 +71,8 @@ class BgUI(UI):
     def reset(self) -> None:
         self.buf.clear()
 
+    rejected = reset   # la risposta bocciata non finisce nel risultato
+
     def status(self, message: str) -> None:
         self.job.last_step = message[:80]
 

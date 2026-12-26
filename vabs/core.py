@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .escalate import DENY_TOOLS, _kill, _short, child_env, find_claude
-from . import i18n, oscompat, undo
+from . import i18n, kinds, oscompat, undo
 
 HOME = Path(__file__).resolve().parent.parent
 MCP_NAME = "vabs"
@@ -42,6 +42,14 @@ MAX_PARALLEL = 3
 SKILLS_ON = os.getenv("VABS_CORE_SKILLS", "on").lower() not in ("0", "off", "no", "false")
 # Task = subagenti; in questa CLI grep/find passano da Bash. Le skill le sceglie V.A.B.S per messaggio (skills.py)
 BUILTIN_TOOLS = "Task,Bash,Read,Edit,Write"
+# strumento MCP di Claude → strumento della ToolBox (stesse regole e stessi Sì/No dei modelli gratuiti). Solo questi nomi.
+BRIDGE = {"offri_file": "offer_file", "copia_file": "export_file", "notifica": "notify_me", "leggi_pagina": "web_fetch", "schermo": "screen_control",
+          "azione_telefono": "phone_action", "programma_lavoro": "schedule_job", "aggiungi_provider": "add_provider"}
+BRIDGE_MAX = 12000
+# Strumenti dei gratuiti che Claude NON ha dal ponte perché ha già altro: test_fix262 obbliga a decidere per ogni strumento nuovo.
+NATIVE = {"read_file": "Read", "list_dir": "Bash", "find_files": "Bash", "grep": "Bash", "run_bash": "Bash", "edit_file": "Edit", "write_file": "Write",
+          "view_image": "Read", "check_changes": "Bash (git)", "web_search": "cerca_web", "remember": "ricorda", "search_notes": "cerca_note",
+          "list_providers": "quota", "analyze_video": "delega (strumenti)", "analyze_binary": "delega (strumenti)"}
 PLUGIN_DIR = Path(__file__).resolve().parent / "claude_plugin"
 # Sessione ISOLATA: niente caricamento automatico di CLAUDE.md/memoria dell'utente (prima di ~130k token di contesto),
 # niente ricerca strumenti differita. Dal le regole di CLAUDE.md (globali + progetto, tagliate da vabs/rules.py) gliele
@@ -55,22 +63,24 @@ CORE_PROMPT = (
     "l'abbonamento Claude dell'utente delega SOLO letture grandi e compiti lunghi o ripetitivi; il resto fallo tu direttamente.\n"
     "1) `mcp__vabs__delega` per leggere/riassumere file GRANDI (>400 righe), log, molti file e per compiti lunghi o ripetitivi "
     "(permessi=lettura salvo modifiche; livello fast per cose banali, smart normale, long per contesti lunghi). "
-    "`mcp__vabs__cerca_web` per il web. File del PC da mandare al dispositivo dell'utente: `mcp__vabs__offri_file`; copiare un file di lavoro in Documenti/Scrivania…: `mcp__vabs__copia_file` (Sì/No); notifica al telefono (anche con ritardo): `mcp__vabs__notifica`; la shell non vede quelle cartelle. "
+    "`mcp__vabs__cerca_web` per il web, `mcp__vabs__leggi_pagina` per una pagina (non curl); se serve l'accesso dell'utente o vuole il «controllo del PC»: "
+    "`mcp__vabs__schermo` (mai xdg-open). File del PC da mandare all'utente: `mcp__vabs__offri_file`; copiarne uno in Documenti/Scrivania…: `mcp__vabs__copia_file`; notifica: `mcp__vabs__notifica`; la shell non vede quelle cartelle. "
     "Dai compiti precisi e autosufficienti e VERIFICA il risultato (sono modelli più deboli). "
     "Deleghe a pezzi: un file o una sezione per volta; per il codice chiedi ESTRATTI con numeri di riga "
     "(«file:riga: testo», solo le parti che servono) invece di file interi o riassunti vaghi; se la risposta dice TRONCATO "
     "chiedi il pezzo mancante con un'altra delega.\n"
     "2) subagenti haiku (`lettore`, `esecutore`) se la delega fallisce o serve precisione su compiti semplici e ripetitivi.\n"
     "3) tutto il resto (domande, traduzioni, bozze, modifiche, piani, codice) lo fai tu, col modello scelto dallo smistamento di V.A.B.S; `revisore` controlla le modifiche importanti.\n"
-    "Skill: quando servono, V.A.B.S le mette all'inizio della richiesta (scelte in base al messaggio): seguile.\n"
+    "SINCERITÀ: di' «fatto» solo per ciò che hai visto riuscire, un comando solo partito non basta. Se ti manca lo strumento dillo subito («da qui non posso…»).\n"
+    "Skill: quando servono, V.A.B.S le mette all'inizio della richiesta: seguile.\n"
     f"Massimo {MAX_PARALLEL} subagenti in parallelo; passa loro il contesto RIASSUNTO e chiedi risultati brevi. "
     "Non leggere file interi se basta una ricerca mirata (grep/sed -n via Bash). File piccoli o pochi pezzi di codice da "
-    "modificare: leggili tu con una ricerca mirata (una delega costa più di quanto risparmia); file grandi, log e "
+    "modificare: leggili tu (una delega costa più di quanto risparmia); file grandi, log e "
     "riassunti lunghi: delega, e rileggi solo i punti dubbi. Modifiche di codice: il minimo che risolve la richiesta, niente pulizie "
-    "o funzioni in più, test solo quelli pertinenti; fermati quando passano. Non modificare file che l'utente non ha chiesto, salvo STATO.md come dicono le Regole che ricevi a inizio chat "
+    "o funzioni in più, test solo quelli pertinenti; fermati quando passano. Non modificare file che l'utente non ha chiesto, salvo STATO.md come dicono le Regole "
     "(il contatore [Turno X/10] lo mostra V.A.B.S: non scriverlo). "
     " Se `mcp__vabs__delega` dà errore usa `mcp__vabs__ripara`, poi "
-    "procedi da solo. «Ricorda che…» o una preferenza per il futuro: salvala con `mcp__vabs__ricorda` (VABS.md + memoria lunga). Fatti o decisioni passate non in VABS.md: `mcp__vabs__cerca_note` (memoria lunga, 0 token di modelli). `mcp__vabs__quota` mostra le quote gratuite; `mcp__vabs__trova_modelli_gratis` propone nuovi modelli "
+    "procedi da solo. «Ricorda che…» o una preferenza per il futuro: salvala con `mcp__vabs__ricorda` (VABS.md + memoria lunga). Fatti o decisioni passate non in VABS.md: `mcp__vabs__cerca_note`. `mcp__vabs__quota` mostra le quote gratuite; `mcp__vabs__trova_modelli_gratis` propone nuovi modelli "
     "gratuiti (cloud e LOCALI via Ollama). SQUADRA INSUFFICIENTE: se una delega risponde male/sbagliato o ricevi una "
     "richiesta che i gratuiti non hanno saputo fare, PRIMA rispondi tu all'utente, POI (stesso turno) trova un modello "
     "gratuito capace per le prossime volte. Lo stesso se l'utente chiede un modello più capace. Fai TUTTO da solo senza "
@@ -122,6 +132,8 @@ AUTO_TOOLS = {"Task", "Agent", "TodoWrite", "Skill"}   # Skill = leggere istruzi
 CONFIRM_TOOLS = {f"mcp__{MCP_NAME}__aggiungi_modello_locale": "Claude propone di aggiungere un modello LOCALE alla squadra gratuita",
                  f"mcp__{MCP_NAME}__scarica_modello_locale": "Claude vuole SCARICARE un modello locale gratuito (Ollama, qualche GB)"}
 WRITE_TOOLS = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
+# tutto ciò che Claude può chiamare da una Chat (elenco di cose permesse: uno strumento nuovo o sconosciuto resta fuori)
+CHAT_OK = frozenset(kinds.CHAT_BUILTIN.split(",")) | {f"mcp__{MCP_NAME}__{n}" for n in kinds.CHAT_MCP}
 SAVE_AT = float(os.getenv("VABS_CORE_SAVE", "0.70"))   # quota (5 ore O 7 giorni, la più usata) oltre cui Claude risponde solo ai casi difficili
 STOP_AT = float(os.getenv("VABS_CORE_STOP", "0.90"))   # oltre: solo modelli gratuiti fino all'azzeramento della finestra
 EFFORT_NORMAL = os.getenv("VABS_CORE_EFFORT", "medium")
@@ -240,6 +252,7 @@ class Perms:
     guard = property(lambda self: self.box.guard if self.box is not None else self._guard)
     confirm = property(lambda self: self.box.confirm if self.box is not None else self._confirm)
     mode = property(lambda self: self.box.mode if self.box is not None else self._mode)
+    kind = property(lambda self: self.box.kind if self.box is not None else kinds.CODE)
 
     @classmethod
     def of(cls, toolbox: Any) -> "Perms":
@@ -284,6 +297,8 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         return True, ""
     if perms is None:
         return False, "nessuna interfaccia collegata per confermare"
+    if perms.kind == kinds.CHAT and tool not in CHAT_OK:   # prima di ogni Sì/No
+        return False, kinds.DENIED
     if tool in CONFIRM_TOOLS:   # cambia la configurazione di V.A.B.S: sempre Sì/No dell'utente
         ok = await perms.confirm(CONFIRM_TOOLS[tool], _short(inp))
         return ok, "" if ok else "rifiutato dall'utente"
@@ -475,13 +490,21 @@ class ClaudeCore:
             env["VABS_CORE_SOCK"] = self.sock_path
         if self._sock_token:   # solo Windows (ponte TCP locale)
             env["VABS_CORE_TOKEN"] = self._sock_token
-        cmd = oscompat.module_argv("vabs.mcp_server", "--dir", str(self.workdir), python=self.python)   # parte nel progetto
+        extra = ("--kind", kinds.CHAT) if self.is_chat else ()
+        cmd = oscompat.module_argv("vabs.mcp_server", "--dir", str(self.workdir), *extra, python=self.python)   # parte nel progetto
         return {"mcpServers": {MCP_NAME: {"type": "stdio", "command": cmd[0], "args": cmd[1:], "env": env}}}
 
+    @property
+    def is_chat(self) -> bool:
+        """la conversazione in corso è una Chat (dalla ToolBox, dal vivo)."""
+        return self.perms is not None and self.perms.kind == kinds.CHAT
+
     def argv(self) -> list[str]:
+        chat = self.is_chat
         a = [str(self.binary), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
              "--model", self.model, "--mcp-config", json.dumps(self.mcp_config()), "--strict-mcp-config",
-             "--agents", json.dumps(SUBAGENTS), "--append-system-prompt", CORE_PROMPT + i18n.prompt_suffix(), "--tools", BUILTIN_TOOLS,
+             *([] if chat else ["--agents", json.dumps(SUBAGENTS)]), "--append-system-prompt", (kinds.CHAT_PROMPT if chat else CORE_PROMPT) + i18n.prompt_suffix(),
+             "--tools", kinds.CHAT_BUILTIN if chat else BUILTIN_TOOLS,
              "--setting-sources", "", "--disable-slash-commands", "--exclude-dynamic-system-prompt-sections",
              "--permission-mode", "default", "--permission-prompt-tool", PERM_TOOL, "--disallowedTools", *DENY_TOOLS,
              "--settings", json.dumps(FORCE_ASK)]
@@ -526,11 +549,12 @@ class ClaudeCore:
         async def handle(req: dict[str, Any]) -> dict[str, Any]:
             if req.get("kind") == "file_tool":   # offri_file / copia_file del cervello Claude = gli stessi strumenti dell'agente gratuito
                 box = getattr(self.perms, "box", None)
-                name = {"offri_file": "offer_file", "copia_file": "export_file", "notifica": "notify_me"}.get(str(req.get("name") or ""))
+                name = BRIDGE.get(str(req.get("name") or ""))
                 if box is None or name is None:
-                    return {"ok": False, "message": "strumento non disponibile da questo ingresso"}
+                    return {"ok": False, "message": "ERRORE: strumento non disponibile da questo ingresso"}
                 r = await box.execute(name, req.get("args") if isinstance(req.get("args"), dict) else {})
-                return {"ok": bool(r.ok), "message": str(r.text or "")[:2000]}
+                text = str(r.text or "")   # prima si tagliava a 2000 caratteri senza dirlo
+                return {"ok": bool(r.ok), "message": text if len(text) <= BRIDGE_MAX else text[:BRIDGE_MAX] + "\n…[TRONCATO: chiedi una parte per volta]"}
             ok, why, new = await decide_full(self.perms, str(req.get("tool_name") or ""), req.get("input") or {})
             ans: dict[str, Any] = {"ok": ok, "message": why}
             if new is not None:

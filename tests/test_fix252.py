@@ -72,7 +72,7 @@ def test_chat_scorre_in_fondo_quando_si_invia_o_si_entra():
     assert "function toEnd() { log.scrollTop = log.scrollHeight; }" in HTML
     send = HTML.split("async function send(text, viaVoice = false) {", 1)[1]
     assert send.index("toEnd();") < send.index('api("/api/send"')
-    assert HTML.count('$("#gate").classList.remove("show"); toEnd(); paintAdmin();') == 2   # già admin, oppure password appena messa
+    assert HTML.count('$("#gate").classList.remove("show"); toEnd(); paintAdmin();') == 1 and HTML.count("await enterKind(") == 2   # già admin, oppure password appena messa (fix265: una strada sola)
 
 
 def test_note_dentro_lo_schermo():

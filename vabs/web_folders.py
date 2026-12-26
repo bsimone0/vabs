@@ -15,6 +15,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .kinds import CHAT_FOLDER
+
 APP_HOME = Path(__file__).resolve().parent.parent
 
 
@@ -75,7 +77,7 @@ def choices(base: Path, data: Path, limit: int = 40) -> list[Path]:
     """Le cartelle da proporre: quella del servizio, le sue sottocartelle dirette, quelle autorizzate."""
     base = Path(os.path.realpath(base))
     try:
-        subs = sorted(d for d in base.iterdir() if d.is_dir() and not d.is_symlink() and d.name != "allegati")
+        subs = sorted(d for d in base.iterdir() if d.is_dir() and not d.is_symlink() and d.name not in ("allegati", CHAT_FOLDER))   # quella delle Chat non è un progetto
     except OSError:
         subs = []
     return [p for p in [base, *load(data), *subs] if not check(p, base, data)[1]][:limit]

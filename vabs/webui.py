@@ -31,9 +31,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import attachments, background, devices, funnel, i18n, power, push, roles, usage, voiceconfirm, websession
+from vabs import attachments, background, devices, funnel, i18n, kinds, power, push, roles, safety, usage, voiceconfirm, websession
 from vabs.agent import UI
 from vabs.results import ToolResult
+from vabs.sessions import find_text, fold
 
 STATIC = Path(__file__).resolve().parent / "web_static"
 STATIC_FILES = {"index.html": "text/html; charset=utf-8", "sw.js": "text/javascript; charset=utf-8",
@@ -47,6 +48,7 @@ PENDING_OK = {"/api/role", "/api/events", "/api/logout", "/api/admin/login", "/a
 FAIL_DELAY = 1.0          # attesa dopo un token sbagliato (rallenta i tentativi a caso)
 LANG_MARK, CAT_MARK = b"__VABS_LANG__", b"__VABS_I18N__"   # in index.html: lingua e catalogo inglese della pagina
 TR_EVENTS = {"choose", "command", "confirm", "device_new", "device_ask", "error", "notice", "status", "tool_end"}
+IN_USE = "questa chat è in uso altrove (terminale o lavoro in background): chiudila prima lì"
 VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
 # intestazioni di sicurezza per ogni risposta (niente iframe altrui, niente fotocamera/posizione)
 AI_EVENTS = frozenset({"text", "thinking", "old_reply"})   # eventi con testo del modello (AI Act art. 50)
@@ -55,6 +57,13 @@ SEC_HEADERS = {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-or
 _INLINE_SCRIPT = re.compile(rb"<script>(.*?)</script>", re.S)
 PAIR_CODE_RE = re.compile(r"[A-Za-z0-9_-]{8,100}")
 BOUNCE = "b"   # segno del secondo passaggio del link di collegamento (vedi bounce_page)
+
+
+def _go_code() -> frozenset[str]:
+    """«Continua in Code» in ogni lingua dell'app: il modello risponde in quella dell'interfaccia e può tradurre il nome del pulsante."""
+    from .i18n_en import WEB
+    from .i18n_web import catalog
+    return frozenset(x.casefold() for x in (kinds.GO_CODE, *(c.get(kinds.GO_CODE, kinds.GO_CODE) for c in (WEB, *map(catalog, i18n.EXTRA)))))
 
 
 def bounce_page(code: str) -> bytes:
@@ -219,18 +228,23 @@ def _w_hit(x: float, y: float, r: float = 2.3) -> bool:
 @functools.lru_cache(maxsize=4)
 def icon_png(size: int) -> bytes:
     """Icona PNG generata al volo (niente file binari nel repo): «V» azzurra con una «w» bianca sotto (= versione web),
-    su fondo scuro; l'app Android ha la V grande senza «w»."""
-    k, rows = 108 / size, []
+    su fondo scuro; l'app Android ha la V grande senza «w». si calcolano solo i punti nel riquadro del disegno (V: y 33-69, w: y 74-94)."""
+    k, rows, flat = 108 / size, [], bytes((8, 13, 24))
+    x0, x1 = int(35 / k), min(size, int(73 / k) + 1)
     for y in range(size):
-        row = bytearray([0])
-        for x in range(size):
+        v, w = (y + 1) * k > 32 and y * k < 70, (y + 1) * k > 73 and y * k < 95
+        if not (v or w):
+            rows.append(b"\0" + flat * size)
+            continue
+        row = bytearray(b"\0" + flat * x0)
+        for x in range(x0, x1):
             pts = [((x + dx) * k, (y + dy) * k) for dx in (0.25, 0.75) for dy in (0.25, 0.75)]
-            tv = sum(_v_web(px, py) for px, py in pts) / 4
-            tw = sum(_w_hit(px, py) for px, py in pts) / 4
+            tv = sum(_v_web(px, py) for px, py in pts) / 4 if v else 0
+            tw = sum(_w_hit(px, py) for px, py in pts) / 4 if w else 0
             col = [bg + (fg - bg) * tv for bg, fg in zip((8, 13, 24), (34, 211, 238))]
             col = [c + (255 - c) * tw for c in col]
             row += bytes(int(c) for c in col)
-        rows.append(bytes(row))
+        rows.append(bytes(row) + flat * (size - x1))
 
     def chunk(tag: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
@@ -263,6 +277,7 @@ class Hub:
     def __init__(self, cap: int = 3000) -> None:
         self.events: list[dict[str, Any]] = []
         self.seq = 0
+        self.life = secrets.token_hex(4)   # cambia a ogni accensione: una pagina rimasta aperta capisce che i numeri sono ripartiti da zero
         self.cap = cap
         self._wake: asyncio.Event | None = None
 
@@ -274,6 +289,8 @@ class Hub:
     def push(self, kind: str, **kw: Any) -> None:
         if kind in TR_EVENTS:     # lingua dell'interfaccia: mai i testi del modello o dell'utente (text/thinking/user)
             kw = i18n.tr_payload(kw)
+        elif isinstance(kw.get("text"), str):
+            kw["text"] = i18n.raw(kw["text"])   # user, old_reply, to_code: la risposta HTTP ripassa dal catalogo
         self.seq += 1
         if kind in AI_EVENTS:
             kw["ai_generated"] = True   # marca nel dato stesso (resta con l'evento anche fuori dall'intestazione HTTP)
@@ -290,11 +307,15 @@ class Hub:
     def since(self, seq: int) -> list[dict[str, Any]]:
         return [e for e in self.events if e["seq"] > seq]
 
-    async def wait(self, seq: int, timeout: float, pred: Any = None) -> list[dict[str, Any]]:
-        """pred = filtro (G9: la chat di un ospite vede solo i suoi eventi, gli altri non vedono quelli degli ospiti)."""
-        pred = pred or (lambda e: True)
+    async def wait(self, seq: int, timeout: float, pred: Any = None, fresh: Any = None) -> list[dict[str, Any]]:
+        """pred = filtro (G9: la chat di un ospite vede solo i suoi eventi, gli altri non vedono quelli degli ospiti).
+        fresh = funzione che lo ricalcola a ogni risveglio: durante l'attesa il dispositivo può diventare fidato
+        (la prima risposta dopo la password andava persa) o smettere di esserlo."""
         end = time.monotonic() + timeout
-        while not (out := [e for e in self.since(seq) if pred(e)]):
+        while True:
+            see = fresh() if fresh else pred or (lambda e: True)
+            if out := [e for e in self.since(seq) if see(e)]:
+                break
             left = end - time.monotonic()
             if left <= 0:
                 break
@@ -329,6 +350,7 @@ class WebUI(UI):
         self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
         self._notify_tasks: set[Any] = set()   # notifiche ritardate in attesa
         self.deny_confirms = False       # turno chiesto dall'ingresso NORMALE (voce): nessuno può dire Sì
+        self.wants_code = False          # in questo turno uno strumento è stato rifiutato perché siamo in una Chat
         self.push_data: Path | None = None   # data/ con push.json: notifiche al telefono anche ad app chiusa (G2)
 
     def provider(self, name: str, model: str) -> None:
@@ -343,6 +365,9 @@ class WebUI(UI):
     def reset(self) -> None:
         self.hub.push("reset")
 
+    def rejected(self) -> None:
+        self.hub.push("rejected")
+
     def fallback(self, source: str, reason: str) -> None:
         self.hub.push("notice", text=f"↪ {source}: {self.redact(reason)}")
 
@@ -356,14 +381,16 @@ class WebUI(UI):
         self.hub.push("tool_start", name=name, args=self.redact(short(args)))
 
     def tool_end(self, name: str, result: ToolResult) -> None:
+        self.wants_code |= result.text == kinds.DENIED
         self.hub.push("tool_end", name=name, ok=result.ok, refused=result.refused,
                       summary=self.redact(short(result.summary or (result.text.splitlines()[0] if result.text else ""), 200)))
 
     def turn_end(self) -> None:
         self.hub.push("turn_end")
 
-    async def confirm(self, title: str, detail: str) -> bool:
-        if self.deny_confirms:
+    # job=True: lo chiede un lavoro in background, avviato dall'admin: il divieto riguarda solo il turno a voce che è in corso adesso
+    async def confirm(self, title: str, detail: str, job: bool = False) -> bool:
+        if self.deny_confirms and not job:
             self.hub.push("notice", text=f"⊘ «{title}»: a voce non posso fare questo tipo di richieste (richiede l'admin: azione non eseguita)")
             return False
         cid = secrets.token_hex(4)
@@ -372,7 +399,7 @@ class WebUI(UI):
         vok = self.push_data is not None and roles.voice_confirm_enabled(self.push_data) and voiceconfirm.eligible(title, detail)
         if vok:
             self.voice_cids.add(cid)
-        self.hub.push("confirm", id=cid, title=title, detail=self.redact(detail[:4000]), voice_ok=vok)
+        self.hub.push("confirm", id=cid, title=title, detail=safety.shown(self.redact(detail), 4000), voice_ok=vok)
         push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self.redact(title), tag="confirm", urgency="high")
         try:
             return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
@@ -384,17 +411,17 @@ class WebUI(UI):
             self.voice_cids.discard(cid)
             self.hub.push("confirm_done", id=cid)
 
-    def offer_file(self, rels: list[str], name: str, size: int) -> bool:
+    def offer_file(self, rels: list[str], name: str, size: int, job: bool = False) -> bool:
         """il PC propone un file; sul dispositivo compare «⬇ Scarica» (il file parte solo dal tocco). Non dall'ingresso voce."""
-        if self.deny_confirms:
+        if self.deny_confirms and not job:
             return False
         shown = rels[0] if len(rels) == 1 else (rels[0].rsplit("/", 1)[0] if rels and "/" in rels[0] else "")   # relativo, mai assoluto
         self.hub.push("download", id=secrets.token_hex(4), paths=list(rels), name=name, size=size, path=shown)
         return True
 
-    def notify_me(self, text: str, seconds: int) -> tuple[bool, str]:
+    def notify_me(self, text: str, seconds: int, job: bool = False) -> tuple[bool, str]:
         """notifica (Web Push + riga in chat) subito o tra `seconds` s. Non dall'ingresso voce; al massimo 10 in attesa."""
-        if self.deny_confirms:
+        if self.deny_confirms and not job:
             return False, "questo ingresso (voce) non può mandare notifiche: solo l'admin."
         live = [t for t in self._notify_tasks if not t.done()]
         if len(live) >= 10:
@@ -411,18 +438,18 @@ class WebUI(UI):
         t.add_done_callback(self._notify_tasks.discard)
         return True, ""
 
-    def phone_action(self, act: dict[str, Any]) -> bool:
+    def phone_action(self, act: dict[str, Any], job: bool = False) -> bool:
         """l'app sul telefono mostra un pulsante; l'utente lo tocca (nessuna esecuzione dal PC). Non dall'ingresso voce."""
-        if self.deny_confirms:
+        if self.deny_confirms and not job:
             return False
         self.hub.push("phone_action", id=secrets.token_hex(4), what=str(act.get("kind", "")),
                       **{k: self.redact(str(v)) for k, v in act.items() if k != "kind"})
         push.notify_bg(self.push_data, "V.A.B.S: azione sul telefono", self.redact(str(act.get("label", ""))), tag="confirm", urgency="high")
         return True
 
-    async def choose(self, title: str, options: list[tuple[str, str]], pre: list[str]) -> list[str] | None:
+    async def choose(self, title: str, options: list[tuple[str, str]], pre: list[str], job: bool = False) -> list[str] | None:
         """G9b: scelta multipla (es. dispositivi a cui mandare l'avviso di un lavoro). None = nessuna risposta."""
-        if self.deny_confirms:
+        if self.deny_confirms and not job:
             return None
         cid = secrets.token_hex(4)
         fut: asyncio.Future[list[str]] = asyncio.get_running_loop().create_future()
@@ -623,6 +650,7 @@ class WebServer:
         self.wake_phrase = ""                # frase di avvio vocale (la stessa del PC): l'app la ascolta finché è aperta
         self.version = static_version()   # cambia quando cambiano i file dell'app → l'app installata si ricarica
         self.base: Path | None = None      # cartella del servizio (/cartella parte da qui)
+        self._last: dict[str, tuple[str, Path]] = {}   # per tipo, la chat e la cartella da cui si è usciti l'ultima volta
         self.bg: Any = None                # background.BgManager (G3): «fai X e avvisami», /bg
         self.guests = GuestChats(hub, None, self.redact)   # G9: chat dei dispositivi non fidati (agente impostato da serve)
 
@@ -919,21 +947,194 @@ class WebServer:
         return "200 OK", {"Content-Type": "application/vnd.android.package-archive", "Cache-Control": "no-store",
                           "Content-Disposition": 'attachment; filename="vabs.apk"'}, Streamed(open(apk, "rb"), apk.stat().st_size)
 
-    def _chats(self) -> dict[str, Any]:
-        """le chat salvate, dalla più recente. Fuori le deleghe di Claude alla squadra e le chat vuote."""
+    CHATS_PAGE, CHATS_FOUND = 80, 50
+
+    def _chats(self, req: Request | None = None) -> dict[str, Any]:
+        """/263: le chat salvate, dalla più recente, a pagine (?n=) o cercate (?q=, titolo, cartella e testo).
+        Fuori le deleghe di Claude alla squadra e le chat vuote."""
         store = getattr(self.commands, "store", None)
         if store is None:
             return {"error": "cronologia non disponibile"}
+        arg = lambda k: ((req.query.get(k) if req else None) or [""])[0]   # noqa: E731
+        want = fold(" ".join(arg("q")[:80].split()))
+        n = max(int(arg("n")), self.CHATS_PAGE) if arg("n").isdigit() and len(arg("n")) < 6 else self.CHATS_PAGE
+        only = arg("kind") if arg("kind") in kinds.KINDS and not want else None   # la ricerca guarda in tutte e due
         jobs = getattr(self.commands, "jobs", None)
         me = getattr(getattr(self.agent, "session", None), "id", "")
         cwd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
-        rows = [(m, st) for m, st in store.list(jobs.names() if jobs else frozenset(), limit=500)
-                if m.origin != "claude" and (m.messages or m.id == me)]
-        rows.sort(key=lambda r: Path(r[0].cwd) != cwd)   # prima quelle di questa cartella (poi per data, come prima)
-        return {"total": len(rows), "chats": [
-            {"id": m.id, "title": self.redact(m.title or "(senza titolo)")[:120], "updated": m.updated, "messages": m.messages,
-             "state": st, "folder": Path(m.cwd).name or m.cwd, "here": Path(m.cwd) == cwd, "go": Path(m.cwd) != cwd and self.may_go(m.cwd), "current": m.id == me}
-            for m, st in rows[:60]]}
+        rows = [(m, st) for m, st in store.list(jobs.names() if jobs else frozenset(), limit=100_000)
+                if m.origin != "claude" and (m.messages or m.id == me) and only in (None, kinds.kind_of(m))]
+        total, hits, may = len(rows), {}, {}
+        if want:
+            found = []
+            for m, st in rows:
+                if want not in fold(self.redact(m.title)) and want not in fold(Path(m.cwd).name):
+                    hits[m.id] = self._find_in(store, m.id, want)
+                    if hits[m.id] is None:
+                        continue
+                found.append((m, st))
+                if len(found) >= self.CHATS_FOUND:
+                    break
+            rows, total = found, len(found)
+        else:
+            rows = rows[:n] + [r for r in rows[n:] if r[0].id == me]   # quella aperta c'è sempre
+        for m, _ in rows:
+            if m.cwd not in may:
+                may[m.cwd] = Path(m.cwd) != cwd and self.may_go(m.cwd)
+        return {"total": total, "chats": [
+            {"id": m.id, "kind": kinds.kind_of(m), "title": i18n.raw(self.redact(m.title or "(senza titolo)")[:120]), "updated": m.updated, "messages": m.messages,
+             "state": st, "folder": i18n.raw(Path(m.cwd).name or m.cwd), "here": Path(m.cwd) == cwd, "go": may[m.cwd],
+             "current": m.id == me, "open": st == "attiva" and m.id != me, "hit": [i18n.raw(x) for x in hits.get(m.id) or []]}
+            for m, st in rows]}
+
+    def _find_in(self, store: Any, sid: str, want: str) -> list[str] | None:
+        """punto del testo che contiene `want`. Vale solo se c'è anche DOPO il filtro: un segreto non si trova cercandolo."""
+        for _, text in store.transcript(sid):
+            if find_text(text, want) and (hit := find_text(self.redact(text), want)):
+                return hit
+        return None
+
+    def _elsewhere(self, key: str) -> bool:
+        """la chat indicata è aperta da qualcun altro (altro processo o lavoro in background)? Due agenti sulla stessa chat la rovinano."""
+        store = getattr(self.commands, "store", None)
+        meta = store.find(key or "ultima", self._kind()) if store is not None else None
+        return meta is not None and meta.id != self._chat_id() and store.live_pid(meta.id) is not None
+
+    # ── Chat e Code ──
+    def _kind(self) -> str:
+        return getattr(self.agent, "kind", kinds.CODE)
+
+    def _kind_info(self) -> dict[str, Any]:
+        """Dove siamo e, per Code, le cartelle fra cui scegliere."""
+        from . import web_folders
+        here = Path(getattr(self.agent, "cwd", None) or Path.cwd())
+        rows = web_folders.choices(self.base, self.data) if self.base is not None and self.data is not None else []
+        return {"kind": self._kind(), "mode": getattr(self.toolbox, "mode", ""), "folder": tilde(str(here)),
+                "folders": [{"name": p.name, "path": tilde(str(p)), "here": p == here} for p in rows]}
+
+    def _switch(self, kind: str, folder: Path | None = None) -> str:
+        """Passa a Chat o a Code con una conversazione vuota: tipo, cartella e cervello insieme. '' = fatto, altrimenti il motivo e nulla
+        è cambiato. `folder` = cartella voluta in Code (se l'app può usarla); in Chat è sempre la sua."""
+        if self.base is None or self.data is None or self.commands is None:
+            return "comando non disponibile"
+        if self.bg is not None and self.bg.running():
+            return "ci sono lavori in background nella cartella attuale: aspetta che finiscano o fermali (/bg)"
+        a = self.agent
+        left = (a.kind, (self._chat_id(), Path(a.cwd)))
+        try:
+            if kind == kinds.CHAT:
+                to = kinds.chat_dir(self.base)
+            else:
+                back = a.cwd if a.kind == kind else self._last.get(kind, ("", self.base))[1]
+                to = next((p for p in (folder, back) if p is not None and self.may_go(p)), self.base)
+            a.set_kind(kind, to)
+        except (OSError, ValueError) as e:
+            return f"la cartella non si può aprire: {self.redact(tilde(str(e)))[:200]}"
+        self._last[left[0]] = left[1]
+        self.commands.workdir = a.cwd
+        try:
+            (self.data / "web_kind").write_text(kind, encoding="utf-8")
+        except OSError:   # serve solo a ritrovare il tipo dopo un riavvio
+            pass
+        return ""
+
+    def back_to_kind(self) -> None:
+        """Il servizio si spegne da fermo e riparte alla prima richiesta: una pagina rimasta aperta su una Chat non deve ritrovarsi in Code."""
+        try:
+            was = (self.data / "web_kind").read_text(encoding="utf-8") if self.data is not None else ""
+        except (OSError, ValueError):
+            return
+        if was == kinds.CHAT:
+            self._switch(kinds.CHAT)
+
+    def _set_kind(self, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        """POST /api/kind {"kind", "new"}: torna all'ultima chat di quel tipo (di questa sessione del servizio) o ne apre una nuova.
+        Tutto nel ciclo principale, senza attese: nessun messaggio può partire nel mezzo."""
+        kind, new = body.get("kind"), body.get("new") is True
+        if kind not in kinds.KINDS:
+            return {"error": "tipo di chat sconosciuto"}, "400 Bad Request"
+        if self.busy():
+            return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
+        if kind != self._kind() or new:
+            store = self.commands.store
+            sid = "" if new else self._last.get(kind, ("",))[0]
+            found = store.load(sid) if store.get(sid) and not store.live_pid(sid) else None
+            if kind == self._kind():   # chat nuova dove si è già, come /new (anche con un lavoro in background)
+                self.agent.clear()
+            elif why := self._switch(kind):
+                return {"error": why}, "409 Conflict"
+            if found and kinds.kind_of(found[0]) == kind:
+                self.agent.restore(*found)
+            self._show_resumed()
+        out = {"ok": True, **self._kind_info()}
+        if kind == kinds.CODE and new and isinstance(body.get("files"), list):
+            out["files"] = self._bring(body["files"])
+        return out, "200 OK"
+
+    def _bring(self, rels: list[Any]) -> list[dict[str, Any]]:
+        """«Continua in Code» porta con sé gli allegati della richiesta: copiati fra quelli della chat nuova. Solo file della cartella allegati delle Chat."""
+        out: list[dict[str, Any]] = []
+        try:
+            home = kinds.chat_dir(self.base)
+        except (OSError, ValueError):
+            return out
+        for rel in [r for r in rels[:20] if isinstance(r, str)]:
+            try:
+                src = Path(os.path.realpath(home / rel))
+                if not src.is_relative_to(home / attachments.DIR_NAME):
+                    continue
+                ok, res = attachments.copy_file(Path(self.agent.cwd), src, self._chat_id())
+                if ok:
+                    out.append({"path": res, "name": src.name, "size": src.stat().st_size})
+            except (OSError, ValueError):   # percorso impossibile o file sparito: la pagina dice quale manca
+                continue
+        return out
+
+    def _cross(self, key: str) -> str:
+        """/resume di una chat dell'altro tipo: prima si passa di là. Solo se si legge davvero, o si resterebbe di là con una chat vuota."""
+        store = getattr(self.commands, "store", None)
+        found = store.load(key or "ultima", self._kind()) if store is not None else None
+        if found is None or kinds.kind_of(found[0]) == self._kind():
+            return ""
+        return self._switch(kinds.kind_of(found[0]), Path(found[0].cwd))
+
+    def _offer_code(self) -> None:
+        """L'ultima risposta di una Chat rimanda a Code → la pagina mostra il pulsante, con la richiesta da riscrivere lì."""
+        rows = list(getattr(self.agent, "transcript", None) or [])
+        if self._kind() != kinds.CHAT or not rows:
+            return
+        ask = next((text for role, text in reversed(rows) if role == "user"), "")
+        said = rows[-1][1] if rows[-1][0] == "assistant" else ""
+        if self.ui.wants_code or any(x in said.casefold() for x in _go_code()):
+            self.hub.push("to_code", text=ask)
+
+    def _chat_edit(self, what: str, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        """rinomina o elimina UNA chat (id esatto). Quella aperta si chiude prima, altrimenti il prossimo salvataggio la ricrea."""
+        store = getattr(self.commands, "store", None)
+        meta = store.get(body.get("id")) if store is not None else None
+        if meta is None or meta.origin == "claude":
+            return {"error": "chat non trovata"}, "404 Not Found"
+        cur = getattr(self.agent, "session", None)
+        mine = cur is not None and cur.id == meta.id
+        if not mine and store.live_pid(meta.id):
+            return {"error": IN_USE}, "409 Conflict"
+        if what == "rename":
+            clean = "".join(c for c in str(body.get("title") or "") if c.isprintable() or c.isspace() or c == "\u200d")   # via controlli e testo capovolto
+            title = " ".join(clean.split())[:120].strip()
+            if not title:
+                return {"error": "il titolo non può essere vuoto"}, "400 Bad Request"
+            if mine:
+                cur.title = title   # o il prossimo salvataggio rimette quello vecchio
+            store.rename(meta.id, title)
+            return {"ok": True, "title": i18n.raw(self.redact(title))}, "200 OK"
+        if mine:
+            if self.busy():
+                return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
+            self.agent.clear()
+            self.hub.forget(lambda e: "guest" not in e)
+            self.hub.push("cleared")
+        store.delete(meta.id)
+        return {"ok": True}, "200 OK"
 
     def _diff(self) -> dict[str, Any]:
         """modifiche dell'ultima richiesta. I file di .agentignore non si mostrano; i segreti passano dal filtro."""
@@ -959,6 +1160,8 @@ class WebServer:
             self.hub.push("notice", text=f"… {len(rows) - 40} messaggi più vecchi non mostrati")
         for role, text in rows[-40:]:
             self.hub.push("user" if role == "user" else "old_reply", text=self.redact(str(text))[:20000])
+        self.ui.wants_code = False
+        self._offer_code()
 
     def _notes(self, req: Request) -> dict[str, Any]:
         from . import notes
@@ -1092,9 +1295,9 @@ class WebServer:
             return "200 OK", hdr, body
         if req.method == "GET" and p in ("/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"):
             size = 512 if "512" in p else (180 if "apple" in p else 192)
-            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, icon_png(size)
+            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, await asyncio.to_thread(icon_png, size)   # 5 s di calcolo, l'app non deve fermarsi
         if req.method == "GET" and p == "/badge-96.png":   # icona monocromatica trasparente per la barra di stato (notifiche)
-            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, badge_png(96)
+            return "200 OK", {"Content-Type": "image/png", "Cache-Control": "no-cache"}, await asyncio.to_thread(badge_png, 96)
         if p == "/api/ping":
             return self._json({"ok": True, "app": "vabs"})   # senza login, niente nome del PC
         if not p.startswith("/api/"):
@@ -1163,12 +1366,14 @@ class WebServer:
         if p == "/api/events" and req.method == "GET":
             since = int((req.query.get("since") or ["0"])[0] or 0)
             wait = min(float((req.query.get("wait") or ["25"])[0] or 25), 50)
-            pred = self._events_pred(req)
-            evs = await self.hub.wait(since, wait, pred) if wait > 0 else [e for e in self.hub.since(since) if pred(e)]
+            life = (req.query.get("life") or [""])[0]
+            if again := since > 0 and (since > self.hub.seq or bool(life) and life != self.hub.life):   # il servizio è ripartito: tutto da capo, subito
+                since, wait = 0, 0
+            evs = await self.hub.wait(since, wait, fresh=lambda: self._events_pred(req))   # wait=0: risponde subito
             self.last = time.monotonic()
             first = self.hub.events[0]["seq"] if self.hub.events else self.hub.seq + 1
             st = self.state() if self.trusted(req) else self.guest_state(req.device)
-            r = self._json({"events": evs, "seq": self.hub.seq, "gap": since + 1 < first and since > 0, "state": st,
+            r = self._json({"events": evs, "seq": self.hub.seq, "life": self.hub.life, "gap": again or (since + 1 < first and since > 0), "state": st,
                             "ver": self.version})
             if any(e.get("type") in AI_EVENTS for e in evs):   # marcatura SOLO dove c'è testo generato dall'IA
                 r[1]["X-AI-Generated"] = "true"
@@ -1199,7 +1404,21 @@ class WebServer:
                 return self._json({"error": "solo lettura"}, "405 Method Not Allowed")
             if p == "/api/diff" and self.busy():
                 return self._json({"error": "sto lavorando: le modifiche si vedono a fine risposta"}, "409 Conflict")
-            return self._json(await asyncio.to_thread(self._chats if p == "/api/chats" else self._diff))
+            return self._json(await (asyncio.to_thread(self._chats, req) if p == "/api/chats" else asyncio.to_thread(self._diff)))
+        if p == "/api/kind":   # Chat o Code (solo admin)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            if req.method == "GET":
+                return self._json(self._kind_info())
+            if req.method != "POST":
+                return self._json({"error": "serve una POST"}, "405 Method Not Allowed")
+            return self._json(*self._set_kind(req.json()))
+        if p in ("/api/chats/rename", "/api/chats/delete"):   # solo admin
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            if req.method != "POST":
+                return self._json({"error": "serve una POST"}, "405 Method Not Allowed")
+            return self._json(*self._chat_edit(p.rsplit("/", 1)[1], req.json()))   # nel ciclo principale: nessun messaggio può partire nel mezzo
         if p.startswith("/api/push/"):
             return await self._push(req, p, admin)
         if p == "/api/tts" and req.method == "POST":   # voce che risponde (Piper locale); niente = voce del browser
@@ -1250,6 +1469,10 @@ class WebServer:
                     return self._json({"error": "ingresso vocale spento: lo accende l'admin"}, "403 Forbidden")
                 if text.startswith("/"):
                     return self._json({"error": "i comandi «/» sono solo per l'admin"}, "403 Forbidden")
+            was, now = req.json().get("kind"), self._kind()
+            if admin and was in kinds.KINDS and was != now:   # l'agente è uno solo e un altro dispositivo può averlo spostato: in Code ci sono i comandi
+                a, b = was.capitalize(), now.capitalize()
+                return self._json({"error": f"questo messaggio era per {a}, ma ora V.A.B.S è in {b} (l'ha cambiato un altro dispositivo): premi ancora Invia per mandarlo qui, o torna in {a}", "kind": now}, "409 Conflict")
             return self._json(*self.send(text, admin))
         if p == "/api/download":   # un file del PC (cartelle dell'utente) sul dispositivo che lo chiede; solo admin
             if not admin:
@@ -1423,7 +1646,7 @@ class WebServer:
     def state(self) -> dict[str, Any]:
         a = self.agent
         return {"busy": self.busy(), "host": socket.gethostname(),
-                "cwd": str(getattr(a, "cwd", "")) if a else "",
+                "cwd": str(getattr(a, "cwd", "")) if a else "", "kind": self._kind(),
                 "mode": getattr(self.toolbox, "mode", ""), "task": getattr(a, "task_label", "") if a else "",
                 "confirm": [{"id": k} for k in self.ui.pending]}
 
@@ -1456,6 +1679,8 @@ class WebServer:
                 return ({"ok": True}, "202 Accepted") if job else ({"error": why}, "409 Conflict")
         if self.busy():
             return {"error": "V.A.B.S sta già lavorando: aspetta o premi Stop (per lavorare in parallelo: «… e avvisami»)"}, "409 Conflict"
+        if not admin and self._kind() == kinds.CHAT:   # «Parla» lavora con Code; se non si può passare risponde nei limiti di Chat
+            self._set_kind({"kind": kinds.CODE})
         self.hub.push("user", text=text, voice=not admin)
         self.ui.deny_confirms = not admin
         self.task = asyncio.get_running_loop().create_task(self._run(text))
@@ -1485,6 +1710,7 @@ class WebServer:
     async def _run(self, text: str) -> None:
         t0 = time.monotonic()
         print(f"[turno] inizio ({len(text)} car.)", file=sys.stderr, flush=True)   # traccia nel journal (turno appeso = «elaboro» senza fine)
+        self.ui.wants_code = False
         try:
             if text.startswith("/"):
                 await self._command(text)
@@ -1492,6 +1718,7 @@ class WebServer:
                 if self.ui.deny_confirms:   # ingresso voce = nessun Sì/No possibile → l'agente lo dice e basta
                     text += VOICE_NOTE
                 await self.agent.run_turn(text)
+                self._offer_code()
         except asyncio.CancelledError:
             self.hub.push("notice", text="■ interrotto")
         except Exception as e:  # noqa: BLE001
@@ -1521,6 +1748,8 @@ class WebServer:
         if self.data is None or self.base is None or self.commands is None:
             return "comando non disponibile"
         here = Path(getattr(self.agent, "cwd", None) or self.base)
+        if self._kind() == kinds.CHAT:
+            return f"le Chat stanno sempre nella loro cartella ({here}): per lavorare in un'altra passa a Code"
         rest = rest.strip().strip("\"'")
         if not rest:
             rows = [f"- `{p}`" + (" ◀" if p == here else "") for p in web_folders.choices(self.base, self.data)]
@@ -1556,7 +1785,10 @@ class WebServer:
         elif cmd in ("/voice", "/quit", "/exit", "/q"):
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
         elif cmd == "/schermo":   # lo schermo del PC si accende solo dal PC
-            out = "il controllo dello schermo si accende solo dal PC (/schermo on): dall'app web non si può"
+            from . import oscompat, screen
+            off = rest.lower() in screen.OFF_WORDS   # spegnere e vedere lo stato sì, accendere no (nemmeno dall'app sul PC)
+            how = oscompat.hint(i18n.tr("Si accende solo da un terminale del PC, non dall'app: {0}").format(screen.HOW_ON))
+            out = "\n".join(screen.switch(self.commands.data, rest if off else "") + ([] if off else [how]))
         elif cmd == "/cartella":   # solo cartelle autorizzate (mai la home)
             out = await self._folder(rest)
         elif cmd in ("/telefono", "/dispositivi", "/notifiche", "/consumi", "/esci-admin"):
@@ -1568,9 +1800,19 @@ class WebServer:
             _msg = progress.notice(cmd, rest)
             if _msg:   # «in elaborazione» subito, il risultato arriva dopo
                 self.hub.push("command", text=_msg)
+            if cmd == "/resume" and self._elsewhere(rest):   # /resume guarda solo gli altri processi, i lavori in background sono in questo
+                self.hub.push("command", text=IN_USE)
+                return
+            if cmd == "/resume" and (why := self._cross(rest)):
+                self.hub.push("command", text=self.redact(tilde("✗ " + why)))
+                return
             res = await self.commands.run(cmd, rest)
             if res is None:
                 out = "comando sconosciuto — /help"
+            elif res.go_code:   # lavoro da Code, chiesto in una Chat
+                self.hub.push("command", text=self.redact(tilde(res.text)))
+                self.hub.push("to_code", text=f"{cmd} {rest}".strip())
+                return
             elif res.submit and a is not None:
                 self.hub.push("command", text=res.text)
                 await a.run_turn(res.submit)
@@ -1612,11 +1854,16 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     srv.port = port
     srv.base = Path(workdir).resolve()   # cartella del servizio, punto di partenza di /cartella
     commands.follow = srv.may_go
+    srv.back_to_kind()
 
     def make_bg_agent(bg_ui: Any, confirm: Any) -> tuple[Any, Any]:
         workdir = agent.cwd   # quella attuale, con un guard suo
         tb = ToolBox(workdir, AgentIgnore(workdir, allow_outside_read=guard.allow_outside_read), confirm, mode=toolbox.mode, router=router, free=free, data=data)
-        tb.choose = ui.choose
+        tb.kind = toolbox.kind   # «…e avvisami» da una Chat resta nei limiti di una Chat
+        tb.choose = functools.partial(ui.choose, job=True)
+        tb.phone = functools.partial(ui.phone_action, job=True)   # prima da /bg «mandami il file» falliva e le notifiche restavano sul PC
+        tb.offer = functools.partial(ui.offer_file, job=True)
+        tb.notify = functools.partial(ui.notify_me, job=True)
         bg_core = make_core(workdir, data)
         meta = store.new(workdir, toolbox.mode, "smart", origin="background")
         a = Agent(router, tb, bg_ui, workdir, pivot_log=pivot_log, free=free, store=store, session=meta, claude=claude, core=bg_core)
@@ -1636,7 +1883,7 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
         # toccando la notifica l'app apre il risultato del lavoro (#bg-N → /bg N)
         push.notify_bg(data, title, background.short(san.redact(body), 200), tag="job", url=f"/#bg-{m.group(1)}" if m else "/")
 
-    srv.bg = background.BgManager(make_bg_agent, ui.confirm, bg_notify, san.redact)
+    srv.bg = background.BgManager(make_bg_agent, functools.partial(ui.confirm, job=True), bg_notify, san.redact)
 
     def make_guest_agent(did: str, gui: Any) -> Any:
         """G9: chat ospite in una cartella vuota e privata, solo strumenti web, solo modelli gratuiti."""

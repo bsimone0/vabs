@@ -32,7 +32,7 @@ from rich.style import Style as RichStyle
 from textual.strip import Strip
 from textual.widgets import Button, Footer, Header, Input, ProgressBar, RichLog, SelectionList, Static
 
-from . import aimark, i18n
+from . import aimark, i18n, kinds, safety
 from .agent import Agent, UI
 from .agentignore import AgentIgnore
 from .commands import CORE_ROWS, HELP_ROWS, Commands, suggest
@@ -99,14 +99,14 @@ class ConfirmScreen(ModalScreen[bool]):
 
     def __init__(self, title: str, detail: str) -> None:
         super().__init__()
-        self._title, self._detail = title, detail
+        self._title, self._detail = title, safety.shown(detail, 4000)
+        self._diff = detail.startswith(("---", "+", "@@")) or "\n@@" in detail
 
     def compose(self) -> ComposeResult:
-        looks_diff = self._detail.startswith(("---", "+", "@@")) or "\n@@" in self._detail
-        body: Any = Syntax(self._detail[:4000], "diff", theme="ansi_dark", word_wrap=True) if looks_diff else Text(self._detail[:4000])
+        body: Any = Syntax(self._detail, "diff", theme="ansi_dark", word_wrap=True) if self._diff else Text(self._detail)
         title = self._title
         if len(title) > TITLE_MAX:   # P20: un titolo lungo spingeva i pulsanti Sì/No fuori dallo schermo
-            body = Text(f"{title}\n\n") + (body if isinstance(body, Text) else Text(self._detail[:4000]))
+            body = Text(f"{title}\n\n") + (body if isinstance(body, Text) else Text(self._detail))
             title = title[:TITLE_MAX].rsplit(" ", 1)[0] + i18n.tr(" … (testo completo qui sotto)")
         with Vertical(id="dialog"):
             yield Static(Text(f"⚠ {i18n.tr(title)}", style="bold yellow"))
@@ -486,8 +486,10 @@ class VabsApp(App[None]):
             self.show_lock()
         if self.store and self.agent.session:
             if self.resume is not None:
-                found = self.store.load(self.resume or "ultima")
-                if found and not self.store.live_pid(found[0].id):
+                found = self.store.load(self.resume or "ultima", kinds.CODE)
+                if found and kinds.kind_of(found[0]) != kinds.CODE:
+                    self.w_chat.write(Text(kinds.NOT_HERE, style="yellow"))
+                elif found and not self.store.live_pid(found[0].id):
                     self.agent.restore(*found)
                     self.w_chat.write(Text(f"ripresa «{found[0].title[:60]}» ({found[0].messages} messaggi)", style="green"))
                 else:

@@ -38,7 +38,7 @@ also available in Italian (`/language it`).*
 - **Commands checked, then isolated**: risky commands ask Yes/No, keys are never sent to the models, every change can be
   undone, and on Linux each command runs in a `bubblewrap` sandbox. Limits and details: [SECURITY.md](SECURITY.md).
 - **Local and remote**: optional local models (Ollama; V.A.B.S suggests only those that fit your RAM/GPU), a web app
-  for your phone or other PCs (via Tailscale), offline voice commands, scheduled jobs, project memory and notes.
+  for your phone or other PCs (via Tailscale) with separate Chat and Code, offline voice commands, scheduled jobs, project memory and notes.
 
 ## Who it is for
 
@@ -226,6 +226,10 @@ commands; list of devices, trust and blocks.
 
 Open the link on your phone (with Tailscale installed and the same account). Every new device joins as a guest until you
 approve it from the main device or from the PC.
+
+**Two doors, Chat and Code.** **Chat** is for questions, writing, web search, photos and files: it runs no commands, does not see your projects
+and only uses its own folder (`~/progetti/Chat`). **Code** works in the folder you choose, as in the terminal. Each has its own list of chats; when
+a Chat needs more, “Continue in Code” opens Code with your request already written. **Talk** is the voice screen.
 
 **Android and iPhone.** The PC does the work; the phone is the window, over Tailscale.
 - **Android**: open the link in Chrome and install the web app (PWA, also the only place with Web Push notifications), or

@@ -98,8 +98,8 @@ textarea:focus{border-color:var(--cy)}
 #usage .day b{display:block;min-height:0}#usage .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px}
 #devs .dev{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}#devs .dev b{flex:1;min-width:120px}
 #devs .dgrp{margin:10px 2px 2px;font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.03em}#devs .dev small{color:var(--dim);width:100%}#devs .dev button{font-size:12px;padding:4px 9px}
-#chats .dev,#diffs .dev{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-#chats .dev small,#diffs small{color:var(--dim)}#chats .dev button{align-self:flex-end;font-size:12px;padding:4px 9px}#chats .now{border-color:var(--acc,#22d3ee)}
+#diffs .dev{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+#diffs small{color:var(--dim)}
 #diffs pre{margin:6px 0 0;font:12px/1.45 ui-monospace,monospace;white-space:pre;overflow-x:auto;max-width:100%}#diffs pre span{display:block;min-width:max-content}
 #diffs .p{color:#4ade80}#diffs .m{color:#f87171}#diffs .h{color:var(--dim)}#diffs summary{cursor:pointer;font-weight:600}
 #notes .dev{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}#notes .dev small{color:var(--dim)}#notes .dev button{align-self:flex-end;font-size:12px;padding:4px 9px}
@@ -232,6 +232,63 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 #attm[hidden]{display:none}
 #attm button{text-align:left;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
 #attm button:hover{background:rgba(255,255,255,.08)}
+/* barra laterale delle chat (sotto le schermate .screen, che la coprono: accesso, home, pannelli) */
+#cSide{display:none}body.adm #cSide{display:block}
+#side{position:fixed;left:0;top:0;height:var(--ah,100dvh);width:min(300px,86vw);z-index:3;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:var(--panel);border-right:1px solid var(--line);transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+#scrim{position:fixed;inset:0;z-index:3;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+body.side #side{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s}   /* visibile subito, o il fuoco della tastiera non entra */
+@media (max-width:899.98px){body.side #scrim{opacity:1;visibility:visible}body.side #side{box-shadow:8px 0 30px rgba(0,0,0,.45)}}
+@media (min-width:900px){body.side{padding-left:300px}body.adm.side #cSide{display:none}}
+#side .stop{display:flex;gap:4px;align-items:center}#sNew{flex:1;display:flex;gap:10px;align-items:center;text-align:left;min-height:44px}#sClose{min-width:44px;min-height:44px}
+#sQ{width:100%;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+#side :focus-visible{outline:2px solid var(--cy);outline-offset:-2px}
+#sMsg{font-size:12.5px;color:var(--warn);padding:0 6px;overflow-wrap:anywhere}#sMsg:empty{display:none}
+#sList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#sList h3{margin:12px 8px 4px;font-size:12px;font-weight:600;color:var(--dim)}#sList ul{list-style:none;margin:0;padding:0}#sList p{margin:8px;font-size:13px;color:var(--dim)}
+#sList li{border-radius:10px}#sList li:hover{background:rgba(127,140,160,.12)}#sList li.now{background:rgba(127,140,160,.22)}
+#sList .row{display:flex;align-items:stretch}
+#sList .row button{background:none!important;border:0!important;box-shadow:none!important;border-radius:10px}
+#sList .ct{flex:1;min-width:0;min-height:44px;text-align:left;padding:6px 4px 6px 10px;display:flex;flex-direction:column;justify-content:center}
+#sList .ct b{font-weight:500;font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sList .now .ct b{font-weight:650}
+#sList .ct small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sList .ct .hit{white-space:normal;overflow-wrap:anywhere}
+#sList mark{background:none;color:var(--txt);font-weight:700}
+#sList .more{flex:none;width:40px;padding:0;font-size:18px;color:var(--dim)}
+@media (hover:hover){#sList .more{opacity:0}#sList li:hover .more,#sList .more:focus-visible,#sList .more[aria-expanded=true],#sList .now .more{opacity:1}}
+#sList .acts{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 8px}#sList .acts button{flex:1;font-size:13px;padding:8px;white-space:nowrap}
+#sList .acts input{flex:1 1 100%;min-width:0;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+#sList .acts p{flex:1 1 100%;margin:0;color:var(--txt)}#sList .acts .bad{color:#fff!important;background:#c62845!important;border-color:#c62845!important}
+#sMore,#sOld{width:100%;margin-top:8px;font-size:13px}
+/* Chat e Code. data-kind = chat | code | old (servizio non ancora riavviato) | guest */
+body[data-kind=chat] .co{display:none}
+body[data-kind=old] #gChat{display:none}
+@media (max-height:480px) and (min-width:560px){   /* telefono in orizzontale: le tre porte in riga, tutte visibili */
+#gate .hero{display:grid;grid-template-columns:auto auto;column-gap:18px;row-gap:0;align-items:center;margin-bottom:4px}#gate .hero .reactor{width:44px;height:44px;grid-row:1/4;margin:0}#gate .hero h1{margin:0;font-size:22px}#gate .hero .stat{justify-content:center}
+#gate .doors{flex-direction:row;flex-wrap:nowrap;width:min(860px,100%)}#gate .door{flex:1;min-width:0;padding:12px;grid-template-columns:40px 1fr;column-gap:10px}#gate .door .ic{width:40px;height:40px;border-radius:12px}#gate .door b{letter-spacing:1px}}
+#kName{display:none;font-size:12px;line-height:1;font-weight:650;padding:4px 9px;border-radius:999px;border:1px solid var(--cy);color:var(--cy)}
+body.adm[data-kind=chat] #kName,body.adm[data-kind=code] #kName{display:inline-block}
+.ttl{display:flex;align-items:center;gap:8px}
+#side .stop{flex-wrap:wrap;row-gap:8px}#side #sNew{flex:1 1 100%}
+#kinds{flex:1;display:none;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+body[data-kind=chat] #kinds,body[data-kind=code] #kinds{display:flex}
+#kinds button{flex:1;min-height:36px;padding:4px 8px;border:0!important;border-radius:10px;background:none!important;box-shadow:none!important;color:var(--dim)}
+#kinds button[aria-pressed=true]{background:var(--cy)!important;color:var(--acc-ink,#04222a);font-weight:650}
+body:not([data-kind=chat]):not([data-kind=code]) #side #sNew{flex:1;order:-1}
+#krow{display:none}
+body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:6px;padding:6px 10px}
+#krow>button{display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;padding:4px 12px;border-radius:999px;font-size:13px}
+#krow>button b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kMode{flex:none}
+#krow>button::after{content:"";flex:none;width:6px;height:6px;margin:-3px 0 0 2px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+body[data-mode=auto] #kMode b{color:var(--warn)}
+#kpop{position:absolute;left:10px;right:10px;bottom:calc(100% + 6px);max-width:420px;max-height:min(46dvh,340px);overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:20}
+#kpop[hidden]{display:none}
+#kpop button{display:block;width:100%;min-height:44px;padding:7px 12px 7px 34px;position:relative;text-align:left;background:none!important;border:0!important;box-shadow:none!important}
+#kpop button:hover,#kpop button:focus-visible{background:rgba(127,140,160,.16)!important}
+#kpop button[aria-checked=true]::before{content:"✓";position:absolute;left:12px;color:var(--cy);font-weight:700}
+#kpop b{display:block;font-weight:550;font-size:14px;overflow-wrap:anywhere}#kpop small,#kpop p{font-size:12px;color:var(--dim);overflow-wrap:anywhere}#kpop p{margin:6px 12px 8px}
+.msg.ai.ko{opacity:.6;border-style:dashed}.msg.ai.ko::before{content:attr(data-t);display:block;margin-bottom:4px;font-size:12px;color:var(--warn)}
+.tocode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}.tocode small{color:var(--dim)}
+body.adm #log:empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+body.adm #log:empty::before{content:attr(data-t);font-size:22px;font-weight:650}body.adm #log:empty::after{content:attr(data-d);max-width:36ch;color:var(--dim);font-size:14px;text-wrap:balance}
 </style>
 <style id="thflat" media="not all">
 /* tavolozze «piatte» (umano, notte, carta, bosco): colori opachi, niente neon/vetro/sfumature, movimenti calmi. Attive solo se scelte (media=all); «classico» = lo stile di prima. */
@@ -294,11 +351,21 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 </style>
 </head>
 <body>
+<div id="scrim"></div>
+<aside id="side" aria-label="Chat salvate">
+  <div class="stop"><div id="kinds" role="group" aria-label="Chat o Code"><button id="kChat" aria-pressed="false">Chat</button><button id="kCode" aria-pressed="false">Code</button></div>
+    <button class="ghost" id="sClose" title="chiudi la barra delle chat" aria-label="chiudi la barra delle chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+    <button id="sNew"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.600l-3.700.900.900-3.700z"/></svg><span>Nuova chat</span></button></div>
+  <input id="sQ" type="search" placeholder="Cerca nelle chat…" aria-label="Cerca nelle chat…" maxlength="80" autocomplete="off">
+  <div id="sMsg" role="status"></div>
+  <nav id="sList" aria-label="Chat salvate"></nav>
+</aside>
 <header>
+  <button class="ghost" id="cSide" title="Chat salvate" aria-label="Chat salvate" aria-expanded="false" aria-controls="side"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
   <div class="reactor"></div>
-  <div class="grow"><h1>V.A.B.S</h1><div id="sub">connessione…</div></div>
+  <div class="grow"><div class="ttl"><h1>V.A.B.S</h1><span id="kName"></span></div><div id="sub">connessione…</div></div>
   <span class="dot" id="dot" title="collegamento"></span>
-  <button class="ghost" id="cHome" title="torna alla scelta voce/admin (senza uscire da admin)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+  <button class="ghost" id="cHome" title="torna alla home (senza uscire da admin)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
   <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
   <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
   <button class="ghost" id="menu" title="altro"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
@@ -316,22 +383,23 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
   <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">💾 salva</button></div>
   <div id="nBody">…</div>
 </div>
-<div class="screen" id="chats" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
-  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">💬 CHAT</h2><button id="hClose" title="chiudi">✕</button></div>
-  <div id="hBody">…</div>
-</div>
 <div class="screen" id="diffs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
   <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📄 MODIFICHE</h2><button id="fClose" title="chiudi">✕</button></div>
   <div id="fBody">…</div>
 </div>
 <div class="chips" id="chips">
-  <button id="cChats">💬 chat</button><button id="cDiff">📄 modifiche</button>
-  <button data-cmd="/status">🩺 stato</button><button data-cmd="/mode strict">👁 sola lettura</button><button data-cmd="/mode auto">⚡ auto</button>
-  <button data-cmd="/mode normal">✅ normale</button><button data-cmd="/clear">🆕 nuova chat</button><button data-cmd="/help">❓ aiuto</button>
+  <button id="cChats">💬 elenco chat</button><button class="co" id="cDiff">📄 modifiche</button>
+  <button data-cmd="/status">🩺 stato</button><button class="co" data-cmd="/mode strict">👁 sola lettura</button><button class="co" data-cmd="/mode auto">⚡ auto</button>
+  <button class="co" data-cmd="/mode normal">✅ normale</button><button data-cmd="/clear">🆕 nuova chat</button><button data-cmd="/help">❓ aiuto</button>
   <button id="cVoice">🎙 voce normale</button><button id="cVConf">🗣 Sì/No a voce</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">🔌 spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
 </div>
 <div id="sug"></div>
 <div id="tray" aria-label="allegati"></div>
+<div id="krow">
+  <button id="kDir" title="cartella in cui lavora V.A.B.S: tocca per cambiarla" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><span aria-hidden="true">📁</span><b class="ct"></b></button>
+  <button id="kMode" title="quanto può fare da solo V.A.B.S: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><b></b></button>
+  <div id="kpop" role="menu" hidden></div>
+</div>
 <footer>
   <button id="att" title="allega" aria-label="allega" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <div id="attm" hidden role="menu">
@@ -358,7 +426,8 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
   <div class="hero"><div class="reactor"></div><h1>V.A.B.S</h1><p class="tag" id="greet">il tuo agente, sul tuo PC</p><p class="stat"><i class="dot on"></i> <span>collegato al tuo PC</span></p></div>
   <div class="doors">
     <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">tocca e parla con V.A.B.S</span></button>
-    <button class="door" id="gAdmin"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><b>CONTROLLO</b><span>chat, comandi, dispositivi, spegnimento</span></button>
+    <button class="door" id="gChat"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></span><b>CHAT</b><span>domande, testi, ricerche, foto e file</span></button>
+    <button class="door" id="gCode"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg></span><b>CODE</b><span>lavora sui file dei tuoi progetti</span></button>
   </div>
     <div class="aspbar"><button type="button" id="bLang" aria-expanded="false" aria-controls="langs">🌐 Lingua</button><button type="button" id="bTheme" aria-expanded="false" aria-controls="themes">🎨 Aspetto</button></div>
     <div class="langs" id="langs" hidden><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
@@ -461,14 +530,14 @@ function T(s) {
   }
   return out === undefined ? s : lead + out + tail;
 }
-const TR_SKIP = ".msg, .think, textarea, input, script, style";
+const TR_SKIP = ".msg, .think, .ct, textarea, input, script, style";
 function trTree(root) {
   if (LANG === "it" || !root) return;
   if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(TR_SKIP)) { const v = T(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
   if (root.nodeType !== 1 || root.closest(TR_SKIP)) return;
   const els = [root, ...root.querySelectorAll("[placeholder],[title],[aria-label]")];
   for (const el of els) for (const a of ["placeholder", "title", "aria-label"]) {
-    if (el.hasAttribute && el.hasAttribute(a) && !el.closest(".msg")) { const v = T(el.getAttribute(a)); if (v !== el.getAttribute(a)) el.setAttribute(a, v); }
+    if (el.hasAttribute && el.hasAttribute(a) && !el.closest(".msg, .ct")) { const v = T(el.getAttribute(a)); if (v !== el.getAttribute(a)) el.setAttribute(a, v); }
   }
   const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {acceptNode: n =>
     n.nodeType === 1 ? (n.matches(TR_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT});
@@ -652,7 +721,7 @@ function enterHud() {
   hudOn = true; document.body.classList.add("hudon"); document.documentElement.classList.add("hudon"); scrollTo(0, 0); localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
   $("#hme").textContent = $("#hans").textContent = ""; hudMsg((SR || window.VabsNative) && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
   hudErr = (SR || window.VabsNative) && window.isSecureContext ? null : {t: "Microfono non disponibile", hint: "Questo browser non ha il riconoscimento vocale"};
-  hudState(); wakeStart();
+  hudState(); wakeStart(); talkInCode();
 }
 function exitHud() { hudOn = false; document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
 setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString(LOC); }, 1000);
@@ -683,17 +752,19 @@ Object.entries(THEMES).forEach(([k, [nm, t]]) => {
 if (FLAT) { $("#hst").textContent = "Pronto"; $("#hstop").textContent = "Ferma"; $("#hexit").textContent = "Esci"; }
 function gate() {
   $("#gVoice").disabled = !role.voice;
-  $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta (la accende il controllo)";
+  $("#gVoiceNote").textContent = role.voice ? "tocca e parla con V.A.B.S" : "voce spenta: si accende dal menu ⋯";
   { const h = new Date().getHours();
     const g = {it: ["Buonanotte", "Buongiorno", "Buon pomeriggio", "Buonasera", "il tuo agente, sul tuo PC"], en: ["Good night", "Good morning", "Good afternoon", "Good evening", "your agent, on your PC"],
       es: ["Buenas noches", "Buenos días", "Buenas tardes", "Buenas noches", "tu agente, en tu PC"], fr: ["Bonne nuit", "Bonjour", "Bon après-midi", "Bonsoir", "votre agent, sur votre PC"],
       de: ["Gute Nacht", "Guten Morgen", "Guten Tag", "Guten Abend", "dein Agent, auf deinem PC"], pt: ["Boa noite", "Bom dia", "Boa tarde", "Boa noite", "o teu agente, no teu PC"]}[PAGE];
     $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + " · " + g[4]; }
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
+  if (sideOver()) sideSet(false, false);
   $("#apw").classList.remove("show"); $("#gate").classList.add("show");
 }
 let guestShown = false;
 function enterGuest() {
+  sideOff();
   if (hudOn) exitHud();
   $("#gate").classList.remove("show"); $("#menu").style.display = "none"; $("#chips").style.display = "none";
   guestAckCheck();
@@ -716,7 +787,7 @@ function showAck() {   // ospiti: dichiarazione di maggiore età + accettazione 
   c.append(p, a, l, g); b.append(c); document.body.append(b);
 }
 async function guestAckCheck() { const s = await api("/api/state"); if (s && s.guest && s.ack === false) showAck(); }
-function freshStart() {   // aprendo o riprendendo l'app si torna alla scelta ADMIN / VOCE
+function freshStart() {   // aprendo o riprendendo l'app si torna alla home
   const fromNotif = /^#(job-|bg-|dispositivi|nuovo-)/.test(location.hash);
   localStorage.vabsMode = fromNotif ? "admin" : "";
 }
@@ -762,10 +833,7 @@ async function openJob() {   // #job-NOME (dalla notifica di un lavoro) → risu
 }
 window.addEventListener("hashchange", openJob);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
-function paintAdmin() { openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; $("#cVConf").textContent = role.voice_confirm ? "🗣 Sì/No a voce: ACCESI" : "🗣 Sì/No a voce: spenti"; }
-$("#gAdmin").onclick = async () => { if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
-  if (role.admin) { localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); toEnd(); paintAdmin(); return; }
-  $("#apw").classList.add("show"); $("#apass").focus(); };
+function paintAdmin() { sideInit(); openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; $("#cVConf").textContent = role.voice_confirm ? "🗣 Sì/No a voce: ACCESI" : "🗣 Sì/No a voce: spenti"; }
 async function voicePerms() {   // permesso microfono + sblocco audio al tocco (niente interruttore dell'admin)
   try { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); }
   catch (e) { hudMsg("Microfono negato: consentilo nelle impostazioni del browser per parlare con V.A.B.S."); hudFail("Microfono negato", "Consentilo nelle impostazioni, poi tocca il cerchio"); }
@@ -778,7 +846,7 @@ $("#doadmin").onclick = async () => {
   const d = await api("/api/admin/login", {password: $("#apass").value});
   $("#apass").value = "";
   if (d.ok && d.guest) { role = d; localStorage.vabsMode = "admin"; enterGuest(); }
-  else if (d.ok) { role = d; localStorage.vabsMode = "admin"; cmdsLoaded = false; loadCmds(); $("#gate").classList.remove("show"); toEnd(); paintAdmin(); }
+  else if (d.ok) { role = d; cmdsLoaded = false; loadCmds(); await enterKind(lastDoor()); }
   else $("#gerr").textContent = d.error || "errore";
 };
 $("#apass").onkeydown = e => { if (e.key === "Enter") $("#doadmin").click(); };
@@ -896,22 +964,188 @@ async function openDevs() {
   catch (e) { $("#dBody").textContent = "errore: " + e.message; }
 }
 $("#cDev").onclick = openDevs; $("#dRef").onclick = openDevs; $("#dClose").onclick = () => { $("#devs").style.display = "none"; };
-// elenco delle chat (si riprende con un tocco) e modifiche dell'ultima richiesta
-async function openChats() {
-  const b = $("#hBody"); $("#chats").style.display = "flex"; b.textContent = T("carico…");
-  try {
-    const d = await api("/api/chats"); if (d.error) { b.textContent = d.error; return; }
-    b.innerHTML = d.chats.map(c => `<section class="dev${c.current ? " now" : ""}" data-id="${esc(c.id)}"><b>${esc(c.title)}</b>
-      <small>${esc(hhmm(c.updated))} · ${new Date(c.updated * 1000).toLocaleDateString(LOC)} · ${c.messages} ${esc(T("messaggi"))} · 📁 ${esc(c.folder)}${c.here || c.go ? "" : " ⚠"}</small>
-      ${c.current ? `<small>${esc(T("◀ questa chat"))}</small>` : `<button data-a="resume">${esc(T("▶ riprendi"))}</button>`}</section>`).join("") || esc(T("nessuna chat salvata"));
-    b.querySelectorAll("button[data-a=resume]").forEach(x => x.onclick = () => {
-      if (busy) { alert(T("sto già rispondendo: aspetta o premi Stop")); return; }
-      const c = d.chats.find(v => v.id === x.closest("section").dataset.id);
-      if (c.go && !confirm(T("Questa chat è di un'altra cartella: V.A.B.S si sposta lì. Riprenderla?") + "\n📁 " + c.folder)) return;
-      if (!c.here && !c.go && !confirm(T("Questa chat era in un'altra cartella: V.A.B.S resta in quella attuale. Riprenderla?"))) return;
-      $("#chats").style.display = "none"; $("#chips").style.display = "none"; send("/resume " + c.id); });
-  } catch (e) { b.textContent = "errore: " + e.message; }
+// BARRA CHAT: barra laterale con tutte le chat. Schermo largo: fissa a sinistra (si può chiudere); telefono: scorre sopra la chat.
+// L'elenco si aggiorna quando succede qualcosa (fine risposta, chat nuova o ripresa), mai a tempo: il servizio deve potersi spegnere da solo.
+const WIDE = matchMedia("(min-width:900px)"), side = {n: 80, q: "", seq: 0, edit: null, d: null, key: ""};
+const sideOn = () => document.body.classList.contains("side"), sideOver = () => sideOn() && !WIDE.matches;
+function sideSet(on, focus = true) {
+  document.body.classList.toggle("side", on); $("#cSide").setAttribute("aria-expanded", on);
+  const over = sideOver(), s = $("#side");
+  for (const q of ["header", "#log", "#chips", "#sug", "#tray", "#krow", "footer"]) $(q).inert = over;   // sotto il velo non si tocca né si legge nulla
+  if (over) { s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true"); } else { s.removeAttribute("role"); s.removeAttribute("aria-modal"); }
+  if (on) sideLoad(); else { side.edit = null; sideMsg(""); }
+  if (focus) $(on ? "#sClose" : "#cSide").focus();
 }
+function sideToggle(on) { if (WIDE.matches) try { localStorage.vabsSide = on ? "1" : "0"; } catch (e) {} sideSet(on); }
+function sideInit() { document.body.classList.add("adm"); if (sideOn()) sideLoad(); else if (WIDE.matches && localStorage.vabsSide !== "0") sideSet(true, false); }
+function sideOff() { document.body.classList.remove("adm"); side.seq++; side.d = null; side.key = side.q = $("#sQ").value = ""; $("#sList").textContent = ""; sideSet(false, false); }
+function sideMsg(t) { $("#sMsg").textContent = t; }
+async function sideLoad() {
+  if (!role.admin || !sideOn() || side.edit) return;
+  const my = ++side.seq; let d;
+  try { d = await api("/api/chats?n=" + side.n + (side.q ? "&q=" + encodeURIComponent(side.q) : kd.now ? "&kind=" + kd.now : "")); } catch (e) { d = {}; }
+  if (my !== side.seq || side.edit) return;
+  if (!d.chats) { side.bad = true; sideMsg(d.error || T("elenco non disponibile")); return; }
+  if (side.bad) { side.bad = false; sideMsg(""); }
+  const key = JSON.stringify([d, side.q, new Date().toDateString()]); if (key === side.key) return;
+  side.key = key; side.d = d; sidePaint();
+}
+function sideGroup(sec, now) {   // giorni del calendario, non blocchi di 24 ore (il cambio dell'ora non sposta nulla)
+  const day = t => { const d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }, n = day(now) - day(sec * 1000);
+  return n <= 0 ? T("Oggi") : n === 1 ? T("Ieri") : n <= 7 ? T("Ultimi 7 giorni") : n <= 30 ? T("Ultimi 30 giorni") : T("Più vecchie");
+}
+function sideRow(c) {
+  const t = new Date(c.updated * 1000), near = Date.now() - t < 1728e5, h = c.hit || [];   // senza «hit» = servizio non ancora riavviato
+  const when = near ? t.toLocaleTimeString(LOC, {hour: "2-digit", minute: "2-digit"}) : t.toLocaleDateString(LOC, {day: "numeric", month: "short", ...(t.getFullYear() === new Date().getFullYear() ? {} : {year: "numeric"})});
+  return `<li data-id="${esc(c.id)}"${c.current ? ' class="now"' : ""}><div class="row"><button class="ct" data-a="open"${c.current ? ' aria-current="true"' : ""} title="${esc(c.title + "\n" + t.toLocaleString(LOC) + " · " + c.messages + " " + T("messaggi") + " · 📁 " + c.folder)}"><b>${esc(c.title)}</b>
+    <small>${side.q && c.kind ? kindName(c.kind) + " · " : ""}${esc(when)}${c.here || c.kind === "chat" ? "" : " · 📁 " + esc(c.folder)}${c.open ? " · ● " + esc(T("in uso altrove")) : ""}</small>${h.length ? `<small class="hit">${esc(h[0])}<mark>${esc(h[1])}</mark>${esc(h[2])}</small>` : ""}</button>
+    <button class="more" data-a="menu" aria-expanded="false" title="${esc(T("opzioni della chat"))}" aria-label="${esc(T("opzioni della chat"))}">⋯</button></div></li>`;
+}
+function sidePaint() {
+  const box = $("#sList"), f = document.activeElement, li = f && f.closest && f.closest("#sList li"), back = li && [li.dataset.id, f.dataset.a];
+  let last = "", html = "";
+  for (const c of side.d.chats) {
+    const g = side.q ? T("Risultati") : sideGroup(c.updated, Date.now());
+    if (g !== last) { html += (last ? "</ul>" : "") + `<h3>${esc(g)}</h3><ul>`; last = g; }
+    html += sideRow(c);
+  }
+  const more = side.d.total - side.d.chats.length;
+  box.innerHTML = html ? html + "</ul>" + (more > 0 ? `<button id="sMore" data-a="more">${esc(T("Mostra altre"))} (${more})</button>` : "")
+    : `<p>${esc(side.q ? T("nessuna chat trovata") : T("nessuna chat salvata"))}</p>` + (!side.q && kd.now === "chat" ? `<button id="sOld" data-a="tocode">${esc(T("Le chat di prima sono in Code"))}</button>` : "");
+  if (back) { const x = [...box.querySelectorAll("li")].find(v => v.dataset.id === back[0]), y = x && x.querySelector(`[data-a="${back[1]}"]`); if (y) y.focus(); }
+}
+function sideEdit(li, html, focus) { side.edit = li.dataset.id; li.querySelectorAll(".acts").forEach(x => x.remove()); li.insertAdjacentHTML("beforeend", html); const x = li.querySelector(focus); x.focus(); if (x.select) x.select(); }
+function sideDone(id) {   // fine di rinomina o eliminazione: l'elenco torna com'era e si riaggiorna
+  side.edit = null; side.key = ""; if (!side.d) return; sidePaint(); sideLoad();
+  if (id) { const x = [...document.querySelectorAll("#sList li")].find(v => v.dataset.id === id); (x ? x.querySelector(".more") : $("#sQ")).focus(); } }
+document.addEventListener("click", e => { if (side.edit && e.target.isConnected && !e.target.closest(`#sList li[data-id="${side.edit}"]`)) sideDone(); });   // un tocco fuori chiude il menu
+async function sideDo(what, body) {
+  let d; try { d = await api("/api/chats/" + what, body); } catch (e) { d = {}; }
+  sideMsg(d.ok ? "" : d.error || T("non riuscito: riprova"));
+  if (d.ok && what === "delete") side.d.chats = side.d.chats.filter(c => c.id !== body.id);
+  if (d.ok && what === "rename") side.d.chats.forEach(c => { if (c.id === body.id) c.title = d.title; });
+  sideDone(body.id);
+}
+async function sideCmd(line, tell = sideMsg) {   // come scriverlo in chat, ma senza toccare la bozza né gli allegati già pronti
+  if (busy) { tell(T("sto già rispondendo: aspetta o premi Stop")); return; }
+  let d; try { d = await api("/api/send", {text: line}); } catch (e) { d = {}; }
+  if (!d.ok) { tell(d.error || T("non riuscito: riprova")); return; }
+  sideMsg(""); setBusy(true); if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
+}
+$("#sList").onclick = e => {
+  const b = e.target.closest("button"); if (!b || !side.d) return;
+  if (b.dataset.a === "more") { side.n += 200; sideLoad(); return; }
+  if (b.dataset.a === "tocode") return sideKind("code");
+  const li = b.closest("li"), c = side.d.chats.find(v => v.id === li.dataset.id), a = b.dataset.a; if (!c) return;
+  if (a === "open") {
+    if (c.current) { if (sideOver()) sideSet(false); return; }
+    if (c.open) { sideMsg(T("in uso altrove")); return; }
+    const ask = c.here || c.kind === "chat" ? "" : !c.go ? T("V.A.B.S ora non può aprire la cartella di questa chat: lavorerà in un'altra. Riprenderla?")
+      : !c.kind || c.kind === kd.now ? T("Questa chat è di un'altra cartella: V.A.B.S si sposta lì. Riprenderla?") : "";
+    if (!busy && ask && !confirm(ask + "\n📁 " + c.folder)) return;
+    sideCmd("/resume " + c.id);
+  } else if (a === "menu") {
+    const was = li.querySelector(".acts"); side.edit = null; document.querySelectorAll("#sList .acts").forEach(x => x.remove());
+    document.querySelectorAll("#sList .more").forEach(x => x.setAttribute("aria-expanded", "false")); if (was) return;
+    b.setAttribute("aria-expanded", "true");
+    sideEdit(li, `<div class="acts"><button data-a="ren">✏️ ${esc(T("Rinomina"))}</button><button data-a="del">🗑 ${esc(T("Elimina"))}</button></div>`, "[data-a=ren]");
+  } else if (a === "ren") {
+    sideEdit(li, `<form class="acts"><input maxlength="120" aria-label="${esc(T("nuovo titolo"))}"><button data-a="save">${esc(T("Salva"))}</button><button type="button" data-a="no">${esc(T("Annulla"))}</button></form>`, "input");
+    const i = li.querySelector("form input"); i.value = c.title; i.select();
+    li.querySelector("form").onsubmit = ev => { ev.preventDefault(); const t = i.value.trim(); if (!t || t === c.title) sideDone(c.id); else sideDo("rename", {id: c.id, title: t}); };
+  } else if (a === "del") {
+    sideEdit(li, `<div class="acts"><p>${esc(T("Eliminare per sempre questa chat? I file creati e le note di memoria restano."))}</p><button class="bad" data-a="delok">${esc(T("Elimina"))}</button><button data-a="no">${esc(T("Annulla"))}</button></div>`, "[data-a=no]");
+  } else if (a === "delok") { b.disabled = true; sideDo("delete", {id: c.id}); }
+  else if (a === "no") sideDone(c.id);
+};
+$("#sNew").onclick = async () => {   // chat nuova senza frasi: resta la pagina vuota, che dice dove si è
+  if (!kd.now) return sideCmd("/new");   // PC non ancora riavviato
+  const why = await setKind(kd.now, true); sideMsg(why); if (why) return;
+  if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
+};
+$("#cSide").onclick = () => sideToggle(true); $("#sClose").onclick = () => sideToggle(false); $("#scrim").onclick = () => sideSet(false);
+$("#cChats").onclick = () => { $("#chips").style.display = "none"; sideToggle(true); };
+let sideWait = 0;
+$("#sQ").oninput = () => { clearTimeout(sideWait); sideWait = setTimeout(() => { side.q = $("#sQ").value.trim(); side.edit = null; side.n = 80; sideLoad(); }, 250); };
+WIDE.addEventListener("change", () => { if (!document.body.classList.contains("adm")) return; sideSet(WIDE.matches && localStorage.vabsSide !== "0", false); });
+window.sideBack = () => { if (popClose()) return true; if (!sideOver()) return false; if (side.edit) sideDone(side.edit); else sideSet(false); return true; };   // «indietro» di Android
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && sideOn()) {
+    if (side.edit) { e.preventDefault(); sideDone(side.edit); } else if (sideOver() && !(e.target === $("#sQ") && $("#sQ").value)) sideSet(false);
+  } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && document.body.classList.contains("adm") && !hudOn
+    && [...document.querySelectorAll(".screen")].every(s => getComputedStyle(s).display === "none")) { e.preventDefault(); if (!sideOn()) sideToggle(true); $("#sQ").focus(); $("#sQ").select(); }
+});
+// FINE BARRA CHAT
+// CHAT E CODE: due porte, Chat e Code (vabs/kinds.py). Il tipo lo dice SEMPRE il server: se non lo dice non è ancora stato riavviato, e resta la sola Code, come il vecchio «Controllo».
+const MODES = {strict: ["👁 sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["✅ normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["⚡ auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
+const kd = {now: "", wait: false, rows: [], wrote: "", files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // la porta toccata: serve dopo la password
+function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
+  const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
+  kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
+  put($("#kName"), now && kindName(now)); put($("#kMode b"), m ? T(m[0]) : s.mode || "");
+  put($("#kDir b"), String(s.cwd || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
+  $("#kChat").setAttribute("aria-pressed", now === "chat"); $("#kCode").setAttribute("aria-pressed", now === "code");
+  if (was === now) return;
+  log.dataset.t = now && kindName(now); log.dataset.d = !now ? "" : now === "chat" ? T("Domande, testi, ricerche sul web, foto e file. Per lavorare sui tuoi progetti c'è Code.") : T("V.A.B.S lavora nella cartella scritta qui sotto: legge, modifica e prova i file.");
+  popClose(); side.d = side.edit = null; side.key = $("#sList").textContent = ""; sideLoad();
+}
+async function setKind(k, fresh = false, files = []) {   // "" = fatto (o già lì), altrimenti il motivo: nulla è cambiato
+  if (!kd.now) try { const s = await api("/api/state"); if ("cwd" in s) kindSeen(s); } catch (e) {}   // dispositivo nuovo dopo la password o pagina appena aperta, il tipo non è ancora arrivato
+  if (!kd.now || (k === kd.now && !fresh)) return "";
+  if (busy) return T("sto già rispondendo: aspetta o premi Stop");
+  let d; try { d = await api("/api/kind", {kind: k, new: fresh, ...(files.length ? {files} : {})}); } catch (e) { d = {}; }
+  if (!d.ok) return d.error || T("non riuscito: riprova");
+  kindSeen({kind: d.kind, cwd: d.folder, mode: d.mode}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.now; return "";   // cambiato da qui: la bozza lo segue
+}
+async function enterKind(k) {   // se il cambio non riesce si entra lo stesso, dove V.A.B.S sta lavorando (lì c'è Stop), e si dice perché
+  const why = await setKind(k);
+  localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); toEnd(); paintAdmin();
+  if (why) add("sys err", `${T("Per ora resti in")} ${kindName(kd.now)}: ${why}`, true);
+}
+async function openDoor(k) {
+  if (kd.wait) return; kd.wait = true;   // due tocchi = uno
+  try {
+    try { localStorage.vabsKind = k; } catch (e) {}
+    if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
+    if (role.admin) await enterKind(k); else { $("#apw").classList.add("show"); $("#apass").focus(); }
+  } finally { kd.wait = false; }
+}
+$("#gChat").onclick = () => openDoor("chat"); $("#gCode").onclick = () => openDoor("code");
+async function sideKind(k) { side.q = $("#sQ").value = ""; const why = await setKind(k); sideMsg(why); if (!why) await sideLoad(); }   // la barra resta aperta: si sceglie dall'elenco nuovo
+$("#kChat").onclick = () => sideKind("chat"); $("#kCode").onclick = () => sideKind("code");
+async function talkInCode() { if (role.admin && kd.now === "chat") { const why = await setKind("code"); if (why) hudMsg(why); } }   // Parla usa gli strumenti di Code (chi non è admin: ci pensa il server)
+function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la richiesta già scritta, mai inviata da sola
+  document.querySelectorAll("#log .tocode").forEach(x => x.remove());
+  const b = [...document.querySelectorAll("#log .msg.ai")].pop();   // il modello scrive anche il nome del pulsante: basta il pulsante
+  if (b) b.innerHTML = b.innerHTML.replace(new RegExp(`([.!?…])\\s*(?:<b>)?[«"“]?(?:${T("Continua in Code")}|Continua in Code)[»"”]?(?:</b>)?\\.?\\s*$`, "i"), "$1");
+  const c = add("tocode", `<button class="pri">${esc(T("Continua in Code"))}</button><small>${esc(T("apre una chat nuova con la tua richiesta già scritta: la mandi tu"))}</small>`);
+  const files = [...ask.matchAll(/^\[allegato: (.*)\]\s*$/gm)].map(m => m[1]);   // gli allegati seguono la richiesta
+  c.querySelector("button").onclick = async () => {
+    const why = await setKind("code", true, files); if (why) { kindErr(why); return; }
+    for (const f of kd.files) tray.push({path: f.path, name: f.name, size: f.size, url: ""}); if (kd.files.length) renderTray();
+    const lost = files.map(f => f.split("/").pop()).filter(n => !kd.files.some(f => f.name === n)); if (lost.length) kindErr(T("allegati non copiati in Code, riaggiungili con «+»:") + " " + lost.join(", "));
+    const t = ask.replace(/\n?\[allegato: .*\]/g, "").trim(), mine = inp.value.trim();
+    inp.value = !mine || mine === t ? t : t + "\n\n" + mine; grow(); paintSug(); inp.focus();
+  };
+}
+const kindErr = t => { if (t) add("sys err", t, true); };
+function popClose() { const p = $("#kpop"), was = !p.hidden; p.hidden = true; for (const b of ["#kDir", "#kMode"]) $(b).setAttribute("aria-expanded", "false"); return was; }
+function popOpen(btn, rows, note) {   // .ct = nomi dell'utente: mai tradotti
+  kd.rows = rows; $("#kpop").hidden = false; $(btn).setAttribute("aria-expanded", "true");
+  $("#kpop").innerHTML = rows.map((r, i) => `<button role="menuitemradio" aria-checked="${!!r.on}" data-i="${i}"><b class="ct">${esc(r.name)}</b><small class="ct">${esc(r.more)}</small></button>`).join("") + (note ? `<p>${esc(note)}</p>` : "");
+}
+$("#kDir").onclick = async e => {
+  e.stopPropagation(); if (popClose()) return;
+  let d; try { d = await api("/api/kind"); } catch (x) { d = {}; }
+  if (!d.folders) { kindErr(d.error || T("non riuscito: riprova")); return; }
+  popOpen("#kDir", d.folders.map(f => ({cmd: "/cartella " + f.path, name: f.name, more: f.path, on: f.here})), T("Cambiando cartella si apre una chat nuova; quella di adesso resta nell'elenco."));
+};
+$("#kMode").onclick = e => { e.stopPropagation(); if (!popClose()) popOpen("#kMode", Object.entries(MODES).map(([m, [n, t]]) => ({cmd: "/mode " + m, name: T(n), more: T(t), on: m === document.body.dataset.mode}))); };
+$("#kpop").onclick = e => { e.stopPropagation(); const b = e.target.closest("button"), r = b && kd.rows[b.dataset.i]; if (!r) return; popClose(); if (!r.on) return sideCmd(r.cmd, kindErr); };
+document.addEventListener("click", popClose); document.addEventListener("keydown", e => { if (e.key === "Escape") popClose(); });
+// FINE CHAT E CODE
+// modifiche dell'ultima richiesta
 function diffHtml(t) { return t.replace(/\n$/, "").split("\n").map(l => `<span class="${l[0] === "+" ? "p" : l[0] === "-" ? "m" : l.startsWith("@@") ? "h" : ""}">${esc(l) || " "}</span>`).join(""); }
 async function openDiff() {
   const b = $("#fBody"); $("#diffs").style.display = "flex"; b.textContent = T("carico…");
@@ -925,7 +1159,6 @@ async function openDiff() {
       + (d.later ? `<small>⚠ ${d.later} ${esc(T("file cambiati dopo la richiesta: /annulla riporterebbe indietro anche quelli"))}</small>` : "") + (d.exact ? "" : `<small>⚠ ${esc(T("richiesta vecchia: può comprendere modifiche fatte dopo"))}</small>`);
   } catch (e) { b.textContent = "errore: " + e.message; }
 }
-$("#cChats").onclick = openChats; $("#hClose").onclick = () => { $("#chats").style.display = "none"; };
 $("#cDiff").onclick = openDiff; $("#fClose").onclick = () => { $("#diffs").style.display = "none"; };
 // memoria lunga (vault ~/vabs-vault) dal telefono: cerca, leggi, correggi, aggiungi
 function renderNotes(d) {
@@ -953,7 +1186,7 @@ $("#cHome").onclick = () => { if (hudOn) exitHud(); localStorage.vabsMode = ""; 
 let exitArm = 0;   // due tocchi per uscire (niente confirm(): nella WebView dell'app non è affidabile)
 $("#cExit").onclick = async () => { const bt = $("#cExit");
   if (!exitArm) { bt.textContent = T("⏏ tocca ancora per uscire"); exitArm = setTimeout(() => { exitArm = 0; bt.textContent = T("⏏ esci admin"); }, 4000); return; }
-  clearTimeout(exitArm); exitArm = 0; bt.textContent = T("⏏ esci admin"); await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; gate(); };
+  clearTimeout(exitArm); exitArm = 0; bt.textContent = T("⏏ esci admin"); await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; sideOff(); gate(); };
 
 function handle(e) {
   const s = stick();
@@ -1006,14 +1239,16 @@ function handle(e) {
     }
     case "user": aiEl = null; add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
     case "old_reply": aiEl = null; add("msg ai", md(e.text)); break;   // risposta di una chat ripresa (non si legge ad alta voce)
-    case "cleared": log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; break;   // P1: /clear e /new
+    case "cleared": wipe(); if (!replay) sideLoad(); break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
+    case "rejected": if (aiEl) { aiEl.classList.add("ko"); aiEl.dataset.t = T("risposta scartata"); aiEl = null; aiBuf = ""; } break;   // quella giusta va in una nuvoletta sua, e la voce legge solo lei
     case "text":
       if (thinkEl) { thinkEl = null; }
       if (!aiEl) { aiEl = add("msg ai", ""); aiBuf = ""; }
       aiBuf += e.delta; aiEl.innerHTML = md(aiBuf); break;
     case "thinking": if (!thinkEl) thinkEl = add("think", "", true); thinkEl.textContent += e.delta; break;
     case "provider": $("#sub").dataset.p = `${e.name} · ${e.model}`; paintSub(); break;
+    case "to_code": toCode(e.text); break;
     case "status": $("#sub").dataset.s = e.text; paintSub(); break;
     case "notice": if (isMeta(e.text)) addMeta(e.text); else add("sys", e.text, true); break;
     case "error": add("sys err", "✗ " + e.text, true); break;
@@ -1052,11 +1287,11 @@ function handle(e) {
     case "role": chooseMode(); break;
     case "confirm_done": { if (vc && vc.id === e.id) vcClear(); const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
     case "turn_end": if (aiEl) lastAi = aiBuf; aiEl = null; thinkEl = null; break;
-    case "idle": setBusy(false); $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } break;
+    case "idle": setBusy(false); if (!replay) { sideMsg(""); sideLoad(); } $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } break;
   }
   if (s) log.scrollTop = log.scrollHeight;
 }
-// metadati di turno (provider, costo, tempi, ripieghi) comprimibili dietro un «ⓘ»; gli avvisi veri restano visibili
+// metadati di turno: provider, costo, tempi, ripieghi, comprimibili dietro un «ⓘ»; gli avvisi veri restano visibili
 const META_RX = /^(↪|\s*\[?turno|.{0,40}(\$\s?\d|€\s?\d|\d+([.,]\d+)?\s?(s|sec|ms)\b|\btoken\b|\bcosto\b|\bmodello\b))/i;
 const WARN_RX = /⚠|⊘|✗|errore|error\b|rifiutat|fallit|failed|non (riuscit|disponibil|valid|raggiungibil)|unavailable|denied|negat|esaurit|exhausted|scadut|expired|blocc|limite/i;   // un avviso non si nasconde mai sotto ⓘ
 function isMeta(t) { t = String(t || ""); return t.length < 400 && !/^(⚠|⊘|🔔|🔑|📱|✗)/.test(t) && !WARN_RX.test(t) && META_RX.test(t); }
@@ -1074,27 +1309,35 @@ function addMeta(t) {
 function paintSub() { const d = $("#sub").dataset; $("#sub").textContent = [d.h, d.s || d.p].filter(Boolean).join(" · ") || "pronto"; }
 
 function show(id) { ["login", "offline"].forEach(x => $("#" + x).classList.toggle("show", x === id)); }
-let failures = 0, loopOn = false, online = false, roleChecked = false, cmdsLoaded = false;
+let failures = 0, loopOn = false, online = false, roleChecked = false, cmdsLoaded = false, primed = false;
+function wipe() { log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; }
+let life = "";   // accensione del servizio a cui si riferisce seq
 async function loop() {
   if (loopOn) return; loopOn = true;
   while (true) {
     if (document.hidden) { loopOn = false; return; }   // in background non si interroga: riparte con wake()
     try {
       poll = new AbortController();
-      const d = await api(`/api/events?since=${seq}&wait=${seq ? 25 : 0}`, undefined, 40000, poll);
+      const d = await api(`/api/events?since=${seq}&wait=${primed && !failures ? 25 : 0}&life=${life}`, undefined, 40000, poll);
       poll = null;
       if (d.ver && d.ver !== VER && VER.indexOf("V.A.B.S") < 0 && sessionStorage.reloadedFor !== d.ver) {
         sessionStorage.reloadedFor = d.ver; location.reload(); return;   // nuova versione dell'app sul PC
       }
       if (d.status === 401) { loopOn = false; roleChecked = false; exitHud(); $("#gate").classList.remove("show"); show("login"); return; }
       if (d.status !== 200) throw new Error(d.status);
-      failures = 0; show(null); $("#dot").className = "dot on";
+      failures = 0; primed = true; show(null); $("#dot").className = "dot on";   // subito solo la prima volta o tornata la rete; con seq ancora a 0 (servizio appena acceso) girava a vuoto
+      if (d.state) kindSeen(d.state);   // prima della home, che mostra le porte giuste
       if (!roleChecked) { roleChecked = true; chooseMode(); }
       if (!cmdsLoaded) loadCmds();
       online = true; wakeStart();
-      if (d.gap) { log.innerHTML = ""; }
-      replay = firstLoad;   // primo carico = cronologia: si mostra ma non si legge ad alta voce
+      const again = life && d.life !== life; life = d.life || "";   // il servizio è ripartito con la pagina aperta
+      if (d.gap) {
+        const had = log.querySelector(".msg"); wipe(); vcClear();
+        if (again) { if (had) add("sys", T("V.A.B.S si è riavviato: qui comincia una chat nuova") + (role.admin ? ". " + T("Quella di prima è nell'elenco") : ""), true); sideLoad(); }
+      }
+      replay = firstLoad || !!d.gap;   // primo carico = cronologia: si mostra ma non si legge ad alta voce
       for (const e of d.events) handle(e);
+      if (d.events.some(e => e.type === "cleared")) log.scrollTo({top: log.scrollHeight, behavior: "instant"});   // chat ripresa = subito in fondo (lo scorrimento dolce si fermava a metà)
       if (firstLoad) lastAi = "";
       replay = firstLoad = false;
       seq = d.seq;
@@ -1163,7 +1406,8 @@ async function send(text, viaVoice = false) {
     const marks = await uploadTray(); if (marks === null) return;
     text = (text || "Guarda gli allegati.") + "\n" + marks;
   } else if (!text) return;
-  const d = await api("/api/send", {text});
+  if (hudOn) await talkInCode();
+  const d = await api("/api/send", {text, kind: (hudOn ? "" : kd.wrote) || kd.now || undefined}); kd.wrote = "";   // se intanto V.A.B.S è passato all'altro tipo il server lo dice; il secondo Invio lo manda qui
   if (d.ok) { clearTray(); $("#in").value = ""; grow(); paintSug(); setBusy(true); }
   else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } }
 }
@@ -1247,7 +1491,7 @@ function paintSug() {
   box.querySelectorAll("button").forEach(b => b.onclick = () => pick(b.dataset.c));
   box.classList.toggle("show", m.length > 0);
 }
-inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false;
+inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = false; kd.wrote = inp.value.trim() ? kd.wrote || kd.now : "";
   if (inp.value.startsWith("/") && !cmds.length && Date.now() - cmdsRetry > 3000) { cmdsRetry = Date.now(); loadCmds().then(paintSug); } };
 inp.onkeydown = e => {
   if (e.key === "Tab" && matches().length) { e.preventDefault(); pick(matches()[0].c); return; } if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } };
@@ -1256,8 +1500,9 @@ $("#menu").onclick = () => { const c = $("#chips"); c.style.display = c.style.di
 // «indietro» dell'app Android: chiude quello che sta sopra (pannello, password, menu). true = fatto, false = l'app esce.
 window.vabsBack = () => {
   if ($("#pcb").classList.contains("show")) { $("#pcb").classList.remove("show"); return true; }
-  for (const id of ["chats", "diffs", "notes", "devs", "usage"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
+  for (const id of ["diffs", "notes", "devs", "usage"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
   if ($("#gate").classList.contains("show")) { const w = $("#apw"); if (w.classList.contains("show")) { w.classList.remove("show"); return true; } return false; }
+  if (window.sideBack && window.sideBack()) return true;   // barra delle chat aperta sopra
   if ($("#chips").style.display === "flex") { $("#chips").style.display = "none"; return true; }
   return false;
 };

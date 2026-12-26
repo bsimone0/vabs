@@ -135,6 +135,7 @@ class AgentIgnore:
         self.home = Path.home().resolve()
         self.ignore_path = self.root / ignore_file
         self.allow_outside_read = allow_outside_read
+        self.sealed = False   # True in una Chat (lo decide ToolBox.kind): mai fuori dalla cartella, nemmeno con --allow-outside
         self.write_roots = [self.root] + [Path(p).expanduser().resolve() for p in allow_write_roots]
         self._mtime: float | None = -1.0
         self._spec: GitIgnoreSpec = GitIgnoreSpec.from_lines(DEFAULT_DENY)
@@ -232,6 +233,8 @@ class AgentIgnore:
         if self.is_ignored(p) or self.is_ignored(real):
             return Decision(False, real, "bloccato da .agentignore (file sensibile)")
         inside = real == self.root or self.root in real.parents
+        if self.sealed and not inside:
+            return Decision(False, real, f"fuori dalla cartella delle Chat ({self.root})")
         if op == "write":
             if not any(real == r or r in real.parents for r in self.write_roots):
                 return Decision(False, real, f"scrittura fuori dalla cartella di lavoro ({self.root})")

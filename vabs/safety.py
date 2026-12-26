@@ -128,6 +128,24 @@ def _is_system_path(p: str) -> bool:
 
 
 _THIRD_SKILLS = re.compile(r"skills/+terzi(/|\b)")
+# accendere il controllo dello schermo spetta all'utente. Opzione (anche abbreviata: argparse la accetta), comando /schermo,
+# variabile, file che lo accende, funzioni che lo fanno. Prudente: vale anche se il testo è solo citato.
+_SCREEN_ON = re.compile(r"(?:--(?:scher(?:mo?)?|scr(?:e(?:en?)?)?)|/schermo|/screen)[\s=]+(?:on|acceso|attiva)\b|\bVABS_SCREEN\s*=|"
+                        r"(?<!\w)screen_on\b|\bscreen\.(?:set_enabled|switch|cli)\b", re.I)
+SCREEN_ON_REASON = "accende il controllo dello schermo (mouse e tastiera): di solito lo fai tu, dal terminale"
+
+
+def turns_on_screen(command: str) -> bool:
+    """Il comando prova ad accendere il controllo dello schermo? Virgolette e \\ si tolgono: «--sch"er"mo on» è lo stesso."""
+    return bool(_SCREEN_ON.search(command) or _SCREEN_ON.search(re.sub(r"[\"'\\]", "", command)))
+
+
+def shown(detail: str, limit: int) -> str:
+    """il testo di un Sì/No, tagliato solo dicendolo IN CIMA: ciò che non si vede non si può approvare per sbaglio."""
+    if len(detail) <= limit:
+        return detail
+    from . import i18n
+    return i18n.tr("⚠ TESTO TAGLIATO: qui ci sono i primi {0} caratteri su {1}. Se non ti fidi del resto, rispondi No.").format(limit, len(detail)) + "\n\n" + detail[:limit]
 
 
 _WIN_EXT = (".exe", ".com", ".bat", ".cmd", ".ps1", ".msc", ".vbs", ".js")
@@ -180,6 +198,8 @@ def classify_command(
     if not cmd:
         return risk
     root_p = Path(root or Path.cwd()).resolve()
+    if turns_on_screen(cmd):   # prima degli heredoc: anche uno script che lo contiene. Niente host: il Sì non toglie la gabbia
+        risk.escalate("confirm", SCREEN_ON_REASON)
     # il corpo di un heredoc è testo da scrivere, non comandi (vedi vabs/heredoc.py)
     if interpreter_heredoc(cmd):
         risk.escalate("confirm", "codice letto da heredoc (bash/python/ssh … <<EOF)")

@@ -184,6 +184,8 @@ class FakeTeam:
     async def notifica(self, text, seconds=0):   # fix175
         return "ok"
 
+    leggi_pagina = schermo = azione_telefono = programma_lavoro = aggiungi_provider = ricorda   # fix262
+
     async def permesso(self, tool_name, input=None, tool_use_id=""):
         return "{}"
 
@@ -197,7 +199,8 @@ def test_mcp_protocol_in_memory():
         assert await s.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
         names = [x["name"] for x in (await s.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}))["result"]["tools"]]
         assert names == ["delega", "cerca_web", "ricorda", "cerca_note", "quota", "trova_modelli_gratis", "ripara", "scarica_modello_locale", "prova_modello_locale",
-                         "aggiungi_modello_locale", "notifica", "offri_file", "copia_file", "permesso"]
+                         "aggiungi_modello_locale", "notifica", "offri_file", "copia_file", "leggi_pagina", "schermo",
+                         "azione_telefono", "programma_lavoro", "aggiungi_provider", "permesso"]   # fix262
         r = await s.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                             "params": {"name": "delega", "arguments": {"compito": "leggi README", "livello": "fast"}}})
         assert r["result"]["content"][0]["text"] == "fatto" and not r["result"]["isError"] and t.got == [("leggi README", "fast", "lettura")]

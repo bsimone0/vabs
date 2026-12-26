@@ -59,6 +59,44 @@ def set_enabled(data: Path, on: bool) -> None:
         flag.unlink(missing_ok=True)
 
 
+ON_WORDS, OFF_WORDS = ("on", "acceso", "attiva"), ("off", "spento", "disattiva")
+HOW_ON = "./vabs.sh --schermo on"   # vale anche per chi usa solo l'app (/schermo on lì non si può, di proposito)
+
+
+def switch(data: Path, word: str) -> list[str]:
+    """Accende, spegne o mostra lo stato: righe per /schermo e per --schermo."""
+    from . import i18n
+    word = word.strip().lower()
+    if word in ON_WORDS + OFF_WORDS:
+        if os.getenv("VABS_SCREEN", "").strip():
+            return ["La variabile VABS_SCREEN ha la precedenza: toglila dall'ambiente per usare /schermo."]
+        set_enabled(data, word in ON_WORDS)
+    on = enabled(data)
+    be, why = backend()
+    lines = [i18n.tr("Controllo dello schermo: {0}").format(i18n.tr("ACCESO (ogni azione chiede Sì/No)") if on else i18n.tr("spento (di serie)"))]
+    lines.append(i18n.tr("Sistema: {0}").format(be) if be else "! " + why)
+    if be and be != "x11":   # il blocco per finestre di password/pagamenti si basa sul titolo, che si legge solo su X11
+        lines.append(i18n.tr("! Su questo sistema il titolo della finestra non si legge: il blocco automatico per password e pagamenti NON funziona, guarda tu cosa c'è sullo schermo prima di dire Sì."))
+    if on:
+        lines.append(i18n.tr("Non usarlo con password, pagamenti o dati bancari; spegnilo con /schermo off."))
+    return lines
+
+
+def cli(data: Path, word: str, out: Any = print, tty: bool | None = None) -> int:
+    """./vabs.sh --schermo [on|off|stato]. Accendere vale solo da un terminale vero: i comandi lanciati dai modelli non ne hanno uno."""
+    if word.strip().lower() not in (*ON_WORDS, *OFF_WORDS, "", "stato", "status"):
+        out("uso: --schermo [on|off|stato]")
+        return 2
+    if tty is None:
+        tty = bool(sys.stdin and sys.stdin.isatty())
+    if word.strip().lower() in ON_WORDS and not tty:
+        out("Il controllo dello schermo si accende solo scrivendo il comando in un terminale: qui lo sta lanciando un programma.")
+        return 2
+    for line in switch(data, word):
+        out(line)
+    return 0
+
+
 # ---------------------------------------------------------------------- validazione
 def _frac(v: Any) -> float | None:
     try:
@@ -334,6 +372,64 @@ def active_title(be: str) -> str:
     return ""
 
 
+# per dire Sì dallo stesso PC l'utente passa alla finestra di V.A.B.S: quella su cui si lavorava va riportata davanti
+# (solo X11, dove le finestre hanno un numero) e V.A.B.S non scrive né clicca MAI nella propria (si risponderebbe da solo ai Sì/No).
+_OWN = re.compile(r"\bV\.A\.B\.S\b")
+SWITCH_KEYS = {(("alt",), "tab"), (("alt", "shift"), "tab")}   # le sole combinazioni ammesse da lì: passare a un'altra finestra
+
+
+def active_window(be: str) -> str:
+    """Numero della finestra attiva (X11), vuoto altrove."""
+    if be != "x11":
+        return ""
+    ok, out = _run(["xdotool", "getactivewindow"], timeout=5)
+    return out if ok and out.isdigit() else ""
+
+
+def _ancestors() -> set[int]:
+    """Processi da cui discende V.A.B.S: in un terminale c'è anche il terminale, cioè la finestra dove si risponde ai Sì/No."""
+    seen: set[int] = set()
+    pid = os.getpid()
+    while pid > 1 and pid not in seen:
+        seen.add(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return seen
+
+
+def own_window(be: str, title: str, wid: str = "") -> bool:
+    """È la finestra di V.A.B.S? Dal titolo (app e browser) o, in un terminale su X11, dal processo che la possiede."""
+    if _OWN.search(title or ""):
+        return True
+    if be != "x11" or not wid or not (sys.stdin and sys.stdin.isatty()):
+        return False
+    ok, out = _run(["xdotool", "getwindowpid", wid], timeout=5)
+    return ok and out.isdigit() and int(out) in _ancestors()
+
+
+def refocus(be: str, wid: str) -> None:
+    """Riporta davanti la finestra `wid`. Chi scrive o preme tasti DEVE poi ricontrollare il titolo."""
+    if be != "x11" or not wid or active_window(be) == wid:
+        return
+    _run(["xdotool", "windowactivate", "--sync", wid], timeout=5)
+    time.sleep(0.4)   # il tempo di ridisegnarla: subito dopo può partire una foto
+
+
+def under_pointer(be: str, n: dict[str, Any], dims: tuple[int, int] | None) -> tuple[str, str]:
+    """Porta il puntatore sul punto (azione già confermata) e dice (numero, titolo) della finestra che riceverebbe il clic."""
+    if be != "x11" or not dims:
+        return "", ""
+    x, y = _px(n, dims)
+    ok, out = _run(["xdotool", "mousemove", str(x), str(y), "getmouselocation", "--shell"], timeout=5)
+    m = re.search(r"^WINDOW=(\d+)$", out, re.M) if ok else None
+    if not m:
+        return "", ""
+    ok, name = _run(["xdotool", "getwindowname", m.group(1)], timeout=5)
+    return m.group(1), name[:200] if ok else ""
+
+
 def private_dir(data: Path) -> Path:
     d = Path(data) / "schermo"
     d.mkdir(parents=True, exist_ok=True)
@@ -376,7 +472,7 @@ def execute(be: str, n: dict[str, Any], dims: tuple[int, int] | None = None) -> 
     a = n["action"]
     if a == "open_url":
         try:
-            return (True, f"aperto nel browser: {n['url']}") if webbrowser.open(n["url"], new=2) else (False, "nessun browser disponibile")
+            return (True, f"comando mandato al browser per {n['url']} (non so ancora se la pagina si è aperta)") if webbrowser.open(n["url"], new=2) else (False, "nessun browser disponibile")
         except webbrowser.Error as e:
             return False, str(e)[:200]
     if a in POINT_ACTIONS and not dims:

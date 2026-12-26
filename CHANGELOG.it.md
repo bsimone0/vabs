@@ -7,6 +7,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non ancora pubblicato]
 
+### Aggiunto
+- App: **due porte, Chat e Code**, al posto di «Controllo». **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la sua cartella (`~/progetti/Chat`). Il divieto sta nel codice, non nelle istruzioni al modello, e vale per Claude e per i modelli gratuiti. **Code** è il «Controllo» di prima, con cartella e modalità sempre in vista sopra la casella del messaggio. Ogni porta ha il suo elenco di chat; la ricerca guarda in tutte e due. Se in Chat chiedi un lavoro da Code compare «Continua in Code»: apre una chat nuova con la richiesta già scritta, e la mandi tu. Le chat fatte finora sono tutte in Code. Nel terminale non cambia nulla: è sempre Code. Cosa Chat non garantisce: SECURITY.it.md.
+- App: **barra laterale con tutte le chat**, divise per data, con ricerca anche nel testo (`Ctrl+K`), rinomina ed elimina. Su schermo largo resta fissa e si può chiudere; sul telefono si apre dal pulsante in alto a sinistra. Sostituisce il pannello «💬 chat», che ne mostrava solo 60. Cambiare chat non cancella più il messaggio che stavi scrivendo. Solo admin. Eliminare una chat non toglie i file creati, le note di memoria e le trascrizioni che Claude Code tiene per conto suo in `~/.claude/projects`.
+
+### Sicurezza
+- Controllo dello schermo (spento di serie), Linux X11: se la finestra attiva era quella di V.A.B.S, un'azione confermata poteva scrivere nella sua chat o cliccare sui suoi pulsanti Sì/No; un clic poteva finire su una finestra di password non attiva. Ora sono rifiutati (la finestra di V.A.B.S si riconosce dal titolo anche su Windows e macOS, ma lì solo per la tastiera).
+- Un comando del modello che prova ad accendere il controllo dello schermo chiede sempre Sì/No, anche in modalità auto, e `./vabs.sh --schermo on` funziona solo se scritto in un terminale. Prima in modalità normale nessuna conferma lo prevedeva: lo fermava solo la gabbia (bubblewrap), dove c'è.
+- Conferme Sì/No: di un lavoro programmato proposto dal modello si vedevano solo i primi 400 caratteri della richiesta, e le conferme molto lunghe venivano tagliate senza dirlo: una parte poteva restare nascosta. Ora la richiesta del lavoro si vede tutta (oltre 2000 caratteri è rifiutata) e una conferma tagliata lo dice in cima.
+
+### Corretto
+- **Claude ora ha gli stessi strumenti dei modelli gratuiti**: controllo dello schermo, lettura di una pagina web (prima usava `curl`, con un Sì/No), azioni sul telefono, lavori programmati, nuovi provider. Prima, a «usa il controllo del computer», apriva solo il browser e diceva di averlo fatto.
+- Controllo dello schermo dallo stesso PC: dopo il Sì torna davanti la finestra su cui si lavorava (X11); prima la tastiera veniva rifiutata e le foto mostravano V.A.B.S.
+- Il controllo dello schermo si accende con `./vabs.sh --schermo on`: chi usava l'app sul PC non trovava come farlo. Dall'app si vede lo stato e si può spegnere.
+- V.A.B.S non dichiara più riuscito un comando solo partito, e dice quando gli manca lo strumento. Le risposte lunghe tagliate ora lo dicono.
+- App: subito dopo la password admin su un dispositivo nuovo la prima risposta poteva non comparire (la pagina restava su «Stop»). E un dispositivo appena tolto dai fidati non riceve più l'ultimo gruppo di messaggi che era in attesa.
+- App: `/resume` su una chat aperta da un lavoro in background viene rifiutato: due agenti scrivevano sulla stessa chat.
+- App: una chat lunga ripresa ora si apre sull'ultimo messaggio; prima lo scorrimento si fermava a metà.
+- Lavori in background dall'app: file, azioni sul telefono e notifiche arrivano al telefono come nella chat, anche mentre è in corso una richiesta a voce.
+- App: a ogni accensione del servizio restava muta per alcuni secondi, perché il PC disegnava l'icona; e, prima del primo messaggio, la pagina ferma faceva centinaia di richieste al secondo, consumando batteria e processore.
+- App: se il servizio ripartiva con la pagina ancora aperta (per esempio dopo lo spegnimento per inattività), la pagina restava ferma fino a 25 secondi e i messaggi arrivati intanto non comparivano più. Ora si riallinea subito e avvisa che comincia una chat nuova.
+- App: quando Claude boccia la risposta di un modello gratuito, quella bocciata resta segnata «risposta scartata» e quella giusta arriva separata; prima finivano attaccate nello stesso fumetto, e a voce si sentivano tutte e due.
+
 ## [0.7.3] — 2026-12-24
 
 ### Sicurezza

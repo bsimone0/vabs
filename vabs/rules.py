@@ -179,24 +179,28 @@ def card(cwd: str | Path, max_chars: int = CARD_CHARS) -> str:
     return "\n\n".join(parts)
 
 
-def turn_note(n: int, limit: int = TURN_LIMIT) -> str:
-    """Istruzione al modello per la risposta n della chat (il contatore lo mostra V.A.B.S, non il modello)."""
+def turn_note(n: int, limit: int = TURN_LIMIT, project: bool = True) -> str:
+    """Istruzione al modello per la risposta n della chat (il contatore lo mostra V.A.B.S, non il modello).
+    project=False: una Chat, dove STATO.md non c'è."""
     s = (f"Questa è la risposta {n} di {limit} della chat: il contatore dei turni lo mostra già V.A.B.S: "
-         "NON scriverlo e non citarlo, rispondi solo al messaggio dell'utente. Se in questo turno hai modificato file o preso decisioni e nella cartella esiste (o serve) STATO.md, "
-         "aggiornalo alla fine con una modifica mirata (edit_file), breve, sotto le 120 righe.")
+         "NON scriverlo e non citarlo, rispondi solo al messaggio dell'utente.")
+    if project:
+        s += (" Se in questo turno hai modificato file o preso decisioni e nella cartella esiste (o serve) STATO.md, "
+              "aggiornalo alla fine con una modifica mirata (edit_file), breve, sotto le 120 righe.")
     if n >= limit:
-        s += " È l'ULTIMA risposta: completa il lavoro, aggiorna STATO.md e invita l'utente a scrivere /clear."
+        s += (" È l'ULTIMA risposta: completa il lavoro, aggiorna STATO.md e invita l'utente a scrivere /clear." if project
+              else " È l'ULTIMA risposta: completala e invita l'utente ad aprire una chat nuova.")
     elif n >= WARN_FROM:
         s += f" Avvisa in una riga che la chat sta per raggiungere il limite di {limit} risposte."
     return s
 
 
-def turn_banner(n: int, limit: int = TURN_LIMIT) -> str:
+def turn_banner(n: int, limit: int = TURN_LIMIT, project: bool = True) -> str:
     """Riga mostrata dall'interfaccia a inizio risposta."""
     if n > limit:
-        return f"[Turno {n}/{limit}] limite superato: scrivi /clear per una chat nuova (il lavoro resta in STATO.md)"
+        return f"[Turno {n}/{limit}] limite superato: scrivi /clear per una chat nuova " + ("(il lavoro resta in STATO.md)" if project else "(questa resta nell'elenco)")
     if n == limit:
-        return f"[Turno {n}/{limit}] ultima risposta: dopo scrivi /clear (il lavoro resta in STATO.md)"
+        return f"[Turno {n}/{limit}] ultima risposta: dopo scrivi /clear " + ("(il lavoro resta in STATO.md)" if project else "(questa resta nell'elenco)")
     if n >= WARN_FROM:
         return f"[Turno {n}/{limit}] ⚠ la chat sta per raggiungere il limite di {limit} risposte"
     return f"[Turno {n}/{limit}]"

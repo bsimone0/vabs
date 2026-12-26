@@ -7,6 +7,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- App: **two doors, Chat and Code**, in place of “Control”. **Chat** is for questions, writing, web search, photos and files: it runs no commands, does not see your projects and only uses its own folder (`~/progetti/Chat`). The ban is in the code, not in the instructions to the model, and applies to Claude and to the free models. **Code** is the old “Control”, with folder and mode always visible above the message box. Each door has its own list of chats; search looks in both. If you ask a Chat for something that needs Code, a “Continue in Code” button opens a new chat with your request already written, and you send it. All existing chats are in Code. Nothing changes in the terminal: it is always Code. What Chat does not guarantee: SECURITY.md.
+- App: **sidebar with all your chats**, grouped by date, with search inside the text too (`Ctrl+K`), rename and delete. On wide screens it stays docked and can be closed; on the phone it opens with the button at the top left. It replaces the “💬 chats” panel, which showed only 60. Switching chat no longer clears the message you were typing. Admin only. Deleting a chat does not remove created files, memory notes or the transcripts Claude Code keeps on its own in `~/.claude/projects`.
+
+### Security
+- Screen control (off by default), Linux X11: when the active window was V.A.B.S itself, a confirmed action could type in its chat or click its own Yes/No buttons; a click could land on an inactive password window. These are now refused (the V.A.B.S window is recognised by title on Windows and macOS too, but there only for the keyboard).
+- A model command that tries to turn on screen control always asks Yes/No, even in auto mode, and `./vabs.sh --schermo on` only works when typed in a terminal. Before, in normal mode no confirmation covered it: only the sandbox (bubblewrap), where present, stopped it.
+- Yes/No confirmations: for a scheduled job proposed by the model you saw only the first 400 characters of its request, and very long confirmations were cut without saying so: part of the text could stay hidden. Now the job's request is shown in full (over 2000 characters it is refused) and a cut confirmation says so at the top.
+
+### Fixed
+- **Claude now has the same tools as the free models**: screen control, reading a web page (it used `curl`, with a Yes/No), phone actions, scheduled jobs, new providers. Before, when asked to “use computer control”, it only opened the browser and said it was done.
+- Screen control from the same PC: after your Yes, the window you were working on comes back to the front (X11); before, typing was refused and screenshots showed V.A.B.S.
+- Screen control is turned on with `./vabs.sh --schermo on`: people using the app on the PC had no way to find out how. The app shows the status and can turn it off.
+- V.A.B.S no longer reports a command that merely started as done, and says when it lacks the tool. Long answers that get cut now say so.
+- App: right after the admin password on a new device, the first answer could fail to appear (the page stayed on “Stop”). And a device just removed from the trusted ones no longer receives the last batch of messages that was waiting.
+- App: `/resume` on a chat opened by a background job is refused: two agents were writing to the same chat.
+- App: a long resumed chat now opens on its last message; before, scrolling stopped halfway.
+- Background jobs from the app: files, phone actions and notifications reach the phone as in the chat, even while a voice request is running.
+- App: every time the service started it stayed silent for a few seconds, because the PC was drawing the icon; and, before the first message, an idle page made hundreds of requests per second, using battery and CPU.
+- App: when the service restarted while the page was still open (for example after turning off when idle), the page stayed still for up to 25 seconds and messages that arrived meanwhile never appeared. Now it catches up at once and tells you that a new chat starts.
+- App: when Claude rejects a free model's answer, the rejected one stays marked “discarded answer” and the right one arrives separately; before, they were joined in the same bubble, and by voice you heard both.
+
 ## [0.7.3] — 2026-12-24
 
 ### Security
