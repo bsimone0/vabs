@@ -284,9 +284,10 @@ def test_cli_host_sempre_locale_client_con_scelta():
             desktop.cli(ROOT, data, data, out=out.append)
             assert windows[-1][1].startswith("http://127.0.0.1:8765/?t=")
             # CLIENT esplicito su un host (--app-client): senza indirizzo salvato → finestra di scelta
+            # (la sua porta è casuale: confronto esatto, perché «8765» sta anche in 38765 e la prova cadeva una volta ogni tanto)
             n = len(windows)
             desktop.cli(ROOT, data, data, client=True, out=out.append)
-            assert len(windows) == n + 1 and "8765" not in windows[-1][1].split("/")[2] and len(windows[-1][1].rsplit("/", 1)[1]) >= 16
+            assert len(windows) == n + 1 and windows[-1][1].split("/")[2] != "127.0.0.1:8765" and len(windows[-1][1].rsplit("/", 1)[1]) >= 16
             # CLIENT con indirizzo salvato e raggiungibile → direttamente quell'indirizzo
             desktop.save_config(data, "remote", "https://pc.x.ts.net")
             desktop.check_remote_reachable = lambda o: None
@@ -296,7 +297,7 @@ def test_cli_host_sempre_locale_client_con_scelta():
             desktop.check_remote_reachable = lambda o: "il PC non risponde"
             n = len(windows)
             desktop.cli(ROOT, data, data, out=out.append)
-            assert len(windows) == n + 1 and "8765" not in windows[-1][1].split("/")[2]
+            assert len(windows) == n + 1 and windows[-1][1].split("/")[2] != "127.0.0.1:8765"
             # --app-cambia su un HOST: cancella il collegamento a un altro PC e torna a questo PC
             desktop.cli(ROOT, data, data, change=True, out=out.append)
             assert windows[-1][1].startswith("http://127.0.0.1:8765/?t=") and not desktop.config_path(data).exists()
