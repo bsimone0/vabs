@@ -118,7 +118,7 @@ def test_microfono_errore_11():
       hudOn = true; hudMsg("Microfono negato"); hudState(); const prima = $("#hmsg").textContent; hudState("listen"); out.avviso = [prima, $("#hmsg").textContent, $("#hst").textContent];""",
              r"""let rec = null, hudErr = null; const wakeOn = false, SR = null, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {};
       """ + _cut("function hudState(st) {", "function enterHud() {"))
-    assert h["avviso"] == ["Microfono negato", "", "Ti ascolto"], h   # l'avviso vecchio sparisce quando ricomincia ad ascoltare
+    assert h["avviso"] == ["Microfono negato", "", "Ti ascolto…"], h   # l'avviso vecchio sparisce quando ricomincia ad ascoltare
     assert o["uscito"] == [1, 0] and o["sino"] == [2, 0], o # uscito mentre aspettava: non riapre il microfono; un Sì/No a voce non conta come risposta
 
 
@@ -154,7 +154,7 @@ def test_uscire_dallo_schermo_della_voce_annulla():
              r"""let vc = null, dictated = false, ascolti = 0; const coda = [], inviati = [], wakeOn = false, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {}; window.isSecureContext = true;
       globalThis.setTimeout = f => { coda.push(f); return f; }; window.VabsNative = {listen() { ascolti++; }, stop() {}}; $("#mic").onclick = () => nativeMic();
       function wakeStop() {} function wakeStart() {} function stopTalk() {} const speaking = () => false; function vcEnd() {} async function send(t) { inviati.push(t ?? inp.value); }
-      """ + _cut("function sayDone() {", "const VOICES = ") + _cut("function vcClear()", "async function vcAnswer(") + _cut("let hudErr = null;", "setInterval(() => { if (hudOn)")
+      """ + _cut("function sayDone() {", "const VOICES = ") + _cut("function vcClear()", "async function vcAnswer(") + _cut("let hudErr = null;", '$("#core").onclick = e => {')
              + _cut("const SR = window.VabsNative", '$("#mic").onclick'))
     if o:
         assert o["dentro"] == 1 and o["uscito"] == [0, None], o   # la domanda resta nella chat, coi pulsanti
@@ -187,9 +187,9 @@ def test_il_guasto_si_legge_nello_schermo_della_voce():
                "window.webkitSpeechRecognition = class { start() {} stop() {} }; " + finte + _cut("const SR = window.VabsNative", "// Ascolto della frase di avvio"))
     for o in (app, web):
         if o:
-            assert o["error-2"] == o["network"] == ["Ti ascolto", "Microfono non disponibile"] and o["not-allowed"][1] == o["error-9"][1] == "Microfono negato", o   # 9 = Android: permesso mancante
-            assert o["no-speech"][1] == "Non ho sentito" and o["aborted"][1] == "In attesa", o
-            assert o["replica"][1] == "In attesa", o   # riaperto da solo dopo una risposta: se non dici niente si chiude in silenzio
+            assert o["error-2"] == o["network"] == ["Ti ascolto…", "Microfono non disponibile"] and o["not-allowed"][1] == o["error-9"][1] == "Microfono negato", o   # 9 = Android: permesso mancante
+            assert o["no-speech"][1] == "Non ho sentito" and o["aborted"][1] == "Pronto", o
+            assert o["replica"][1] == "Pronto", o   # riaperto da solo dopo una risposta: se non dici niente si chiude in silenzio
 
 
 def test_icona_e_indirizzo_nel_pannello():
@@ -205,7 +205,7 @@ def test_icona_e_indirizzo_nel_pannello():
     import re as _re
     assert not _re.search(r'add\("card", `[^;]*`, true\);', h), 'card con HTML e raw=true'
     assert "overflow-wrap:anywhere" in h
-    assert "flex-wrap:nowrap;overflow-x:auto" in h and 'id="phTok"' in h   # fix154: chips su una riga, token nel pannello
+    assert 'id="phTok"' in h   # fix154: token nel pannello
 
 
 def test_assistente_ha_recognition_service():

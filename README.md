@@ -227,9 +227,9 @@ commands; list of devices, trust and blocks.
 Open the link on your phone (with Tailscale installed and the same account). Every new device joins as a guest until you
 approve it from the main device or from the PC.
 
-**Two doors, Chat and Code.** **Chat** is for questions, writing, web search, photos and files: it runs no commands, does not see your projects
-and only uses its own folder (`~/progetti/Chat`). **Code** works in the folder you choose, as in the terminal. Each has its own list of chats; when
-a Chat needs more, “Continue in Code” opens Code with your request already written. **Talk** is the voice screen: it works in the one you were using; its name is at the top, tap it to switch.
+**Chat and Code.** At the top you always choose between Chat, Code and Talk. **Chat** is for questions, writing, web search, photos and files: it runs no commands, does not see your projects
+and only uses its own folder (`~/progetti/Chat`). **Code** works in the folder you choose, as in the terminal. There is a single list of chats, which says where you talked; when
+a Chat needs more, “Continue in Code” opens Code with your request already written. **Talk** listens with one tap and works where you were, in Chat or in Code.
 
 **Android and iPhone.** The PC does the work; the phone is the window, over Tailscale.
 - **Android**: open the link in Chrome and install the web app (PWA, also the only place with Web Push notifications), or

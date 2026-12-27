@@ -21,7 +21,7 @@ Needs a JDK and the free Android SDK (build-tools + a platform); no Gradle, no l
     ./android/build.sh            # → ~/.local/share/vabs/android/vabs.apk
     ./android/build.sh install    # + install by USB cable (adb, USB debugging on; turn it off afterwards)
 
-The web app (admin) then offers the download in «📲 app telefono». / L'app web (admin) offre poi il download in «📲 app telefono».
+The web app (admin) then offers the download in the chat sidebar, Phone → Phone app. / L'app web (admin) offre poi il download nel pannello delle chat, Telefono → App telefono.
 
 ## Installing outside the Play Store / Installare fuori dal Play Store
 Android asks you to allow installs from the browser or file manager. Android's developer verification is enforced since 2026-09-30 only in

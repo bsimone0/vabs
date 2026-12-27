@@ -43,20 +43,20 @@ def _page(cases: str) -> dict | None:
 # ---------------------------------------------------------------- 1. la porta toccata è quella che si apre
 def test_porta_chat_dopo_la_password():
     o = _run(r"""
-      const now = () => [posts(), kd.now, $("#kName").textContent, said.length];
-      reset(CODE); kindSeen({guest: true, cwd: "", mode: ""}); reply["/api/state"] = CODE; role = {admin: false}; await openDoor("chat"); role = {admin: true}; await enterKind(lastDoor()); out.nuovo = now();
+      const now = () => [posts(), kd.now, accesa(), said.length];
+      reset(CODE); kindSeen({guest: true, cwd: "", mode: ""}); reply["/api/state"] = CODE; role = {admin: false}; await $("#kChat").click(); role = {admin: true}; await enterKind(lastDoor()); out.nuovo = now();
       reset(CODE); kindSeen({guest: true}); reply["/api/state"] = CHAT; await enterKind("chat"); out.gia = now();
       reset(CODE); kindSeen({guest: true}); reply["/api/state"] = CODE; await enterKind("code"); out.code = now();
-      reset(CODE); kindSeen({}); reply["/api/state"] = CODE; await openDoor("chat"); out.appenaAperta = now();
-      reset(CODE); kindSeen({}); reply["/api/state"] = {cwd: "/home/x/progetti", mode: "normal"}; await openDoor("chat"); out.vecchio = now();
-      reset(CODE); kindSeen({}); reply["/api/state"] = "rete"; await openDoor("chat"); out.rete = now();
-      reset(CODE); await openDoor("chat"); out.chiamate = calls.map(c => c[0]);""")
+      reset(CODE); kindSeen({}); reply["/api/state"] = CODE; await $("#kChat").click(); out.appenaAperta = now();
+      reset(CODE); kindSeen({}); reply["/api/state"] = {cwd: "/home/x/progetti", mode: "normal"}; await $("#kChat").click(); out.vecchio = now();
+      reset(CODE); kindSeen({}); reply["/api/state"] = "rete"; await $("#kChat").click(); out.rete = now();
+      reset(CODE); await $("#kChat").click(); out.chiamate = calls.map(c => c[0]);""")
     if not o:
         return
-    assert o["nuovo"] == [[{"kind": "chat", "new": False}], "chat", "Chat", 0], o["nuovo"]
-    assert o["gia"] == [[], "chat", "Chat", 0] and o["code"] == [[], "code", "Code", 0], o
+    assert o["nuovo"] == [[{"kind": "chat", "new": False}], "chat", "#kChat", 0], o["nuovo"]
+    assert o["gia"] == [[], "chat", "#kChat", 0] and o["code"] == [[], "code", "#kCode", 0], o
     assert o["appenaAperta"][:2] == [[{"kind": "chat", "new": False}], "chat"], o["appenaAperta"]
-    assert o["vecchio"] == [[], "", "", 0] and o["rete"] == [[], "", "", 0], o   # servizio non ancora riavviato: resta la sola Code
+    assert o["vecchio"] == [[], "", "#kCode", 0] and o["rete"] == [[], "", "#kCode", 0], o   # servizio non ancora riavviato: resta la sola Code
     assert "/api/state" not in o["chiamate"], o["chiamate"]   # quando il tipo si sa già, nessuna richiesta in più
 
 

@@ -53,7 +53,7 @@ def test_pwa_web_icona_nome_e_schermate_scorrevoli():
     assert webui._w_hit(54, 80) is False or webui._w_hit(47, 91)      # la «w» esiste
     assert not webui._w_hit(10, 10)
     h = (ROOT / "vabs/web_static/index.html").read_text()
-    assert ".screen{overflow-y:auto" in h and 'class="hero"' in h and "VABS Web" in h
+    assert ".screen{overflow-y:auto" in h and 'id="hero"' in h and "VABS Web" in h
 
 
 def main() -> int:

@@ -116,7 +116,7 @@ def available(voice: str | None = None) -> bool:
 def clean(text: str) -> str:
     """Testo da leggere: niente blocchi di codice, link, simboli markdown."""
     from . import i18n
-    t = re.sub(r"```[\s\S]*?```", " code omitted. " if i18n.is_en() else " codice omesso. ", text or "")
+    t = re.sub(r"```[\s\S]*?```", f" {i18n.web_t('codice omesso.')} ", text or "")   # nella lingua della voce, non solo italiano o inglese
     t = re.sub(r"\[([^\]]+)\]\((?:https?://)?[^)\s]+\)", r"\1", t)   # [testo](url) → testo (le fonti delle ricerche)
     t = re.sub(r"https?://(?:www\.)?([^/\s)]+)\S*", r" \1 ", t)        # url nudo → nome del sito
     t = re.sub(r"[*`#|>_~\[\]]", " ", t)

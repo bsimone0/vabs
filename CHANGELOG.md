@@ -8,8 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Changed
-- App: **Talk** now listens at the first tap; before, it needed a second one on the circle.
-- App: voice now works in the one you are using, Chat or Code, instead of always writing into the chat open in Code. The name is at the top of the voice screen: tap it to switch. By voice, commands and work on your projects need Code.
+- App: a single, simpler page. At the top you always choose between Chat, Code and Talk; the home screen is the chat while it is still empty, with the status and the quota used; one button listens, sends and stops. In Talk, one tap and it listens at once.
+- App: the ⋯ menu is gone. Its entries are eight tiles at the bottom of the chat sidebar (Notes, Voice, Phone, Alerts, Status, Look and language, Help, PC off); “New chat” is the pencil at the top right.
+- App: under the answer it says how many files it changed, with “View” and “Undo” (which asks Yes/No).
+- App: there is a single list of chats, and under each title it says whether it was in Chat or in which Code folder. Opening the app, you find the chat in progress.
+- App: voice now works where you were, in Chat or in Code, instead of always writing into the chat open in Code. By voice, commands and work on your projects need Code.
 - Images: no longer sent to OpenRouter, whose free image models did not answer. It stays for text; to use it for images anyway, write the model in `VABS_VISION_MODELS`.
 - Daily data backup: it now includes the notes too (the `.md` files in `~/vabs-vault` or `VABS_NOTES`), under `note-vault/`.
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
@@ -19,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - App, voice: a sentence cut off by a microphone failure is no longer sent as if it were complete, nor taken as a spoken Yes.
 - App, voice: stopping the microphone or leaving the voice screen now really cancels. Before, the microphone could switch itself back on.
 - App, voice: microphone problems are shown on the voice screen, and a draft left in the text box is no longer sent together with what you said.
+- App, voice: when it skips a piece of code, it says so in the chosen language. Before, it said “codice omesso” in Italian even in the middle of an English or German answer.
 - By voice, from devices that can only talk, a plain “hello” was handled as work on the project. Greetings no longer mention your project.
 - `/maintain`: new free models that think at length before answering are no longer rejected as wrong.
 - Chat memory: the automatic summaries in `VABS.md` and in the notes are no longer lost or cut in half. Some free models used up their space thinking, before writing.

@@ -86,7 +86,7 @@ def test_comando_allega_e_android_e_html():
     j = (root / "android/src/it/vabs/app/MainActivity.java").read_text()
     assert "onShowFileChooser" in j and "trusted()" in j.split("onShowFileChooser")[1][:200] and "onActivityResult" in j
     h = (root / "vabs/web_static/index.html").read_text()
-    assert h.index('id="att"') < h.index('id="mic"') < h.index('id="in"')   # il «+» è il primo a sinistra della chat
+    assert h.index('id="att"') < h.index('id="in"') < h.index('id="mic"') < h.index('id="send"')   # il «+» è il primo a sinistra del campo, il microfono e l'invio in fondo a destra
     up = h[h.index("async function uploadTray"):]
     up = up[:up.index("\n}\n")]
     assert up.count("fetch(") == 1 and 'headers: {"X-Vabs": "1",' in up, "ogni POST dell'app vuole X-Vabs (CSRF)"   # dal file e dal PC

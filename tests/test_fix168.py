@@ -91,9 +91,9 @@ def test_scelta_lingua_con_bandiere():
 
 
 def test_home_tradotta():
-    for k in ("PARLA", "CHAT", "CODE", "il tuo agente, sul tuo PC", "collegato al tuo PC", "a voce: tocca e parla",
-              "scrivi: domande, testi, ricerche, foto e file", "lavora sui tuoi progetti e ne cambia i file", "➤ Invia", "💾 salva", "📲 app telefono"):
-        assert k in WEB, k
+    for k in ("Parla", "Chat", "Code", "Chiedi a V.A.B.S…", "Cosa cambio nel progetto?", "Pronto", "stato e consumi", "a voce: tocca e parla",
+              "scrivi: domande, testi, ricerche, foto e file", "lavora sui tuoi progetti e ne cambia i file", "Invia", "💾 salva", "App telefono", "Nuova chat"):
+        assert k in WEB and k in HTML, k
 
 
 if __name__ == "__main__":

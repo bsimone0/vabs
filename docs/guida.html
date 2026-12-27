@@ -178,17 +178,19 @@ footer{color:var(--soft);font-size:14px}
   <h2>Telefono e voce</h2>
   <p>L'app web passa da Tailscale, in HTTPS. <code>./vabs.sh --web-setup</code> stampa il link con il QR; <code>--admin-password</code> imposta la password.</p>
   <ul>
-   <li><b>PARLA</b>: schermo grande, parli e ti risponde a voce (Piper: voci Paola o Riccardo in italiano, LJSpeech o Norman in inglese; «cambia voce»). Lavora in Chat o in Code, quella che stavi usando: il nome è in alto, un tocco la cambia. Dopo la risposta ascolta ancora 7 secondi.</li>
-   <li><b>CHAT</b> (admin): domande, testi, ricerche sul web, foto e file. Non lancia comandi e non vede i tuoi progetti; i file che scrive restano in <code>~/progetti/Chat</code>. Se serve altro compare <b>Continua in Code</b>: apre Code con la richiesta già scritta, e la mandi tu.</li>
-   <li><b>CODE</b> (admin): lavora nella cartella scritta sopra la casella del messaggio: legge, modifica e prova i file. Un tocco sulla cartella o sulla modalità le cambia; nel menu <b>⋯</b> ci sono stato, consumi, dispositivi, notifiche, voce.</li>
+   <li><b>Home</b>: è la chat ancora vuota, con il cerchio, il nome, lo stato e la quota usata. In alto scegli sempre fra <b>Chat</b>, <b>Code</b> e <b>Parla</b>. Il primo messaggio prende il posto del cerchio.</li>
+   <li><b>Parla</b>: un tocco e ti ascolta subito; ti risponde a voce (Piper: voci Paola o Riccardo in italiano, LJSpeech o Norman in inglese; «cambia voce»). Lavora dov'eri, in Chat o in Code: quel nome resta acceso piano in alto, e se lo tocchi torni a scrivere. Un tocco sull'ingranaggio ferma l'ascolto o il lavoro. Dopo la risposta ascolta ancora 7 secondi.</li>
+   <li><b>Chat</b> (admin): domande, testi, ricerche sul web, foto e file. Non lancia comandi e non vede i tuoi progetti; i file che scrive restano in <code>~/progetti/Chat</code>. Se serve altro compare <b>Continua in Code</b>: apre Code con la richiesta già scritta, e la mandi tu.</li>
+   <li><b>Code</b> (admin): lavora nella cartella scritta sopra la casella del messaggio: legge, modifica e prova i file. Un tocco sulla cartella o sulla modalità le cambia. Sotto la risposta c'è scritto quanti file ha cambiato, con <b>Vedi</b> e <b>Annulla</b>.</li>
    <li>In Chat e Code risponde a voce solo se hai parlato; se scrivi, risponde per iscritto.</li>
    <li>«… e avvisami» o <code>/bg</code>: il lavoro gira in background (massimo 2) e ti arriva una notifica che apre il risultato.</li>
-   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); sotto la home c'è <b>Lingua</b> per cambiarla (italiano, inglese, spagnolo, francese, tedesco, portoghese). I modelli rispondono nella lingua scelta.</li>
-   <li><b>Chat salvate</b>: la <b>barra a sinistra</b> ha in cima Chat e Code, ognuna col suo elenco diviso per data: un tocco riapre una chat, la ricerca guarda in tutte e due e anche nel testo (<code>Ctrl+K</code>), il menu <b>⋯</b> rinomina o elimina. Sul telefono si apre col pulsante in alto a sinistra. Le chat fatte prima della 0.8.0 sono tutte in Code.</li>
-   <li><b>Modifiche e cartelle</b> (Code): <b>📄 modifiche</b> mostra, file per file, cosa ha cambiato l'ultima richiesta; la cartella si cambia da lì o con <code>/cartella</code>, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
-   <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «esci admin» vuole due tocchi, per non farti uscire per sbaglio.</li>
-   <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android non le supporta e nasconde il pulsante 🔔.</li>
-   <li><b>App Android</b> (facoltativa): <b>📲 app telefono</b> nell'app web dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia (italiano o inglese). Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
+   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); si cambia in <b>Aspetto e lingua</b>, nel pannello delle chat (italiano, inglese, spagnolo, francese, tedesco, portoghese). I modelli rispondono nella lingua scelta.</li>
+   <li><b>Chat salvate</b>: il <b>pannello a sinistra</b> ha un elenco solo, diviso per data; sotto ogni titolo c'è scritto dove hai parlato (Chat, oppure Code con la cartella). Un tocco riapre una chat, la ricerca guarda anche nel testo (<code>Ctrl+K</code>), i tre puntini accanto al titolo la rinominano o la eliminano. Sul telefono si apre col pulsante in alto a sinistra; la matita in alto a destra apre una <b>chat nuova</b>. Le chat fatte prima della 0.8.0 sono tutte in Code.</li>
+   <li><b>Strumenti</b>: in fondo al pannello delle chat ci sono otto riquadri: Note, Voce, Telefono, Notifiche, Stato (anche i consumi), Aspetto e lingua, Aiuto, Spegni PC.</li>
+   <li><b>Modifiche e cartelle</b> (Code): <b>Vedi</b>, sotto la risposta, mostra file per file cosa ha cambiato l'ultima richiesta; la cartella si cambia dal pulsante sopra la casella o con <code>/cartella</code>, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
+   <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «Esci da admin», in Telefono, vuole due tocchi, per non farti uscire per sbaglio.</li>
+   <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android e quella del PC non le supportano, e lì il riquadro Notifiche non c'è.</li>
+   <li><b>App Android</b> (facoltativa): nel pannello delle chat, <b>Telefono → App telefono</b> dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia (italiano o inglese). Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
   </ul>
  </div>
  <div>
@@ -201,11 +203,11 @@ footer{color:var(--soft);font-size:14px}
   <h3>Se qualcosa non va, dal telefono</h3>
   <ul>
    <li>Pagina vuota nell'app: controlla che l'indirizzo del PC sia giusto e inizi con https; dopo 5 secondi l'app mostra l'ultimo errore.</li>
-   <li>Chiede ancora la password admin: hai toccato «esci admin» (due tocchi) o la sessione sul browser è scaduta (168 ore).</li>
+   <li>Chiede ancora la password admin: hai toccato «Esci da admin» (due tocchi) o la sessione sul browser è scaduta (168 ore).</li>
    <li>La voce non risponde: l'ingresso VOCE lo accende l'admin. Sì/No fermo: i pulsanti si riattivano dopo 25 secondi.</li>
    <li>Risposte lente: di solito è il modello gratuito (20-30 secondi); Groq e Gemini restano spenti finché non li abiliti tu con <code>--groq-terms</code> o <code>--gemini-terms</code>.</li>
-   <li>Notifiche: arrivano solo dalla web app (PWA) installata da Chrome, non dall'app Android; tocca 🔔 una volta sola.</li>
-   <li>Lingua: segue il telefono o il browser; le bandiere 🇮🇹/🇬🇧 sotto la home la cambiano.</li>
+   <li>Notifiche: arrivano solo dalla web app (PWA) installata da Chrome, non dall'app Android; tocca Notifiche una volta sola.</li>
+   <li>Lingua: segue il telefono o il browser; si cambia in Aspetto e lingua, nel pannello delle chat.</li>
   </ul>
   <h3>Lavori programmati</h3>
   <p>«Ogni lunedì alle 9 controlla i test e avvisami»: V.A.B.S prepara il lavoro, chiede Sì/No e su quali dispositivi avvisarti. Da riga di comando: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
@@ -287,7 +289,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 167 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 168 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, autoavvio, altri PC: servono le tue mani</li>
   </ul>

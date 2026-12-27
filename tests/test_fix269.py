@@ -26,7 +26,7 @@ from tests.test_fix268 import _page
 from vabs import i18n, notes, webui
 from vabs.sessions import find_text
 
-DOORS = {"gVoiceNote": "a voce: tocca e parla", "gChat": "scrivi: domande, testi, ricerche, foto e file", "gCode": "lavora sui tuoi progetti e ne cambia i file"}
+DOORS = {"gVoice": "a voce: tocca e parla", "kChat": "scrivi: domande, testi, ricerche, foto e file", "kCode": "lavora sui tuoi progetti e ne cambia i file"}
 NEXT = "apre una chat nuova in Code, che può modificare i tuoi file: la richiesta è già scritta, la invii tu"
 
 
@@ -141,9 +141,16 @@ def test_pagina_un_comando_del_menu_non_tocca_la_bozza():
         assert o["rifiutato"] == [[], "Guarda"] and o["ancora"] == [[], "Guarda"], o
 
 
-def test_pagina_il_menu_si_chiude_tornando_alle_porte():
-    """Uscendo da admin (o con la casa) il menu ⋯ restava aperto e ricompariva rientrando."""
-    assert '$("#chips").style.display = "none"' in _cut("function gate() {", "let guestShown = false;")
+def test_pagina_senza_poteri_si_chiude_tutto():
+    """fix272: la password non copre più la pagina. Uscendo da admin, o tolti dal PC a pagina aperta, titoli delle chat e schede aperte spariscono subito."""
+    o = _run(r"""
+      reset(CODE); sideSet(true, false); reply["/api/chats"] = {total: 1, chats: [{id: "a", kind: "code", title: "SEGRETO", updated: 1, messages: 2, folder: "sito"}]}; side.key = ""; await sideLoad(); out.prima = $("#sList").innerHTML.includes("SEGRETO");
+      const schede = ["diffs", "notes", "devs", "usage", "opts"]; for (const id of schede) $("#" + id).style.display = "flex"; $("#pcb").c.add("show"); document.body.c.add("adm");
+      role = {admin: false, admin_set: true}; gate();
+      out.dopo = [$("#sList").textContent, side.d, document.body.c.has("adm"), document.body.c.has("side"), document.body.c.has("locked"), $("#pcb").c.has("show"), schede.filter(id => $("#" + id).style.display !== "none")];""", _cut("function gate() {", "function openPage() {"))
+    if o:
+        assert o["prima"] is True and o["dopo"] == ["", None, False, False, True, False, []], o
+    assert ".locked :is(#log,#now,#tray,#krow,footer){display:none!important}" in HTML
 
 
 def test_pagina_la_chat_resta_in_fondo_se_si_restringe():
@@ -233,18 +240,11 @@ def test_pagina_dettagli_del_turno():
         assert [x[0] for x in o["righe"]] == ["dettagli", "sys", "sys"], o
 
 
-def test_pagina_spiega_porte_e_selettore():
-    gate = HTML[HTML.index('<div class="doors">'):HTML.index('<div class="aspbar">')]
-    for i in ("gChat", "gCode"):
-        row = gate[gate.index(f'id="{i}"'):]
-        assert f"<span>{DOORS[i]}</span>" in row[:row.index("</button>")], row[:300]
-    assert HTML.count(DOORS["gVoiceNote"]) == 2   # nella pagina e quando arriva il ruolo
-    side = HTML[HTML.index('id="kinds"'):HTML.index('id="sQ"')]
-    assert re.search(r'<p id="kWhat"', side), side[:400]
-    o = _page(r"""kindSeen(CHAT); out.chat = $("#kWhat").textContent; kindSeen(CODE); out.code = $("#kWhat").textContent; kindSeen({cwd: "/x", mode: "normal"}); out.vecchio = $("#kWhat").textContent;
-      pulisci(CHAT); toCode("Rifai la home"); out.bottone = said[0][1];""")
+def test_pagina_spiega_le_tre_linguette():
+    for q, t in DOORS.items():   # fix272: ognuna dice a cosa serve, con le parole di prima
+        assert HTML.count(t) == 1 and re.search(rf'<button class="bare" id="{q}" aria-pressed="false" title="{re.escape(t)}">', HTML), q
+    o = _page(r"""pulisci(CHAT); toCode("Rifai la home"); out.bottone = said[0][1];""")
     if o:
-        assert (o["chat"], o["code"], o["vecchio"]) == (DOORS["gChat"], DOORS["gCode"], ""), o   # stesse parole delle porte
         assert NEXT in o["bottone"], o["bottone"]
 
 

@@ -130,12 +130,12 @@ def test_riprendere_mostra_i_messaggi_della_chat():
 
 def test_pagina_e_traduzioni():
     html = (ROOT / "vabs/web_static/index.html").read_text(encoding="utf-8")
-    for x in ('id="cChats"', 'id="cDiff"', 'id="diffs"', 'case "old_reply"', '["diffs", "notes"'):   # fix263: l'elenco delle chat è nella barra laterale
+    for x in ('id="cSide"', 'data-k="see"', 'id="diffs"', 'case "old_reply"', '["diffs", "notes"'):   # fix263: l'elenco delle chat è nella barra laterale
         assert x in html, x
     assert "${esc(l) || " in html and "${esc(c.title)}" in html and "${esc(f.path)}" in html   # niente HTML dai file o dai titoli
     for lang in ("es", "fr", "de", "pt"):
         c = catalog(lang)
-        assert all(k in c for k in ("📄 modifiche", "▶ riprendi", "nessuna chat salvata", "file protetti non mostrati")), lang
+        assert all(k in c for k in ("Modifiche", "Vedi", "▶ riprendi", "nessuna chat salvata", "file protetti non mostrati")), lang
 
 
 if __name__ == "__main__":

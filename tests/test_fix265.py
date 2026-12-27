@@ -54,13 +54,16 @@ let localStorage = {}, role = {admin: true}, busy = false, hudOn = false, cmdsLo
 async function api(p, body) { calls.push(body === undefined ? [p] : [p, body]); const r = reply[p.split("?")[0]]; if (r === "rete") throw new Error("rete"); return typeof r === "function" ? r(body) : r || {}; }
 function add(cls, html) { const e = $("riga" + said.length); said.push([cls, html]); return e; }
 function setBusy(b) { busy = b; } function hudMsg(t) { said.push(["hud", t]); } function toEnd() {} function grow() {} function paintSug() {} function loadCmds() {}
-async function loadRole() { return role; } function paintAdmin() { sideInit(); } function enterGuest() { said.push(["ospite"]); }
+async function loadRole() { return role; } function paintAdmin() { sideInit(); } function enterGuest() { said.push(["ospite"]); } function paintGo() {} function paintHome() {} async function homeLoad() {} async function changes() {}
+function exitHud() { hudOn = false; tabs(); } async function chooseMode() { if (role.admin) openPage(); else { document.body.c.add("locked"); $("#gate").c.add("show"); tabs(); } }
+function openPage() { document.body.c.delete("locked"); $("#gate").c.delete("show"); tabs(); paintAdmin(); }
 const tap = (box, d) => $(box).onclick({target: {closest: () => ({dataset: d, closest: () => ({dataset: {id: d.id}, querySelector: () => null})})}, stopPropagation() {}});
 const CODE = {kind: "code", cwd: "/home/x/progetti/sito", mode: "normal"}, CHAT = {kind: "chat", cwd: "/home/x/progetti/Chat", mode: "normal"};
 const goes = b => ({ok: true, kind: b.kind, folder: b.kind === "chat" ? "~/progetti/Chat" : "~/progetti/sito", cwd: (b.kind === "chat" ? CHAT : CODE).cwd, mode: "normal", folders: []});
 const BUSY = {ok: false, status: 409, error: "sto già rispondendo: aspetta o premi Stop"};
 const reset = s => { calls.length = said.length = asked.length = 0; focused = ""; busy = false; hudOn = false; role = {admin: true}; reply = {"/api/kind": goes, "/api/send": {ok: true}, "/api/chats": {total: 0, chats: []}}; localStorage = {};
-  $("#gate").c.add("show"); $("#apw").c.clear(); inp.value = ""; document.body.c.clear(); side.q = ""; side.edit = null; if (s) kindSeen(s); calls.length = 0; };
+  $("#gate").c.clear(); $("#gerr").textContent = inp.value = ""; document.body.c.clear(); side.q = ""; side.edit = null; if (s) kindSeen(s); calls.length = 0; };
+const accesa = () => ["#kChat", "#kCode", "#gVoice"].filter(q => $(q).attrs["aria-pressed"] === "true").join(), piano = () => ["#kChat", "#kCode"].filter(q => $(q).c.has("soft")).join();
 const posts = () => calls.filter(c => c[0] === "/api/kind" && c[1]).map(c => c[1]), out = {};
 """
 
@@ -69,7 +72,7 @@ def _run(cases: str, more: str = "") -> dict | None:
     if not shutil.which("node"):
         print("  (node assente: comportamento della pagina non provato)")
         return None
-    code = DOM + _side() + _block() + _cut("window.vabsBack = () => {", '$("#chips").style.display = "none";\n$("#tts")') + \
+    code = DOM + _side() + _block() + _cut("window.vabsBack = () => {", '$("#tts").textContent = ttsOn') + \
         more + "\n(async () => {" + cases + "\nconsole.log(JSON.stringify(out)); })().catch(e => { console.error(e); process.exit(1); });"
     with tempfile.TemporaryDirectory() as t:   # da file: su Windows la riga di comando ha un limite di lunghezza
         f = Path(t) / "pagina.js"
@@ -80,37 +83,52 @@ def _run(cases: str, more: str = "") -> dict | None:
 
 
 # ---------------------------------------------------------------- struttura e testi
-def test_tre_porte():
-    gate = _cut('<div class="doors">', '<div class="aspbar">')
-    assert re.findall(r'id="(g\w+)"', gate) == ["gVoice", "gVoiceNote", "gChat", "gCode"]
-    assert re.findall(r"<b>([^<]+)</b>", gate) == ["PARLA", "CHAT", "CODE"]
-    assert "CONTROLLO" not in HTML and "il controllo)" not in HTML and "voce/admin" not in HTML   # il vecchio nome non resta da nessuna parte
+def _home() -> str:
+    return _cut("<header>", '<div class="screen" id="usage">')
 
 
-def test_solo_i_pulsanti_di_code_spariscono_in_chat():
-    chips = _cut('<div class="chips" id="chips">', '<div id="sug">')
-    co = [t for t in re.findall(r"<button[^>]*>", chips) if 'class="co"' in t]
-    assert sorted(re.search(r'(?:id|data-cmd)="([^"]+)"', t).group(1) for t in co) == ["/mode auto", "/mode normal", "/mode strict", "cDiff"]
-    assert "body[data-kind=chat] .co{display:none}" in HTML
-    assert re.search(r"@media \(max-height:480px\).*?#gate \.doors\{flex-direction:row", HTML, re.S)   # telefono in orizzontale: tre porte in riga, tutte visibili
+def test_home():
+    """fix272: una pagina sola. In alto Chat | Code | Parla, sempre; la home è la chat ancora vuota: cerchio, nome e una riga di stato."""
+    assert re.findall(r'id="(kChat|kCode|gVoice|cSide|cNew)"', _cut("<header>", "</header>")) == ["cSide", "kChat", "kCode", "gVoice", "cNew"]
+    hero = _cut('<section id="hero">', '<div id="log">')
+    assert 'class="ring"' in hero and ">V.A.B.S</h1>" in hero and 'id="gStat"' in hero and "<svg" not in hero and "<button" in hero and hero.count("<button") == 1   # niente strisce attorno al cerchio, niente altri pulsanti
+    assert "stroke-dasharray" in _cut('<button type="button" id="core"', '<div class="htalk">') and HTML.count("var(--violet)") == 1   # in Parla l'ingranaggio; il viola resta solo nella scritta della quota, mai attorno al cerchio
+    for old in ('class="orb"', 'id="gWrite"', 'id="menu"', 'id="chips"', 'id="hkind"', 'id="hexit"', "CONTROLLO", "il controllo)", "voce/admin"):
+        assert old not in HTML, old   # la vecchia home, il menu ⋯ e i vecchi nomi non restano da nessuna parte
+
+
+def test_cartella_e_modalita_solo_in_code():
     assert "#krow{display:none}" in HTML and "body.adm[data-kind=code] #krow{display:flex" in HTML   # cartella e modalità: solo in Code, solo admin
-    assert "body[data-kind=old] #gChat{display:none}" in HTML
-    assert '"#krow"' in _side()   # sotto il velo della barra non si tocca
+    assert "body[data-kind=old] #kChat" in HTML and "body[data-kind=guest]:not(.locked) #kCode{display:none}" in HTML   # servizio vecchio: solo Code; ospiti: solo Chat
+    assert '"#krow"' in _side() and '"#hud"' in _side() and '"#hero"' in _side()   # sotto il velo della barra non si tocca
+    assert re.search(r"html\.short \.ring\{width:\d\dpx", HTML) and 'classList.toggle("short"' in HTML   # telefono in orizzontale o tastiera aperta: cerchio piccolo
+
+
+def test_ogni_voce_del_vecchio_menu_ha_un_posto():
+    """fix272: il menu ⋯ non c'è più. Le sue diciotto voci stanno nella pagina, ognuna una volta sola."""
+    tiles, opts = _cut('<div id="tiles"', "</aside>"), _cut('<div class="screen" id="opts"', '<div id="now">')
+    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "voce", "telefono", "cPush", "cUsage", "aspetto", "/help", "cOff"]
+    assert re.findall(r'id="(c\w+)"', opts) == ["cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit"] and 'id="gWake"' in opts and 'id="themes"' in opts and 'id="langs"' in opts
+    assert 'data-cmd="/status"' in _cut('<div class="screen" id="usage">', '<div class="screen" id="devs"')
+    for q in ("cNotes", "cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit", "cPush", "cUsage", "cOff", "cSide", "cNew", "sNew"):
+        assert HTML.count(f'id="{q}"') == 1 and re.search(r'\$\("#' + q + r'"\)(?: = \$\("#\w+"\))*\.onclick = |= \$\("#' + q + r'"\)\.onclick = ', HTML), q
+    assert all(re.search(r'class="orow aa" id="' + q + '"', opts) for q in ("cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit")) and "body:not(.adm) #opts .aa{display:none}" in HTML   # voci dell'admin: mai agli altri
 
 
 def test_testi_in_cinque_lingue():
-    keys = set(re.findall(r'T\("([^"]+)"\)', _side() + _block()))
-    keys |= {x for row in re.findall(r"const MODES = (\{.*?\});", _block(), re.S) for x in re.findall(r'"([^"]+)"', row)}
-    html = _cut('<div class="doors">', '<div class="aspbar">') + _cut('<div class="hbar">', '<div id="core"') + _cut('<aside id="side"', "</aside>") + _cut('<div id="krow">', "<footer>") + _cut('<div class="chips" id="chips">', '<div id="sug">') \
-        + re.search(r'<button[^>]*id="cHome".*?>', HTML).group(0)
-    keys |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html)) | {t.strip() for t in re.findall(r"<(?:b|span|button|p)[^>]*>([^<]+)<", html) if re.search(r"[A-Za-z]{2}", t)}
-    keys -= {"V.A.B.S", "online"}   # nome e indirizzo del PC: non si traducono
-    keys |= set(re.findall(r'"(voce spenta[^"]*)"', HTML)) - {"voce spenta"}
-    assert {"PARLA", "CHAT", "CODE", "Chat o Code", "Continua in Code", "Le chat di prima sono in Code"} <= keys and len(keys) > 45, sorted(keys)
+    keys = set(re.findall(r'T\("([^"]+)"\)', HTML[HTML.index("<script>"):])) - {"Tailscale"}
+    keys |= {x for row in re.findall(r"const MODES = (\{.*?\});", _block(), re.S) for x in re.findall(r'"([^"]+)"', row)} - {"auto"}   # «auto» si dice così in tutte
+    keys |= {x for row in re.findall(r"const (?:M|OPTS) = (\{.*?\});", HTML, re.S) for x in re.findall(r'"([^"]+)"', row)}
+    html = re.sub(r"<svg.*?</svg>", "", _cut('<aside id="side"', '<div class="screen" id="usage">') + _cut('<div class="screen" id="opts"', '<div class="screen" id="pcb"'), flags=re.S)
+    keys |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html)) | {t.strip() for t in re.findall(r"<(?:b|span|button|p|h3|small)[^>]*>([^<]+)<", html) if re.search(r"[A-Za-z]{2}", t)}
+    keys |= {"1 file cambiato", "{0} file cambiati", "quota usata {0}%", "Cosa cambio nel progetto?", "Ferma", "Invia", "Elaboro"}
+    keys -= {"V.A.B.S", "English", "Italiano", "Español", "Français", "Deutsch", "Português", "tuttofare", "0"}
+    keys = {k for k in keys if "\\" not in k and "$" not in k}
+    assert {"Parla", "Chat", "Code", "Chiedi a V.A.B.S…", "Continua in Code", "Strumenti e impostazioni", "Ti ascolto…", "Vedi", "Telefono"} <= keys and len(keys) > 100, sorted(keys)
     for lang, cat in LANGS:
         assert not (miss := [k for k in keys if k not in cat]), (lang, miss)
-        assert (cat["CHAT"], cat["CODE"], cat["Chat"], cat["Code"]) == ("CHAT", "CODE", "Chat", "Code"), lang   # i nomi delle due porte sono uguali ovunque
-        assert "CONTROLLO" not in cat, lang
+        assert (cat["Chat"], cat["Code"]) == ("Chat", "Code"), lang   # i due nomi sono uguali ovunque
+        assert "CONTROLLO" not in cat and "⋯" not in cat[next(k for k in cat if k.startswith("Qui la voce è spenta"))], lang
 
 
 # ---------------------------------------------------------------- comportamento
@@ -122,75 +140,77 @@ def test_porta_salvata_non_valida():
         assert o == {"v": ["code", "code", "code", "chat", "code", "code", "code"], "vietato": "code"}, o
 
 
-def test_porte():
+def test_divisione_chat_code():
+    """Un tocco su Chat o Code: V.A.B.S si sposta, la linguetta si accende dove si è DAVVERO (lo dice il server), e se non riesce si dice perché."""
     o = _run(r"""
-      const now = () => [posts(), kd.now, document.body.dataset.kind, $("#kName").textContent, $("#gate").c.has("show"), localStorage.vabsMode || "", $("#apw").c.has("show")];
-      reset(CODE); await openDoor("chat"); out.cambia = now(); out.premuti = [$("#kChat").attrs["aria-pressed"], $("#kCode").attrs["aria-pressed"]];
-      reset(CHAT); await openDoor("chat"); out.stessa = now();
-      reset(CODE); reply["/api/kind"] = BUSY; await openDoor("chat"); out.occupato = [now(), [...said]];
-      reset(CODE); reply["/api/kind"] = "rete"; await openDoor("chat"); out.rete = [kd.now, said.length, $("#gate").c.has("show")];
-      reset(CODE); role = {admin: false}; await openDoor("chat"); out.password = [now(), focused, localStorage.vabsKind];
+      const now = () => [posts(), kd.now, document.body.dataset.kind, accesa(), $("#gate").c.has("show")];
+      reset(CODE); await $("#kChat").click(); out.cambia = [now(), localStorage.vabsKind, inp.placeholder];
+      reset(CHAT); await $("#kChat").click(); out.stessa = now();
+      reset(CODE); reply["/api/kind"] = BUSY; await $("#kChat").click(); out.occupato = [now(), [...said]];
+      reset(CODE); reply["/api/kind"] = "rete"; await $("#kChat").click(); out.rete = [kd.now, said.length, accesa()];
+      reset(CODE); role = {admin: false, admin_set: true}; await chooseMode(); await $("#kChat").click(); out.password = [now(), focused, localStorage.vabsKind, $("#gerr").textContent];
       role = {admin: true}; await enterKind(lastDoor()); out.dopo = now();
-      reset(CODE); await Promise.all([openDoor("chat"), openDoor("chat"), openDoor("code")]); out.doppio = [posts(), kd.now];""")
+      reset(CODE); role = {admin: false}; await chooseMode(); await $("#kCode").click(); out.senza_password_sul_pc = [focused, $("#gerr").textContent];
+      reset(CODE); await Promise.all([$("#kChat").click(), $("#kChat").click(), $("#kCode").click()]); out.doppio = [posts(), kd.now, accesa()];
+      reset({guest: true}); role = {guest: true, logged: true, admin: false}; tabs(); await $("#kCode").click(); out.ospite = [posts(), accesa(), focused];""")
     if not o:
         return
-    assert o["cambia"] == [[{"kind": "chat", "new": False}], "chat", "chat", "Chat", False, "admin", False] and o["premuti"] == ["true", "false"], o["cambia"]
-    assert o["stessa"] == [[], "chat", "chat", "Chat", False, "admin", False], o["stessa"]
-    now, said = o["occupato"]   # si entra lo stesso, dove si sta lavorando (lì c'è Stop), e si dice perché
-    assert now[1:] == ["code", "code", "Code", False, "admin", False], now
+    assert o["cambia"] == [[[{"kind": "chat", "new": False}], "chat", "chat", "#kChat", False], "chat", "Chiedi a V.A.B.S…"], o["cambia"]
+    assert o["stessa"] == [[], "chat", "chat", "#kChat", False], o["stessa"]
+    now, said = o["occupato"]   # si resta dove si sta lavorando (lì c'è Ferma), e si dice perché
+    assert now[1:] == ["code", "code", "#kCode", False], now
     assert len(said) == 1 and said[0][0] == "sys err" and "Code" in said[0][1] and "sto già rispondendo" in said[0][1], said
-    assert o["rete"] == ["code", 1, False], o["rete"]
-    now, focus, door = o["password"]
-    assert now[0] == [] and now[4] is True and now[6] is True and focus == "#apass" and door == "chat", o["password"]
+    assert o["rete"] == ["code", 1, "#kCode"], o["rete"]
+    now, focus, door, perche = o["password"]
+    assert now == [[], "code", "code", "#kChat", True] and focus == "#apass" and door == "chat" and perche == "Per scrivere o cambiare serve la password", o["password"]   # accesa la scelta con cui si entrerà
     assert o["dopo"][0] == [{"kind": "chat", "new": False}] and o["dopo"][1] == "chat" and o["dopo"][4] is False, o["dopo"]
-    assert o["doppio"] == [[{"kind": "chat", "new": False}], "chat"], o["doppio"]
+    assert o["senza_password_sul_pc"] == ["#apass", ""], o   # l'avviso «Password admin non impostata» non si copre
+    assert o["doppio"] == [[{"kind": "chat", "new": False}], "chat", "#kChat"], o["doppio"]
+    assert o["ospite"] == [[], "#kChat", ""], o["ospite"]
 
 
 def test_server_non_ancora_riavviato():
-    """Pagina nuova, servizio vecchio: niente porta Chat, elenco senza tipo, Code funziona come il vecchio «Controllo»."""
+    """Pagina nuova, servizio vecchio: niente Chat, elenco senza tipo, Code funziona come il vecchio «Controllo»."""
     o = _run(r"""
-      reset({mode: "normal", cwd: "/home/x/progetti", busy: false}); out.kind = [kd.now, document.body.dataset.kind, $("#kName").textContent];
-      await openDoor("code"); out.entra = [calls.map(c => c[0]), $("#gate").c.has("show"), said];
-      reset(CODE); kindSeen({guest: true, kind: "code"}); out.ospite = [kd.now, document.body.dataset.kind, $("#kName").textContent];
+      reset({mode: "normal", cwd: "/home/x/progetti", busy: false}); out.kind = [kd.now, document.body.dataset.kind, accesa()];
+      sideSet(true, false); calls.length = 0; await $("#kCode").click(); out.entra = [calls.map(c => c[0]), accesa(), said];
+      calls.length = 0; await $("#cNew").onclick(); out.nuova = calls[0];
+      reset(CODE); kindSeen({guest: true, kind: "code"}); out.ospite = [kd.now, document.body.dataset.kind];
       reset({...CODE, kind: "constructor"}); out.strano = document.body.dataset.kind;""")
     if o:
-        assert o["kind"] == ["", "old", ""] and o["ospite"] == ["", "guest", ""] and o["strano"] == "old", o
-        assert o["entra"] == [["/api/state", "/api/chats?n=80"], False, []], o["entra"]   # fix267: prima chiede il tipo; se il server non lo dice, è quello vecchio
+        assert o["kind"] == ["", "old", "#kCode"] and o["ospite"] == ["", "guest"] and o["strano"] == "old", o
+        assert o["entra"] == [["/api/state"], "#kCode", []], o["entra"]   # fix267: prima chiede il tipo; se il server non lo dice, è quello vecchio
+        assert o["nuova"] == ["/api/send", {"text": "/new"}], o["nuova"]
 
 
-def test_elenco_per_tipo():
+def test_elenco_unico():
+    """fix272: un elenco solo, con sotto ogni titolo dove si è parlato: «Chat» oppure «Code · cartella»."""
     o = _run(r"""
       const row = (id, kind, extra) => ({id, kind, title: "T" + id, updated: Date.now() / 1000, messages: 2, folder: kind === "chat" ? "Chat" : "sito", here: false, go: true, current: false, open: false, hit: [], ...extra});
       const open = async (s, d, q) => { reset(s); sideSet(true, false); side.q = q || ""; reply["/api/chats"] = d; calls.length = 0; side.key = ""; await sideLoad(); return [calls.map(c => c[0]), $("#sList").innerHTML]; };
-      out.chat = await open(CHAT, {total: 0, chats: []}); out.code = await open(CODE, {total: 0, chats: []});
-      out.cerca = await open(CHAT, {total: 2, chats: [row("a", "chat", {here: true}), row("b", "code")]}, "pippo & c");
-      out.normale = await open(CODE, {total: 1, chats: [row("b", "code")]});
-      await open(CHAT, {total: 2, chats: [row("a", "chat"), row("b", "code")]}, "x"); tap("#sList", {a: "open", id: "b"}); await 0; out.altro = [asked.length, calls.pop()];
+      const due = {total: 2, chats: [row("a", "chat", {here: true}), row("b", "code", {open: true})]};
+      out.vuoto = await open(CHAT, {total: 0, chats: []}); out.normale = await open(CODE, due); out.cerca = await open(CHAT, due, "pippo & c");
+      out.vecchio = await open({mode: "normal", cwd: "/x"}, {total: 1, chats: [row("b", "", {})]});
+      await open(CHAT, {total: 2, chats: [row("a", "chat"), row("b", "code")]}); tap("#sList", {a: "open", id: "b"}); await 0; out.altro = [asked.length, calls.pop()];
       await open(CODE, {total: 1, chats: [row("b", "code")]}); yes = false; tap("#sList", {a: "open", id: "b"}); await 0; out.stesso = [asked.length, calls.filter(c => c[0] === "/api/send").length]; yes = true;
-      await open(CHAT, {total: 0, chats: []}); const dopo = tap("#sList", {a: "tocode"}); await dopo; out.vai = [posts(), kd.now, document.body.c.has("side")];
-      reset(CODE); sideSet(true, false); reply["/api/chats"] = {total: 0, chats: []}; await sideLoad(); const prima = $("#sList").innerHTML; await $("#kChat").click(); await new Promise(r => setTimeout(r, 5));
-      out.ridipinto = [prima !== $("#sList").innerHTML, $("#sList").innerHTML.includes("tocode")];
-      reset(CODE); sideSet(true, false); side.q = "abc"; $("#sQ").value = "abc"; await $("#kCode").click(); out.pulisce = [side.q, $("#sQ").value, posts()];
-      reset(CODE); sideSet(true, false); busy = true; await $("#kChat").click(); out.occupato = [posts(), $("#sMsg").textContent, kd.now];
-      reset(CODE); sideSet(true, false); side.edit = "a"; side.d = {chats: [], total: 0}; calls.length = 0; kindSeen(CHAT); out.rinomina = [side.edit, calls.map(c => c[0])];
-      await open(CODE, {total: 1, chats: [row("b", "code")]}); calls.length = 0; kindSeen(CHAT); tap("#sList", {a: "open", id: "b"}); await 0; out.vecchiotocco = calls.filter(c => c[0] === "/api/send").length;""")
+      await open(CODE, {total: 1, chats: [row("a", "chat")]}); hudOn = true; await tap("#sList", {a: "open", id: "a"}); await new Promise(r => setTimeout(r, 5)); out.da_parla = [hudOn, calls.filter(c => c[0] === "/api/send").length];
+      reset(CODE); sideSet(true, false); side.edit = "a"; side.d = {chats: [], total: 0}; calls.length = 0; kindSeen(CHAT); out.rinomina = [side.edit, calls.length];
+      await open(CODE, {total: 0, chats: []}); hudOn = true; await $("#sNew").onclick(); out.nuova = [posts(), hudOn, document.body.c.has("side")];
+      reset(CODE); sideSet(true, false); busy = true; await $("#sNew").onclick(); out.occupato = [posts(), $("#sMsg").textContent, document.body.c.has("side"), said.length];
+      reset(CODE); sideSet(false, false); busy = true; await $("#cNew").onclick(); out.occupato_matita = [posts(), said.length && said[0][1]];""")
     if not o:
         return
-    assert o["chat"][0] == ["/api/chats?n=80&kind=chat"] and "Le chat di prima sono in Code" in o["chat"][1] and 'data-a="tocode"' in o["chat"][1], o["chat"]
-    assert o["code"][0] == ["/api/chats?n=80&kind=code"] and "tocode" not in o["code"][1], o["code"]
-    url, html = o["cerca"]
-    assert url == ["/api/chats?n=80&q=pippo%20%26%20c"], url   # la ricerca guarda in tutte e due
-    a, b = [x for x in html.split("<li ")[1:]]
-    small = [re.search(r"<small>(.*?)</small>", x, re.S).group(1) for x in (a, b)]
-    assert small[0].startswith("Chat · ") and "📁" not in small[0] and small[1].startswith("Code · ") and "📁 sito" in small[1], small
-    assert not re.search(r"<small>Code", o["normale"][1]), o["normale"]   # nell'elenco normale il tipo sarebbe sempre lo stesso
-    assert o["altro"] == [0, ["/api/send", {"text": "/resume b"}]], o["altro"]   # passare di tipo si vede già dal risultato: nessuna domanda in più
+    assert o["vuoto"][0] == ["/api/chats?n=80"] and "nessuna chat salvata" in o["vuoto"][1], o["vuoto"]
+    small = lambda html: re.findall(r"<small>(.*?)</small>", html, re.S)  # noqa: E731
+    assert small(o["normale"][1]) == ["Chat", "Code · sito · ● in uso altrove"], small(o["normale"][1])
+    assert o["cerca"][0] == ["/api/chats?n=80&q=pippo%20%26%20c"] and re.fullmatch(r"Chat · \S.*", small(o["cerca"][1])[0]) and small(o["cerca"][1])[1].startswith("Code · sito · "), o["cerca"]
+    assert small(o["vecchio"][1]) == ["sito"], o["vecchio"]
+    assert o["altro"] == [0, ["/api/send", {"text": "/resume b"}]], o["altro"]   # passare di tipo si vede già dalla riga: nessuna domanda in più
     assert o["stesso"] == [1, 0], o["stesso"]                                    # cambiare cartella in Code: come prima si chiede
-    assert o["vai"] == [[{"kind": "code", "new": False}], "code", True], o["vai"]
-    assert o["ridipinto"] == [True, True], o["ridipinto"]
-    assert o["pulisce"] == ["", "", []] and o["occupato"][0] == [] and "sto già rispondendo" in o["occupato"][1] and o["occupato"][2] == "code", o
-    assert o["vecchiotocco"] == 0, o   # cambiato il tipo, finché non arriva l'elenco nuovo quello vecchio non si tocca
-    assert o["rinomina"] == [None, ["/api/chats?n=80&kind=chat"]], o["rinomina"]   # tipo cambiato da un altro dispositivo mentre si rinomina
+    assert o["da_parla"] == [False, 1] and o["rinomina"] == ["a", 0], o          # la chat scelta si deve vedere; una rinomina in corso non si perde
+    assert o["nuova"] == [[{"kind": "code", "new": True}], False, True], o["nuova"]   # su schermo largo la barra resta
+    assert o["occupato"][0] == [] and "sto già rispondendo" in o["occupato"][1] and o["occupato"][2:] == [True, 0], o["occupato"]
+    assert o["occupato_matita"][0] == [] and "sto già rispondendo" in o["occupato_matita"][1], o["occupato_matita"]
 
 
 def test_continua_in_code():
@@ -211,36 +231,41 @@ def test_continua_in_code():
     assert o["occupato"][0][0] == [] and o["occupato"][0][1] == "" and "sto già rispondendo" in o["occupato"][1], o["occupato"]
 
 
-def test_a_voce_si_resta_dove_si_e():
-    """fix271: la voce lavora in Chat o in Code, dove si è; il nome sta in alto nello schermo della voce e un tocco lo cambia."""
+def test_da_parla_a_chat_o_code():
+    """fix272: in Parla resta acceso piano il posto in cui lavora la voce; toccando Chat o Code si torna a scrivere, lì."""
     o = _run(r"""
-      const nome = () => [kd.now, $("#hkind").textContent, $("#hkind").hidden];
-      reset(CODE); role = {admin: false, voice: true}; kindSeen(CODE); out.solo_voce = [nome(), $("#hkind").disabled];
-      role.admin_set = true; await $("#gChat").click(); out.prima = [posts(), nome(), localStorage.vabsKind, $("#apw").c.has("show"), focused, $("#gerr").textContent];
-      role = {admin: true}; await enterKind(lastDoor()); out.dopo = [posts(), nome(), $("#hkind").disabled];
-      reset({guest: true}); out.ospite = $("#hkind").hidden;
-      reset(CODE); hudOn = true; $("#hme").textContent = "detto prima"; await $("#hkind").click(); out.voce = [posts(), nome(), $("#hme").textContent, [...said]];
-      reset(CODE); hudOn = true; $("#hme").textContent = "detto prima"; reply["/api/kind"] = BUSY; await $("#hkind").click(); out.voce_no = [kd.now, $("#hme").textContent, said];""")
+      const parla = () => { hudOn = true; tabs(); };
+      reset(CODE); parla(); out.parla = [accesa(), piano(), $("#gVoice").attrs["aria-pressed"]];
+      kindSeen(CHAT); out.altrove = [accesa(), piano()];
+      reset(CODE); parla(); await $("#kCode").click(); out.torna = [posts(), hudOn, accesa(), piano()];
+      reset(CODE); parla(); await $("#kChat").click(); out.cambia = [posts(), hudOn, kd.now, accesa(), piano()];
+      reset(CODE); parla(); reply["/api/kind"] = BUSY; await $("#kChat").click(); out.occupato = [hudOn, kd.now, accesa(), said.length];
+      reset(CODE); role = {admin: false, admin_set: true, voice: true}; parla(); out.solo_voce = piano(); await $("#kChat").click(); out.password = [posts(), hudOn, $("#gate").c.has("show"), focused, accesa()];
+      reset(CODE); role = {admin: false, voice: false, status: 200}; tabs(); out.spenta = $("#gVoice").attrs["aria-disabled"]; role.voice = true; tabs(); out.accesa = $("#gVoice").attrs["aria-disabled"];""")
     if o:
-        assert o["solo_voce"] == [["code", "Code", False], True] and o["ospite"] is True, o   # chi può solo parlare vede dove va la sua voce; per cambiarlo serve la password
-        assert o["prima"] == [[], ["code", "Code", False], "chat", True, "#apass", "Per scrivere o cambiare serve la password"], o["prima"]   # e dice perché la chiede
-        assert o["dopo"] == [[{"kind": "chat", "new": False}], ["chat", "Chat", False], False], o["dopo"]
-        assert o["voce"] == [[{"kind": "chat", "new": False}], ["chat", "Chat", False], "", [["hud", ""]]], o["voce"]
-        assert o["voce_no"][:2] == ["code", "detto prima"] and "sto già rispondendo" in o["voce_no"][2][0][1], o["voce_no"]
+        assert o["parla"] == ["#gVoice", "#kCode", "true"] and o["altrove"] == ["#gVoice", "#kChat"], o
+        assert o["torna"] == [[], False, "#kCode", ""] and o["cambia"] == [[{"kind": "chat", "new": False}], False, "chat", "#kChat", ""], o
+        assert o["occupato"] == [False, "code", "#kCode", 1], o["occupato"]
+        assert o["solo_voce"] == "#kCode" and o["password"] == [[], False, True, "#apass", "#kChat"], o
+        assert (o["spenta"], o["accesa"]) == ("true", "false"), o
     assert "talkInCode" not in HTML and "stay" not in _cut("async function send(text, viaVoice = false) {", "// allegati — menu")
 
 
 def test_tocca_e_parla_con_un_tocco():
-    """fix271: PARLA ascolta subito, senza un secondo tocco. Aperta dall'assistente o dalla frase di avvio (nessun dito) decide autoParla, che prima può salutare."""
+    """fix271/272: «Parla» ascolta subito. Aperta dall'assistente o dalla frase di avvio (nessun dito) decide autoParla, che prima può salutare."""
     o = _run(r"""
-      const prova = async (dito, f) => { ascolta = 0; rec = hudErr = null; busy = nega = esce = false; f && f(); await $("#gVoice").onclick({isTrusted: dito}); return ascolta; };
+      const prova = async (dito, f) => { ascolta = 0; rec = hudErr = null; hudOn = busy = nega = esce = false; role = {admin: true, voice: true}; f && f(); await $("#gVoice").onclick({isTrusted: dito}); return ascolta; };
       $("#core").onclick = () => { ascolta++; };
-      out.v = [await prova(true), await prova(false), await prova(true, () => { nega = true; }), await prova(true, () => { busy = true; }), await prova(true, () => { esce = true; }), await prova(true, () => { rec = {}; })];""",
+      out.v = [await prova(true), await prova(false), await prova(true, () => { nega = true; }), await prova(true, () => { busy = true; }), await prova(true, () => { esce = true; }), await prova(true, () => { rec = {}; }), await prova(true, () => { hudOn = true; })];
+      role = {admin: true}; hudOn = false; await $("#gVoice").onclick({isTrusted: true}); out.spenta = [hudOn, $("#gerr").textContent, said.length];
+      role = {guest: true, logged: true}; $("#gerr").textContent = ""; await $("#gVoice").onclick({isTrusted: true}); out.ospite = [hudOn, $("#gerr").textContent, said.length && said[said.length - 1][1]];""",
              r"""let rec = null, hudErr = null, ascolta = 0, nega = false, esce = false;
       function enterHud() { hudOn = true; } async function voicePerms() { if (nega) hudErr = {t: "Microfono negato"}; if (esce) hudOn = false; }
       """ + _cut('$("#gVoice").onclick', '$("#doadmin").onclick'))
     if o:
-        assert o["v"] == [1, 0, 0, 0, 0, 0], o   # tocco vero · senza dito · microfono negato · sta rispondendo · uscito intanto · già in ascolto
+        assert o["v"] == [1, 0, 0, 0, 0, 0, 0], o   # tocco vero · senza dito · microfono negato · sta rispondendo · uscito intanto · già in ascolto · già in Parla
+        assert o["spenta"][0] is False and "la accende l'admin" in o["spenta"][1] and o["spenta"][2] == 0, o
+        assert o["ospite"][:2] == [False, ""] and "la accende l'admin" in o["ospite"][2], o   # ospite già dentro: lo si dice in chat, dove si vede
 
 
 def test_riga_di_code():
@@ -258,13 +283,13 @@ def test_riga_di_code():
       reset(CODE); await $("#kMode").click(); kindSeen(CHAT); out.sparisce = $("#kpop").hidden;""")
     if not o:
         return
-    assert o["riga"] == ["sito", "✅ normale"] and o["windows"] == ["mio sito", "⚡ auto", "auto"], o
+    assert o["riga"] == ["sito", "normale"] and o["windows"] == ["mio sito", "auto", "auto"], o
     hidden, html, exp = o["cartelle"]
     assert hidden is False and exp == "true" and "&lt;sito>" in html and "<sito>" not in html and html.count('aria-checked="true"') == 1, html
     assert html.count('class="ct"') >= 3 and "chat nuova" in html, html   # .ct = nomi dell'utente: mai tradotti
     assert o["scelta"] == [["/api/send", {"text": "/cartella ~/progetti/annulla"}], True, "false"], o["scelta"]
     assert o["attuale"] == [0, True] and o["indietro"] == [True, True] and o["richiude"] is True, o
-    assert all(x in o["modi"] for x in ("👁 sola lettura", "✅ normale", "⚡ auto")) and o["modo"] == ["/api/send", {"text": "/mode auto"}], o["modi"]
+    assert all(x in o["modi"] for x in ("sola lettura", "normale", ">auto<")) and o["modo"] == ["/api/send", {"text": "/mode auto"}], o["modi"]
     assert o["occupato"][0] == 0 and "sto già rispondendo" in o["occupato"][1][0][1], o["occupato"]
     assert o["no"][0] is True and o["no"][1][0][0] == "sys err" and o["sparisce"] is True, o
 

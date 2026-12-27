@@ -47,7 +47,8 @@ def test_p18_notifica_lavoro_apre_il_risultato():
     web = (root / "vabs" / "webui.py").read_text(encoding="utf-8")
     assert 'url=f"/#bg-{m.group(1)}"' in web
     html = (root / "vabs" / "web_static" / "index.html").read_text(encoding="utf-8")
-    assert "function openBg()" in html and 'send("/bg " + m[1])' in html and "bg-|dispositivi" in html
+    assert "function openBg()" in html and 'send("/bg " + m[1])' in html and "if (role.admin) openPage(); else gate();" in html
+    assert "paintAdmin();" in html.split("function openPage() {", 1)[1].split("\n}", 1)[0] and "openBg();" in html.split("function paintAdmin() {", 1)[1].split("\n", 1)[0]   # fix272: la pagina si apre sempre, senza home in mezzo
 
 
 if __name__ == "__main__":

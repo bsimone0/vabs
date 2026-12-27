@@ -18,6 +18,7 @@ from tests.test_fix265 import LANGS, _cut, _run
 from vabs import background, i18n
 
 HANDLE = r"""
+let fresh = false;
 let aiEl = null, aiBuf = "", thinkEl = null, lastAi = "", replay = false; const tools = [], read = [];
 function stick() { return true; } function md(s) { return esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>"); } function plain(s) { return s; }
 function say(t) { read.push(t); } function paintSub() {} function isMeta() { return false; }

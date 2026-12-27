@@ -45,7 +45,7 @@ def _notify(title: str, body: str, targets: list[str] | None = None, url: str = 
             # il telefono scelto non è iscritto (o l'iscrizione è scaduta): dirlo invece di tacere
             try:
                 osservice.notify("Telefono non raggiunto",
-                                 "La notifica non è arrivata al telefono: apri l'app e tocca «🔔 notifiche» per riattivarle.")
+                                 "La notifica non è arrivata al telefono: apri l'app e, nel pannello delle chat, tocca «Notifiche» per riattivarle.")
             except (OSError, subprocess.SubprocessError):
                 pass
 

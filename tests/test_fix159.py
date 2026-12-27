@@ -50,8 +50,11 @@ def test_voce_toggle_usa_impostazione_vera():
 def test_home_senza_logout():
     from pathlib import Path
     html = (Path(__file__).resolve().parent.parent / "vabs" / "web_static" / "index.html").read_text(encoding="utf-8")
-    i = html.index('$("#cHome").onclick')
-    assert "admin/logout" not in html[i:i + 160]
+    esce, = [r for r in html.splitlines() if "/api/admin/logout" in r]   # una strada sola, e chiede conferma: si tocca due volte
+    i = html.index('$("#cExit").onclick')
+    assert html.index(esce) > i and html.index(esce) - i < 600 and "exitArm" in html[i:html.index(esce)]
+    for fn in ("async function newChat() {", "async function pickKind(k) {", "function exitHud() {"):   # fix272: chat nuova, Chat/Code e uscire da Parla non tolgono i poteri
+        assert "logout" not in html[html.index(fn):html.index("\n}", html.index(fn)) if "exitHud" not in fn else html.index("\n", html.index(fn))], fn
 
 
 def test_comandi_pannello_app_e_cartella_tolta():

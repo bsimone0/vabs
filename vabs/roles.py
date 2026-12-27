@@ -104,5 +104,5 @@ def cli_set(data: Path) -> int:
         print(f"✗ {e}")
         return 2
     print("✓ password admin salvata (le sessioni admin già aperte sono chiuse). "
-          "L'ingresso vocale si accende dall'app, in admin: menu ⋯ → «voce normale».")
+          "L'ingresso vocale si accende dall'app, in admin: pannello delle chat → Voce → «Voce normale».")
     return 0

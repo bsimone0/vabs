@@ -126,7 +126,7 @@ def test_parser_sì_no_nel_browser():
 
 def test_i18n_en_e_script_valido():
     en = (ROOT / "vabs" / "i18n_en.py").read_text()
-    for k in ("🗣 Sì/No a voce: ACCESI", "Vuoi che lo faccia? Dì sì o no.", "Nessuna risposta chiara: annullo."):
+    for k in ("Sì/No a voce", "in Parla rispondi «sì» o «no» a voce, solo per le azioni adatte. Vale anche il «sì» di chi ti sta vicino", "Vuoi che lo faccia? Dì sì o no.", "Nessuna risposta chiara: annullo."):
         assert k in en, k
 
 

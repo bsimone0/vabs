@@ -250,7 +250,7 @@ def test_pagina():
     assert "setInterval(sideLoad" not in HTML                          # niente richieste a tempo: il servizio deve potersi spegnere
     block = HTML[HTML.index("// BARRA CHAT"):HTML.index("// FINE BARRA CHAT")]
     assert "clearTray" not in block and '$("#in").value' not in block  # cambiare chat non butta la bozza né gli allegati
-    assert 'e.type === "cleared")) log.scrollTo({top: log.scrollHeight, behavior: "instant"})' in HTML   # chat lunga ripresa: si vede la fine
+    assert 'e.type === "cleared")) { log.scrollTo({top: log.scrollHeight, behavior: "instant"});' in HTML   # chat lunga ripresa: si vede la fine
     assert "if (c.open) {" in block                                    # in uso altrove: non si riapre
     logout = re.search(r"api\(\"/api/admin/logout\".*?\n", HTML)
     assert logout and "sideOff()" in logout.group(0)                   # uscendo da admin i titoli spariscono dalla pagina

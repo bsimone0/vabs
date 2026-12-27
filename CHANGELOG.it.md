@@ -8,8 +8,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Cambiato
-- App: **Parla** ti ascolta già al primo tocco; prima ne serviva un secondo sul cerchio.
-- App: la voce lavora in quella che stai usando, Chat o Code, e non scrive più sempre nella chat aperta in Code. Il nome è in alto nello schermo della voce: un tocco la cambia. A voce, per i comandi e il lavoro sui progetti serve Code.
+- App: una pagina sola, più semplice. In alto scegli sempre fra Chat, Code e Parla; la schermata iniziale è la chat ancora vuota, con stato e quota usata; un pulsante solo ascolta, invia e ferma. In Parla un tocco e ti ascolta subito.
+- App: il menu ⋯ non c'è più. Le sue voci sono otto riquadri in fondo al pannello delle chat (Note, Voce, Telefono, Notifiche, Stato, Aspetto e lingua, Aiuto, Spegni PC); «Nuova chat» è la matita in alto a destra.
+- App: sotto la risposta c'è scritto quanti file ha cambiato, con «Vedi» e «Annulla» (che chiede Sì/No).
+- App: l'elenco delle chat è uno solo, e sotto ogni titolo dice se era in Chat o in quale cartella di Code. Aprendo l'app trovi la chat in corso.
+- App: la voce lavora dov'eri, in Chat o in Code, e non scrive più sempre nella chat aperta in Code. A voce, per i comandi e il lavoro sui progetti serve Code.
 - Immagini: non vanno più a OpenRouter, i cui modelli gratuiti per immagini non rispondevano. Resta per il testo; per usarlo lo stesso, scrivi il modello in `VABS_VISION_MODELS`.
 - Copia giornaliera dei dati: ora comprende anche le note (i file `.md` di `~/vabs-vault` o `VABS_NOTES`), sotto `note-vault/`.
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
@@ -19,6 +22,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - App, voce: una frase tagliata da un guasto del microfono non parte più come se fosse intera e non vale come Sì a voce.
 - App, voce: fermare il microfono o uscire dallo schermo della voce ora annulla davvero. Prima il microfono poteva riaccendersi da solo.
 - App, voce: i guasti del microfono si leggono nello schermo della voce, e una bozza rimasta nella casella non parte più insieme alle parole dette.
+- App, voce: quando salta un pezzo di codice lo dice nella lingua scelta. Prima diceva «codice omesso» in italiano anche in mezzo a una risposta in inglese o in tedesco.
 - A voce, dai dispositivi che possono solo parlare, anche un «ciao» veniva trattato come un lavoro sul progetto. I saluti non nominano più il tuo progetto.
 - `/maintain`: i modelli gratuiti nuovi che ragionano a lungo prima di rispondere non vengono più scartati come sbagliati.
 - Memoria delle chat: i riassunti automatici in `VABS.md` e nelle note non vanno più persi e non restano a metà. Alcuni modelli gratuiti finivano lo spazio ragionando, prima di scrivere.

@@ -16,7 +16,6 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{display:flex;flex-direction:column;height:var(--ah,100dvh);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
-header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:linear-gradient(#0d1626,#0a101c)}
 .reactor{width:26px;height:26px;border-radius:50%;border:3px solid var(--cy);box-shadow:0 0 12px var(--cy),inset 0 0 8px var(--cy);flex:none}
 .reactor{position:relative;will-change:transform}
 .reactor::after{content:"";position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 18px 2px var(--cy);opacity:0;will-change:opacity;pointer-events:none}
@@ -24,7 +23,6 @@ header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:
 @keyframes pulse{50%{transform:scale(1.08)}}
 @keyframes halo{50%{opacity:.9}}
 h1{font-size:17px;letter-spacing:3px;margin:0;font-weight:700}
-#sub{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow{flex:1;min-width:0}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
 .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.off{background:var(--err)}
@@ -40,9 +38,7 @@ button.ghost{background:none;border:none;padding:6px;font-size:18px}
 .ai pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;white-space:pre;font-size:13px}
 .ai code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#060b14;padding:1px 4px;border-radius:4px}
 .ai pre code{padding:0;background:none}
-.wakerow{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}.screen .wakerow input{width:auto;flex:none;margin:0;padding:0}
 html[data-theme=carta]::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#2b2520;z-index:99;pointer-events:none}   /* tema chiaro: le icone bianche della barra di stato restano leggibili */
-.aspbar{display:flex;gap:10px;justify-content:center;margin-top:10px}.aspbar button{color:var(--dim);font-size:13px;padding:6px 14px;border:1px solid var(--line);border-radius:16px}.aspbar button[aria-expanded=true]{color:var(--txt);border-color:var(--cy)}
 .sys.meta{text-align:left;align-self:flex-start;max-width:100%}
 .sys.meta .mbtn{background:none;border:1px solid var(--line);color:var(--dim);border-radius:50%;width:22px;height:22px;padding:0;font-size:12px;line-height:1;cursor:pointer}
 .sys.meta .mdet{display:none;margin-top:4px;font-size:12px;color:var(--dim);overflow-wrap:anywhere}.sys.meta.open .mdet{display:block}
@@ -50,7 +46,7 @@ html[data-theme=carta]::before{content:"";position:fixed;left:0;right:0;top:0;he
 .err{color:var(--err)}
 .tool{align-self:flex-start;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--dim);background:#0c1422;border-left:3px solid var(--cy);padding:5px 9px;border-radius:6px;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tool.ko{border-color:var(--err)}.tool.done{border-color:var(--ok)}
-.think{align-self:flex-start;font-size:12.5px;color:var(--dim);font-style:italic;max-width:92%;white-space:pre-wrap}
+#log .think{align-self:flex-start;font-size:12.5px;color:var(--dim);font-style:italic;max-width:92%;white-space:pre-wrap}
 .card{align-self:stretch;overflow-wrap:anywhere;word-break:break-word;min-width:0;border:1px solid var(--warn);background:#1d1606;border-radius:12px;padding:10px 12px}
 .card code,.card small,.card b{overflow-wrap:anywhere;word-break:break-all}
 .card h3{margin:0 0 6px;font-size:14px;color:var(--warn);max-height:22vh;overflow:auto}
@@ -69,12 +65,8 @@ html[data-theme=carta]::before{content:"";position:fixed;left:0;right:0;top:0;he
 #sug button b{color:#4dd0e1;font-family:ui-monospace,monospace;font-weight:600;margin-right:8px}
 #sug button span{color:var(--dim)}
 #sug button:first-child{background:#11203a}
-footer{flex:none;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:#0c1322}
 textarea{flex:1;resize:none;max-height:140px;min-height:42px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;outline:none}
 textarea:focus{border-color:var(--cy)}
-#mic{width:44px;height:42px;border-radius:12px;font-size:19px;padding:0}
-#mic.rec{background:var(--err);border-color:var(--err);animation:pulse 1s infinite}
-#send{height:42px}
 .screen{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;text-align:center;z-index:5}
 .screen.show{display:flex}
 .screen .reactor{width:70px;height:70px;border-width:6px}
@@ -82,12 +74,8 @@ textarea:focus{border-color:var(--cy)}
 .steps{text-align:left;max-width:420px;display:flex;flex-direction:column;gap:10px}
 .step{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .step b{color:var(--cy)}
-.chips{flex:none;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:0 10px 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;white-space:nowrap;font-size:12.5px;padding:5px 10px;border-radius:20px}
-/* ── ingresso: ADMIN (password) o VOCE (HUD) ── */
-#gate{z-index:4}
 #usage{justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6}
-#usage .top{display:flex;gap:8px;align-items:center}#usage .top h2{flex:1;margin:0;font-size:17px;letter-spacing:2px}
+.screen .top{display:flex;gap:4px;align-items:center}.screen .top h2{flex:1;margin:0;font-size:20px}.screen .top button{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--soft)}.screen .top .ic{width:22px;height:22px}#uBody{display:flex;flex-direction:column;gap:10px}
 #usage section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 #usage h3{margin:0 0 8px;font-size:13px;color:var(--cy);letter-spacing:1px;text-transform:uppercase}
 #usage .bar{height:10px;background:#060b14;border-radius:6px;overflow:hidden;margin:3px 0 8px}
@@ -106,57 +94,11 @@ textarea:focus{border-color:var(--cy)}
 #notes input[type=checkbox]{width:auto;margin:0 4px 0 0;vertical-align:middle}#notes #nQ,#notes #nNew{width:auto;min-width:0}
 #notes input,#notes textarea{background:#060b14;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
 #usage .leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
-#gate .doors{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
-#gate .door{width:150px;padding:18px 10px;border-radius:16px;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
-#gate .door b{font-size:17px;letter-spacing:2px;color:var(--txt)}
-#gate .door .ic{font-size:30px}
-#gate .door:disabled{opacity:.4}
-#apw{display:none;flex-direction:column;gap:10px;align-items:center}
-#apw.show{display:flex}
-/* ── HUD «Iron Man»: solo voce ── */
-#hud{position:fixed;inset:0;width:100vw;height:100dvh;z-index:4;display:none;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;
-  padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));color:#bff6ff;
-  background:radial-gradient(circle at 50% 45%,#06263a 0,#030b14 55%,#01050a 100%);font-family:ui-monospace,Menlo,Consolas,monospace}
-#wake,#tts{display:none}   /* i due pulsanti in alto (💤 ascolto, 🔇 voce) tolti dalla vista su richiesta; gli elementi restano per il codice */
-#hud.show{display:flex}
-body.hudon{overflow:hidden}body.hudon>*:not(#hud):not(script){display:none!important}   /* con la voce aperta non resta visibile nient'altro (la chat a destra) */
-#hud::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
-  background:linear-gradient(rgba(0,229,255,.25) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,rgba(0,229,255,.25) 1px,transparent 1px) 0 0/34px 100%;
-  mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%)}
-#hud::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
-.hbar{width:100%;display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#5fd8ec;text-transform:uppercase;z-index:1}
-.hbar b{color:#e8fdff}.hbar{align-items:center}
-#hkind{padding:8px 16px;border-radius:999px;font:inherit;letter-spacing:1px;color:#e8fdff;background:rgba(0,229,255,.08);border:1px solid #0a5363}#hkind[hidden]{display:none}#hkind:enabled::after{content:" ⇄";opacity:.7}#hkind:disabled{background:none;border-color:transparent}
-#core{position:relative;width:min(78vw,52vh,420px);aspect-ratio:1;cursor:pointer;z-index:1;-webkit-tap-highlight-color:transparent}
-#core svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#core .r{fill:none;stroke:#00e5ff;transform-origin:50% 50%;transform-box:fill-box}
-.spin{animation:spin 24s linear infinite}.spinr{animation:spin 16s linear infinite reverse}.spinf{animation:spin 7s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-#core .glow{filter:drop-shadow(0 0 6px #00e5ff) drop-shadow(0 0 16px #00b8d4)}
-#heart{transform-origin:50% 50%;transform-box:fill-box;animation:beat 3s ease-in-out infinite}
-@keyframes beat{50%{transform:scale(1.06);opacity:.85}}
-#hud.listen #heart{animation:beat .6s ease-in-out infinite}#hud.listen .spinf{animation-duration:2s}
-#hud.think .r,#hud.think #heart circle{stroke:#ffb020}#hud.think .spin{animation-duration:4s}#hud.think .spinr{animation-duration:3s}
-#hud.think #core .glow{filter:drop-shadow(0 0 6px #ffb020) drop-shadow(0 0 16px #ff8f00)}
-#hud.speak #heart{animation:talk .35s ease-in-out infinite alternate}
-@keyframes talk{to{transform:scale(1.14)}}
-#hstate{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:12px;letter-spacing:4px;color:#e8fdff;text-shadow:0 0 8px #00e5ff;pointer-events:none}
-#hstate{font-size:17px;font-weight:700;letter-spacing:2px;text-transform:uppercase;line-height:1.25;padding:0 8px}
-#hstate b{display:block;font-weight:700}#hstate small{display:block;margin-top:4px;font-size:12px;font-weight:400;letter-spacing:.3px;text-transform:none;opacity:.85}
-#hud.err #hstate{color:#ff8a80!important;text-shadow:none!important}#hud.err .r{stroke:#ff8a80!important}
-.hlog{width:min(640px,100%);z-index:1;display:flex;flex-direction:column;gap:8px;min-height:120px;justify-content:flex-end}
-.hlog div{font-size:14px;line-height:1.5;border-left:2px solid #00e5ff;padding:4px 10px;background:linear-gradient(90deg,rgba(0,229,255,.08),transparent);
-  max-height:30vh;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6}
-.hlog div:empty{display:none}
-#hme{color:#9adbe6;-webkit-line-clamp:2!important}#hme::before{content:"TU ▸ ";color:#5fd8ec}
-#hans::before{content:"V.A.B.S ▸ ";color:#5fd8ec}
-#hmsg{border-color:#ffb020!important;color:#ffd27a}
-.hfoot{display:flex;gap:10px;z-index:1}
-.hfoot button{background:rgba(0,229,255,.06);border:1px solid #0a5363;color:#9adbe6;font:12px ui-monospace,monospace;letter-spacing:2px;border-radius:20px;padding:7px 14px}
 /* aspetto più moderno — solo colori, raggi, ombre, transizioni (nessun cambio di layout; HUD e dimensioni intatti) */
 :root{--bg:#080d18;--panel:#0f1829;--line:#1b2840;--txt:#e4ecf8;--dim:#8493ad;--cy:#22d3ee;--cy2:#6366f1;--me:#15395a;--glass:rgba(15,24,41,.72)}
-html,body{background:radial-gradient(1200px 600px at 80% -10%,#10213f 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#161640 0%,transparent 55%),var(--bg);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-header{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.06)}
+html{background:var(--bg)}
+body{background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/22px 22px,radial-gradient(700px 420px at 50% 0%,rgba(34,211,238,.16),transparent 70%),radial-gradient(600px 400px at 100% 100%,rgba(99,102,241,.18),transparent 70%),var(--bg)}
+html,body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 h1{letter-spacing:4px;background:linear-gradient(90deg,var(--cy),var(--cy2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .reactor{border-width:2px;box-shadow:0 0 14px rgba(34,211,238,.55),inset 0 0 8px rgba(99,102,241,.5)}
 button{border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);transition:background .15s,border-color .15s,transform .1s,box-shadow .15s}
@@ -170,13 +112,8 @@ button.ghost,button.ghost:hover{background:none;border:none;box-shadow:none}
 .ai pre,.ai code{background:#050a13;border-color:rgba(255,255,255,.07)}
 .tool{background:rgba(255,255,255,.03);border-left-color:var(--cy2);border-radius:8px}
 .card{background:linear-gradient(180deg,rgba(255,176,32,.09),rgba(255,176,32,.03));border-color:rgba(255,176,32,.45);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
-.chips button{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);border-radius:999px;padding:6px 12px}
-.chips button:hover{border-color:var(--cy)}
-footer{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.06)}
 textarea{background:rgba(255,255,255,.05);border-radius:16px;border-color:rgba(255,255,255,.1);transition:border-color .15s,box-shadow .15s}
 textarea:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
-#mic{border-radius:14px}
-#sug{background:var(--glass);backdrop-filter:blur(12px)}
 #sug button:first-child{background:rgba(34,211,238,.1)}
 #devs .dev,#usage .dev,#notes .dev{border-radius:14px}
 .screen input{border-radius:12px}
@@ -187,42 +124,11 @@ textarea:focus{outline:none;border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,
 .screen>:first-child{margin-top:auto}.screen>:last-child{margin-bottom:auto}
 svg.ic{width:1.15em;height:1.15em;vertical-align:-.2em;display:inline-block}
 button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
-#gate{background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px) 0 0/22px 22px,radial-gradient(700px 420px at 50% 0%,rgba(34,211,238,.16),transparent 70%),radial-gradient(600px 400px at 100% 100%,rgba(99,102,241,.18),transparent 70%),var(--bg)}
-#gate .hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px}
-#gate .hero .reactor{width:92px;height:92px;border-width:4px;box-shadow:0 0 0 10px rgba(34,211,238,.06),0 0 0 22px rgba(34,211,238,.035),0 0 34px rgba(34,211,238,.55),inset 0 0 18px rgba(99,102,241,.55);animation:pulse 3.2s ease-in-out infinite}
-#gate .hero .reactor::after{inset:-8px;animation:halo 3.2s ease-in-out infinite}
-#gate h1{font-size:30px;letter-spacing:8px;margin-top:14px}
-#gate .tag{margin:0;color:var(--dim);font-size:13.5px;letter-spacing:.06em}
-#gate .doors{display:flex;flex-direction:column;gap:12px;width:min(360px,100%)}
-#gate .door{width:100%;padding:16px 18px;border-radius:20px;display:grid;grid-template-columns:52px 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);box-shadow:0 8px 28px rgba(0,0,0,.35)}
-#gate .door .ic{grid-row:1/3;font-size:28px;width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(34,211,238,.25),rgba(99,102,241,.3))}
-#gate .door b{font-size:16px;letter-spacing:3px;align-self:end}
-#gate .door span:last-child{font-size:12.5px;color:var(--dim);align-self:start}
-#gate .door:hover{border-color:var(--cy);transform:translateY(-1px)}
-#apw{width:min(360px,100%)}#apw input{width:100%}
-#gate .door{padding:20px;background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(99,102,241,.26));border-color:rgba(34,211,238,.5);box-shadow:0 10px 36px rgba(34,211,238,.18)}
-#gate .door.main{background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(99,102,241,.26));border-color:rgba(34,211,238,.5);box-shadow:0 10px 36px rgba(34,211,238,.18)}
-#gate .door .ic,#gate .door.main .ic{background:linear-gradient(135deg,var(--cy),var(--cy2));box-shadow:0 0 22px rgba(34,211,238,.5)}
-
-#gate .try{width:min(360px,100%);margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
-#gate .try h3{margin:0 0 8px;font-size:11.5px;letter-spacing:.14em;color:var(--dim);font-weight:600}
-#gate .try p{margin:6px 0;font-size:13.5px;color:var(--txt)}
-#gate .try p::before{content:"“";color:var(--cy)}#gate .try p::after{content:"”";color:var(--cy)}
-#gate .feat{width:min(360px,100%);margin-top:14px;display:flex;justify-content:space-between;gap:8px}
-#gate .feat div{flex:1;text-align:center;font-size:11.5px;color:var(--dim);padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.03)}
-#gate .feat div b{display:block;font-size:20px;margin-bottom:2px}
-#gate .door.main b{font-size:19px;color:#fff}
-#gate .langs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px;max-width:100%}#gate .langs[hidden]{display:none}
-#gate .langs button{padding:8px 14px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--dim)}
-#gate .langs button{display:inline-flex;align-items:center;gap:8px}
-#gate .themes{flex-wrap:wrap;justify-content:center;margin-top:10px}
-#gate .themes .sw{width:14px;height:14px;border-radius:50%;border:3px solid;box-sizing:content-box;width:8px;height:8px}
-#gate .themes button.on{color:var(--txt);border-color:var(--acc,#00e5ff)!important}
-#gate .langs .fl{width:22px;height:15px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
-#gate .langs button.on{color:#fff;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)}
-#gate .stat{margin:2px 0 0;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
-#att{width:42px;height:42px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
-footer{position:relative}
+.langs{display:flex;flex-wrap:wrap;gap:10px}
+.langs button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:22px;font-size:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--soft)}
+.themes .sw{box-sizing:content-box;width:8px;height:8px;border-radius:50%;border:3px solid}
+.langs .fl{width:22px;height:15px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.langs button.on{color:var(--txt);border-color:var(--cy)!important;background:var(--tint)}
 textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 #tray{display:none;gap:8px;overflow-x:auto;padding:8px 10px 0;background:var(--glass);scrollbar-width:none}#tray.show{display:flex}#tray::-webkit-scrollbar{display:none}
 .att{flex:none;display:flex;align-items:center;gap:8px;max-width:230px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:5px 6px 5px 5px}
@@ -234,14 +140,12 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 #attm button{text-align:left;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
 #attm button:hover{background:rgba(255,255,255,.08)}
 /* barra laterale delle chat (sotto le schermate .screen, che la coprono: accesso, home, pannelli) */
-#cSide{display:none}body.adm #cSide{display:block}
-#side{position:fixed;left:0;top:0;height:var(--ah,100dvh);width:min(300px,86vw);z-index:3;display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:var(--panel);border-right:1px solid var(--line);transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+#side{position:fixed;left:0;top:0;height:var(--ah,100dvh);z-index:3;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--line);transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
 #scrim{position:fixed;inset:0;z-index:3;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
 body.side #side{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s}   /* visibile subito, o il fuoco della tastiera non entra */
-@media (max-width:899.98px){body.side #scrim{opacity:1;visibility:visible}body.side #side{box-shadow:8px 0 30px rgba(0,0,0,.45)}}
-@media (min-width:900px){body.side{padding-left:300px}body.adm.side #cSide{display:none}}
-#side .stop{display:flex;gap:4px;align-items:center}#sNew{flex:1;display:flex;gap:10px;align-items:center;text-align:left;min-height:44px}#sClose{min-width:44px;min-height:44px}
-#sQ{width:100%;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+@media (max-width:899.98px){body.side #scrim{opacity:1;visibility:visible}}
+#side .stop{display:flex;gap:4px;align-items:center}
+#sQ{font:inherit;color:var(--txt)}
 #side :focus-visible{outline:2px solid var(--cy);outline-offset:-2px}
 #sMsg{font-size:12.5px;color:var(--warn);padding:0 6px;overflow-wrap:anywhere}#sMsg:empty{display:none}
 #sList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -258,28 +162,10 @@ body.side #side{transform:none;visibility:visible;transition:transform .2s ease,
 #sList .acts{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 8px}#sList .acts button{flex:1;font-size:13px;padding:8px;white-space:nowrap}
 #sList .acts input{flex:1 1 100%;min-width:0;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
 #sList .acts p{flex:1 1 100%;margin:0;color:var(--txt)}#sList .acts .bad{color:#fff!important;background:#c62845!important;border-color:#c62845!important}
-#sMore,#sOld{width:100%;margin-top:8px;font-size:13px}
+#sMore{width:100%;margin-top:8px;font-size:13px}
 /* Chat e Code. data-kind = chat | code | old (servizio non ancora riavviato) | guest */
-body[data-kind=chat] .co{display:none}
-body[data-kind=old] #gChat{display:none}
-@media (max-height:480px) and (min-width:560px){   /* telefono in orizzontale: le tre porte in riga, tutte visibili */
-#gate .hero{display:grid;grid-template-columns:auto auto;column-gap:18px;row-gap:0;align-items:center;margin-bottom:4px}#gate .hero .reactor{width:44px;height:44px;grid-row:1/4;margin:0}#gate .hero h1{margin:0;font-size:22px}#gate .hero .stat{justify-content:center}
-#gate .doors{flex-direction:row;flex-wrap:nowrap;width:min(860px,100%)}#gate .door{flex:1;min-width:0;padding:12px;grid-template-columns:40px 1fr;column-gap:10px}#gate .door .ic{width:40px;height:40px;border-radius:12px}#gate .door b{letter-spacing:1px}}
-#kName{display:none;font-size:12px;line-height:1;font-weight:650;padding:4px 9px;border-radius:999px;border:1px solid var(--cy);color:var(--cy)}
-body.adm[data-kind=chat] #kName,body.adm[data-kind=code] #kName{display:inline-block}
-.ttl{display:flex;align-items:center;gap:8px}
-#side .stop{flex-wrap:wrap;row-gap:8px}#side #sNew{flex:1 1 100%}
-#kinds{flex:1;display:none;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
-body[data-kind=chat] #kinds,body[data-kind=code] #kinds{display:flex}
-#kinds button{flex:1;min-height:36px;padding:4px 8px;border:0!important;border-radius:10px;background:none!important;box-shadow:none!important;color:var(--dim)}
-#kinds button[aria-pressed=true]{background:var(--cy)!important;color:var(--acc-ink,#04222a);font-weight:650}
-#kWhat{flex:1 1 100%;margin:0 4px;font-size:12.5px;line-height:1.35;color:var(--dim)}#kWhat:empty{display:none}   /* cosa cambia fra i due: non è un filtro dell'elenco */
-body:not([data-kind=chat]):not([data-kind=code]) #side #sNew{flex:1;order:-1}
 #krow{display:none}
-body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:6px;padding:6px 10px}
-#krow>button{display:flex;align-items:center;gap:6px;min-width:0;min-height:36px;padding:4px 12px;border-radius:999px;font-size:13px}
 #krow>button b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kMode{flex:none}
-#krow>button::after{content:"";flex:none;width:6px;height:6px;margin:-3px 0 0 2px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 body[data-mode=auto] #kMode b{color:var(--warn)}
 #kpop{position:absolute;left:10px;right:10px;bottom:calc(100% + 6px);max-width:420px;max-height:min(46dvh,340px);overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:20}
 #kpop[hidden]{display:none}
@@ -289,122 +175,300 @@ body[data-mode=auto] #kMode b{color:var(--warn)}
 #kpop b{display:block;font-weight:550;font-size:14px;overflow-wrap:anywhere}#kpop small,#kpop p{font-size:12px;color:var(--dim);overflow-wrap:anywhere}#kpop p{margin:6px 12px 8px}
 .msg.ai.ko{opacity:.6;border-style:dashed}.msg.ai.ko::before{content:attr(data-t);display:block;margin-bottom:4px;font-size:12px;color:var(--warn)}
 .tocode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}.tocode small{font-size:13px;color:var(--dim)}
-body.adm #log:empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
-body.adm #log:empty::before{content:attr(data-t);font-size:22px;font-weight:650}body.adm #log:empty::after{content:attr(data-d);max-width:36ch;color:var(--dim);font-size:14px;text-wrap:balance}
+/* ── una pagina sola. In alto Chat | Code ¦ Parla, sempre; sotto il cerchio (chat ancora vuota), la conversazione oppure l'ingranaggio della voce.
+   Il centro del cerchio e quello dell'ingranaggio stanno alla stessa altezza (--mid): passando da una voce all'altra non si muove nulla ── */
+:root{--soft:#a9b7ce;--faint:#93a3bd;--violet:#a5a8ff;--edge:rgba(255,255,255,.11);--fill:rgba(255,255,255,.045);--tint:rgba(34,211,238,.15);--pill:rgba(15,24,41,.72);--sheet:#0b1322;--col:760px;
+--bar:76px;--mid:calc((var(--ah,100dvh) - var(--bar))*.353);--gear:min(78.9vw,calc((var(--ah,100dvh) - var(--bar))*.405),420px)}
+.bare,.bare:hover{background:none!important;border:0!important;box-shadow:none!important;color:var(--soft)}
+.ico{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:14px}
+.ico svg.ic{width:24px;height:24px}
+@media (hover:hover){.ico:hover{background:rgba(127,140,160,.14)!important}}
+:is(header,#hero,#hud,#gate,#krow,footer,#opts) :focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+header{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:4px;padding:12px 8px}
+#wake,#tts{display:none}   /* i due pulsanti in alto (💤 ascolto, 🔇 voce) tolti dalla vista su richiesta; gli elementi restano per il codice */
+#cSide,#cNew,#cLook{visibility:hidden;grid-row:1}#cNew,#cLook{grid-column:3}
+body.adm #cSide,body.adm #cNew,body[data-kind=guest]:not(.locked) #cLook{visibility:visible}
+#kinds{grid-row:1;grid-column:2;justify-self:center;display:flex;align-items:center;gap:2px;padding:3px;border-radius:17px;border:1px solid var(--line);background:var(--pill)}
+#kinds button{min-height:44px;padding:0 16px;border-radius:13px;font-size:15px;font-weight:500;white-space:nowrap}
+#kinds button[aria-pressed=true]{background:var(--cy)!important;color:var(--acc-ink,#04222a);font-weight:700}
+#kinds button.soft{background:var(--tint)!important;color:var(--cy);font-weight:700}   /* in Parla: dove lavora la voce */
+#kinds button[aria-disabled=true]{opacity:.45}
+#kinds i{width:1px;height:22px;margin:0 3px;background:var(--line);filter:brightness(1.5)}
+@media (max-width:359.98px){#kinds button{padding:0 9px}#in::placeholder{font-size:14px}}
+body[data-kind=old] #kChat,body[data-kind=guest]:not(.locked) #kCode{display:none}   /* old = servizio non ancora riavviato: c'è solo Code; gli ospiti hanno solo la chat */
+
+/* home = una chat ancora senza messaggi */
+#hero{display:none;flex:1 1 0;min-height:0;flex-direction:column;align-items:center;overflow:hidden}
+#hero::before{content:"";flex:0 1 calc(var(--mid) - 82px)}   /* cede per primo: su un telefono piccolo il nome e lo stato non finiscono sotto la casella */
+.fresh #hero,.locked #hero{display:flex}
+.ring{flex:none;width:116px;height:116px;margin:24px;border-radius:50%;border:4px solid var(--cy);box-shadow:0 0 0 10px rgba(34,211,238,.06),0 0 0 21px rgba(34,211,238,.035),0 0 36px rgba(34,211,238,.5),inset 0 0 26px rgba(99,102,241,.5)}
+#hero h1{flex:none;margin:16px 0 0;padding-left:9px;font-size:32px;line-height:1.2;letter-spacing:9px;background-image:linear-gradient(90deg,#22d3ee,#7c7ff5)}
+#gStat{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;margin-top:2px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:500}
+#gStat:disabled{cursor:default}#gStat .dot{width:8px;height:8px}#gStat .dot.on{background:var(--cy);box-shadow:none}
+#gQ{color:var(--violet)}#gQ:not(:empty)::before{content:"·";margin-right:8px;color:var(--soft)}#gQ.w{color:var(--warn)}#gQ.e{color:var(--err)}
+#log{gap:12px;padding:8px max(14px,calc((100% - var(--col))/2)) 16px}
+.msg{padding:10px 14px;border-radius:16px}.me{max-width:86%}
+.fresh #log{flex:0 1 auto;max-height:45%;padding-top:0;padding-bottom:12px}.fresh #log:empty{display:none}   /* gli avvisi stanno sotto il nome, senza mandare via la home */
+.wait footer,.wait #krow{visibility:hidden}   /* finché non si sa chi è: niente casella che poi diventa una password */
+.locked :is(#log,#now,#tray,#krow,footer){display:none!important}
+#gate{display:none;flex:none;flex-direction:column;align-items:center;gap:8px;padding:0 14px calc(18px + env(safe-area-inset-bottom));text-align:center}
+#gate.show{display:flex}
+#gerr{font-size:14px;text-wrap:balance}#gerr:empty{display:none}
+#apw{display:flex;flex-direction:column;gap:10px;width:min(360px,100%)}
+#apw input{width:100%;min-height:52px;padding:0 20px;border-radius:26px;border:1px solid var(--edge);background:var(--fill);color:var(--txt);font:inherit;font-size:16px;text-align:center}
+#doadmin{min-height:48px;border-radius:24px}
+.gmore{display:flex;gap:4px}.gmore button{min-height:44px;padding:0 14px;font-size:14px}
+
+/* mentre lavora: una riga sola, sopra la casella */
+#now{display:none;flex:none;align-items:center;gap:10px;padding:0 max(18px,calc((100% - var(--col))/2 + 4px)) 10px;font-size:13px;color:var(--soft)}
+.busy #now{display:flex}#now .reactor{width:14px;height:14px}#sub{color:inherit;font-size:inherit}
+#tray{padding:0 max(14px,calc((100% - var(--col))/2)) 10px;background:none}
+footer{flex:none;display:block;padding:0 max(14px,calc((100% - var(--col))/2)) calc(18px + env(safe-area-inset-bottom));border:0;background:none}
+.field{position:relative;display:flex;align-items:flex-end;gap:4px;padding:6px;border-radius:32px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.05);transition:border-color .15s}
+.field:focus-within{border-color:var(--cy)}
+#in{min-width:0;min-height:44px;padding:11px 4px;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;outline:none!important;font-size:16px;line-height:22px}
+#in::placeholder{color:var(--faint);opacity:1}#in:placeholder-shown{white-space:nowrap;overflow:hidden}   /* il segnaposto resta su una riga anche dove è più lungo */
+#att{width:44px;height:44px;border-radius:50%}
+#mic,#send{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0!important;border-radius:50%;background:var(--cy)!important;color:var(--acc-ink,#04222a);box-shadow:none}
+#mic svg.ic,#send svg.ic{width:22px;height:22px}
+#send,.go #mic,.busy #send .s1,#send .s2{display:none}.go #send{display:grid}.busy #send .s2{display:block}   /* un pulsante solo: ascolta, manda oppure ferma */
+#mic.rec{background:var(--err)!important;color:#fff}
+#attm{left:0;bottom:calc(100% + 8px)}
+#sug{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:21;max-height:min(38dvh,260px);border:1px solid var(--line);border-radius:18px;background:var(--sheet);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:8px;padding:0 max(14px,calc((100% - var(--col))/2)) 10px}
+#krow>button{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:0 14px;border-radius:22px;border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.035);font-size:14px;color:var(--soft)}
+#krow>button svg.ic{flex:none;width:18px;height:18px}
+
+/* sotto la risposta che ha cambiato dei file */
+.chg{display:flex;align-items:center;gap:2px;margin:8px -8px -6px 0;padding-top:4px;border-top:1px solid var(--edge);white-space:normal}
+.chg svg.ic{flex:none;width:18px;height:18px;color:var(--soft)}
+.chg span{flex:1;min-width:0;padding:10px 8px;font-size:14px;color:var(--soft)}
+.chg button{min-height:44px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600;color:var(--cy)}
+
+/* Parla: l'ingranaggio, nello stesso punto del cerchio. Il colore è lo stato: ciano pronto, ambra al lavoro, rosso se qualcosa non va */
+#hud{display:none;flex:1 1 0;min-height:0;flex-direction:column;align-items:center;gap:22px;padding-top:calc(var(--mid) - var(--gear)/2);color:var(--cy)}
+.hudon #hud{display:flex;animation:appear .25s ease-out}@keyframes appear{from{opacity:0}}
+.hudon :is(#hero,#log,#gate,#now,#tray,#krow,footer){display:none!important}
+#hud.think{color:#ffb020}#hud.err{color:#ff8a80}
+#core{position:relative;flex:none;width:var(--gear);height:var(--gear);padding:0;border:0!important;border-radius:50%;background:none!important;box-shadow:none!important;color:inherit;-webkit-tap-highlight-color:transparent}
+#core::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,currentColor,transparent 66%);opacity:.22}
+#core svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#core .spin,#core .spinr,#core .spinf,#heart{transform-box:fill-box;transform-origin:50% 50%}
+.spin{animation:spin 24s linear infinite}.spinr{animation:spin 16s linear infinite reverse}.spinf{animation:spin 7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#heart{animation:beat 3s ease-in-out infinite}@keyframes beat{50%{transform:scale(1.06)}}
+#hud.listen .spin{animation-duration:10s}#hud.listen .spinr{animation-duration:7s}#hud.listen .spinf{animation-duration:2.4s}
+#hud.think .spin{animation-duration:4s}#hud.think .spinr{animation-duration:3s}
+#hud.speak .spin{animation-duration:16s}#hud.speak .spinr{animation-duration:11s}#hud.speak .spinf{animation-duration:4s}
+#hud.listen #heart,#hud.speak #heart{animation-duration:.9s}
+.gstop,.gbars,#hud.think .gmic,#hud.speak .gmic{display:none}#hud.think .gstop,#hud.speak .gbars{display:inline}
+.gbars path{transform-origin:100px 100px;animation:wave .7s ease-in-out infinite}@keyframes wave{50%{transform:scaleY(.4)}}
+.gbars path:nth-child(2){animation-duration:.9s}.gbars path:nth-child(3){animation-duration:.6s}.gbars path:nth-child(4){animation-duration:.8s}.gbars path:nth-child(5){animation-duration:1s}
+.htalk{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center}
+#hstate{flex:none;padding:0 16px;text-align:center;text-wrap:balance}
+#hstate b{display:block;font-size:22px;line-height:1.3;font-weight:600;color:var(--txt)}#hud.err #hstate b{color:inherit}
+#hstate small{display:block;margin-top:4px;font-size:14px;line-height:1.4;color:var(--soft)}
+.hlog{flex:1 1 0;min-height:0;width:100%;max-width:var(--col);display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:12px 14px calc(22px + env(safe-area-inset-bottom))}
+.hlog div{padding:10px 14px;border:1px solid rgba(255,255,255,.09);border-radius:16px;font-size:15px;line-height:1.5;color:var(--txt);white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.hlog div:empty{display:none}
+#hme{flex:0 0 auto;align-self:flex-end;max-width:86%;max-height:45%;border-bottom-right-radius:6px;background:var(--me-bg,linear-gradient(135deg,#17406a,#1d3a78))}
+#hme::before{content:"";display:inline-block;width:17px;height:15px;margin-right:7px;vertical-align:-2px;color:#7be7f7;background:linear-gradient(currentColor 0 0) 0 50%/2px 27%,linear-gradient(currentColor 0 0) 25% 50%/2px 67%,linear-gradient(currentColor 0 0) 50% 50%/2px 100%,linear-gradient(currentColor 0 0) 75% 50%/2px 67%,linear-gradient(currentColor 0 0) 100% 50%/2px 27%;background-repeat:no-repeat}
+#hud.listen #hme::after{content:"";display:inline-block;width:2px;height:17px;margin-left:4px;vertical-align:-3px;background:var(--cy);animation:caret 1s steps(1) infinite}@keyframes caret{50%{opacity:0}}
+#hans{flex:0 1 auto;min-height:0;align-self:flex-start;max-width:92%;border-bottom-left-radius:6px;background:var(--fill)}
+#hmsg{flex:none;align-self:center;max-height:40%;padding:8px 14px;border-color:rgba(255,176,32,.45);background:rgba(255,176,32,.08);color:#ffd27a;font-size:14px;text-align:center}
+
+/* pannello delle chat: tutte insieme, e gli otto riquadri che hanno svuotato il vecchio menu ⋯ */
+#side{width:min(304px,86vw);padding:calc(12px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:var(--sheet)}
+#sNew{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;font-size:15px;font-weight:600;color:var(--txt)!important;text-align:left}#sNew svg.ic{width:22px;height:22px}
+@media (hover:hover){#sNew:hover{background:rgba(127,140,160,.14)!important}}
+#sClose svg.ic:last-child{display:none}
+.find{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.04);color:var(--faint)}.find:focus-within{border-color:var(--cy)}
+.find svg.ic{flex:none;width:20px;height:20px}#sQ{flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;outline:none!important;font-size:16px;text-overflow:ellipsis}#sQ::placeholder{color:var(--faint);opacity:1}
+#sList h3{margin:10px 12px 2px;color:var(--faint)}#sList li{border-radius:12px}
+#sList .ct{min-height:50px;padding:5px 4px 5px 12px}#sList .ct b{font-size:15px}#sList .ct small{font-size:12px;color:var(--faint)}
+#tiles{flex:none;display:flex;flex-wrap:wrap;gap:5px}
+#tiles button{flex:1 1 22%;min-width:0;min-height:62px;padding:8px 1px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;border-radius:14px;border-color:rgba(255,255,255,.09);background:var(--fill);font-size:12px;font-weight:500;color:var(--tile,#c3cee0)}
+#tiles svg.ic{width:22px;height:22px}#tiles #cOff{color:#ffb4ab}#tiles #cPush[aria-pressed=true]{color:var(--cy);border-color:var(--cy)!important}
+#tiles span{max-width:100%;padding-bottom:1px;overflow:hidden;text-overflow:ellipsis;line-height:1.2;text-wrap:balance}   /* un nome lungo va su due righe e le icone restano allineate */
+/* i fogli cominciano tutti dall'alto; #opts = le voci di Voce, Telefono e Aspetto */
+.screen>.top{margin-top:0}
+#opts{justify-content:flex-start;align-items:stretch;text-align:left;gap:14px;z-index:6}
+#opts>*{width:100%;max-width:560px;margin-inline:auto}:is(#usage,#devs,#notes)>*{width:100%;max-width:760px;margin-inline:auto}   /* sul PC le schede stanno al centro, come i riquadri */
+#opts h3{margin:18px 0 10px;font-size:14px;font-weight:600;color:var(--soft)}
+#opts section{display:flex;flex-direction:column;gap:10px}#opts section[hidden],body:not(.adm) #opts .aa{display:none}
+.orow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:var(--fill);text-align:left;color:var(--txt);cursor:pointer}
+.orow>svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}.orow>span{flex:1;min-width:0}.orow b{display:block;font-size:15px;font-weight:600}.orow small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--soft)}
+.orow input{position:absolute;opacity:0;width:1px!important;height:1px;margin:0;padding:0}
+.tog{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:rgba(127,140,160,.35);transition:background .15s}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+[aria-checked=true]>.tog,input:checked+.tog{background:var(--cy)}[aria-checked=true]>.tog::after,input:checked+.tog::after{transform:translateX(18px)}input:focus-visible+.tog{outline:2px solid var(--cy);outline-offset:2px}
+
+@media (max-width:899.98px){body.side #side{box-shadow:12px 0 50px rgba(0,0,0,.5)}}
+@media (min-width:900px){
+:root{--bar:80px;--mid:calc((var(--ah,100dvh) - var(--bar))*.309)}
+header{padding:14px 16px}#kinds button{padding:0 22px}
+body.side{padding-left:304px}body.adm.side #cSide,body.adm.side #cNew{visibility:hidden}   /* il pannello aperto ha già «Nuova chat» e il suo pulsante per chiudersi */
+#sClose svg.ic:first-child{display:none}#sClose svg.ic:last-child{display:block}
+#hero::before{flex-basis:calc(var(--mid) - 88px)}
+.ring{width:128px;height:128px;box-shadow:0 0 0 11px rgba(34,211,238,.06),0 0 0 23px rgba(34,211,238,.035),0 0 40px rgba(34,211,238,.5),inset 0 0 28px rgba(99,102,241,.5)}
+#hero h1{margin-top:18px;padding-left:11px;font-size:38px;letter-spacing:11px}
+.field{padding:8px}#in{font-size:17px}
+.fresh{--col:680px}.fresh #hero,.locked #hero{flex:none;padding-bottom:32px}.fresh #log{max-height:30%}
+body:is(.fresh,.locked):not(.hudon)::after{content:"";flex:1 1 0}   /* sul PC la casella sta sotto il nome; va in fondo con la prima domanda */
+}
+/* schermo basso: telefono in orizzontale o tastiera aperta (classi messe da setAH) */
+html.short{--bar:60px;--gear:min(38vw,calc(var(--ah,100dvh) - var(--bar) - 20px))}
+html.short header{padding:4px 8px}
+html.short #hero{padding-bottom:0;justify-content:center}html.short #hero::before{display:none}
+html.short .ring{width:52px;height:52px;margin:6px;border-width:3px;box-shadow:0 0 18px rgba(34,211,238,.5),inset 0 0 14px rgba(99,102,241,.5)}
+html.short #hero h1{margin-top:2px;padding-left:6px;font-size:20px;letter-spacing:6px}
+html.short :is(footer,#gate){padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+html.short #hud{flex-direction:row;justify-content:center;gap:28px;padding:0 24px 8px}
+html.short .htalk{flex:0 1 460px;height:100%;justify-content:center}html.short .hlog{flex:0 1 auto;padding:12px 0 0}html.short #hme{max-height:calc(var(--ah,100dvh)*.3)}
+html.tiny :is(header,#hero){display:none}
+.still *,.still *::before,.still *::after{animation-play-state:paused!important}   /* pagina nascosta: niente gira (batteria) */
+@media (max-height:480px) and (min-width:560px){.locked #apw{flex-direction:row}.locked #apw>*{flex:1 1 0}}
 </style>
 <style id="thflat" media="not all">
 /* tavolozze «piatte» (umano, notte, carta, bosco): colori opachi, niente neon/vetro/sfumature, movimenti calmi. Attive solo se scelte (media=all); «classico» = lo stile di prima. */
+:root{--tile:var(--txt);--soft:var(--dim);--faint:var(--dim);--violet:var(--acc);--edge:var(--line);--fill:var(--panel);--tint:var(--line);--pill:var(--panel);--sheet:var(--panel);--me-bg:var(--me)}
 html,body{background:var(--bg)!important;font-family:"Segoe UI",Roboto,"Helvetica Neue",system-ui,-apple-system,sans-serif;font-size:16px}
-header,footer,#sug,#tray{background:var(--bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-color:var(--line)!important}
-h1,#gate h1{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;-webkit-text-fill-color:currentColor;letter-spacing:.5px;font-weight:650}
-#gate h1{font-size:30px;letter-spacing:1px}
-.reactor,#gate .hero .reactor{box-shadow:none!important;border-color:var(--acc)!important;background:var(--acc)}
-.reactor::after,#gate .hero .reactor::after{box-shadow:none!important;border:2px solid var(--acc);opacity:0}
-.reactor,#gate .hero .reactor{animation:pulse 4s ease-in-out infinite}
+header,footer,#tray{background:none!important}
+h1,#hero h1{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;-webkit-text-fill-color:currentColor;font-weight:650}h1{letter-spacing:.5px}
+.reactor{box-shadow:none!important;border-color:var(--acc)!important;background:var(--acc);animation:pulse 4s ease-in-out infinite}
+.reactor::after{box-shadow:none!important;border:2px solid var(--acc);opacity:0}
+.ring{border-color:var(--acc)!important;box-shadow:0 0 0 10px var(--panel)!important}
 .busy .reactor{animation-duration:1.4s}
-.reactor::after,#gate .hero .reactor::after{animation:ripple 4s ease-out infinite}.busy .reactor::after{animation-duration:1.4s}
+.reactor::after{animation:ripple 4s ease-out infinite}.busy .reactor::after{animation-duration:1.4s}
 @keyframes ripple{0%{transform:scale(.9);opacity:.6}70%,100%{transform:scale(1.45);opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .msg,.card{animation:rise .28s ease-out}
-#gate .hero .reactor{width:72px;height:72px;border:0!important}
 .dot.on{box-shadow:none}
 button{border-radius:12px;background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt);box-shadow:none!important;transition:background .12s}
 button:hover{filter:none;background:var(--line)!important}
-button.pri,#gate .door,#gate .door.main{background:var(--acc)!important;color:var(--acc-ink)!important;border-color:var(--acc)!important;box-shadow:none!important}
-button.pri:hover{filter:brightness(.94)}#gate .door:hover{filter:brightness(.94);transform:translateY(-2px)}
-#gate .door{transition:transform .15s,filter .15s,background .12s}
+button.pri{background:var(--acc)!important;color:var(--acc-ink)!important;border-color:var(--acc)!important;box-shadow:none!important}
+button.pri:hover{filter:brightness(.94)}
 button.ghost,button.ghost:hover{background:none!important;border:none!important}
-#gate .door b,#gate .door.main b{color:var(--acc-ink);letter-spacing:.3px;font-size:18px}
-#gate .door span:last-child{color:var(--acc-ink);opacity:.85}
-#gate .door .ic,#gate .door.main .ic{background:rgba(0,0,0,.12)!important;box-shadow:none!important;color:var(--acc-ink)}
-#gate{background:var(--bg)!important}
-#gate .tag{letter-spacing:0;font-size:14.5px;color:var(--dim)}
-#gate .try,#gate .feat div{background:var(--panel);border-color:var(--line)}
-#gate .try p::before,#gate .try p::after{color:var(--acc)}
-#gate .langs button{background:var(--panel)!important;border-color:var(--line)!important;color:var(--dim)}
-#gate .langs button.on{color:var(--txt);border-color:var(--acc)!important;background:var(--panel)!important}
+.langs button.on{border-color:var(--acc)!important;background:var(--line)!important}
 .msg{box-shadow:none;line-height:1.55;border-radius:16px}
 .me{background:var(--me)!important;border:1px solid var(--line)!important;color:var(--txt)}
 .ai{background:var(--ai-bg)!important;border:1px solid var(--line)!important;backdrop-filter:none!important}
 .card{background:var(--panel)!important;border:1px solid var(--warn)!important;border-radius:14px}
-textarea{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px;color:var(--txt)}
+textarea,.field{background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt)}textarea{border-radius:14px}.field:focus-within{border-color:var(--acc)!important}
 textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outline:none}
 #attm{background:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .att{background:var(--panel);border-color:var(--line)}
-/* voce (HUD): calma, senza griglie, righe di scansione, neon o carattere da terminale */
-#hud{background:var(--bg)!important;color:var(--txt)!important;font-family:"Segoe UI",Roboto,system-ui,sans-serif!important}
-#hud::before,#hud::after{display:none!important}
-.hbar{letter-spacing:.5px;text-transform:none;color:var(--dim);font-size:13px}.hbar b,#hkind{color:var(--txt)}
-#core .r{stroke:var(--acc)!important}#core .glow{filter:none!important}
-#core circle.spin,#core circle.spinr,#core circle.spinf{opacity:.4}
-#heart circle.r{fill:none;stroke-width:3}#heart circle:not(.r){fill:var(--acc)!important;fill-opacity:.22;stroke:var(--acc)!important}
-#hud.think #heart circle:not(.r){fill:var(--warn)!important;stroke:var(--warn)!important}
-#hud.think .r{stroke:var(--warn)!important}
-#hud.think #core .glow{filter:none!important}
-#hstate{text-shadow:none!important;color:var(--txt)!important;letter-spacing:.3px;font-size:20px;text-transform:none}
-#hud.err #hstate{color:var(--bad,#ff8a80)!important}
-.hlog div{border-left:3px solid var(--acc);background:var(--panel)!important;border-radius:0 10px 10px 0}
-#hme{color:var(--dim)!important}#hme::before{content:"Tu: "!important;color:var(--dim)!important}
-#hans::before{content:""!important}
-#hmsg{color:var(--warn)!important;border-color:var(--warn)!important}
-#gate .door b{text-transform:lowercase;display:block}#gate .door b::first-letter{text-transform:uppercase}
-.hfoot button{background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt)!important;font:14px "Segoe UI",Roboto,system-ui,sans-serif!important;letter-spacing:0!important}
+/* voce: calma, i giri dell'ingranaggio più tenui */
+#core::before{opacity:.1}#core .spin,#core .spinr,#core .spinf{opacity:.4}
+#hud.think{color:var(--warn)}#hud.err{color:var(--bad,#ff8a80)}html[data-theme=carta] #hud.err{color:var(--err)}
+#hmsg{color:var(--warn);border-color:var(--warn)}#hme::before{color:var(--acc)}
+#tiles #cOff{color:var(--err)}
+#kinds button.soft,#sList .now small{color:var(--txt)}
+html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data-theme=carta] #hmsg{color:#7a5200}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important}}
 </style>
 </head>
-<body>
+<body class="fresh wait">
 <div id="scrim"></div>
 <aside id="side" aria-label="Chat salvate">
-  <div class="stop"><div id="kinds" role="group" aria-label="Chat o Code" aria-describedby="kWhat"><button id="kChat" aria-pressed="false">Chat</button><button id="kCode" aria-pressed="false">Code</button></div>
-    <button class="ghost" id="sClose" title="chiudi la barra delle chat" aria-label="chiudi la barra delle chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-    <p id="kWhat"></p>
-    <button id="sNew"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.600l-3.700.900.900-3.700z"/></svg><span>Nuova chat</span></button></div>
-  <input id="sQ" type="search" placeholder="Cerca nelle chat…" aria-label="Cerca nelle chat…" maxlength="80" autocomplete="off">
+  <div class="stop"><button class="bare" id="sNew"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.6l-3.7.9.9-3.7z"/></svg><span>Nuova chat</span></button>
+    <button class="bare ico" id="sClose" title="chiudi la barra delle chat" aria-label="chiudi la barra delle chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>
+  <div class="find"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><input id="sQ" type="search" placeholder="Cerca nelle chat…" aria-label="Cerca nelle chat…" maxlength="80" autocomplete="off"></div>
   <div id="sMsg" role="status"></div>
   <nav id="sList" aria-label="Chat salvate"></nav>
+  <div id="tiles" role="group" aria-label="Strumenti e impostazioni">
+    <button id="cNotes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/></svg><span>Note</span></button><button data-opts="voce"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voce</span></button><button data-opts="telefono"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Telefono</span></button><button id="cPush" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Notifiche</span></button>
+    <button id="cUsage"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Stato</span></button><button data-opts="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto e lingua</span></button><button data-cmd="/help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></svg><span>Aiuto</span></button><button id="cOff"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><span>Spegni PC</span></button>
+  </div>
 </aside>
 <header>
-  <button class="ghost" id="cSide" title="Chat salvate" aria-label="Chat salvate" aria-expanded="false" aria-controls="side"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-  <div class="reactor"></div>
-  <div class="grow"><div class="ttl"><h1>V.A.B.S</h1><span id="kName"></span></div><div id="sub">connessione…</div></div>
-  <span class="dot" id="dot" title="collegamento"></span>
-  <button class="ghost" id="cHome" title="torna alla home (senza uscire da admin)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+  <button class="bare ico" id="cSide" title="Chat salvate" aria-label="Chat salvate" aria-expanded="false" aria-controls="side"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+  <div id="kinds" role="group" aria-label="Chat, Code o Parla">
+    <button class="bare" id="kChat" aria-pressed="false" title="scrivi: domande, testi, ricerche, foto e file">Chat</button><button class="bare" id="kCode" aria-pressed="false" title="lavora sui tuoi progetti e ne cambia i file">Code</button><i aria-hidden="true"></i><button class="bare" id="gVoice" aria-pressed="false" title="a voce: tocca e parla">Parla</button>
+  </div>
+  <button class="bare ico" id="cNew" title="Nuova chat" aria-label="Nuova chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.6l-3.7.9.9-3.7z"/></svg></button><button class="bare ico" id="cLook" data-opts="aspetto" title="Aspetto e lingua" aria-label="Aspetto e lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
   <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
   <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
-  <button class="ghost" id="menu" title="altro"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
 </header>
+<section id="hud">
+  <button type="button" id="core" aria-labelledby="hst hhint">
+    <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle class="spin" cx="100" cy="100" r="96" stroke-width=".8" stroke-dasharray="2 6" opacity=".88"/>
+      <circle class="spinr" cx="100" cy="100" r="88" stroke-width="3" stroke-dasharray="40 10 4 10" opacity=".88"/>
+      <circle class="spin" cx="100" cy="100" r="78" stroke-width=".8" stroke-dasharray="1 3"/>
+      <circle class="spinf" cx="100" cy="100" r="68" stroke-width="5" stroke-dasharray="60 46" opacity=".69"/>
+      <circle class="spinr" cx="100" cy="100" r="58" stroke-width="1" stroke-dasharray="14 4"/>
+      <g id="heart"><circle cx="100" cy="100" r="40" stroke-width="2.5"/><circle cx="100" cy="100" r="30" fill="currentColor" fill-opacity=".26" stroke-width="1"/></g>
+      <g class="gmic" transform="translate(81.4 81.4) scale(1.55)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g>
+      <rect class="gstop" x="89" y="89" width="22" height="22" rx="5" fill="currentColor" stroke="none"/>
+      <g class="gbars" stroke-width="4.5" stroke-linecap="round"><path d="M84 95v10"/><path d="M92 89v22"/><path d="M100 84v32"/><path d="M108 89v22"/><path d="M116 95v10"/></g>
+    </svg>
+  </button>
+  <div class="htalk">
+    <div id="hstate"><b id="hst">Pronto</b><small id="hhint"></small></div>
+    <div class="hlog"><div id="hme"></div><div id="hans"></div><div id="hmsg"></div></div>
+  </div>
+</section>
+<section id="hero">
+  <div class="ring" aria-hidden="true"></div>
+  <h1>V.A.B.S</h1>
+  <button class="bare" id="gStat" title="stato e consumi" disabled><i class="dot" id="dot"></i><span id="gPr">connessione…</span><span id="gQ"></span></button>
+</section>
 <div id="log"></div>
-<div class="screen" id="usage"><div class="top"><h2>📊 CONSUMI</h2><button id="uRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="uClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="uBody">…</div></div>
+<div id="gate">
+  <div id="gerr" class="err"></div>
+  <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin" aria-label="password admin">
+    <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
+  <div class="gmore"><button class="bare" data-opts="aspetto">Aspetto e lingua</button><button class="bare" data-opts="voce">Voce</button></div>
+</div>
+<div class="screen" id="usage"><div class="top"><h2>Stato e consumi</h2><button id="uRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="uClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="uBody">…</div>
+  <button class="orow" data-cmd="/status"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span><b>Stato completo</b><small>modelli, limiti e chi è pronto: la risposta arriva in chat</small></span></button></div>
 <div class="screen" id="devs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6">
-  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📱 DISPOSITIVI</h2><button id="dRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="dClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="top"><h2>Dispositivi</h2><button id="dRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="dClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="dBody">…</div>
   <div class="dim" style="font-size:12px">Solo i dispositivi FIDATI accedono ai file di questo PC, ai modelli e ai comandi. Gli altri sono ospiti: chat e ricerche web.</div>
 </div>
 <div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
-  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📝 NOTE</h2><button id="nRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="nClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="top"><h2>Note</h2><button id="nRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="nClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div style="display:flex;gap:6px"><input id="nQ" placeholder="cerca nella memoria…" style="flex:1"><label class="dim" style="font-size:12px;align-self:center"><input type="checkbox" id="nAll"> tutti</label></div>
   <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">💾 salva</button></div>
   <div id="nBody">…</div>
 </div>
 <div class="screen" id="diffs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
-  <div class="top" style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0;font-size:17px;letter-spacing:2px">📄 MODIFICHE</h2><button id="fClose" title="chiudi">✕</button></div>
+  <div class="top"><h2>Modifiche</h2><button id="fClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="fBody">…</div>
 </div>
-<div class="chips" id="chips">
-  <button id="cChats">💬 elenco chat</button><button class="co" id="cDiff">📄 modifiche</button>
-  <button data-cmd="/status">🩺 stato</button><button class="co" data-cmd="/mode strict">👁 sola lettura</button><button class="co" data-cmd="/mode auto">⚡ auto</button>
-  <button class="co" data-cmd="/mode normal">✅ normale</button><button data-cmd="/clear">🆕 nuova chat</button><button data-cmd="/help">❓ aiuto</button>
-  <button id="cVoice">🎙 voce normale</button><button id="cVConf">🗣 Sì/No a voce</button><button id="cPush">🔔 notifiche</button><button id="cUsage">📊 consumi</button><button id="cDev">📱 dispositivi</button><button id="cPhone">📲 app telefono</button><button id="cPair">🔗 collega telefono</button><button id="cOff">🔌 spegni PC</button><button id="cNotes">📝 note</button><button id="cExit">⏏ esci admin</button>
+<div class="screen" id="opts" role="dialog" aria-labelledby="oT">
+  <div class="top"><h2 id="oT"></h2><button class="bare ico" id="oClose" title="chiudi" aria-label="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <section data-o="voce" hidden>
+    <button class="orow aa" id="cVoice" role="switch" aria-checked="false"><span><b>Voce normale</b><small>chi ha l'app può parlare con V.A.B.S senza password: niente comandi, niente azioni da autorizzare</small></span><i class="tog"></i></button>
+    <button class="orow aa" id="cVConf" role="switch" aria-checked="false"><span><b>Sì/No a voce</b><small>in Parla rispondi «sì» o «no» a voce, solo per le azioni adatte. Vale anche il «sì» di chi ti sta vicino</small></span><i class="tog"></i></button>
+    <label class="orow" id="gWakeRow" style="display:none"><span><b>Frase di avvio</b><small id="gWakeTx"></small></span><input type="checkbox" id="gWake"><i class="tog"></i></label>
+    <p id="gWakeNo" class="sys" hidden>qui la frase di avvio non c'è: la ascolta il PC, oppure Chrome con l'app aperta</p>
+  </section>
+  <section data-o="telefono" hidden>
+    <button class="orow aa" id="cDev"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span><b>Dispositivi</b><small>chi può entrare: approva, togli, rinomina</small></span></button>
+    <button class="orow aa" id="cPhone"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>App telefono</b><small>come installarla, indirizzo e codice per entrare</small></span></button>
+    <button class="orow aa" id="cPair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700L12 17"/></svg><span><b>Collega un telefono</b><small>un link a tempo, con il codice QR da inquadrare</small></span></button>
+    <button class="orow aa" id="cExit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/></svg><span><b>Esci da admin</b><small>su questo dispositivo servirà di nuovo la password</small></span></button>
+  </section>
+  <section data-o="aspetto" hidden>
+    <h3>Colori</h3>
+    <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
+    <h3>Lingua</h3>
+    <div class="langs" id="langs"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
+  </section>
 </div>
-<div id="sug"></div>
+<div id="now"><i class="reactor"></i><span id="sub"></span></div>
 <div id="tray" aria-label="allegati"></div>
 <div id="krow">
-  <button id="kDir" title="cartella in cui lavora V.A.B.S: tocca per cambiarla" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><span aria-hidden="true">📁</span><b class="ct"></b></button>
-  <button id="kMode" title="quanto può fare da solo V.A.B.S: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><b></b></button>
+  <button id="kDir" title="cartella in cui lavora V.A.B.S: tocca per cambiarla" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b class="ct"></b></button>
+  <button id="kMode" title="quanto può fare da solo V.A.B.S: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b></b></button>
   <div id="kpop" role="menu" hidden></div>
 </div>
-<footer>
-  <button id="att" title="allega" aria-label="allega" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<footer><div class="field">
+  <div id="sug"></div>
+  <button class="bare ico" id="att" title="allega" aria-label="allega" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <div id="attm" hidden role="menu">
     <button data-a="file">📁 File dal dispositivo</button>
     <button data-a="img">🖼 Foto e immagini</button>
@@ -412,10 +476,10 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
     <button data-a="pc">🖥 Dal PC (Scrivania, Documenti…)</button>
   </div>
   <input type="file" id="attf" hidden><input type="file" id="atti" accept="image/*,video/*" hidden><input type="file" id="attc" accept="image/*" capture="environment" hidden>
-  <button id="mic" title="parla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <textarea id="in" rows="1" placeholder="Chiedi a V.A.B.S…" enterkeyhint="send"></textarea>
-  <button class="pri" id="send">➤ Invia</button>
-</footer>
+  <button id="mic" title="parla" aria-label="parla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button id="send" title="Invia" aria-label="Invia"><svg class="ic s1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><svg class="ic s2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button>
+</div></footer>
 
 <div class="screen" id="pcb" style="z-index:30"><h1 style="font-size:18px">🖥 Dal PC</h1><div class="dim" id="pcp" style="font-size:12px"></div><div id="pcl" style="width:100%;max-width:520px;overflow:auto;max-height:60dvh;text-align:left"></div><button id="pcx">✖ Chiudi</button></div>
 <div class="screen" id="login">
@@ -423,40 +487,6 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
   <div style="color:var(--dim);max-width:360px">Inserisci il token di accesso (sul PC: <code>~/.local/share/vabs/web_token</code>, oppure apri il link mostrato da <code>--web-setup</code>).</div>
   <input id="tok" type="password" autocomplete="current-password" placeholder="token">
   <button class="pri" id="dologin">🔑 Entra</button><div id="lerr" class="err"></div>
-</div>
-
-<div class="screen" id="gate">
-  <div class="hero"><div class="reactor"></div><h1>V.A.B.S</h1><p class="tag" id="greet">il tuo agente, sul tuo PC</p><p class="stat"><i class="dot on"></i> <span>collegato al tuo PC</span></p></div>
-  <div class="doors">
-    <button class="door main" id="gVoice"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><b>PARLA</b><span id="gVoiceNote">a voce: tocca e parla</span></button>
-    <button class="door" id="gChat"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></span><b>CHAT</b><span>scrivi: domande, testi, ricerche, foto e file</span></button>
-    <button class="door" id="gCode"><span class="ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg></span><b>CODE</b><span>lavora sui tuoi progetti e ne cambia i file</span></button>
-  </div>
-    <div class="aspbar"><button type="button" id="bLang" aria-expanded="false" aria-controls="langs">🌐 Lingua</button><button type="button" id="bTheme" aria-expanded="false" aria-controls="themes">🎨 Aspetto</button></div>
-    <div class="langs" id="langs" hidden><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
-    <div class="langs themes" id="themes" aria-label="Tavolozza" hidden></div>
-  <label id="gWakeRow" class="wakerow" style="display:none"><input type="checkbox" id="gWake"> <span id="gWakeTx"></span></label>
-  <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin">
-    <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
-  <div id="gerr" class="err"></div>
-</div>
-
-<div id="hud">
-  <div class="hbar"><span><b>V.A.B.S</b> · <span id="hhost">online</span></span><button type="button" id="hkind" title="Chat o Code" hidden></button><span id="hclock"></span></div>
-  <div id="core" title="tocca per parlare">
-    <svg viewBox="0 0 200 200" class="glow">
-      <circle class="r spin" cx="100" cy="100" r="96" stroke-width=".6" stroke-dasharray="2 6"/>
-      <circle class="r spinr" cx="100" cy="100" r="88" stroke-width="3" stroke-dasharray="40 10 4 10" opacity=".7"/>
-      <circle class="r spin" cx="100" cy="100" r="78" stroke-width=".8" stroke-dasharray="1 3" opacity=".8"/>
-      <circle class="r spinf" cx="100" cy="100" r="68" stroke-width="5" stroke-dasharray="60 46" opacity=".55"/>
-      <circle class="r spinr" cx="100" cy="100" r="58" stroke-width="1" stroke-dasharray="14 4" opacity=".9"/>
-      <g id="heart"><circle class="r" cx="100" cy="100" r="40" stroke-width="2.5"/>
-        <circle cx="100" cy="100" r="30" fill="rgba(0,229,255,.12)" stroke="#00e5ff" stroke-width="1"/></g>
-    </svg>
-    <div id="hstate"><b id="hst">IN ATTESA</b><small id="hhint"></small></div>
-  </div>
-  <div class="hlog"><div id="hme"></div><div id="hans"></div><div id="hmsg"></div></div>
-  <div class="hfoot"><button id="hstop">■ STOP</button><button id="hexit">⏏ ESCI</button></div>
 </div>
 
 <div class="screen" id="offline">
@@ -533,7 +563,7 @@ function T(s) {
   }
   return out === undefined ? s : lead + out + tail;
 }
-const TR_SKIP = ".msg, .think, .ct, textarea, input, script, style";
+const TR_SKIP = ".msg, #log .think, .ct, textarea, input, script, style";
 function trTree(root) {
   if (LANG === "it" || !root) return;
   if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(TR_SKIP)) { const v = T(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
@@ -583,7 +613,16 @@ let logH = 0;   // se la chat si accorcia (allegati, più righe, tastiera) chi e
 function logFit() { const h = log.clientHeight; if (h < logH && log.scrollHeight - log.scrollTop - logH < 120) toEnd(); logH = h; }
 // fine logFit
 if (window.ResizeObserver) new ResizeObserver(logFit).observe(log);
-function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); $("#send").textContent = b ? T("⏹ Stop") : T("➤ Invia"); if (hudOn && !speaking()) hudState(); }
+// finché la chat è vuota si vede la home (cerchio, nome, stato). Gli avvisi le stanno sotto; il primo messaggio, o una scheda, la sostituisce
+let fresh = true;
+function freshSeen() {
+  const was = fresh; fresh = ![...log.children].some(e => role.guest || !/\b(sys|tip)\b/.test(e.className));
+  document.body.classList.toggle("fresh", fresh); if (fresh && !was) homeLoad();
+}
+new MutationObserver(freshSeen).observe(log, {childList: true});
+function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); const t = T(b ? "Ferma" : "Invia"); $("#send").title = t; $("#send").setAttribute("aria-label", t); paintGo(); paintHome(); if (hudOn && !speaking()) hudState(); }
+const canHear = () => !!(SR || window.VabsNative) && window.isSecureContext;
+function paintGo() { document.body.classList.toggle("go", !rec && !!(busy || $("#in").value.trim() || tray.length || !canHear())); }   // un pulsante solo: ferma mentre lavora, manda se c'è qualcosa (o se qui non si può dettare), altrimenti ascolta
 function speaking() { return (ttsAudio && !ttsAudio.paused && !ttsAudio.ended) || (window.speechSynthesis && speechSynthesis.speaking); }
 let ttsAudio = null, ttsLocal = true, sayId = 0, replay = false, firstLoad = true;
 function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto qualche secondo per la replica
@@ -610,7 +649,7 @@ function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si
 }
 function chunks(t) {   // a frasi (max ~220 caratteri): la prima parte subito, le altre si preparano mentre parla
   const out = []; let cur = "";
-  for (const s of t.replace(/```[\s\S]*?```/g, " codice omesso. ").match(/[^.!?;:\n]+[.!?;:\n]*/g) || []) {
+  for (const s of t.replace(/```[\s\S]*?```/g, " " + T("codice omesso.") + " ").match(/[^.!?;:\n]+[.!?;:\n]*/g) || []) {
     if ((cur + s).length > 220 && cur) { out.push(cur); cur = ""; }
     cur += s;
   }
@@ -647,7 +686,7 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
     if (played) { sayDone(); return; }   // nulla riprodotto: voce del browser (mai silenzio)
   }
   if (!("speechSynthesis" in window)) { if (hudOn) sayDone(); return; }   // nessuna voce: la risposta resta scritta, l'HUD va avanti
-  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " codice omesso ").replace(/[*`#|]/g, " ").slice(0, 1200));
+  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " " + T("codice omesso") + " ").replace(/[*`#|]/g, " ").slice(0, 1200));
   u.lang = LOC; speechSynthesis.cancel();
   let done = !hudOn, guard = 0;
   const finish = () => { clearTimeout(guard); if (!done) { done = true; sayDone(); } };
@@ -698,7 +737,7 @@ function hudConfirm(e) {
   if (!hudOn) return;
   if (!(role.admin && role.voice_confirm && e.voice_ok)) {   // non idonea (o opzione spenta): serve la mano → esco dalla modalità voce per mostrare Sì/No
     hudMsg(T(role.admin ? "⚠ questa azione va confermata a mano" : "⚠ azione da autorizzare: serve l'admin"));
-    if (role.admin) { say(T("Questa azione va confermata a mano: ti mostro i pulsanti.")); setTimeout(() => { if (hudOn) { exitHud(); localStorage.vabsMode = "admin"; } }, 1200); }
+    if (role.admin) { say(T("Questa azione va confermata a mano: ti mostro i pulsanti.")); setTimeout(() => { if (hudOn) exitHud(); }, 1200); }
     return;
   }
   vcClear(); vc = {id: e.id, tries: 0, timer: null};
@@ -713,15 +752,16 @@ let hudOn = false, role = {admin: false, admin_set: false, voice: false};
 const plain = t => t.replace(/```[\s\S]*?```/g, " [codice] ").replace(/[*`#]/g, "").trim();
 let hudErr = null;   // ultimo problema della voce (testo grande + suggerimento), cancellato al prossimo ascolto/elaborazione
 function hudFail(t, hint) { hudErr = {t, hint}; if (hudOn) hudState(); }
+
 function hudState(st) {
   if (hudOn) scrollTo(0, 0);   // la pagina non deve restare scorsa di lato (striscia blu a destra)
   if (st === "listen") hudMsg("");   // comincia ad ascoltare, l'avviso di prima («Microfono negato»…) non vale più
   const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
   if (st) hudErr = null;
   h.classList.remove("listen", "think", "speak", "err"); if (st) h.classList.add(st); else if (hudErr) h.classList.add("err");
-  const ph = (wakeOn || hudOn) && SR ? `«${wakePhrase}» ${T("o tocca")}` : T("Tocca il cerchio per parlare");
-  const M = {listen: ["Ti ascolto", "Parla ora"], think: ["Elaboro", "Un attimo…"], speak: ["Rispondo", "Tocca il cerchio per interrompere"]};
-  const [a, b] = st ? M[st] : hudErr ? [hudErr.t, hudErr.hint] : [FLAT ? "Pronto" : "In attesa", ph];
+  const ph = (wakeOn || hudOn) && SR ? `«${wakePhrase}» ${T("o tocca")}` : T("tocca per parlare");
+  const M = {listen: ["Ti ascolto…", "tocca per fermare"], think: ["Elaboro", "tocca per fermare"], speak: ["Ti rispondo", "tocca per parlare ancora"]};
+  const [a, b] = st ? M[st] : hudErr ? [hudErr.t, hudErr.hint] : ["Pronto", ph];
   $("#hst").textContent = T(a); $("#hhint").textContent = T(b || "");
 }
 function hudMsg(t) { $("#hmsg").textContent = t || ""; }
@@ -729,26 +769,25 @@ function enterHud() {
   hudOn = true; document.body.classList.add("hudon"); document.documentElement.classList.add("hudon"); scrollTo(0, 0); localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
   $("#hme").textContent = $("#hans").textContent = ""; hudMsg((SR || window.VabsNative) && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
   hudErr = (SR || window.VabsNative) && window.isSecureContext ? null : {t: "Microfono non disponibile", hint: "Questo browser non ha il riconoscimento vocale"};
-  hudState(); wakeStart();   // si parla dove si è, in Chat o in Code (prima la voce finiva sempre nella chat aperta in Code)
+  hudState(); wakeStart(); tabs(); popClose(); if (sideOver()) sideSet(false, false);   // si parla dove si è, in Chat o in Code (prima la voce finiva sempre nella chat aperta in Code)
 }
 let hudTurn = 0;   // uscire annulla ciò che si stava dicendo, anche se il risultato arriva dopo; un Sì/No in attesa resta nella chat, coi pulsanti
-function exitHud() { hudOn = false; hudTurn++; vcClear(); document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
-setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString(LOC); }, 1000);
-$("#core").onclick = () => { if (busy) return; stopTalk(); $("#mic").click(); };
-$("#hstop").onclick = () => { if (busy) api("/api/stop", {}); stopTalk(); hudState(); };
-$("#hexit").onclick = () => { exitHud(); localStorage.vabsMode = ""; gate(); };
+function exitHud() { hudOn = false; localStorage.vabsMode = ""; hudTurn++; vcClear(); document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); tabs(); paintGo(); toEnd(); }
 
+$("#core").onclick = e => {   // un tocco solo per tutto: ferma se ascolta o lavora, altrimenti ascolta. STOP ed ESCI non servono più: si esce toccando Chat o Code
+  if (rec) { $("#mic").click(); return; }
+  if (vc) { stopTalk(); vcListen(); return; }   // sta chiedendo «sì o no?»: si può rispondere subito
+  if (busy) { if (e.isTrusted) { api("/api/stop", {}); hudState(); } return; }   // il lavoro lo ferma solo un dito vero, mai la frase di avvio o un avvio automatico
+  stopTalk(); $("#mic").click();
+};
 // ── ingresso ──
 async function loadRole() { const d = await api("/api/role"); if (d.status === 200) role = d; return role; }
 // altezza = area VISIBILE (visualViewport): in alcune WebView 100dvh include barre di sistema/tastiera e la chat finiva sotto
-function setAH() { const h = (window.visualViewport && visualViewport.height) || innerHeight; document.documentElement.style.setProperty("--ah", Math.round(h) + "px"); }
+function setAH() { const h = (window.visualViewport && visualViewport.height) || innerHeight, r = document.documentElement; r.style.setProperty("--ah", Math.round(h) + "px"); r.classList.toggle("short", h < 520); r.classList.toggle("tiny", h < 240); }   // short = telefono in orizzontale o tastiera aperta: cerchio piccolo
 setAH(); addEventListener("resize", setAH); if (window.visualViewport) visualViewport.addEventListener("resize", setAH);
 document.querySelectorAll("#langs button").forEach(b => {
   if (b.dataset.l === PAGE) b.classList.add("on");
   b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
-});
-[["#bLang", "#langs", "#bTheme", "#themes"], ["#bTheme", "#themes", "#bLang", "#langs"]].forEach(([b, p, ob, op]) => {
-  $(b).onclick = () => { const open = $(p).hidden; $(p).hidden = !open; $(op).hidden = true; $(b).setAttribute("aria-expanded", open); $(ob).setAttribute("aria-expanded", false); };
 });
 const thBox = $("#themes");
 Object.entries(THEMES).forEach(([k, [nm, t]]) => {
@@ -758,25 +797,22 @@ Object.entries(THEMES).forEach(([k, [nm, t]]) => {
   b.onclick = () => { try { localStorage.vabsTheme = k; } catch (e) {} location.reload(); };
   thBox.appendChild(b);
 });
-if (FLAT) { $("#hst").textContent = "Pronto"; $("#hstop").textContent = "Ferma"; $("#hexit").textContent = "Esci"; }
-function gate() {
-  $("#gVoice").disabled = !role.voice;
-  $("#gVoiceNote").textContent = role.voice ? "a voce: tocca e parla" : "voce spenta: si accende dal menu ⋯";
-  { const h = new Date().getHours();
-    const g = {it: ["Buonanotte", "Buongiorno", "Buon pomeriggio", "Buonasera", "il tuo agente, sul tuo PC"], en: ["Good night", "Good morning", "Good afternoon", "Good evening", "your agent, on your PC"],
-      es: ["Buenas noches", "Buenos días", "Buenas tardes", "Buenas noches", "tu agente, en tu PC"], fr: ["Bonne nuit", "Bonjour", "Bon après-midi", "Bonsoir", "votre agent, sur votre PC"],
-      de: ["Gute Nacht", "Guten Morgen", "Guten Tag", "Guten Abend", "dein Agent, auf deinem PC"], pt: ["Boa noite", "Bom dia", "Boa tarde", "Boa noite", "o teu agente, no teu PC"]}[PAGE];
-    $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + " · " + g[4]; }
+
+function gate() {   // dispositivo non ancora admin: la stessa pagina, con la password al posto della casella
+  document.body.classList.add("locked"); sideOff(); $("#pcb").classList.remove("show");
+  for (const id of ["opts", "usage", "devs", "notes", "diffs"]) $("#" + id).style.display = "none";   // anche tolto dal PC a pagina aperta: titoli delle chat e schede spariscono subito
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
-  gatePaint(); if (sideOver()) sideSet(false, false);
-  $("#chips").style.display = "none";   // o ricompariva aperto rientrando
-  $("#apw").classList.remove("show"); $("#gate").classList.add("show");
+  $("#gate").classList.add("show"); tabs();
 }
+function openPage() {   // admin: si entra subito dove V.A.B.S sta lavorando, pronti a scrivere
+  document.body.classList.remove("locked"); $("#gate").classList.remove("show"); tabs(); paintAdmin(); homeLoad(); changes();
+}
+function toChat() { $("#opts").style.display = $("#usage").style.display = "none"; if (sideOver()) sideSet(false, false); if (hudOn) exitHud(); }   // ciò che risponde in chat si deve vedere
 let guestShown = false;
 function enterGuest() {
   sideOff();
   if (hudOn) exitHud();
-  $("#gate").classList.remove("show"); $("#menu").style.display = "none"; $("#chips").style.display = "none";
+  $("#gate").classList.remove("show"); document.body.classList.remove("locked"); if (!role.logged) localStorage.vabsMode = "voice"; tabs();
   guestAckCheck();
   if (!guestShown) { guestShown = true; add("sys", "🤖 Stai parlando con un assistente IA, non con una persona. 👤 OSPITE: questo dispositivo non è ancora fidato. Puoi chattare e cercare sul web; file del PC e impostazioni si sbloccano quando un dispositivo fidato ti approva (gli è arrivata una notifica). Privacy: i messaggi vanno ai provider AI scelti dal proprietario di questo PC (non a Gemini né NVIDIA) e la chat resta solo nella memoria del programma, non su disco: non scrivere dati personali di altri. Servizio per maggiorenni: usandolo accetti le condizioni dei provider e dei modelli.", true); }
 }
@@ -797,62 +833,62 @@ function showAck() {   // ospiti: dichiarazione di maggiore età + accettazione 
   c.append(p, a, l, g); b.append(c); document.body.append(b);
 }
 async function guestAckCheck() { const s = await api("/api/state"); if (s && s.guest && s.ack === false) showAck(); }
-function freshStart() {   // aprendo o riprendendo l'app si torna alla home
-  const fromNotif = /^#(job-|bg-|dispositivi|nuovo-)/.test(location.hash);
-  localStorage.vabsMode = fromNotif ? "admin" : "";
-}
+
+function freshStart() { localStorage.vabsMode = ""; }   ///272: aprendo o riprendendo l'app non si riparte mai dalla voce: il microfono si accende solo se lo si chiede
 freshStart();
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (hiddenAt && Date.now() - hiddenAt > 3000 && roleChecked) { stopTalk(); freshStart(); if (hudOn) exitHud(); chooseMode(); }
 });
+
 async function chooseMode() {
-  await loadRole();
-  $("#menu").style.display = "";
+  await loadRole(); document.body.classList.remove("wait");
   if (role.pending) { add("sys", "⏳ in attesa: il telefono principale deve lasciarti entrare", true); return; }
   if (role.guest && (role.logged || localStorage.vabsMode === "voice")) { enterGuest(); return; }
-  if (role.admin && guestShown) { guestShown = false; add("sys", "✓ dispositivo approvato: ora sei admin completo", true); localStorage.vabsMode = "admin"; cmdsLoaded = false; loadCmds(); }
-  const m = localStorage.vabsMode;
-  if (m === "admin" && role.admin) { $("#gate").classList.remove("show"); paintAdmin(); return; }
-  if (m === "voice" && role.voice) { enterHud(); return; }
+  if (role.admin && guestShown) { guestShown = false; add("sys", "✓ dispositivo approvato: ora sei admin completo", true); cmdsLoaded = false; loadCmds(); }
+  if (hudOn && role.voice) { tabs(); return; }   // sta parlando: ci resta
   if (hudOn) exitHud();
-  gate();
+  if (role.admin) openPage(); else gate();
 }
 function openBg() {   // #bg-N (dalla notifica di un lavoro in background) → «/bg N» = risultato completo
   const m = location.hash.match(/^#bg-(\d{1,4})$/); if (!m || !role.admin) return;
   history.replaceState(null, "", "/");
-  if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
+  if (hudOn) exitHud();
   send("/bg " + m[1]);
 }
 window.addEventListener("hashchange", openBg);
 function openNew() {   // #nuovo-ID (dalla notifica «Nuovo collegamento») → scheda Lascia / Blocca
   const m = location.hash.match(/^#nuovo-([0-9a-f]{16})$/); if (!m || !role.admin) return;
   history.replaceState(null, "", "/");
-  if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
+  if (hudOn) exitHud();
   openDevs();
 }
 window.addEventListener("hashchange", openNew);
 async function openJob() {   // #job-NOME (dalla notifica di un lavoro) → risultato completo nella chat
   const m = location.hash.match(/^#job-([A-Za-z0-9_.-]{1,64})$/); if (!m || !role.admin) return;
   history.replaceState(null, "", "/");
-  if ($("#gate").classList.contains("show") || hudOn) { if (hudOn) exitHud(); localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); }
+  if (hudOn) exitHud();
   const d = await api("/api/job?name=" + encodeURIComponent(m[1]));
   const el = d.text ? add("msg ai", md(`📋 **lavoro «${m[1]}» — ultima esecuzione**\n\n${d.text}`)) : add("sys", `lavoro «${m[1]}»: ${d.error || "nessun risultato"}`, true);
   el.scrollIntoView({block: "start"});
 }
 window.addEventListener("hashchange", openJob);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
-function paintAdmin() { sideInit(); openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; $("#cVConf").textContent = role.voice_confirm ? "🗣 Sì/No a voce: ACCESI" : "🗣 Sì/No a voce: spenti"; }
+function paintAdmin() { sideInit(); openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").setAttribute("aria-checked", !!role.voice_on); $("#cVConf").setAttribute("aria-checked", !!role.voice_confirm); }
 async function voicePerms() {   // permesso microfono + sblocco audio al tocco (niente interruttore dell'admin)
   // nell'app no: il permesso lo chiede Android, e aprire il microfono anche da qui metteva l'audio in modalità «chiamata» per 0,6 s prima di ogni conversazione
   try { if (!window.VabsNative) { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); } }
-  catch (e) { hudMsg("Microfono negato: consentilo nelle impostazioni del browser per parlare con V.A.B.S."); hudFail("Microfono negato", "Consentilo nelle impostazioni, poi tocca il cerchio"); }
+  catch (e) { hudMsg("Microfono negato: consentilo nelle impostazioni del browser per parlare con V.A.B.S."); hudFail("Microfono negato", "Consentilo nelle impostazioni, poi tocca di nuovo"); }
   try { ttsAudio = ttsAudio || new Audio(); ttsAudio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA="; await ttsAudio.play(); } catch (e) {}
   try { const c = new (window.AudioContext || window.webkitAudioContext)(); await c.resume(); const o = c.createBufferSource(); o.buffer = c.createBuffer(1, 1, 22050); o.connect(c.destination); o.start(); } catch (e) {}
   try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
 }
-$("#gVoice").onclick = async e => {   // «tocca e parla» = un tocco solo. Se la apre autoParla (non è un dito: isTrusted falso) decide lei quando ascoltare
+
+$("#gVoice").onclick = async e => {   ///272: un tocco su Parla e ascolta subito. Se la apre autoParla (non è un dito: isTrusted falso) decide lei quando ascoltare
+  if (hudOn) return;
+  if (!role.voice) await loadRole();
+  if (!role.voice) { const no = T("Qui la voce è spenta: la accende l'admin dal pannello delle chat, riquadro Voce"); if (guestIn()) kindErr(no); else $("#gerr").textContent = no; return; }
   enterHud(); await voicePerms(); if (e.isTrusted && hudOn && !rec && !busy && !hudErr) $("#core").click();
 };
 $("#doadmin").onclick = async () => {
@@ -876,7 +912,7 @@ async function pair(hours) {   // «/collega [ORE]» o 🔗 → link pubblico a 
     else { try { await navigator.share({title: "V.A.B.S", url: d.link}); } catch (x) {} }
   });
 }
-$("#cPair").onclick = () => pair("");
+$("#cPair").onclick = () => { toChat(); pair(""); };
 async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ → spegnimento pulito del PC (con conferma)
   if (!role.admin) { add("sys err", "/spegni: solo l'admin dal telefono fidato", true); return; }
   const plain = !/^(annulla|stop|stato)$/i.test(what || "");
@@ -885,32 +921,33 @@ async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ �
   if (d.scheduled || /ANNULLATO/.test(d.msg || "")) return;   // lo mostra già l'avviso a tutti i dispositivi
   add(d.ok ? "sys" : "sys err", "🔌 " +(d.msg || d.error || "errore"), true);
 }
-$("#cOff").onclick = () => powerOff("");
+$("#cOff").onclick = () => { toChat(); powerOff(""); };
 $("#cVConf").onclick = async () => { const d = await api("/api/admin/voice", {confirm: !role.voice_confirm}); if (d.ok) role = d; paintAdmin(); };
-$("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice_on}); if (d.ok) role = d; paintAdmin();
-  add("sys", role.voice ? "🎙 ingresso VOCE acceso: chi ha l'app può parlare con V.A.B.S (niente comandi, niente azioni da autorizzare)" : "🎙 ingresso VOCE spento", true); };
+
+$("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice_on}); if (d.ok) role = d; paintAdmin(); tabs(); };
+const tell = t => { add("sys", t, true); if (sideOn()) sideMsg(T(t)); };   // dal pannello delle chat la risposta si legge lì, e resta anche in chat
 // notifiche push (G2): Sì/No e risposte lente arrivano anche ad app chiusa (Android/desktop; iPhone: solo app installata)
 function b64bytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); const b = atob(s + "=".repeat((4 - s.length % 4) % 4));
   return Uint8Array.from(b, c => c.charCodeAt(0)); }
 async function pushSub() { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
   return r && r.pushManager ? [r, await r.pushManager.getSubscription()] : [r, null]; }
-async function paintPush() { try { const [, s] = await pushSub(); $("#cPush").textContent = s ? "🔔 notifiche: ACCESE" : "🔔 notifiche: spente";
+async function paintPush() { try { const [, s] = await pushSub(); $("#cPush").setAttribute("aria-pressed", !!s);
   if (s && role.admin && !sessionStorage.subBound) { sessionStorage.subBound = "1"; api("/api/push/subscribe", {sub: s.toJSON()}); } } catch (e) {} }   // lega l'iscrizione a questo dispositivo (G9)
 $("#cPush").onclick = async () => {
   try {
     const [reg, cur] = await pushSub();
-    if (!reg || !reg.pushManager || !window.Notification) { add("sys", "🔔 questo browser non supporta le notifiche push (su iPhone: installa l'app sulla Home)", true); return; }
-    if (cur) { await api("/api/push/unsubscribe", {endpoint: cur.endpoint}); await cur.unsubscribe(); add("sys", "🔔 notifiche spente su questo dispositivo", true); paintPush(); return; }
-    if (await Notification.requestPermission() !== "granted") { add("sys", "🔔 permesso negato: abilitalo nelle impostazioni del browser", true); return; }
+    if (!reg || !reg.pushManager || !window.Notification) { tell("🔔 questo browser non supporta le notifiche push (su iPhone: installa l'app sulla Home)"); return; }
+    if (cur) { await api("/api/push/unsubscribe", {endpoint: cur.endpoint}); await cur.unsubscribe(); tell("🔔 notifiche spente su questo dispositivo"); paintPush(); return; }
+    if (await Notification.requestPermission() !== "granted") { tell("🔔 permesso negato: abilitalo nelle impostazioni del browser"); return; }
     const k = await api("/api/push/key");
-    if (!k.key) { add("sys", "🔔 " + (k.error || "chiave non disponibile"), true); return; }
+    if (!k.key) { tell("🔔 " + (k.error || "chiave non disponibile")); return; }
     const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64bytes(k.key)});
     const d = await api("/api/push/subscribe", {sub: sub.toJSON()});
-    if (!d.ok) { await sub.unsubscribe(); add("sys", "🔔 " + (d.error || "iscrizione rifiutata"), true); return; }
+    if (!d.ok) { await sub.unsubscribe(); tell("🔔 " + (d.error || "iscrizione rifiutata")); return; }
     const t = await api("/api/push/test", {}, 30000);
-    add("sys", t.ok ? "🔔 notifiche ACCESE: ti avviso per i Sì/No, le risposte lente e i lavori finiti (anche ad app chiusa)" : "🔔 iscritto, ma la prova non è arrivata al servizio push: controlla la connessione del PC", true);
+    tell(t.ok ? "🔔 notifiche ACCESE: ti avviso per i Sì/No, le risposte lente e i lavori finiti (anche ad app chiusa)" : "🔔 iscritto, ma la prova non è arrivata al servizio push: controlla la connessione del PC");
     paintPush();
-  } catch (e) { add("sys", "🔔 errore: " + e.message, true); }
+  } catch (e) { tell("🔔 errore: " + e.message); }
 };
 // pannello consumi (G5): quota Claude, smistamento Haiku, modelli gratuiti, ultimi 7 giorni
 const UCOL = {claude: "#00e5ff", haiku: "#a78bfa", free: "#3ddc84", local: "#ffb020"};
@@ -948,6 +985,17 @@ function renderUsage(u) {
   h += `</div><div class="leg">${Object.entries({claude: "Claude", haiku: "Haiku (smistamento)", free: "gratuiti", local: "locali"}).map(([k, n]) => `<span><i style="background:${UCOL[k]}"></i>${n}</span>`).join("")}</div></section>`;
   $("#uBody").innerHTML = h;
 }
+// la riga sotto il nome: pronto (o al lavoro) e quota usata del piano Claude. Si chiede quando la home compare, mai a tempo: il servizio deve potersi spegnere
+let quota = null;   // la finestra più piena, da 0 a 1; null = non si sa
+function paintHome() {
+  if (online) put($("#gPr"), T(busy ? "Elaboro" : "Pronto"));
+  const q = $("#gQ"); put(q, quota === null ? "" : T(`quota usata ${Math.round(quota * 100)}%`)); q.className = quota >= .9 ? "e" : quota >= .7 ? "w" : "";
+}
+async function homeLoad() {
+  $("#gStat").disabled = !role.admin; if (!role.admin) quota = null;
+  if (role.admin && fresh) try { const u = await api("/api/usage"), w = u.claude_on && u.quota && u.quota.known ? u.quota.windows : []; quota = w.length ? Math.max(...w.map(x => x.used)) : null; } catch (e) {}
+  paintHome();
+}
 async function openUsage() {
   $("#usage").style.display = "flex"; $("#uBody").textContent = "carico…";
   try { const u = await api("/api/usage"); if (u.error) $("#uBody").textContent = u.error; else renderUsage(u); }
@@ -972,6 +1020,7 @@ function renderDevs(list) {
     if (d.devices) renderDevs(d.devices); else if (d.error) alert(d.error); });
 }
 async function openDevs() {
+  $("#opts").style.display = "none";
   $("#devs").style.display = "flex"; $("#dBody").textContent = "carico…";
   try { const d = await api("/api/devices"); if (d.error) $("#dBody").textContent = d.error; else renderDevs(d.devices); }
   catch (e) { $("#dBody").textContent = "errore: " + e.message; }
@@ -984,7 +1033,7 @@ const sideOn = () => document.body.classList.contains("side"), sideOver = () => 
 function sideSet(on, focus = true) {
   document.body.classList.toggle("side", on); $("#cSide").setAttribute("aria-expanded", on);
   const over = sideOver(), s = $("#side");
-  for (const q of ["header", "#log", "#chips", "#sug", "#tray", "#krow", "footer"]) $(q).inert = over;   // sotto il velo non si tocca né si legge nulla
+  for (const q of ["header", "#hud", "#hero", "#log", "#gate", "#now", "#tray", "#krow", "footer"]) $(q).inert = over;   // sotto il velo non si tocca né si legge nulla
   if (over) { s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true"); } else { s.removeAttribute("role"); s.removeAttribute("aria-modal"); }
   if (on) sideLoad(); else { side.edit = null; sideMsg(""); }
   if (focus) $(on ? "#sClose" : "#cSide").focus();
@@ -996,7 +1045,7 @@ function sideMsg(t) { $("#sMsg").textContent = t; }
 async function sideLoad() {
   if (!role.admin || !sideOn() || side.edit) return;
   const my = ++side.seq; let d;
-  try { d = await api("/api/chats?n=" + side.n + (side.q ? "&q=" + encodeURIComponent(side.q) : kd.now ? "&kind=" + kd.now : "")); } catch (e) { d = {}; }
+  try { d = await api("/api/chats?n=" + side.n + (side.q ? "&q=" + encodeURIComponent(side.q) : "")); } catch (e) { d = {}; }
   if (my !== side.seq || side.edit) return;
   if (!d.chats) { side.bad = true; sideMsg(d.error || T("elenco non disponibile")); return; }
   if (side.bad) { side.bad = false; sideMsg(""); }
@@ -1008,10 +1057,11 @@ function sideGroup(sec, now) {   // giorni del calendario, non blocchi di 24 ore
   return n <= 0 ? T("Oggi") : n === 1 ? T("Ieri") : n <= 7 ? T("Ultimi 7 giorni") : n <= 30 ? T("Ultimi 30 giorni") : T("Più vecchie");
 }
 function sideRow(c) {
-  const t = new Date(c.updated * 1000), near = Date.now() - t < 1728e5, h = c.hit || [];   // senza «hit» = servizio non ancora riavviato
+  const t = new Date(c.updated * 1000), near = Date.now() - t < 1728e5, h = c.hit || [];
+  const where = !c.kind ? c.folder : c.kind === "chat" ? "Chat" : "Code · " + c.folder;   // un elenco solo, e sotto ogni titolo dove si è parlato
   const when = near ? t.toLocaleTimeString(LOC, {hour: "2-digit", minute: "2-digit"}) : t.toLocaleDateString(LOC, {day: "numeric", month: "short", ...(t.getFullYear() === new Date().getFullYear() ? {} : {year: "numeric"})});
   return `<li data-id="${esc(c.id)}"${c.current ? ' class="now"' : ""}><div class="row"><button class="ct" data-a="open"${c.current ? ' aria-current="true"' : ""} title="${esc(c.title + "\n" + t.toLocaleString(LOC) + " · " + c.messages + " " + T("messaggi") + " · 📁 " + c.folder)}"><b>${esc(c.title)}</b>
-    <small>${side.q && c.kind ? kindName(c.kind) + " · " : ""}${esc(when)}${c.here || c.kind === "chat" ? "" : " · 📁 " + esc(c.folder)}${c.open ? " · ● " + esc(T("in uso altrove")) : ""}</small>${h.length ? `<small class="hit">${esc(h[0])}<mark>${esc(h[1])}</mark>${esc(h[2])}</small>` : ""}</button>
+    <small>${esc(where)}${side.q ? " · " + esc(when) : ""}${c.open ? " · ● " + esc(T("in uso altrove")) : ""}</small>${h.length ? `<small class="hit">${esc(h[0])}<mark>${esc(h[1])}</mark>${esc(h[2])}</small>` : ""}</button>
     <button class="more" data-a="menu" aria-expanded="false" title="${esc(T("opzioni della chat"))}" aria-label="${esc(T("opzioni della chat"))}">⋯</button></div></li>`;
 }
 function sidePaint() {
@@ -1024,7 +1074,7 @@ function sidePaint() {
   }
   const more = side.d.total - side.d.chats.length;
   box.innerHTML = html ? html + "</ul>" + (side.q && side.d.more ? `<p>${esc(T("Ci sono altri risultati: aggiungi una parola per restringere la ricerca."))}</p>` : more > 0 ? `<button id="sMore" data-a="more">${esc(T("Mostra altre"))} (${more})</button>` : "")
-    : `<p>${esc(side.q ? T("nessuna chat trovata") : T("nessuna chat salvata"))}</p>` + (!side.q && kd.now === "chat" ? `<button id="sOld" data-a="tocode">${esc(T("Le chat di prima sono in Code"))}</button>` : "");
+    : `<p>${esc(side.q ? T("nessuna chat trovata") : T("nessuna chat salvata"))}</p>`;
   if (back) { const x = [...box.querySelectorAll("li")].find(v => v.dataset.id === back[0]), y = x && x.querySelector(`[data-a="${back[1]}"]`); if (y) y.focus(); }
 }
 function sideEdit(li, html, focus) { side.edit = li.dataset.id; li.querySelectorAll(".acts").forEach(x => x.remove()); li.insertAdjacentHTML("beforeend", html); const x = li.querySelector(focus); x.focus(); if (x.select) x.select(); }
@@ -1043,12 +1093,11 @@ async function sideCmd(line, tell = sideMsg) {   // come scriverlo in chat, ma s
   if (busy) { tell(T("sto già rispondendo: aspetta o premi Stop")); return; }
   let d; try { d = await api("/api/send", {text: line}); } catch (e) { d = {}; }
   if (!d.ok) { tell(d.error || T("non riuscito: riprova")); return; }
-  kd.own = true; sideMsg(""); setBusy(true); if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
+  kd.own = true; sideMsg(""); setBusy(true); if (hudOn) exitHud(); if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
 }
 $("#sList").onclick = e => {
   const b = e.target.closest("button"); if (!b || !side.d) return;
   if (b.dataset.a === "more") { side.n += 200; sideLoad(); return; }
-  if (b.dataset.a === "tocode") return sideKind("code");
   const li = b.closest("li"), c = side.d.chats.find(v => v.id === li.dataset.id), a = b.dataset.a; if (!c) return;
   if (a === "open") {
     if (c.current) { if (sideOver()) sideSet(false); return; }
@@ -1071,13 +1120,15 @@ $("#sList").onclick = e => {
   } else if (a === "delok") { b.disabled = true; sideDo("delete", {id: c.id}); }
   else if (a === "no") sideDone(c.id);
 };
-$("#sNew").onclick = async () => {   // chat nuova senza frasi: resta la pagina vuota, che dice dove si è
-  if (!kd.now) return sideCmd("/new");   // PC non ancora riavviato
-  const why = await setKind(kd.now, true); sideMsg(why); if (why) return;
+
+async function newChat() {   ///272: chat nuova senza frasi: resta la pagina vuota, cioè la home. Matita in alto e «Nuova chat» del pannello
+  if (hudOn) { exitHud(); if (!role.admin) return chooseMode(); }
+  if (!kd.now) return sideCmd("/new", kindErr);   // PC non ancora riavviato
+  const why = await setKind(kd.now, true); sideMsg(why); if (why) { if (!sideOn()) kindErr(why); return; }
   if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
-};
+}
+$("#sNew").onclick = $("#cNew").onclick = newChat;
 $("#cSide").onclick = () => sideToggle(true); $("#sClose").onclick = () => sideToggle(false); $("#scrim").onclick = () => sideSet(false);
-$("#cChats").onclick = () => { $("#chips").style.display = "none"; sideToggle(true); };
 let sideWait = 0;
 $("#sQ").oninput = () => { clearTimeout(sideWait); sideWait = setTimeout(() => { side.q = $("#sQ").value.trim(); side.edit = null; side.n = 80; sideLoad(); }, 250); };
 WIDE.addEventListener("change", () => { if (!document.body.classList.contains("adm")) return; sideSet(WIDE.matches && localStorage.vabsSide !== "0", false); });
@@ -1090,25 +1141,26 @@ document.addEventListener("keydown", e => {
 });
 // FINE BARRA CHAT
 // CHAT E CODE: due porte, Chat e Code (vabs/kinds.py). Il tipo lo dice SEMPRE il server: se non lo dice non è ancora stato riavviato, e resta la sola Code, come il vecchio «Controllo».
-const MODES = {strict: ["👁 sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["✅ normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["⚡ auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
+const MODES = {strict: ["sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
 const placeOf = p => (p.kind || "") + "/" + (p.cwd || ""), kd = {now: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // la porta toccata: serve dopo la password
-const place = () => kd.now || lastDoor(), whatOf = k => k === "chat" ? T("scrivi: domande, testi, ricerche, foto e file") : T("lavora sui tuoi progetti e ne cambia i file");
-function gatePaint() {   // lo schermo della voce mostra dove va davvero ciò che dici (lo sa il server); cambiarlo è solo dell'admin
-  put($("#hkind"), kindName(place())); $("#hkind").hidden = !kd.now; $("#hkind").disabled = !role.admin;
+const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // l'ultima scelta fatta qui: serve dopo la password
+
+const guestIn = () => !!role.guest && !document.body.classList.contains("locked");   // ospite già dentro: ha solo la chat
+function tabs() {   // in alto è acceso dove si è; in Parla resta acceso piano anche il posto in cui lavora la voce (lo sa il server)
+  const k = guestIn() ? "chat" : document.body.dataset.kind === "old" && role.admin ? "code" : (role.admin || hudOn) && kd.now || lastDoor();   // senza password: la scelta con cui si entrerà
+  for (const [id, me] of [["#kChat", "chat"], ["#kCode", "code"]]) { $(id).setAttribute("aria-pressed", !hudOn && k === me); $(id).classList.toggle("soft", hudOn && k === me); }
+  $("#gVoice").setAttribute("aria-pressed", hudOn); $("#gVoice").setAttribute("aria-disabled", role.status === 200 && !role.voice);
 }
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
-  put($("#kName"), now && kindName(now)); put($("#kMode b"), m ? T(m[0]) : s.mode || "");
+  put($("#kMode b"), m ? T(m[0]) : s.mode || "");
   const cwd = String(s.cwd || ""), here = now ? {kind: now, cwd} : {}; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
   if (placeOf(here) !== placeOf(kd.here)) { kd.here = here; if (kd.own && kd.wrote) kd.wrote = here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
   if (!s.busy) kd.own = false;
-  put($("#kWhat"), now && whatOf(now)); gatePaint();
-  $("#kChat").setAttribute("aria-pressed", now === "chat"); $("#kCode").setAttribute("aria-pressed", now === "code");
-  if (was === now) return;
-  log.dataset.t = now && kindName(now); log.dataset.d = !now ? "" : now === "chat" ? T("Domande, testi, ricerche sul web, foto e file. Per lavorare sui tuoi progetti c'è Code.") : T("V.A.B.S lavora nella cartella scritta qui sotto: legge, modifica e prova i file.");
-  popClose(); side.d = side.edit = null; side.key = $("#sList").textContent = ""; sideLoad();
+  const ph = T(now === "code" ? "Cosa cambio nel progetto?" : "Chiedi a V.A.B.S…"); if (inp.placeholder !== ph) inp.placeholder = ph;
+  tabs(); if (was === now) return;
+  popClose(); side.key = ""; sideLoad();
 }
 function pin() { kd.wrote = (inp.value.trim() || tray.length) && (kd.wrote || (kd.here.kind ? kd.here : null)) || null; }   // finché c'è una bozza (anche dettata, o solo allegati) resta scritta per dove è cominciata, qualunque rifiuto arrivi
 function moved(d) { if (d.kind) { kindSeen(d); kd.wrote = null; pin(); } }   // rifiutato perché V.A.B.S si è spostato: il server dice dove, l'utente l'ha letto e da qui la bozza è per lì
@@ -1120,10 +1172,10 @@ async function setKind(k, fresh = false, files = []) {   // "" = fatto (o già l
   if (!d.ok) return d.error || T("non riuscito: riprova");
   kindSeen({kind: d.kind, cwd: d.cwd, mode: d.mode}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.here; return "";   // cambiato da qui: la bozza lo segue
 }
-async function enterKind(k) {   // se il cambio non riesce si entra lo stesso, dove V.A.B.S sta lavorando (lì c'è Stop), e si dice perché
-  const why = await setKind(k);
-  localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); toEnd(); paintAdmin();
-  if (why) add("sys err", `${T("Per ora resti in")} ${kindName(kd.now)}: ${why}`, true);
+
+async function enterKind(k) {   // dopo la password. Se il cambio non riesce si entra lo stesso, dove V.A.B.S sta lavorando (lì c'è Ferma), e si dice perché
+  const why = await setKind(k); openPage(); toEnd();
+  if (why) kindErr(`${T("Per ora resti in")} ${kindName(kd.now)}: ${why}`);
 }
 async function door(k, go) {
   if (kd.wait) return; kd.wait = true;   // due tocchi = uno
@@ -1133,12 +1185,19 @@ async function door(k, go) {
     await go(k);
   } finally { kd.wait = false; }
 }
-const askPass = () => { $("#apw").classList.add("show"); $("#apass").focus(); if (role.admin_set) $("#gerr").textContent = T("Per scrivere o cambiare serve la password"); };   // senza password sul PC resta l'avviso di gate()
-const openDoor = k => door(k, async () => { if (role.admin) await enterKind(k); else askPass(); });
-$("#gChat").onclick = () => openDoor("chat"); $("#gCode").onclick = () => openDoor("code");
-$("#hkind").onclick = () => door(place() === "chat" ? "code" : "chat", async k => { const why = await setKind(k); if (!why) $("#hme").textContent = $("#hans").textContent = ""; hudMsg(why); });
-async function sideKind(k) { side.q = $("#sQ").value = ""; const why = await setKind(k); sideMsg(why); if (!why) await sideLoad(); }   // la barra resta aperta: si sceglie dall'elenco nuovo
-$("#kChat").onclick = () => sideKind("chat"); $("#kCode").onclick = () => sideKind("code");
+
+const askPass = () => { $("#apass").focus(); if (role.admin_set) $("#gerr").textContent = T("Per scrivere o cambiare serve la password"); };   // senza password sul PC resta l'avviso di gate()
+async function pickKind(k) {   // Chat o Code, in alto. Da Parla si torna a scrivere; se V.A.B.S lavora già lì non cambia altro
+  if (hudOn) { exitHud(); if (!role.admin) await chooseMode(); }
+  await door(k, async () => {
+    if (guestIn()) return;
+    if (!role.admin) return askPass();
+    const why = await setKind(k); if (why) return kindErr(`${T("Per ora resti in")} ${kindName(kd.now)}: ${why}`);
+    if (!matchMedia("(pointer:coarse)").matches) inp.focus();
+  });
+  tabs();
+}
+$("#kChat").onclick = () => pickKind("chat"); $("#kCode").onclick = () => pickKind("code");
 function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la richiesta già scritta, mai inviata da sola
   document.querySelectorAll("#log .tocode").forEach(x => x.remove());
   const b = [...document.querySelectorAll("#log .msg.ai")].pop();   // il modello scrive anche il nome del pulsante: basta il pulsante
@@ -1183,7 +1242,28 @@ async function openDiff() {
       + (d.later ? `<small>⚠ ${d.later} ${esc(T("file cambiati dopo la richiesta: /annulla riporterebbe indietro anche quelli"))}</small>` : "") + (d.exact ? "" : `<small>⚠ ${esc(T("richiesta vecchia: può comprendere modifiche fatte dopo"))}</small>`);
   } catch (e) { b.textContent = "errore: " + e.message; }
 }
-$("#cDiff").onclick = openDiff; $("#fClose").onclick = () => { $("#diffs").style.display = "none"; };
+$("#fClose").onclick = () => { $("#diffs").style.display = "none"; };
+// FILE CAMBIATI: sotto la risposta che ha cambiato dei file: quanti, Vedi, Annulla. I due pulsanti valgono per l'ULTIMA richiesta (/annulla parte da lì):
+// quando ne arriva un'altra, o si annulla, la riga di prima resta scritta ma senza pulsanti. Si chiede a fine risposta e aprendo una chat, mai a tempo.
+const chg = {key: null, row: null, ask: ""}, UNDO_ASK = /^\/(annulla|undo)\b|\b(annulla\w*|disfa|ripristina|torna\s+indietro|undo|revert)\b/i;
+const sameAsk = (a, b) => { const f = s => String(s || "").replace(/\s+/g, " ").trim(); a = f(a); b = f(b); return !!b && (a === b || (b.length >= 60 && a.startsWith(b))); };   // il PC conserva i primi 80 caratteri della richiesta
+function chgOff(text) { const r = chg.row; chg.row = null; if (!r) return; r.querySelectorAll("button").forEach(b => b.remove()); if (text) r.querySelector("span").textContent = text; }
+async function changes() {
+  if (!role.admin || kd.now !== "code" || busy) return;
+  const ask = chg.ask, last = [...log.querySelectorAll(".msg.me,.msg.ai")].pop(); let d = {};
+  for (let i = 0; i < 2 && !d.files; i++) { if (i) await new Promise(r => setTimeout(r, 700)); try { d = await api("/api/diff"); } catch (e) {} }   // appena finita la risposta il PC può essere ancora occupato
+  if (!d.files) return;
+  const n = d.files.length + (d.more || 0) + (d.hidden || 0), key = n ? [d.project, d.when, d.request].join("|") : "", was = chg.key; chg.key = key;
+  if (key === was) return;
+  if (!n || !sameAsk(ask, d.request)) return chgOff(UNDO_ASK.test(ask) ? T("modifiche annullate") : "");
+  chgOff("");
+  const at = last && last.isConnected && last.classList.contains("ai") && !last.classList.contains("ko") ? last : last && !last.isConnected ? null : add("msg ai", ""); if (!at) return;
+  const r = chg.row = document.createElement("div"), end = stick(); r.className = "chg";
+  r.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/></svg><span>${esc(T(n === 1 ? "1 file cambiato" : n + " file cambiati"))}</span><button class="bare" data-k="see">${esc(T("Vedi"))}</button><button class="bare" data-k="undo">${esc(LANG === "it" ? "Annulla" : T("annulla le modifiche"))}</button>`;
+  r.querySelector("[data-k=see]").onclick = openDiff; r.querySelector("[data-k=undo]").onclick = () => sideCmd("/annulla", kindErr);
+  at.appendChild(r); if (end) toEnd();
+}
+// FINE FILE CAMBIATI
 // memoria lunga (vault ~/vabs-vault) dal telefono: cerca, leggi, correggi, aggiungi
 function renderNotes(d) {
   $("#nBody").innerHTML = (d.notes || []).map(n => `<section class="dev" data-id="${esc(n.id)}"><b>${esc(n.title)}</b>
@@ -1205,18 +1285,23 @@ $("#nQ").onkeydown = e => { if (e.key === "Enter") openNotes(); };
 $("#nClose").onclick = () => { $("#notes").style.display = "none"; };
 $("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) return;
   const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) alert(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
-$("#cUsage").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
-$("#cHome").onclick = () => { if (hudOn) exitHud(); localStorage.vabsMode = ""; gate(); };   // torna alla home SENZA uscire da admin
+$("#cUsage").onclick = $("#gStat").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
+// Voce, Telefono e Aspetto: un foglio solo con le voci che stavano nel menu ⋯ e sulla vecchia home
+const OPTS = {voce: "Voce", telefono: "Telefono", aspetto: "Aspetto e lingua"};
+function openOpts(k) { $("#oT").textContent = T(OPTS[k]); document.querySelectorAll("#opts section").forEach(s => { s.hidden = s.dataset.o !== k; }); $("#opts").style.display = "flex"; $("#opts").scrollTop = 0; $("#oClose").focus(); }
+document.querySelectorAll("[data-opts]").forEach(b => { b.onclick = () => openOpts(b.dataset.opts); });
+$("#oClose").onclick = () => { $("#opts").style.display = "none"; };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#opts").style.display === "flex") { e.stopImmediatePropagation(); $("#oClose").click(); } }, true);
 let exitArm = 0;   // due tocchi per uscire (niente confirm(): nella WebView dell'app non è affidabile)
-$("#cExit").onclick = async () => { const bt = $("#cExit");
-  if (!exitArm) { bt.textContent = T("⏏ tocca ancora per uscire"); exitArm = setTimeout(() => { exitArm = 0; bt.textContent = T("⏏ esci admin"); }, 4000); return; }
-  clearTimeout(exitArm); exitArm = 0; bt.textContent = T("⏏ esci admin"); await api("/api/admin/logout", {}); localStorage.vabsMode = ""; role.admin = false; cmds = []; sideOff(); gate(); };
 
+$("#cExit").onclick = async () => { const bt = $("#cExit b");
+  if (!exitArm) { bt.textContent = T("tocca ancora per uscire"); exitArm = setTimeout(() => { exitArm = 0; bt.textContent = T("Esci da admin"); }, 4000); return; }
+  clearTimeout(exitArm); exitArm = 0; bt.textContent = T("Esci da admin"); await api("/api/admin/logout", {}); role.admin = false; cmds = []; toChat(); localStorage.vabsMode = ""; sideOff(); gate(); homeLoad(); };
 function handle(e) {
   const s = stick();
   if (hudOn) switch (e.type) {
     case "user": $("#hme").textContent = e.text; $("#hans").textContent = ""; hudMsg(""); break;
-    case "text": setTimeout(() => { $("#hans").textContent = plain(aiBuf).slice(-600); }); break;
+    case "text": setTimeout(() => { $("#hans").textContent = plain(aiBuf); }); break;
     case "error": hudMsg(e.text); break;   // gli avvisi (chi risponde, turno) solo nella chat admin
     case "choose": hudMsg(T("⚠ azione da autorizzare: serve l'admin")); break;
     case "confirm": hudConfirm(e); break;
@@ -1261,9 +1346,9 @@ function handle(e) {
       c.querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k === "go") location.href = uri; c.remove(); });
       break;
     }
-    case "user": aiEl = null; add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
+    case "user": aiEl = null; chg.ask = e.text; $("#sub").dataset.s = $("#sub").dataset.p = ""; paintSub(); add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
     case "old_reply": aiEl = null; add("msg ai", md(e.text)); break;   // risposta di una chat ripresa (non si legge ad alta voce)
-    case "cleared": wipe(); if (!replay) sideLoad(); break;   // P1: /clear e /new
+    case "cleared": wipe(); chg.key = chg.row = null; chg.ask = ""; if (!replay) sideLoad(); break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
     case "rejected": if (aiEl) { aiEl.classList.add("ko"); aiEl.dataset.t = T("risposta scartata"); aiEl = null; aiBuf = ""; } break;   // quella giusta va in una nuvoletta sua, e la voce legge solo lei
     case "text":
@@ -1311,7 +1396,7 @@ function handle(e) {
     case "role": chooseMode(); break;
     case "confirm_done": { if (vc && vc.id === e.id) vcClear(); const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
     case "turn_end": if (aiEl) lastAi = aiBuf; aiEl = null; thinkEl = null; break;
-    case "idle": setBusy(false); if (!replay) { sideMsg(""); sideLoad(); } $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } break;
+    case "idle": setBusy(false); if (!replay) { sideMsg(""); sideLoad(); changes(); } $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } if (fresh) homeLoad(); break;
   }
   if (s) log.scrollTop = log.scrollHeight;
 }
@@ -1330,7 +1415,7 @@ function addMeta(t) {
   }
   const l = document.createElement("div"); l.textContent = t; el.querySelector(".mdet").appendChild(l);
 }
-function paintSub() { const d = $("#sub").dataset; $("#sub").textContent = [d.h, d.s || d.p].filter(Boolean).join(" · ") || "pronto"; }
+function paintSub() { const d = $("#sub").dataset; $("#sub").textContent = d.s || d.p || T("Un attimo…"); }
 
 function show(id) { ["login", "offline"].forEach(x => $("#" + x).classList.toggle("show", x === id)); }
 let failures = 0, loopOn = false, online = false, roleChecked = false, cmdsLoaded = false, primed = false;
@@ -1353,7 +1438,7 @@ async function loop() {
       if (d.state) kindSeen(d.state);   // prima della home, che mostra le porte giuste
       if (!roleChecked) { roleChecked = true; chooseMode(); }
       if (!cmdsLoaded) loadCmds();
-      online = true; wakeStart();
+      online = true; paintHome(); wakeStart();
       const again = life && d.life !== life; life = d.life || "";   // il servizio è ripartito con la pagina aperta
       if (d.gap) {
         const had = log.querySelector(".msg"); wipe(); vcClear();
@@ -1361,12 +1446,12 @@ async function loop() {
       }
       replay = firstLoad || !!d.gap;   // primo carico = cronologia: si mostra ma non si legge ad alta voce
       for (const e of d.events) handle(e);
-      if (d.events.some(e => e.type === "cleared")) log.scrollTo({top: log.scrollHeight, behavior: "instant"});   // chat ripresa = subito in fondo (lo scorrimento dolce si fermava a metà)
+      if (d.events.some(e => e.type === "cleared")) { log.scrollTo({top: log.scrollHeight, behavior: "instant"}); changes(); }   // chat ripresa = subito in fondo (lo scorrimento dolce si fermava a metà)
       if (firstLoad) lastAi = "";
       replay = firstLoad = false;
       seq = d.seq;
       if (d.state && roleChecked && !!d.state.guest !== !role.trusted) chooseMode();
-      if (d.state) { setBusy(d.state.busy); $("#sub").dataset.h = d.state.host; paintSub(); $("#hhost").textContent = d.state.host; }
+      if (d.state) { setBusy(d.state.busy); $("#sub").dataset.h = d.state.host; $("#gStat").title = T("stato e consumi") + " · " + d.state.host; paintSub(); }
     } catch (err) {
       const woke = poll && poll.woke; poll = null;
       if (woke) continue;   // interrotto apposta da wake(): si riparte subito
@@ -1409,10 +1494,10 @@ $("#tok").onkeydown = e => { if (e.key === "Enter") $("#dologin").click(); };
 
 const DESKTOP_APP = /VabsDesktop/.test(navigator.userAgent);   // app PC: finestra nativa/Chromium senza Web Push (le notifiche arrivano sul telefono)
 const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente Web Push, niente download file
-if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#cPush{display:none}"; document.head.appendChild(st); }
+if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#tiles #cPush{display:none}"; document.head.appendChild(st); }
 const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
-  const box = text == null;   // un pulsante (menu ⋯, notifica) manda solo il suo comando: la bozza e gli allegati restano
+  const box = text == null;   // un pulsante (pannello, notifica) manda solo il suo comando: la bozza e gli allegati restano
   text = (text ?? $("#in").value).trim(); if (!text && !tray.length) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
   if (voiceCommand(text)) { if (box) { $("#in").value = ""; grow(); } return; }
@@ -1424,6 +1509,7 @@ async function send(text, viaVoice = false) {
   const am = text.match(/^\/(telefono|dispositivi|notifiche|consumi|esci-admin)\s*$/i);   // comandi che aprono un pannello dell'app (come i pulsanti)
   if (am) { $("#in").value = ""; grow(); paintSug(); const b = $("#" + APPCMD[am[1].toLowerCase()]); if (DESKTOP_APP && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 nell'app PC non ci sono le notifiche push (la finestra non le supporta): le notifiche arrivano sul telefono, dalla versione web installata come app (PWA) 🔔 notifiche", true);
   if (NATIVE && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 le notifiche push non funzionano nell'app Android (la WebView non le supporta): aprile dal browser Chrome del telefono con la versione installata come app (PWA)", true);
+  if (b && b.id === "cExit") openOpts("telefono");   // il secondo tocco che conferma si deve vedere
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
@@ -1458,7 +1544,7 @@ function renderTray() {
     x.onclick = () => { if (it.url) URL.revokeObjectURL(it.url); tray.splice(i, 1); renderTray(); };
     el.append(th, nm, x); box.appendChild(el);
   });
-  pin();
+  pin(); paintGo();
 }
 function clearTray() { tray.forEach(it => it.url && URL.revokeObjectURL(it.url)); tray.length = 0; renderTray(); }
 function attach(f) {
@@ -1501,7 +1587,8 @@ async function pcOpen(rel) {
 $("#pcx").onclick = () => { $("#pcb").classList.remove("show"); };
 $("#send").onclick = () => busy ? api("/api/stop", {}) : send();
 const inp = $("#in");
-function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; pin(); }   // si chiama a ogni cambio del testo, anche da programma
+function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; pin(); paintGo(); }   // si chiama a ogni cambio del testo, anche da programma
+if (window.ResizeObserver) { let w = 0; new ResizeObserver(() => { if (inp.clientWidth !== w) { w = inp.clientWidth; grow(); } }).observe(inp); }   // telefono girato o pannello aperto: l'altezza si rifà sulla larghezza nuova
 // Anteprima dei comandi: scrivendo «/» compare l'elenco (comando + significato), che si accorcia lettera dopo lettera.
 let cmds = [];
 let wakePhrase = "agente svegliati";
@@ -1523,18 +1610,15 @@ inp.oninput = () => { grow(); paintSug(); if (!inp.value.trim()) dictated = fals
   if (inp.value.startsWith("/") && !cmds.length && Date.now() - cmdsRetry > 3000) { cmdsRetry = Date.now(); loadCmds().then(paintSug); } };
 inp.onkeydown = e => {
   if (e.key === "Tab" && matches().length) { e.preventDefault(); pick(matches()[0].c); return; } if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } };
-document.querySelectorAll("#chips button[data-cmd]").forEach(b => b.onclick = () => send(b.dataset.cmd));
-$("#menu").onclick = () => { const c = $("#chips"); c.style.display = c.style.display === "none" ? "flex" : "none"; };
-// «indietro» dell'app Android: chiude quello che sta sopra (pannello, password, menu). true = fatto, false = l'app esce.
+document.querySelectorAll("[data-cmd]").forEach(b => { b.onclick = () => { toChat(); send(b.dataset.cmd); }; });
+// «indietro» dell'app Android: chiude quello che sta sopra (foglio, pannello delle chat, Parla). true = fatto, false = l'app esce.
 window.vabsBack = () => {
   if ($("#pcb").classList.contains("show")) { $("#pcb").classList.remove("show"); return true; }
-  for (const id of ["diffs", "notes", "devs", "usage"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
-  if ($("#gate").classList.contains("show")) { const w = $("#apw"); if (w.classList.contains("show")) { w.classList.remove("show"); return true; } return false; }
+  for (const id of ["diffs", "notes", "devs", "usage", "opts"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
   if (window.sideBack && window.sideBack()) return true;   // barra delle chat aperta sopra
-  if ($("#chips").style.display === "flex") { $("#chips").style.display = "none"; return true; }
+  if (hudOn) { exitHud(); if (!role.admin) chooseMode(); return true; }   // da Parla si torna a scrivere
   return false;
 };
-$("#chips").style.display = "none";
 $("#tts").textContent = ttsOn ? "🔊" : "🔇";
 $("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "0"; $("#tts").textContent = ttsOn ? "🔊" : "🔇"; if (!ttsOn) speechSynthesis.cancel(); };
 
@@ -1543,7 +1627,7 @@ $("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "
 const SR = window.VabsNative ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 const micDenied = c => /not-allowed|denied|permission|^(error-)?9$/i.test(c || "");   // 9 = Android: permesso mancante
-function micFail(c) { hudFail(micDenied(c) ? "Microfono negato" : "Microfono non disponibile", micDenied(c) ? "Consentilo nelle impostazioni, poi tocca il cerchio" : "Controlla il microfono e tocca il cerchio"); }
+function micFail(c) { hudFail(micDenied(c) ? "Microfono negato" : "Microfono non disponibile", micDenied(c) ? "Consentilo nelle impostazioni, poi tocca di nuovo" : "Controlla il microfono e tocca di nuovo"); }
 let nativeErr = "", nativeTries = 0, nativeTimer = 0;
 const micLost = c => /^error-(8|11)$/.test(c);   // riconoscitore ancora occupato (8) o scollegato mentre ripartiva (11): non è un guasto, basta riprovare
 // un ascolto, uguale nell'app e nel browser. Lo schermo della voce non tocca la casella: una bozza lasciata lì partiva insieme alle parole dette
@@ -1551,15 +1635,15 @@ function hearing() {
   const inHud = hudOn, turn = hudTurn, reply = followUp, was = inp.value; let heard = ""; followUp = false;   // reply = riaperto da solo dopo una risposta: se non si dice niente si chiude in silenzio
   const left = () => inHud && turn !== hudTurn;
   const h = {inHud, reply, stopped: false, got: () => heard.trim(),   // stopped = fermato con un tocco
-    hear(t) { heard = t; if (hudOn && !left()) $("#hme").textContent = t; if (!inHud) { inp.value = (was ? was + " " : "") + t; dictated = true; grow(); } },
+    hear(t) { heard = t; if (hudOn && !left()) { const m = $("#hme"); m.textContent = t; m.scrollTop = m.scrollHeight; } if (!inHud) { inp.value = (was ? was + " " : "") + t; dictated = true; grow(); } },
     end(err) {   // qui rec è già null: prima hudState, credendo di ascoltare ancora, cancellava l'avviso appena scritto
       if (left()) { if (hudOn) hudState(); wakeStart(); return; }
-      const t = heard.trim(); if (h.stopped && !t) err = "";
+      paintGo(); const t = heard.trim(); if (h.stopped && !t) err = "";
       const broke = !!err && err !== "no-speech" && err !== "aborted";
       if (vc) { vcEnd(broke ? "" : t); if (hudOn) hudState(); return; }
       // un guasto a metà frase: il pezzo già sentito non parte (a voce si ridice, nella casella resta da completare)
       if (t && !broke && (inHud || localStorage.autoSend !== "0")) send(inHud ? t : undefined, true);
-      if (hudOn) { if (broke) micFail(err); else if (!t && err === "no-speech" && !reply) hudFail("Non ho sentito", "Tocca il cerchio e riprova"); else hudState(); }
+      if (hudOn) { if (broke) micFail(err); else if (!t && err === "no-speech" && !reply) hudFail("Non ho sentito", "tocca e riprova"); else hudState(); }
       wakeStart();
     }};
   return h;
@@ -1580,7 +1664,7 @@ function nativeMic() {   // app Android: il riconoscimento lo fa il sistema, il 
           nativeTries = 0; if (vc) vcEnd(""); if (hudOn) hudState(); }, wait); return; }   // app in secondo piano o risposta in corso: un Sì/No a voce non resta appeso, e «Ti ascolto» non resta scritto
       const err = nativeErr; nativeTries = 0; nativeErr = ""; h.end(err); }
   };
-  wakeStop(); $("#mic").classList.add("rec"); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");
+  wakeStop(); $("#mic").classList.add("rec"); paintGo(); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");
 }
 $("#mic").onclick = () => {
   if (window.VabsNative) { nativeMic(); return; }
@@ -1595,7 +1679,7 @@ $("#mic").onclick = () => {
   rec.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; h.hear(t); };
   rec.onerror = ev => { err = ev.error; if (err !== "no-speech" && err !== "aborted") { add("sys err", "🎤 " + err, true); if (hudOn) hudMsg("🎤 " + err); } };
   rec.onend = () => { $("#mic").classList.remove("rec"); rec = null; h.end(err); };
-  wakeStop(); $("#mic").classList.add("rec"); rec.start(); if (hudOn) hudState("listen");
+  wakeStop(); $("#mic").classList.add("rec"); paintGo(); rec.start(); if (hudOn) hudState("listen");
   if (h.reply) { const r0 = rec; setTimeout(() => { if (rec === r0 && !h.got()) rec.stop(); }, 7000); }
 };
 
@@ -1629,14 +1713,14 @@ function setWake(on) {
 }
 $("#wake").textContent = wakeOn ? "👂" : "💤";
 $("#wake").onclick = () => setWake(!wakeOn);
-(() => {   // «agente svegliati» sulla home: opt-in visibile, solo se il motore ha il riconoscimento continuo (non WebView/WebKitGTK)
+(() => {   // «agente svegliati»: opt-in visibile (foglio Voce), solo se il motore ha il riconoscimento continuo (non WebView/WebKitGTK)
   const row = $("#gWakeRow"), cb = $("#gWake");
-  if (!SR || !window.isSecureContext || NATIVE || DESKTOP_APP) return;
+  if (!SR || !window.isSecureContext || NATIVE || DESKTOP_APP) { $("#gWakeNo").hidden = false; return; }
   const lab = () => { $("#gWakeTx").textContent = T("👂 Ascolta la frase di avvio") + " «" + wakePhrase + "»" + (wrec ? " 🔴" : ""); row.title = T("Su Chrome l'audio va al servizio vocale di Google; si ferma se la pagina va in background"); };
-  row.style.display = ""; cb.checked = wakeOn; lab(); setInterval(lab, 1000);
+  row.style.display = ""; cb.checked = wakeOn; lab(); setInterval(() => { if ($("#opts").style.display === "flex") lab(); }, 1000);
   cb.onchange = () => setWake(cb.checked);
 })();
-document.addEventListener("visibilitychange", () => document.hidden ? wakeStop() : wakeStart());
+document.addEventListener("visibilitychange", () => { document.body.classList.toggle("still", document.hidden); document.hidden ? wakeStop() : wakeStart(); });
 
 // installazione dell'app (PWA), avvio vocale ?voce=1, «Condividi → V.A.B.S», pagina «app telefono».
 // Tutto lato browser: nessun permesso speciale; il PC resta il cervello. Android nativo = solo se l'utente lo compila.
@@ -1646,7 +1730,7 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platfo
 function installHint(force) {
   if (standalone() || (!force && localStorage.noInstall === "1")) return;
   if (!installEv && !isIOS && !force) return;
-  const c = add("card", `<h3>📲 Installa V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
+  const c = add("card tip", `<h3>📲 Installa V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
     : installEv ? T("Aggiungila alla schermata Home: si apre come un'app, a schermo intero.") : T("Dal menu ⋮ del browser scegli «Installa app» o «Aggiungi a schermata Home».")}</p>
     <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">⬇ ${T("Installa")}</button>` : ""}<button data-k="no">⏳ ${T("Non ora")}</button></div>`);
   c.querySelectorAll("button").forEach(b => b.onclick = async () => {
@@ -1700,9 +1784,10 @@ window.vabsAutoParla = autoParla;
   if (q.get("voce") === "1") autoParla("voce");
 })();
 $("#cPhone").onclick = async () => {
+  toChat();
   if (!role.admin) { add("sys err", "/telefono: solo l'admin dal telefono fidato", true); return; }
   const d = await api("/api/telefono"); 
-  const apk = d.apk && NATIVE ? `<p>${T("Il download dell'APK non funziona dentro l'app: aprilo dal browser del telefono (stesso indirizzo → 📲 app telefono).")}</p>` : d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
+  const apk = d.apk && NATIVE ? `<p>${T("Il download dell'APK non funziona dentro l'app: aprilo dal browser del telefono (stesso indirizzo → Telefono → App telefono).")}</p>` : d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
     : `<p>${T("App Android (facoltativa): la compili tu sul PC con ./android/build.sh; poi qui compare il download.")}</p>`;
   add("card", `<h3>📲 App telefono</h3><p>${T("Qualsiasi telefono: apri questa pagina nel browser e installala come app (Android: Installa; iPhone: Condividi → Aggiungi a Home).")}</p>${apk}
     <p>${T("Indirizzo da scrivere nell'app Android alla prima apertura:")}<br><b id="phUrl">${esc(location.origin + "/")}</b> <button id="phCopy">${T("copia")}</button></p>

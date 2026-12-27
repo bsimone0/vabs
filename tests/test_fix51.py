@@ -80,8 +80,8 @@ def test_e3_second_request_undone_alone():
 
 def test_g7_special_chips_keep_their_handlers():
     html = (ROOT / "vabs" / "web_static" / "index.html").read_text()
-    assert 'querySelectorAll("#chips button[data-cmd]")' in html
-    assert not re.search(r'querySelectorAll\("#chips button"\)', html)
+    assert 'querySelectorAll("[data-cmd]")' in html
+    assert not re.search(r'querySelectorAll\("#(?:tiles|opts|usage) button"\)', html)   # solo chi ha un comando: gli altri riquadri hanno la loro azione
 
 
 def test_g4_confirm_names_risky_part():

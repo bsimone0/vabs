@@ -20,7 +20,7 @@ from vabs import i18n_en
 check("HUD: stato + suggerimento (#hst, #hhint)", 'id="hst"' in h and 'id="hhint"' in h)
 check("HUD: stato errore (non ho sentito / microfono negato / non disponibile)",
       all(x in h for x in ('"Non ho sentito"', '"Microfono negato"', '"Microfono non disponibile"', "function hudFail(", "function micFail(")))
-check("HUD: suggerimento d'azione", "Tocca il cerchio e riprova" in h)
+check("HUD: suggerimento d'azione", all(x in h for x in ("Consentilo nelle impostazioni, poi tocca di nuovo", "Controlla il microfono e tocca di nuovo", "tocca per fermare")))
 check("HUD: errore cancellato al prossimo stato", "if (st) hudErr = null;" in h)
 check("HUD: layout invariato (inset/100dvh dei fix159)", "100dvh" in h and "scrollTo(0, 0)" in h)
 check("download: pulsante dominante ciano, percorso, annulla discreto",
@@ -28,9 +28,9 @@ check("download: pulsante dominante ciano, percorso, annulla discreto",
 check("download: handler invariato (data-k go/no)", 'data-k="go"' in h and 'b.dataset.k === "no"' in h)
 check("metadati comprimibili con ⓘ, chiusi di serie", "function addMeta(" in h and ".sys.meta.open .mdet{display:block}" in h and ".sys.meta .mdet{display:none" in h)
 check("avvisi veri non nascosti", "isMeta(e.text)" in h and "⚠|⊘|🔔" in h)
-check("Lingua e Aspetto: due pulsanti affiancati, pannelli chiusi di serie", '<div class="aspbar"><button type="button" id="bLang"' in h and 'id="bTheme"' in h and 'id="langs" hidden>' in h and 'id="themes" aria-label="Tavolozza" hidden>' in h)
+check("Colori e Lingua: nello stesso riquadro, chiuso di serie", (o := h[h.index('<section data-o="aspetto" hidden>'):]) and 0 < o.index('id="themes" aria-label="Tavolozza"') < o.index('id="langs"') < o.index("</section>") and h.count('data-opts="aspetto"') == 3)
 check("selettori JS intatti", 'querySelectorAll("#langs button")' in h and 'const thBox = $("#themes")' in h and "localStorage.vabsTheme = k" in h)
-for k in ("Elaboro", "Non ho sentito", "Microfono negato", "Microfono non disponibile", "Tocca il cerchio e riprova", "dettagli del turno", "🎨 Aspetto"):
+for k in ("Elaboro", "Non ho sentito", "Microfono negato", "Microfono non disponibile", "Consentilo nelle impostazioni, poi tocca di nuovo", "Controlla il microfono e tocca di nuovo", "dettagli del turno", "Aspetto e lingua", "Lingua", "Colori"):
     check("EN: " + k, k in i18n_en.WEB)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

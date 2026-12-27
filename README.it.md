@@ -229,9 +229,9 @@ foto basta il nome del file: lo guarda un modello gratuito che vede le immagini 
 Apri il link sul telefono (con Tailscale installato e lo stesso account). Ogni dispositivo nuovo entra come ospite finché
 non lo approvi dal dispositivo principale o dal PC.
 
-**Due porte, Chat e Code.** **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la
-sua cartella (`~/progetti/Chat`). **Code** lavora nella cartella che scegli, come nel terminale. Ognuna ha il suo elenco di chat; se a una Chat serve
-di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla** è lo schermo della voce: lavora in quella che stavi usando; il nome è in alto, un tocco la cambia.
+**Chat e Code.** In alto scegli sempre fra Chat, Code e Parla. **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la
+sua cartella (`~/progetti/Chat`). **Code** lavora nella cartella che scegli, come nel terminale. L'elenco delle chat è uno solo e dice dove hai parlato; se a una Chat serve
+di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla** ascolta con un tocco e lavora dov'eri, in Chat o in Code.
 
 **Android e iPhone.** Il lavoro lo fa il PC; il telefono è la finestra, via Tailscale.
 - **Android**: apri il link in Chrome e installa l'app web (PWA, anche l'unico posto con le notifiche Web Push), oppure

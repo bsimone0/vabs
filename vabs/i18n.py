@@ -105,6 +105,18 @@ def web_lang() -> str:
     return _xctx.get() or lang()
 
 
+def web_t(text: str) -> str:
+    """Una frase del catalogo della PAGINA nella lingua scelta lì (tutte e sei): per ciò che il server fa dire alla voce."""
+    wl = web_lang()
+    if wl in EXTRA:
+        from .i18n_web import catalog
+        return catalog(wl).get(text, text)
+    if wl == "en":
+        from .i18n_en import WEB
+        return WEB.get(text, text)
+    return text
+
+
 def lang_key() -> str:
     """Come lang() ma distingue anche le lingue aggiuntive (per capire se i prompt vanno rifatti)."""
     return web_lang()
