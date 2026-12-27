@@ -27,8 +27,8 @@ VISION_RE = re.compile(r"vision|[-_.:/]vl\b|-vl-|vl[-:]|llava|bakllava|llama-4|l
                        r"minicpm-v|moondream|gemini|granite3?\.?\d*-vision|kimi-vl|mistral-small-3", re.I)
 DEFAULT_VISION = {   # verificati il 2026-12-15 (Groq ha risposto davvero su un'immagine; OpenRouter: elenco free + input immagine)
     "groq": ["qwen/qwen3.8-27b"],
-    "openrouter": ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free"],
-    "gemini": ["gemini-2.5-flash"]}
+    "openrouter": ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"],
+    "gemini": ["gemini-3.5-flash-lite"]}
 
 
 class VisionError(Exception):

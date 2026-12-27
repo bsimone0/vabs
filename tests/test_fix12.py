@@ -47,12 +47,12 @@ def _msgs_with_call(sig=None):
 def test_gemini3_gets_real_or_dummy_signature_others_get_none():
     with env():
         r = _router_with_gemini()
-        g3, g25, groq = _slot(r, "gemini", "gemini-3"), _slot(r, "gemini", "gemini-2.5-flash"), _slot(r, "groq", "openai/gpt-oss-120b") if any(s.provider.name == "groq" for s in r.slots) else None
+        g3, g25, groq = _slot(r, "gemini", "gemini-3"), _slot(r, "gemini", "gemini-3.5-flash-lite"), _slot(r, "groq", "openai/gpt-oss-120b") if any(s.provider.name == "groq" for s in r.slots) else None
         sent = r._prepare_for_slot(g3, _msgs_with_call(SIG))
         assert sent[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == SIG
         sent = r._prepare_for_slot(g3, _msgs_with_call())            # chiamata nata da un altro modello: firma fittizia
         assert sent[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == DUMMY_THOUGHT_SIGNATURE
-        sent = r._prepare_for_slot(g25, _msgs_with_call())           # fix56b: anche gemini-2.5 vuole la firma (400 reale)
+        sent = r._prepare_for_slot(g25, _msgs_with_call())           # fix56b: ogni modello Gemini vuole la firma (400 reale)
         assert sent[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == DUMMY_THOUGHT_SIGNATURE
         for s in (groq,):                                               # gli altri slot non devono vedere 'extra_content'
             if s is not None:

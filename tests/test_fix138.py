@@ -7,6 +7,7 @@ Esecuzione:   python -m tests.test_fix138
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sys
 import tempfile
@@ -78,12 +79,12 @@ def test_immagini_a_un_modello_gratuito_con_visione():
                  "ollama": [_slot("ollama", "qwen2.5vl:3b", local, local=True)]}, ["groq", "gemini", "openrouter"])
     cands = [(p, m) for p, _, m, _ in vision.candidates(r)]
     assert cands[0] == ("groq", "qwen/qwen3.8-27b") and ("groq", "openai/gpt-oss-120b") not in cands   # gpt-oss: niente visione
-    assert ("openrouter", "google/gemma-4-31b-it:free") in cands and ("ollama", "qwen2.5vl:3b") in cands
+    assert ("openrouter", "nvidia/nemotron-3.5-super-vl:free") in cands and ("ollama", "qwen2.5vl:3b") in cands
     with tempfile.TemporaryDirectory() as t:
         img = Path(t) / "err.png"
         img.write_bytes(PNG)
         ok, text, used = asyncio.run(vision.describe(r, img, "che errore c'è?", offline=False))
-        assert ok and used == "openrouter/google/gemma-4-31b-it:free" and "[KEY]" in text and "sk-SEGRETO" not in text
+        assert ok and used == "openrouter/nvidia/nemotron-3.5-super-vl:free" and "[KEY]" in text and "sk-SEGRETO" not in text
         assert gem.calls == []                                                     # Gemini: condizioni non accettate
         part = orr.calls[0]["messages"][0]["content"][1]["image_url"]["url"]
         assert part.startswith("data:image/png;base64,")
@@ -176,10 +177,23 @@ def test_prompt_dice_il_sistema_vero():
     assert "Debian GNU/Linux 13" not in SYSTEM_PROMPT
 
 
+def test_modelli_spenti_o_doppi_fuori_dagli_elenchi():
+    """27/12: provati dal vero due volte; chi non risponde mai fa solo perdere tempo prima del ripiego."""
+    from vabs.providers import BUILTIN
+    via = {"gemini": {"gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite-preview"},
+           "openrouter": {"nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free",
+                          "prime-intellect/intellect-4:free"}}
+    salvati = {p["name"]: p.get("models", []) for p in json.loads((Path(__file__).resolve().parent.parent / "providers.json").read_text("utf-8"))["providers"]}
+    for prov, morti in via.items():
+        for elenco in (BUILTIN[prov].default_models, salvati.get(prov, []), vision.DEFAULT_VISION[prov]):
+            assert not morti & set(elenco), (prov, morti & set(elenco))
+        assert len(BUILTIN[prov].default_models) >= 3   # restano abbastanza ripieghi
+
+
 def main() -> int:
     tests = [test_consigli_per_sistema_mai_installazioni, test_immagini_a_un_modello_gratuito_con_visione,
              test_strumento_view_image_rispetta_agentignore, test_cartella_senza_riavviare,
-             test_prompt_dice_il_sistema_vero]
+             test_prompt_dice_il_sistema_vero, test_modelli_spenti_o_doppi_fuori_dagli_elenchi]
     ok = 0
     for t in tests:
         try:

@@ -435,7 +435,7 @@ def test_f_nvidia_builtin_and_gemini_preview():
         assert selfimprove._UNUSABLE.search(junk), junk
     assert not selfimprove._UNUSABLE.search("nvidia/nemotron-3-ultra-550b-a55b")
     cfg = json.loads((Path(__file__).resolve().parents[1] / "providers.json").read_text())
-    assert "gemini-3.1-flash-lite-preview" in next(e for e in cfg["providers"] if e["name"] == "gemini")["models"]
+    assert "gemini-3.5-flash-lite" in next(e for e in cfg["providers"] if e["name"] == "gemini")["models"]
 
     class Comp:
         async def create(self, **k):

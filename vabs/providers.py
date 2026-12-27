@@ -54,7 +54,7 @@ BUILTIN: dict[str, ProviderSpec] = {
     p.name: p
     for p in (
         ProviderSpec("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY",
-                     ("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.1-flash-lite"), 200_000,
+                     ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"), 200_000,   # provati il 2026-12-27
                      free_evidence="https://ai.google.dev/gemini-api/docs/pricing", needs_attestation=True,
                      free_signal=r"free_tier"),   # 429: «Quota exceeded for metric: …generate_content_free_tier_requests»
         ProviderSpec("groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY",
@@ -63,7 +63,8 @@ BUILTIN: dict[str, ProviderSpec] = {
                      max_output_tokens=1_000,    # free: 8K TPM per modello (6K qwen) = input + max_tokens richiesti
                      free_signal=r"upgrade to dev tier"),   # 429/413 del piano free: «Need more tokens? Upgrade to Dev Tier»
         ProviderSpec("openrouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY",
-                     ("nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"),   # catalogo 2026-12-07
+                     ("nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free",
+                      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"),   # provati il 2026-12-27
                      50_000, shared_quota=True,
                      headers=(("HTTP-Referer", "https://localhost/vabs"), ("X-Title", "vabs")),
                      free_evidence="https://openrouter.ai/models?max_price=0", model_pattern=r":free$"),
