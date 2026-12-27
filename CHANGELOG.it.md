@@ -8,10 +8,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Cambiato
+- App: **Parla** ti ascolta già al primo tocco; prima ne serviva un secondo sul cerchio.
+- App: la voce lavora in quella che stai usando, Chat o Code, e non scrive più sempre nella chat aperta in Code. Il nome è in alto nello schermo della voce: un tocco la cambia. A voce, per i comandi e il lavoro sui progetti serve Code.
+- Immagini: non vanno più a OpenRouter, i cui modelli gratuiti per immagini non rispondevano. Resta per il testo; per usarlo lo stesso, scrivi il modello in `VABS_VISION_MODELS`.
 - Copia giornaliera dei dati: ora comprende anche le note (i file `.md` di `~/vabs-vault` o `VABS_NOTES`), sotto `note-vault/`.
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- App Android: «microfono error 11» mentre si parla. L'app rifaceva il riconoscitore di Android a ogni ascolto; ora ne tiene uno solo e, se Android lo scollega, la pagina riprova da sola (ricompila l'app con `./android/build.sh install`).
+- App, voce: una frase tagliata da un guasto del microfono non parte più come se fosse intera e non vale come Sì a voce.
+- App, voce: fermare il microfono o uscire dallo schermo della voce ora annulla davvero. Prima il microfono poteva riaccendersi da solo.
+- App, voce: i guasti del microfono si leggono nello schermo della voce, e una bozza rimasta nella casella non parte più insieme alle parole dette.
+- A voce, dai dispositivi che possono solo parlare, anche un «ciao» veniva trattato come un lavoro sul progetto. I saluti non nominano più il tuo progetto.
+- `/maintain`: i modelli gratuiti nuovi che ragionano a lungo prima di rispondere non vengono più scartati come sbagliati.
 - Memoria delle chat: i riassunti automatici in `VABS.md` e nelle note non vanno più persi e non restano a metà. Alcuni modelli gratuiti finivano lo spazio ragionando, prima di scrivere.
 
 ## [0.8.1] — 2026-12-27

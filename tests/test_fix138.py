@@ -71,22 +71,22 @@ def _slot(prov: str, model: str, client, local: bool = False, pattern: str = "")
 
 
 def test_immagini_a_un_modello_gratuito_con_visione():
-    groq_bad, orr, gem, local = FakeClient(RuntimeError("no vision")), FakeClient("Errore: chiave sk-SEGRETO scaduta"), \
-        FakeClient("mai"), FakeClient("locale")
+    groq_bad, orr, gem, local = FakeClient(RuntimeError("no vision")), FakeClient("mai"), \
+        FakeClient("mai"), FakeClient("Errore: chiave sk-SEGRETO scaduta")
     r = _router({"groq": [_slot("groq", "openai/gpt-oss-120b", groq_bad)],
-                 "openrouter": [_slot("openrouter", "x/y:free", orr, pattern=r":free$")],
+                 "openrouter": [_slot("openrouter", "nvidia/nemotron-3.5-super-vl:free", orr, pattern=r":free$")],
                  "gemini": [_slot("gemini", "gemini-2.5-flash", gem)],
                  "ollama": [_slot("ollama", "qwen2.5vl:3b", local, local=True)]}, ["groq", "gemini", "openrouter"])
     cands = [(p, m) for p, _, m, _ in vision.candidates(r)]
     assert cands[0] == ("groq", "qwen/qwen3.8-27b") and ("groq", "openai/gpt-oss-120b") not in cands   # gpt-oss: niente visione
-    assert ("openrouter", "nvidia/nemotron-3.5-super-vl:free") in cands and ("ollama", "qwen2.5vl:3b") in cands
+    assert "openrouter" not in {p for p, _ in cands} and ("ollama", "qwen2.5vl:3b") in cands   # fix271: OpenRouter resta per il testo, mai per le immagini
     with tempfile.TemporaryDirectory() as t:
         img = Path(t) / "err.png"
         img.write_bytes(PNG)
         ok, text, used = asyncio.run(vision.describe(r, img, "che errore c'è?", offline=False))
-        assert ok and used == "openrouter/nvidia/nemotron-3.5-super-vl:free" and "[KEY]" in text and "sk-SEGRETO" not in text
-        assert gem.calls == []                                                     # Gemini: condizioni non accettate
-        part = orr.calls[0]["messages"][0]["content"][1]["image_url"]["url"]
+        assert ok and used == "ollama/qwen2.5vl:3b" and "[KEY]" in text and "sk-SEGRETO" not in text
+        assert gem.calls == [] and orr.calls == []                                 # Gemini: condizioni non accettate
+        part = local.calls[0]["messages"][0]["content"][1]["image_url"]["url"]
         assert part.startswith("data:image/png;base64,")
         ok, text, used = asyncio.run(vision.describe(r, img, "", offline=True))   # senza internet: solo locale
         assert ok and used == "ollama/qwen2.5vl:3b"
@@ -185,7 +185,7 @@ def test_modelli_spenti_o_doppi_fuori_dagli_elenchi():
                           "prime-intellect/intellect-4:free"}}
     salvati = {p["name"]: p.get("models", []) for p in json.loads((Path(__file__).resolve().parent.parent / "providers.json").read_text("utf-8"))["providers"]}
     for prov, morti in via.items():
-        for elenco in (BUILTIN[prov].default_models, salvati.get(prov, []), vision.DEFAULT_VISION[prov]):
+        for elenco in (BUILTIN[prov].default_models, salvati.get(prov, []), vision.DEFAULT_VISION.get(prov, [])):
             assert not morti & set(elenco), (prov, morti & set(elenco))
         assert len(BUILTIN[prov].default_models) >= 3   # restano abbastanza ripieghi
 

@@ -8,10 +8,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Changed
+- App: **Talk** now listens at the first tap; before, it needed a second one on the circle.
+- App: voice now works in the one you are using, Chat or Code, instead of always writing into the chat open in Code. The name is at the top of the voice screen: tap it to switch. By voice, commands and work on your projects need Code.
+- Images: no longer sent to OpenRouter, whose free image models did not answer. It stays for text; to use it for images anyway, write the model in `VABS_VISION_MODELS`.
 - Daily data backup: it now includes the notes too (the `.md` files in `~/vabs-vault` or `VABS_NOTES`), under `note-vault/`.
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- Android app: “microphone error 11” while talking. The app rebuilt Android's speech recognizer at every listen; now it keeps one, and if Android drops it the page tries again by itself (rebuild the app with `./android/build.sh install`).
+- App, voice: a sentence cut off by a microphone failure is no longer sent as if it were complete, nor taken as a spoken Yes.
+- App, voice: stopping the microphone or leaving the voice screen now really cancels. Before, the microphone could switch itself back on.
+- App, voice: microphone problems are shown on the voice screen, and a draft left in the text box is no longer sent together with what you said.
+- By voice, from devices that can only talk, a plain “hello” was handled as work on the project. Greetings no longer mention your project.
+- `/maintain`: new free models that think at length before answering are no longer rejected as wrong.
 - Chat memory: the automatic summaries in `VABS.md` and in the notes are no longer lost or cut in half. Some free models used up their space thinking, before writing.
 
 ## [0.8.1] — 2026-12-27

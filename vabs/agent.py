@@ -145,6 +145,12 @@ def is_followup(text: str) -> bool:
     return 0 < len(t) <= 40 and bool(FOLLOWUP_RE.match(t))
 
 
+def user_words(text: str) -> str:
+    """solo le parole dell'utente, senza la nota che il server aggiunge alle richieste a voce (kinds.VOICE_NOTE): parla di file e
+    comandi, e per lo smistamento anche «ciao» diventava un lavoro sul progetto."""
+    return text.replace(kinds.VOICE_NOTE, "")
+
+
 MAX_CONTINUE = 3
 CONTINUE_NOTE = ("(La tua risposta si è interrotta per il limite di lunghezza. Continua ESATTAMENTE dal punto in cui ti sei "
                  "fermato, senza ripetere nulla e senza preamboli.)")
@@ -382,13 +388,15 @@ class Agent:
                 text += "\n\n## Regole (le stesse di Claude Code: valgono anche per te)\n" + rt + RULES_NOTE
             if self.replies and not chat:   # una chiacchiera non tocca STATO.md; il 3B locale ripeteva la nota
                 text += "\n\n## Turno\n" + rules.turn_note(self.replies, project=not talk)
+        if chat:   # misurato, 9 saluti su 24 chiedevano «come posso aiutarti con il tuo progetto?»; con questa riga nessuno
+            text += "\n\nMessaggio breve: rispondi in una frase, senza nominare progetto o cartella (a un saluto: «Ciao! Come posso aiutarti?»)."
         # lingua dell'interfaccia (VABS_LANG > /lingua > predefinita) anche per i modelli gratuiti, IN FONDO: vale
         # anche contro regole (CLAUDE.md) che chiedono l'italiano. Prima solo Claude (core.py) la riceveva.
         return text + i18n.reply_rule()
 
     def is_chat(self, user_text: str) -> bool:
         """Saluto o chiacchiera breve senza lavoro sul progetto (stesso criterio dello smistamento)."""
-        t = user_text.strip()
+        t = user_words(user_text).strip()
         return bool(t) and len(t) < 25 and not is_followup(t) and not self.unattended \
             and classify(t, 0, self.learner.active())[0] == "fast"
 
@@ -617,9 +625,9 @@ class Agent:
             self._offline = True
             self.ui.notice("📴 nessuna connessione a internet: Claude non è raggiungibile, rispondono i modelli locali")
         if self._claude_on():
-            hard = is_hard(user_text)   # anche «chiedi a Claude …»: parole chiave, niente comando
+            hard = is_hard(user_words(user_text))   # anche «chiedi a Claude …»: parole chiave, niente comando
         if self.auto:
-            self.turn_task, why = classify(user_text, self.ctx.total_tokens() - len(user_text) // 3, self.learner.active())
+            self.turn_task, why = classify(user_words(user_text), self.ctx.total_tokens() - len(user_text) // 3, self.learner.active())
             if self.turn_task != "smart":
                 self._how(f"orchestratore: task {self.turn_task} ({why})")
         else:
@@ -827,6 +835,7 @@ class Agent:
         Quota in RISPARMIO → gratuiti salvo i casi difficili. Le risposte dei gratuiti alle domande generali le ricontrolla Haiku."""
         from .core import EFFORT_HARD
         from .scheduler import is_schedule_request
+        full, user_text = user_text, user_words(user_text)   # chi ricontrolla la risposta (_review_q) deve sapere che a voce certe cose si rifiutano
         if is_schedule_request(user_text):   # G9b: lo crea l'agente con schedule_job (Sì/No + scelta dei dispositivi)
             return "free", None, "lavoro programmato: lo prepara V.A.B.S (poi scegli su quali dispositivi avvisarti)", None
         hard = hard or is_hard(user_text)
@@ -850,7 +859,7 @@ class Agent:
             # prima del controllo quota (etichetta coerente). anche a metà chat (prima contava la lunghezza della conversazione e decideva Haiku)
             if is_greeting(user_text):
                 return "free", None, "chiacchiera: rispondono i modelli gratuiti", None
-            self._review_q = user_text   # breve ma non un saluto = ambiguo → Haiku ricontrolla
+            self._review_q = full   # breve ma non un saluto = ambiguo → Haiku ricontrolla
             return "free", None, "messaggio breve: rispondono i modelli gratuiti (Haiku ricontrolla)", None
         if level == "risparmio" and not asked and is_security(user_text) and is_code_change(user_text):
             hard = "codice di sicurezza"   # mai ai soli gratuiti (Z2), nemmeno in risparmio
@@ -858,7 +867,7 @@ class Agent:
             return "claude", "high", f"Claude {self._mname(model)}, ragionamento high ({hard})", model
         if level != "ok" and not asked:
             if not is_general(user_text):   # lavoro sul PC/progetto ai gratuiti, ma Haiku rivede (confronto «rete»)
-                self._review_q = user_text
+                self._review_q = full
             return "free", None, f"quota Claude al {used * 100:.0f}%: rispondono i modelli gratuiti (i casi difficili vanno a Claude)", None
         if not asked and self._last_core is not None and is_followup(user_text):   # «riprendi», «continua»…: chi lavorava continua
             effort, model = self._last_core
@@ -871,7 +880,7 @@ class Agent:
         how = {"parole": "parole chiave", "imparato": "parole imparate: " + ", ".join(d.words[:3]),
                "haiku": "scelto da Haiku", "ripiego": "regola fissa", "generale": "domanda generale"}.get(d.source, d.source)
         if d.chi == "gratis":
-            self._review_q = user_text
+            self._review_q = full
             return "free", None, f"rispondono i modelli gratuiti ({how}; Haiku ricontrolla)", None
         model = cat.fit(d.chi, cap) if cat is not None else d.chi
         if model != d.chi:

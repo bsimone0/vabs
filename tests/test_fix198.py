@@ -108,7 +108,7 @@ def test_ingresso_voce_non_admin_resta_bloccato():
 
 def test_parser_sì_no_nel_browser():
     html = (ROOT / "vabs" / "web_static" / "index.html").read_text()
-    for k in ('#cVConf', 'via: "voice"', "function vcParse", "vcEnd()", "hudConfirm(e)", "role.voice_confirm && e.voice_ok"):
+    for k in ('#cVConf', 'via: "voice"', "function vcParse", "function vcEnd(", "hudConfirm(e)", "role.voice_confirm && e.voice_ok"):
         assert k in html, k
     node = shutil.which("node")
     if not node:

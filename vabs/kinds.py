@@ -24,6 +24,11 @@ CHAT_BUILTIN = "Read,Write"
 CHAT_MCP = frozenset({"cerca_web", "leggi_pagina", "ricorda", "cerca_note", "quota", "notifica", "offri_file", "copia_file", "azione_telefono",
                       "programma_lavoro", "schermo", "permesso"})
 
+# Il server la aggiunge alle richieste a voce (webui._run); per lo smistamento agent.user_words la toglie. Sta qui perché serve a tutti e due.
+VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, dove nessuno può dare Sì/No. Se per farla serve una conferma "
+              "(scrivere o modificare file, eseguire comandi, cancellare, spegnere, scaricare file…) NON provarci: rispondi in una frase "
+              "che a voce non puoi fare quel tipo di richieste. Le domande e le letture vanno bene.]")
+
 NOT_HERE = "Questa è una Chat dell'app: si riprende da lì (nel terminale c'è solo Code)."
 GO_CODE = "Continua in Code"   # il pulsante della pagina: nome uguale nelle istruzioni, così la risposta e il pulsante coincidono
 DENIED = (f"NON CONSENTITO in una Chat: qui niente comandi né file dei progetti. Non cercare altre strade: di' all'utente in una riga che serve "

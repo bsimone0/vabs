@@ -417,9 +417,23 @@ public class MainActivity extends Activity {
             return;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("onerror('service-not-allowed')"); js("onend()"); return; }
-        if (rec != null) rec.destroy();
-        rec = SpeechRecognizer.createSpeechRecognizer(this);
-        rec.setRecognitionListener(new RecognitionListener() {
+        // un riconoscitore solo, che si riusa. Distruggerlo e rifarlo a ogni ascolto scollegava anche quello nuovo: errore 11 (ERROR_SERVER_DISCONNECTED)
+        if (rec != null) rec.cancel(); else rec = newRecognizer();
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang == null || lang.isEmpty() ? Locale.getDefault().toLanguageTag() : lang)
+                // il riconoscitore di sistema chiude troppo presto (rumore = «inizio parlato», poi silenzio = niente): più pazienza e riconoscimento in rete
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                .putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 2200L)
+                .putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 1800L)
+                .putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 4000L);
+        rec.startListening(i);
+    }
+
+    private SpeechRecognizer newRecognizer() {
+        SpeechRecognizer r = SpeechRecognizer.createSpeechRecognizer(this);
+        r.setRecognitionListener(new RecognitionListener() {
             public void onReadyForSpeech(Bundle p) {}
             public void onBeginningOfSpeech() {}
             public void onRmsChanged(float v) {}
@@ -432,22 +446,14 @@ public class MainActivity extends Activity {
                 js("onerror(" + JSONObject.quote(code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                         ? "no-speech" : "error-" + code) + ")");
                 js("onend()");
+                if (code == 11 && rec == r) { rec = null; r.destroy(); }   // scollegato: questo non serve più, il prossimo ascolto ne crea uno
             }
             private void pass(Bundle p) {
-                ArrayList<String> r = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (r != null && !r.isEmpty()) js("onresult(" + JSONObject.quote(r.get(0)) + ")");
+                ArrayList<String> t = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (t != null && !t.isEmpty()) js("onresult(" + JSONObject.quote(t.get(0)) + ")");
             }
         });
-        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang == null || lang.isEmpty() ? Locale.getDefault().toLanguageTag() : lang)
-                // il riconoscitore di sistema chiude troppo presto (rumore = «inizio parlato», poi silenzio = niente): più pazienza e riconoscimento in rete
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                .putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 2200L)
-                .putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 1800L)
-                .putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 4000L);
-        rec.startListening(i);
+        return r;
     }
 
     @Override

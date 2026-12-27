@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from vabs import attachments, background, devices, funnel, i18n, kinds, power, push, roles, safety, usage, voiceconfirm, websession
 from vabs.agent import UI
+from vabs.kinds import VOICE_NOTE
 from vabs.results import ToolResult
 from vabs.sessions import find_text, fold
 
@@ -88,9 +89,6 @@ def csp_for(body: bytes) -> str:
     return ("default-src 'self'; script-src 'self' " + hashes + "; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; "
             "manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, dove nessuno può dare Sì/No. Se per farla serve una conferma "
-              "(scrivere o modificare file, eseguire comandi, cancellare, spegnere, scaricare file…) NON provarci: rispondi in una frase "
-              "che a voce non puoi fare quel tipo di richieste. Le domande e le letture vanno bene.]")
 WEB_SKIP = {"/voice", "/copy", "/allega", "/schermo"}  # comandi del terminale che dal web non hanno senso
 
 
@@ -1697,13 +1695,10 @@ class WebServer:
                 return ({"ok": True}, "202 Accepted") if job else ({"error": why}, "409 Conflict")
         if self.busy():
             return {"error": "V.A.B.S sta già lavorando: aspetta o premi Stop (per lavorare in parallelo: «… e avvisami»)"}, "409 Conflict"
-        stay = ""
-        if not admin and self._kind() == kinds.CHAT:   # «Parla» lavora con Code; se non si può passare risponde nei limiti di Chat
-            stay = self._set_kind({"kind": kinds.CODE})[0].get("error", "")
-        self.hub.push("user", text=text, voice=not admin)
+        self.hub.push("user", text=text, voice=not admin)   # chi parla resta dove V.A.B.S sta già lavorando, Chat o Code
         self.ui.deny_confirms = not admin
         self.task = asyncio.get_running_loop().create_task(self._run(text))
-        return {"ok": True, **({"stay": stay} if stay else {})}, "202 Accepted"   # chi parla vede perché non si è passati a Code
+        return {"ok": True}, "202 Accepted"
 
     def _bg_command(self, rest: str) -> str:
         """/bg · /bg TESTO (avvia) · /bg N (risultato) · /bg stop N."""

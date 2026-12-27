@@ -7,8 +7,8 @@ UN modello gratuito con visione, insieme alla domanda; torna solo il testo della
 
 Modelli provati in quest'ordine: VABS_VISION_MODELS (es. "groq/qwen/qwen3.8-27b,ollama/llava"),
 poi, per ogni provider nell'ordine del router, i modelli configurati che hanno la visione nel nome e quelli di serie in
-DEFAULT_VISION. Stesse regole dei gratuiti: FreeGuard, condizioni (Gemini/NVIDIA solo se accettate), tetti, modello
-«:free» su OpenRouter. Senza internet restano i modelli locali di Ollama con visione (llava, qwen2.5vl, gemma3…).
+DEFAULT_VISION. OpenRouter solo se scritto in VABS_VISION_MODELS. Stesse regole dei gratuiti: FreeGuard, condizioni
+(Gemini/NVIDIA solo se accettate), tetti, modello «:free» su OpenRouter. Senza internet restano i modelli locali di Ollama con visione (llava, qwen2.5vl, gemma3…).
 L'immagine NON passa dal sanitizer (non si può oscurare un'immagine): per questo vale il .agentignore e la si manda
 solo quando l'utente lo chiede.
 """
@@ -25,10 +25,10 @@ MAGIC = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (
          (b"GIF89a", "image/gif"))
 VISION_RE = re.compile(r"vision|[-_.:/]vl\b|-vl-|vl[-:]|llava|bakllava|llama-4|llama4|gemma-?[34]|pixtral|qwen2\.5-?vl|qwen3-vl|"
                        r"minicpm-v|moondream|gemini|granite3?\.?\d*-vision|kimi-vl|mistral-small-3", re.I)
-DEFAULT_VISION = {   # verificati il 2026-12-15 (Groq ha risposto davvero su un'immagine; OpenRouter: elenco free + input immagine)
+DEFAULT_VISION = {   # verificati il 2026-12-27: leggono giusto il testo di una foto
     "groq": ["qwen/qwen3.8-27b"],
-    "openrouter": ["nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"],
     "gemini": ["gemini-3.5-flash-lite"]}
+NO_IMAGES = ("openrouter",)   # scelta dell'utente: resta per il testo. I suoi modelli per immagini hanno fallito 3 volte su 3 (errore 503 o oltre 55 s)
 
 
 class VisionError(Exception):
@@ -79,6 +79,8 @@ def candidates(router: Any) -> list[tuple[str, Any, str, bool]]:
     order = list(router._order("smart")) if hasattr(router, "_order") else list(by_prov)
     order += [p for p in by_prov if p not in order]   # anche i provider fuori dall'ordine (es. ollama locale)
     for prov in order:
+        if prov in NO_IMAGES:   # solo se l'utente lo scrive in VABS_VISION_MODELS (sopra)
+            continue
         for s in by_prov.get(prov) or []:
             if VISION_RE.search(s.model):
                 add(prov, s.model)

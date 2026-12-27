@@ -53,7 +53,7 @@ def test_hud_sempre_voce_e_interruttore():
 
 
 def test_collegamenti():
-    assert "send(undefined, true)" in HTML               # fine dettato → invio vocale
+    assert "send(inHud ? t : undefined, true)" in HTML   # fine dettato → invio vocale (fix271: nello schermo della voce solo le parole dette)
     assert "dictated = true;" in HTML and "if (!voiceReply() ||" in HTML
 
 

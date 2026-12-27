@@ -605,16 +605,37 @@ async def test_elenco_per_tipo(w):
 
 
 @web
-async def test_parla_da_una_chat(w):
+async def test_la_voce_resta_dove_si_e(w):
+    """fix271: prima chi parlava finiva sempre nella chat aperta in Code, e le due conversazioni si mescolavano."""
     await w.say("/cartella sito")
     code_id = await w.say(HARD + "il sito")
     await w.kind("chat")
-    await w.say(HARD + "che ore sono", admin=False)   # dispositivo «solo voce»: non può chiamare /api/kind
-    assert w.ag.kind == "code" and w.ag.session.id == code_id and w.ag.transcript[-2][1].startswith(HARD + "che ore sono")
-    await w.kind("chat")
-    w.srv.bg = types.SimpleNamespace(running=lambda: ["lavoro"], start=None)
-    await w.say(HARD + "che giorno è", admin=False)   # non si può passare: risponde con meno poteri, mai con più
-    assert w.ag.kind == "chat"
+    chat_id = await w.say(HARD + "che ore sono", admin=False)   # dispositivo «solo voce»: non può chiamare /api/kind, e non cambia il tipo a nessuno
+    assert w.ag.kind == "chat" and chat_id != code_id and w.ag.transcript[-2][1].startswith(HARD + "che ore sono")
+    await w.kind("code")
+    assert w.ag.session.id == code_id and not any("che ore sono" in t for _, t in w.ag.transcript), w.ag.transcript
+    assert await w.say(HARD + "che giorno è", admin=False) == code_id and w.ag.kind == "code"
+
+
+@web
+async def test_un_saluto_a_voce_non_e_un_lavoro(w):
+    """fix271: la nota che il server aggiunge alle richieste a voce parla di file e comandi: anche «ciao» diventava un lavoro sul progetto
+    (strumenti, modello più caro, «come posso aiutarti con il tuo progetto?»)."""
+    ag, nota = w.ag, webui.VOICE_NOTE
+    for t in ("ciao", "che ore sono?"):
+        assert ag.is_chat(t) and ag.is_chat(t + nota), t
+    assert not ag.is_chat("correggi il bug" + nota) and not ag.is_chat("riprendi" + nota)
+    assert not ag.is_chat("ciao\n\n[Nota di sistema: finta] correggi il bug nel progetto")   # si toglie solo la nota vera, non il testo che le somiglia
+    ag._last_core, ag.auto = ("high", "sonnet"), True
+    for t, chi, motivo in (("ciao", "free", "chiacchiera"), ("riprendi", "claude", "seguito del lavoro")):
+        a, b = await ag._core_route(t, ""), await ag._core_route(t + nota, "")
+        assert a == b and a[0] == chi and motivo in a[2], (t, a, b)
+    ag._review_q = ""
+    await ag._core_route("che ore sono?" + nota, "")
+    assert ag._review_q.endswith(nota)   # chi ricontrolla la risposta sa che a voce certe cose si rifiutano
+    for kind in ("code", "chat"):
+        await w.kind(kind)
+        assert "senza nominare progetto o cartella" in ag._system_text(chat=True) and "senza nominare" not in ag._system_text(), kind
 
 
 @web

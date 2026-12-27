@@ -186,7 +186,7 @@ def test_pagina_allegati_e_cambio_di_tipo():
 
       pulisci(CHAT); attach(file("a.jpg")); scrivi("Guarda"); sta(CODE); await send(); await send(); out.bozza = ups.map(x => x[1]);   // la pagina sa già del cambio, ma la bozza era per Chat
       pulisci(CODE); attach(file("a.jpg")); upload = n => { const r = carica(n); sta(CHAT); return r; }; await send(); out.solo_foto = [chi(), tray.length]; upload = carica; await send(); out.poi = [ups.map(x => x[1]), chi()];   // solo un allegato, V.A.B.S spostato DURANTE il caricamento: si ferma, e il secondo Invio lo ricarica dove serve
-      pulisci(CHAT); hudOn = true; attach(file("a.jpg")); await send("guarda", true); out.voce = [ups.slice(), chi()];   // da Parla: prima si passa a Code, poi si carica""")
+      pulisci(CHAT); hudOn = true; attach(file("a.jpg")); await send("guarda", true); out.voce = [ups.slice(), chi()];   // a voce: allegato e messaggio nella stessa chat (fix271)""")
     if not o:
         return
     assert o["fermo"][0] == [["a.jpg", "chat"]] and o["fermo"][1] == [] and "era per chat" in o["fermo"][2][0] and o["fermo"][3:] == [1, "Guarda"], o["fermo"]
@@ -198,7 +198,7 @@ def test_pagina_allegati_e_cambio_di_tipo():
     assert o["ritrovato"] == [[["Mettilo\n[allegato: p/a.png]", "code"]], 0], o["ritrovato"]
     assert o["bozza"] == ["chat", "code"], o["bozza"]
     assert o["solo_foto"] == [[], 1] and o["poi"] == [["code", "chat"], [["Guarda gli allegati.\n[allegato: chat/2]", "chat"]]], o
-    assert o["voce"] == [[["a.jpg", "code"]], [["guarda\n[allegato: code/1]", "code"]]], o["voce"]
+    assert o["voce"] == [[["a.jpg", "chat"]], [["guarda\n[allegato: chat/1]", "chat"]]], o["voce"]
 
 
 # ---------------------------------------------------------------- 5. chat riaperta in un'altra cartella

@@ -125,7 +125,8 @@ body.hudon{overflow:hidden}body.hudon>*:not(#hud):not(script){display:none!impor
   mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%)}
 #hud::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
 .hbar{width:100%;display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#5fd8ec;text-transform:uppercase;z-index:1}
-.hbar b{color:#e8fdff}
+.hbar b{color:#e8fdff}.hbar{align-items:center}
+#hkind{padding:8px 16px;border-radius:999px;font:inherit;letter-spacing:1px;color:#e8fdff;background:rgba(0,229,255,.08);border:1px solid #0a5363}#hkind[hidden]{display:none}#hkind:enabled::after{content:" ⇄";opacity:.7}#hkind:disabled{background:none;border-color:transparent}
 #core{position:relative;width:min(78vw,52vh,420px);aspect-ratio:1;cursor:pointer;z-index:1;-webkit-tap-highlight-color:transparent}
 #core svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #core .r{fill:none;stroke:#00e5ff;transform-origin:50% 50%;transform-box:fill-box}
@@ -333,7 +334,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 /* voce (HUD): calma, senza griglie, righe di scansione, neon o carattere da terminale */
 #hud{background:var(--bg)!important;color:var(--txt)!important;font-family:"Segoe UI",Roboto,system-ui,sans-serif!important}
 #hud::before,#hud::after{display:none!important}
-.hbar{letter-spacing:.5px;text-transform:none;color:var(--dim);font-size:13px}.hbar b{color:var(--txt)}
+.hbar{letter-spacing:.5px;text-transform:none;color:var(--dim);font-size:13px}.hbar b,#hkind{color:var(--txt)}
 #core .r{stroke:var(--acc)!important}#core .glow{filter:none!important}
 #core circle.spin,#core circle.spinr,#core circle.spinf{opacity:.4}
 #heart circle.r{fill:none;stroke-width:3}#heart circle:not(.r){fill:var(--acc)!important;fill-opacity:.22;stroke:var(--acc)!important}
@@ -441,7 +442,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 </div>
 
 <div id="hud">
-  <div class="hbar"><span><b>V.A.B.S</b> · <span id="hhost">online</span></span><span id="hclock"></span></div>
+  <div class="hbar"><span><b>V.A.B.S</b> · <span id="hhost">online</span></span><button type="button" id="hkind" title="Chat o Code" hidden></button><span id="hclock"></span></div>
   <div id="core" title="tocca per parlare">
     <svg viewBox="0 0 200 200" class="glow">
       <circle class="r spin" cx="100" cy="100" r="96" stroke-width=".6" stroke-dasharray="2 6"/>
@@ -589,7 +590,7 @@ function sayDone() {   // in VOCE, finita la risposta il microfono resta aperto 
   if (!hudOn) return;
   hudState();
   if (vc) { setTimeout(vcListen, 250); return; }   // sto aspettando un Sì/No a voce
-  if (busy || rec || !SR) { wakeStart(); return; }
+  if (busy || rec || !(SR || window.VabsNative)) { wakeStart(); return; }
   setTimeout(() => { if (hudOn && !rec && !busy && !speaking()) { followUp = true; $("#mic").click(); } else wakeStart(); }, 250);
 }
 let followUp = false;
@@ -685,8 +686,8 @@ async function vcAnswer(ok, why) {
   let r = null; try { r = await api("/api/confirm", {id, ok, via: "voice"}, 25000); } catch (err) {}
   if (!r || !r.ok) { hudMsg("⚠ risposta non arrivata: " + (r ? (r.error || r.status) : "rete")); say(T("Non sono riuscito a rispondere. Riprova a mano.")); }
 }
-function vcEnd() {   // il microfono si è chiuso mentre aspettavo la risposta
-  const t = inp.value.trim(); inp.value = ""; grow(); if (hudOn) $("#hme").textContent = t;
+function vcEnd(t) {   // il microfono si è chiuso mentre aspettavo la risposta: t = ciò che si è sentito
+  if (hudOn) $("#hme").textContent = t;
   const r = vcParse(t);
   if (r === "yes") return vcAnswer(true);
   if (r === "no") return vcAnswer(false);
@@ -714,6 +715,7 @@ let hudErr = null;   // ultimo problema della voce (testo grande + suggerimento)
 function hudFail(t, hint) { hudErr = {t, hint}; if (hudOn) hudState(); }
 function hudState(st) {
   if (hudOn) scrollTo(0, 0);   // la pagina non deve restare scorsa di lato (striscia blu a destra)
+  if (st === "listen") hudMsg("");   // comincia ad ascoltare, l'avviso di prima («Microfono negato»…) non vale più
   const h = $("#hud"); st = st || (rec ? "listen" : (busy ? "think" : ""));
   if (st) hudErr = null;
   h.classList.remove("listen", "think", "speak", "err"); if (st) h.classList.add(st); else if (hudErr) h.classList.add("err");
@@ -727,9 +729,10 @@ function enterHud() {
   hudOn = true; document.body.classList.add("hudon"); document.documentElement.classList.add("hudon"); scrollTo(0, 0); localStorage.vabsMode = "voice"; $("#gate").classList.remove("show"); $("#hud").classList.add("show");
   $("#hme").textContent = $("#hans").textContent = ""; hudMsg((SR || window.VabsNative) && window.isSecureContext ? "" : "Questo browser non ha il riconoscimento vocale (serve Chrome/Safari in HTTPS).");
   hudErr = (SR || window.VabsNative) && window.isSecureContext ? null : {t: "Microfono non disponibile", hint: "Questo browser non ha il riconoscimento vocale"};
-  hudState(); wakeStart(); talkInCode();
+  hudState(); wakeStart();   // si parla dove si è, in Chat o in Code (prima la voce finiva sempre nella chat aperta in Code)
 }
-function exitHud() { hudOn = false; document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
+let hudTurn = 0;   // uscire annulla ciò che si stava dicendo, anche se il risultato arriva dopo; un Sì/No in attesa resta nella chat, coi pulsanti
+function exitHud() { hudOn = false; hudTurn++; vcClear(); document.body.classList.remove("hudon"); document.documentElement.classList.remove("hudon"); wakeStop(); if (rec) rec.stop(); stopTalk(); $("#hud").classList.remove("show"); }
 setInterval(() => { if (hudOn) $("#hclock").textContent = new Date().toLocaleTimeString(LOC); }, 1000);
 $("#core").onclick = () => { if (busy) return; stopTalk(); $("#mic").click(); };
 $("#hstop").onclick = () => { if (busy) api("/api/stop", {}); stopTalk(); hudState(); };
@@ -765,7 +768,7 @@ function gate() {
       de: ["Gute Nacht", "Guten Morgen", "Guten Tag", "Guten Abend", "dein Agent, auf deinem PC"], pt: ["Boa noite", "Bom dia", "Boa tarde", "Boa noite", "o teu agente, no teu PC"]}[PAGE];
     $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + " · " + g[4]; }
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
-  if (sideOver()) sideSet(false, false);
+  gatePaint(); if (sideOver()) sideSet(false, false);
   $("#chips").style.display = "none";   // o ricompariva aperto rientrando
   $("#apw").classList.remove("show"); $("#gate").classList.add("show");
 }
@@ -842,13 +845,16 @@ window.addEventListener("hashchange", openJob);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.open) location.hash = new URL(e.data.open, location.origin).hash; });
 function paintAdmin() { sideInit(); openJob(); openBg(); openNew(); paintPush(); if (location.hash === "#dispositivi") { history.replaceState(null, "", "/"); openDevs(); } $("#cVoice").textContent = role.voice_on ? "🎙 voce normale: ACCESA" : "🎙 voce normale: spenta"; $("#cVConf").textContent = role.voice_confirm ? "🗣 Sì/No a voce: ACCESI" : "🗣 Sì/No a voce: spenti"; }
 async function voicePerms() {   // permesso microfono + sblocco audio al tocco (niente interruttore dell'admin)
-  try { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); }
+  // nell'app no: il permesso lo chiede Android, e aprire il microfono anche da qui metteva l'audio in modalità «chiamata» per 0,6 s prima di ogni conversazione
+  try { if (!window.VabsNative) { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); } }
   catch (e) { hudMsg("Microfono negato: consentilo nelle impostazioni del browser per parlare con V.A.B.S."); hudFail("Microfono negato", "Consentilo nelle impostazioni, poi tocca il cerchio"); }
   try { ttsAudio = ttsAudio || new Audio(); ttsAudio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA="; await ttsAudio.play(); } catch (e) {}
   try { const c = new (window.AudioContext || window.webkitAudioContext)(); await c.resume(); const o = c.createBufferSource(); o.buffer = c.createBuffer(1, 1, 22050); o.connect(c.destination); o.start(); } catch (e) {}
   try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
 }
-$("#gVoice").onclick = () => { enterHud(); voicePerms(); };
+$("#gVoice").onclick = async e => {   // «tocca e parla» = un tocco solo. Se la apre autoParla (non è un dito: isTrusted falso) decide lei quando ascoltare
+  enterHud(); await voicePerms(); if (e.isTrusted && hudOn && !rec && !busy && !hudErr) $("#core").click();
+};
 $("#doadmin").onclick = async () => {
   const d = await api("/api/admin/login", {password: $("#apass").value});
   $("#apass").value = "";
@@ -1087,6 +1093,10 @@ document.addEventListener("keydown", e => {
 const MODES = {strict: ["👁 sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["✅ normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["⚡ auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
 const placeOf = p => (p.kind || "") + "/" + (p.cwd || ""), kd = {now: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // la porta toccata: serve dopo la password
+const place = () => kd.now || lastDoor(), whatOf = k => k === "chat" ? T("scrivi: domande, testi, ricerche, foto e file") : T("lavora sui tuoi progetti e ne cambia i file");
+function gatePaint() {   // lo schermo della voce mostra dove va davvero ciò che dici (lo sa il server); cambiarlo è solo dell'admin
+  put($("#hkind"), kindName(place())); $("#hkind").hidden = !kd.now; $("#hkind").disabled = !role.admin;
+}
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
@@ -1094,7 +1104,7 @@ function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (an
   const cwd = String(s.cwd || ""), here = now ? {kind: now, cwd} : {}; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
   if (placeOf(here) !== placeOf(kd.here)) { kd.here = here; if (kd.own && kd.wrote) kd.wrote = here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
   if (!s.busy) kd.own = false;
-  put($("#kWhat"), !now ? "" : now === "chat" ? T("scrivi: domande, testi, ricerche, foto e file") : T("lavora sui tuoi progetti e ne cambia i file"));
+  put($("#kWhat"), now && whatOf(now)); gatePaint();
   $("#kChat").setAttribute("aria-pressed", now === "chat"); $("#kCode").setAttribute("aria-pressed", now === "code");
   if (was === now) return;
   log.dataset.t = now && kindName(now); log.dataset.d = !now ? "" : now === "chat" ? T("Domande, testi, ricerche sul web, foto e file. Per lavorare sui tuoi progetti c'è Code.") : T("V.A.B.S lavora nella cartella scritta qui sotto: legge, modifica e prova i file.");
@@ -1115,18 +1125,20 @@ async function enterKind(k) {   // se il cambio non riesce si entra lo stesso, d
   localStorage.vabsMode = "admin"; $("#gate").classList.remove("show"); toEnd(); paintAdmin();
   if (why) add("sys err", `${T("Per ora resti in")} ${kindName(kd.now)}: ${why}`, true);
 }
-async function openDoor(k) {
+async function door(k, go) {
   if (kd.wait) return; kd.wait = true;   // due tocchi = uno
   try {
     try { localStorage.vabsKind = k; } catch (e) {}
     if (!role.admin) await loadRole();   // il ruolo può non essere ancora arrivato
-    if (role.admin) await enterKind(k); else { $("#apw").classList.add("show"); $("#apass").focus(); }
+    await go(k);
   } finally { kd.wait = false; }
 }
+const askPass = () => { $("#apw").classList.add("show"); $("#apass").focus(); if (role.admin_set) $("#gerr").textContent = T("Per scrivere o cambiare serve la password"); };   // senza password sul PC resta l'avviso di gate()
+const openDoor = k => door(k, async () => { if (role.admin) await enterKind(k); else askPass(); });
 $("#gChat").onclick = () => openDoor("chat"); $("#gCode").onclick = () => openDoor("code");
+$("#hkind").onclick = () => door(place() === "chat" ? "code" : "chat", async k => { const why = await setKind(k); if (!why) $("#hme").textContent = $("#hans").textContent = ""; hudMsg(why); });
 async function sideKind(k) { side.q = $("#sQ").value = ""; const why = await setKind(k); sideMsg(why); if (!why) await sideLoad(); }   // la barra resta aperta: si sceglie dall'elenco nuovo
 $("#kChat").onclick = () => sideKind("chat"); $("#kCode").onclick = () => sideKind("code");
-async function talkInCode() { if (role.admin && kd.now === "chat") { const why = await setKind("code"); if (why) hudMsg(why); } }   // Parla usa gli strumenti di Code (chi non è admin: ci pensa il server)
 function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la richiesta già scritta, mai inviata da sola
   document.querySelectorAll("#log .tocode").forEach(x => x.remove());
   const b = [...document.querySelectorAll("#log .msg.ai")].pop();   // il modello scrive anche il nome del pulsante: basta il pulsante
@@ -1403,7 +1415,7 @@ async function send(text, viaVoice = false) {
   const box = text == null;   // un pulsante (menu ⋯, notifica) manda solo il suo comando: la bozza e gli allegati restano
   text = (text ?? $("#in").value).trim(); if (!text && !tray.length) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
-  if (voiceCommand(text)) { $("#in").value = ""; grow(); return; }
+  if (voiceCommand(text)) { if (box) { $("#in").value = ""; grow(); } return; }
   toEnd();
   text = text.replace(/^\/shutdown\b/i, "/spegni").replace(/^\/pair\b/i, "/collega")   // nomi inglesi dei comandi dell'app
     .replace(/^(\/(?:spegni|collega)\s+)(cancel|status|close)\s*$/i, (m, a, b) => a + {cancel: "annulla", status: "stato", close: "chiudi"}[b.toLowerCase()]);
@@ -1415,14 +1427,13 @@ async function send(text, viaVoice = false) {
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
-  if (hudOn) await talkInCode();   // (prima di caricare gli allegati, o resterebbero fra quelli della Chat)
   let files = false; const to = (box && !hudOn && kd.wrote) || kd.here;   // se intanto V.A.B.S è passato all'altro tipo (o a un altro progetto) il server lo dice; il secondo Invio lo manda qui
   if (tray.length && !text.startsWith("/")) {
     const marks = await uploadTray(to); if (marks === null) return;
     text = (text || "Guarda gli allegati.") + "\n" + marks; files = true;
   } else if (!text) return;
   const d = await api("/api/send", {text, ...to});
-  if (d.ok) { if (files) clearTray(); if (box) { $("#in").value = ""; grow(); paintSug(); } setBusy(true); if (hudOn && d.stay) hudMsg(`${T("Per ora resti in")} Chat: ${d.stay}`); }
+  if (d.ok) { if (files) clearTray(); if (box) { $("#in").value = ""; grow(); paintSug(); } setBusy(true); }
   else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } if (box) moved(d); else if (d.kind) kindSeen(d); }
 }
 // allegati — menu «+» (file, foto, fotocamera, PC), trascina e incolla; tutto passa da /api/upload (admin)
@@ -1528,23 +1539,46 @@ $("#tts").textContent = ttsOn ? "🔊" : "🔇";
 $("#tts").onclick = () => { ttsOn = !ttsOn; localStorage.ttsOn = ttsOn ? "1" : "0"; $("#tts").textContent = ttsOn ? "🔊" : "🔇"; if (!ttsOn) speechSynthesis.cancel(); };
 
 // Voce: riconoscimento del browser (Chrome/Android, Safari/iOS). Serve HTTPS (tailscale serve).
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// nell'app Android ascolta solo il sistema. Le WebView recenti hanno anche il loro riconoscimento: due insieme si scollegano a vicenda (errore 11).
+const SR = window.VabsNative ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-function micFail(c) { c = String(c || ""); hudFail(/not-allowed|denied|permission|service-not-allowed|^9$/i.test(c) ? "Microfono negato" : "Microfono non disponibile", /not-allowed|denied|permission|service-not-allowed|^9$/i.test(c) ? "Consentilo nelle impostazioni, poi tocca il cerchio" : "Controlla il microfono e tocca il cerchio"); }
-let nativeErr = "", nativeTries = 0;
-function nativeMic() {   // app Android (WebView senza SpeechRecognition): il riconoscimento lo fa il sistema, il testo torna qui
-  if (rec) { window.VabsNative.stop(); return; }
-  const base = inp.value ? inp.value + " " : "";
-  rec = {stop: () => window.VabsNative.stop()};
+const micDenied = c => /not-allowed|denied|permission|^(error-)?9$/i.test(c || "");   // 9 = Android: permesso mancante
+function micFail(c) { hudFail(micDenied(c) ? "Microfono negato" : "Microfono non disponibile", micDenied(c) ? "Consentilo nelle impostazioni, poi tocca il cerchio" : "Controlla il microfono e tocca il cerchio"); }
+let nativeErr = "", nativeTries = 0, nativeTimer = 0;
+const micLost = c => /^error-(8|11)$/.test(c);   // riconoscitore ancora occupato (8) o scollegato mentre ripartiva (11): non è un guasto, basta riprovare
+// un ascolto, uguale nell'app e nel browser. Lo schermo della voce non tocca la casella: una bozza lasciata lì partiva insieme alle parole dette
+function hearing() {
+  const inHud = hudOn, turn = hudTurn, reply = followUp, was = inp.value; let heard = ""; followUp = false;   // reply = riaperto da solo dopo una risposta: se non si dice niente si chiude in silenzio
+  const left = () => inHud && turn !== hudTurn;
+  const h = {inHud, reply, stopped: false, got: () => heard.trim(),   // stopped = fermato con un tocco
+    hear(t) { heard = t; if (hudOn && !left()) $("#hme").textContent = t; if (!inHud) { inp.value = (was ? was + " " : "") + t; dictated = true; grow(); } },
+    end(err) {   // qui rec è già null: prima hudState, credendo di ascoltare ancora, cancellava l'avviso appena scritto
+      if (left()) { if (hudOn) hudState(); wakeStart(); return; }
+      const t = heard.trim(); if (h.stopped && !t) err = "";
+      const broke = !!err && err !== "no-speech" && err !== "aborted";
+      if (vc) { vcEnd(broke ? "" : t); if (hudOn) hudState(); return; }
+      // un guasto a metà frase: il pezzo già sentito non parte (a voce si ridice, nella casella resta da completare)
+      if (t && !broke && (inHud || localStorage.autoSend !== "0")) send(inHud ? t : undefined, true);
+      if (hudOn) { if (broke) micFail(err); else if (!t && err === "no-speech" && !reply) hudFail("Non ho sentito", "Tocca il cerchio e riprova"); else hudState(); }
+      wakeStart();
+    }};
+  return h;
+}
+function nativeMic() {   // app Android: il riconoscimento lo fa il sistema, il testo torna qui
+  if (rec) { rec.stop(); return; }
+  clearTimeout(nativeTimer);   // si riparte adesso: la riprova rimasta in sospeso riaccenderebbe il microfono anche dopo che l'utente l'ha fermato
+  const h = hearing(); rec = {stop() { h.stopped = true; window.VabsNative.stop(); }};
   window.vabsNative = {
-    onresult: t => { inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; },
-    onerror: c => { nativeErr = c; if (c !== "no-speech" && c !== "aborted") add("sys err", "🎤 " + c, true); if (hudOn && c !== "no-speech" && c !== "aborted") micFail(c); },
+    onresult: h.hear,
+    onerror: c => { nativeErr = c; if (c === "no-speech" || c === "aborted" || (micLost(c) && !h.got() && nativeTries < 3)) return;
+      add("sys err", `🎤 ${T(micDenied(c) ? "Microfono negato" : "Microfono non disponibile")} (${c})`, true); },
     onend: () => { $("#mic").classList.remove("rec"); rec = null;
       // app Android: il riconoscitore di sistema spesso chiude senza aver sentito nulla (rumore, attesa troppo corta): in modalità voce riprova da solo, al massimo 3 volte
-      if (hudOn && !vc && !inp.value.trim() && /^no-speech$/.test(nativeErr) && nativeTries < 3) { nativeTries++; nativeErr = ""; setTimeout(() => { if (hudOn && !rec && !busy) nativeMic(); }, 250); return; }
-      if (hudOn && !vc && !inp.value.trim() && nativeErr === "no-speech") hudFail("Non ho sentito", "Tocca il cerchio e riprova");
-      nativeTries = 0; nativeErr = ""; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
-      if (hudOn) hudState(); wakeStart(); }
+      if (!h.stopped && !h.got() && nativeTries < 3 && (micLost(nativeErr) || (hudOn && !vc && !h.reply && nativeErr === "no-speech"))) {
+        nativeTries++; const wait = micLost(nativeErr) ? 500 : 250; nativeErr = "";
+        nativeTimer = setTimeout(() => { if (rec) return; if (hudOn === h.inHud && !document.hidden && (vc || !busy || !h.inHud)) { followUp = h.reply; nativeMic(); return; }
+          nativeTries = 0; if (vc) vcEnd(""); if (hudOn) hudState(); }, wait); return; }   // app in secondo piano o risposta in corso: un Sì/No a voce non resta appeso, e «Ti ascolto» non resta scritto
+      const err = nativeErr; nativeTries = 0; nativeErr = ""; h.end(err); }
   };
   wakeStop(); $("#mic").classList.add("rec"); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");
 }
@@ -1555,15 +1589,14 @@ $("#mic").onclick = () => {
                                        : "🎤 Questo browser non ha il riconoscimento vocale: usa il microfono della tastiera (o Chrome).", true);
     inp.focus(); return;
   }
-  if (rec) { rec.stop(); return; }
+  if (rec) { rec.h.stopped = true; rec.stop(); return; }
   rec = new SR(); rec.lang = LOC; rec.interimResults = true; rec.continuous = false;
-  const base = inp.value ? inp.value + " " : "";
-  rec.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; inp.value = base + t; dictated = true; grow(); if (hudOn) $("#hme").textContent = inp.value; };
-  rec.onerror = ev => { if (ev.error !== "no-speech" && ev.error !== "aborted") add("sys err", "🎤 " + ev.error, true); if (hudOn && ev.error !== "no-speech" && ev.error !== "aborted") { hudMsg("🎤 " + ev.error); micFail(ev.error); } if (hudOn && ev.error === "no-speech") hudFail("Non ho sentito", "Tocca il cerchio e riprova"); };
-  rec.onend = () => { $("#mic").classList.remove("rec"); rec = null; if (vc) { vcEnd(); if (hudOn) hudState(); return; } if (inp.value.trim() && (hudOn || localStorage.autoSend !== "0")) send(undefined, true); else if (hudOn) inp.value = "";
-    if (hudOn) hudState(); wakeStart(); };
+  const h = rec.h = hearing(); let err = "";
+  rec.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; h.hear(t); };
+  rec.onerror = ev => { err = ev.error; if (err !== "no-speech" && err !== "aborted") { add("sys err", "🎤 " + err, true); if (hudOn) hudMsg("🎤 " + err); } };
+  rec.onend = () => { $("#mic").classList.remove("rec"); rec = null; h.end(err); };
   wakeStop(); $("#mic").classList.add("rec"); rec.start(); if (hudOn) hudState("listen");
-  if (followUp) { followUp = false; const r0 = rec; setTimeout(() => { if (rec === r0 && !inp.value.trim()) rec.stop(); }, 7000); }
+  if (h.reply) { const r0 = rec; setTimeout(() => { if (rec === r0 && !h.got()) rec.stop(); }, 7000); }
 };
 
 // Ascolto della frase di avvio (es. «agente svegliati»): solo con l'app aperta, in primo piano e collegata al PC.

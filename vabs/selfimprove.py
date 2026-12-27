@@ -322,6 +322,8 @@ DISCOVER_EVERY = 86400.0       # in automatico al massimo una volta al giorno
 DISCOVER_MAX = 8               # modelli provati per provider a ogni giro (1-2 richieste minime ciascuno)
 DISCOVER_SLOW_MS = 20_000      # oltre: troppo lento per una chat
 _SKIP_DAYS = 7                 # «non gratuito» / «non disponibile»: non si riprova prima di una settimana
+PROBE_TOKENS = 2000            # con 200 chi ragiona li finiva prima di rispondere e veniva scartato come «scarso»
+_EMPTY = "risposta vuota"
 _TOOL = [{"type": "function", "function": {"name": "ora_attuale", "description": "Restituisce l'ora attuale",
                                             "parameters": {"type": "object", "properties": {}}}}]
 
@@ -359,7 +361,7 @@ async def _probe(slot: Any, model: str, timeout: float) -> tuple[str, str, int]:
     cli = opt(max_retries=0, timeout=timeout) if callable(opt) else slot.client
     t0 = time.monotonic()
     try:
-        r = await cli.chat.completions.create(model=model, max_tokens=200,
+        r = await cli.chat.completions.create(model=model, max_tokens=PROBE_TOKENS,
                                               messages=[{"role": "user", "content": "Quanto fa 6 per 7? Solo il numero."}])
     except Exception as exc:  # noqa: BLE001 — ogni errore è un esito
         st, why = _verdict(exc)
@@ -369,13 +371,16 @@ async def _probe(slot: Any, model: str, timeout: float) -> tuple[str, str, int]:
         return "lento", f"{ms / 1000:.0f} s", ms
     try:
         text = (r.choices[0].message.content or "") if r.choices else ""
+        cut = bool(r.choices) and getattr(r.choices[0], "finish_reason", "") == "length"
     except (AttributeError, IndexError, TypeError):   # risposta inattesa (stream, formato diverso): non è un esito «ok»
         return "errore", "risposta in formato inatteso", ms
+    if not text.strip():   # non è una risposta sbagliata: o pensa senza fine, o è un guasto del momento («errore» si riprova al prossimo giro)
+        return ("scarso", f"ragiona troppo: {PROBE_TOKENS} token senza rispondere", ms) if cut else ("errore", _EMPTY, ms)
     if "42" not in text:
         return "scarso", f"risposta sbagliata ({text.strip()[:20]!r})", ms
     if slot.provider.supports_tools:
         try:
-            await cli.chat.completions.create(model=model, max_tokens=100, tools=_TOOL,
+            await cli.chat.completions.create(model=model, max_tokens=PROBE_TOKENS, tools=_TOOL,
                                               messages=[{"role": "user", "content": "Che ore sono? Usa lo strumento."}])
         except Exception as exc:  # noqa: BLE001
             st, why = _verdict(exc)
@@ -419,6 +424,8 @@ async def discover(router: Any, free: Any, data: Path | None = None, apply: bool
             async with sem:
                 return m, await _probe(slot, m, timeout)
         for m, (st, why, ms) in await asyncio.gather(*(one(m) for m in pool)):
+            if why == _EMPTY and known.get(f"{spec.name}/{m}", {}).get("why") == _EMPTY:
+                st = "scarso"   # muto due giri di fila: non è un guasto del momento, si riprova fra una settimana e non ogni giorno
             known[f"{spec.name}/{m}"] = {"state": st, "why": why, "ms": ms, "t": now}
             if st == "ok":
                 found.setdefault(spec.name, []).append(m)

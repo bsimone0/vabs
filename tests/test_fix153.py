@@ -50,6 +50,148 @@ def test_pagina_usa_il_ponte_voce_nativo():
     assert 'if (window.VabsNative) { nativeMic(); return; }' in h
 
 
+def test_microfono_errore_11():
+    """fix271: «errore 11» = Android scollega il riconoscitore mentre riparte. L'app ne riusa uno solo; la pagina riprova e parla solo se non passa."""
+    j = (A / "src/it/vabs/app/MainActivity.java").read_text()
+    avvio = j[j.index("private void startListening("):j.index("private SpeechRecognizer newRecognizer(")]
+    assert j.count("createSpeechRecognizer(") == 1 and "destroy()" not in avvio, avvio   # distruggere e rifare a ogni ascolto era la causa
+    assert avvio.index("rec.cancel()") < avvio.index("rec.startListening(i)")
+    from tests.test_fix265 import _cut, _run
+    o = _run(r"""
+      const via = f => { reset(CHAT); ascolti = 0; coda.length = attese.length = inviati.length = fallito.length = 0; nativeTries = 0; followUp = false; vc = rec = null; hudOn = true; f && f(); nativeMic(); };
+      const evento = (err, testo) => { const n = window.vabsNative; if (testo) n.onresult(testo); if (err) n.onerror(err); n.onend(); }, poi = () => coda.shift()();
+      const com = () => [ascolti, attese.slice(), inviati.slice(), said.map(x => x[1]), fallito.slice()];
+      out.sr = SR;
+      via(); evento("error-11"); const zitto = com(); poi(); evento("", "ciao"); out.riprova = [zitto, com()];
+      via(); for (let i = 0; i < 3; i++) { evento("error-11"); poi(); } evento("error-11"); out.quattro = [com(), coda.length];
+      via(() => { hudOn = false; inp.value = "bozza"; }); evento("error-8"); poi(); out.casella = [com(), inp.value];
+      via(); evento("error-2"); out.rete = com();
+      via(() => { followUp = true; }); evento("no-speech"); out.replica = [com(), followUp];
+      via(() => { followUp = true; }); evento("error-11"); poi(); evento("no-speech"); out.replica11 = com();
+      via(); for (let i = 0; i < 3; i++) { evento("no-speech"); poi(); } evento("no-speech"); out.silenzio = com();
+      via(); evento("error-11"); hudOn = false; poi(); out.uscito = [ascolti, nativeTries];
+      via(() => { hudOn = false; busy = true; }); evento("error-11"); poi(); out.occupato = ascolti;
+      via(() => { busy = true; }); evento("error-11"); poi(); out.risponde = ascolti;
+      via(() => { vc = {id: "x"}; busy = true; }); evento("error-11"); poi(); out.sino = [ascolti, fine.length];
+      via(); evento("error-11", "cancella la cartella"); out.spezzata = [com(), inp.value];
+      via(() => { hudOn = false; inp.value = "bozza"; }); evento("error-8", "e poi"); out.spezzata_casella = [com().slice(0, 4), inp.value];
+      via(() => { fine.length = 0; vc = {id: "x"}; busy = true; }); evento("error-11", "sì"); out.si_tagliato = [fine.slice(), inviati.length];
+      via(() => { fine.length = 0; vc = {id: "x"}; busy = true; }); evento("error-11"); document.hidden = true; poi(); document.hidden = false; out.sino_nascosto = [ascolti, fine.slice(), nativeTries];
+      via(() => { inp.value = "bozza"; }); evento("", "che ore sono"); out.bozza = [inviati.slice(), inp.value, $("#hme").textContent];
+      via(() => { hudOn = false; inp.value = "bozza"; nativeTries = 3; }); evento("no-speech"); out.zitto = [inviati.slice(), inp.value];
+      via(() => { hudOn = false; inp.value = "bozza"; }); evento("", "e poi"); out.dettata = [inviati.slice(), inp.value];
+      via(); window.vabsNative.onresult("cancella"); hudOn = false; hudTurn++; window.vabsNative.onend(); out.esce = [inviati.slice(), inp.value];
+      via(); evento("error-11"); busy = true; stati = 0; poi(); out.risposta_di_altri = [ascolti, stati];
+      const ferma = e => { via(); nativeMic(); evento(e); return [ascolti, coda.length, fallito.length]; }; out.fermo = [ferma("no-speech"), ferma("error-11")];
+      via(); window.vabsNative.onresult("ciao"); nativeMic(); evento(""); out.finito = inviati.slice();
+      via(); evento("error-11"); nativeMic(); evento(""); out.fermato_a_mano = [ascolti, coda.length];""",
+             r"""let ascolti = 0, stati = 0, hudTurn = 0, vc = null, followUp = false, dictated = false; const fine = [], coda = [], attese = [], inviati = [], fallito = [];
+      globalThis.setTimeout = (f, t) => { attese.push(t); coda.push(f); return f; }; globalThis.clearTimeout = f => { const i = coda.indexOf(f); if (i >= 0) coda.splice(i, 1); };
+      window.webkitSpeechRecognition = class {}; window.VabsNative = {listen() { ascolti++; }, stop() {}};
+      function hudFail(t) { fallito.push(t); } function hudState() { stati++; } function wakeStop() {} function wakeStart() {} function vcEnd(t) { fine.push(t); }
+      async function send(t) { inviati.push(t ?? inp.value); if (t == null) inp.value = ""; }
+      """ + _cut("const SR = window.VabsNative", '$("#mic").onclick'))
+    if not o:
+        return
+    assert o["sr"] is None   # nell'app ascolta solo il sistema: le WebView recenti hanno anche il loro riconoscimento
+    assert o["riprova"] == [[1, [500], [], [], []], [2, [500], ["ciao"], [], []]], o["riprova"]
+    assert o["quattro"] == [[4, [500] * 3, [], ["🎤 Microfono non disponibile (error-11)"], ["Microfono non disponibile"]], 0], o["quattro"]
+    assert o["casella"] == [[2, [500], [], [], []], "bozza"], o["casella"]
+    assert o["rete"] == [1, [], [], ["🎤 Microfono non disponibile (error-2)"], ["Microfono non disponibile"]], o["rete"]
+    assert o["replica"] == [[1, [], [], [], []], False] and o["replica11"] == [2, [500], [], [], []], o   # riaperto da solo dopo una risposta: se non dici niente si chiude e basta
+    assert o["silenzio"] == [4, [250] * 3, [], [], ["Non ho sentito"]], o["silenzio"]
+    assert o["occupato"] == 2 and o["risponde"] == 1, o   # nella casella si detta anche mentre risponde; nello schermo della voce no: sentirebbe sé stesso
+    # il pezzo già sentito quando il microfono si scollega non è una richiesta: partiva da solo, tagliato («cancella la cartella…» senza il resto)
+    guasto = ["🎤 Microfono non disponibile (error-11)"]
+    assert o["spezzata"] == [[1, [], [], guasto, ["Microfono non disponibile"]], ""], o["spezzata"]
+    assert o["spezzata_casella"] == [[1, [], [], ["🎤 Microfono non disponibile (error-8)"]], "bozza e poi"], o["spezzata_casella"]   # resta lì da completare
+    assert o["si_tagliato"] == [[""], 0], o["si_tagliato"]   # «sì… no, aspetta» tagliato a «sì» non approva niente: si richiede
+    assert o["sino_nascosto"] == [1, [""], 0], o["sino_nascosto"]   # app in secondo piano: la domanda va avanti (e dopo 3 volte annulla), non resta appesa
+    # lo schermo della voce non tocca la casella: una bozza mai inviata partiva insieme alle parole dette
+    assert o["bozza"] == [["che ore sono"], "bozza", "che ore sono"], o["bozza"]
+    assert o["zitto"] == [[], "bozza"] and o["dettata"] == [["bozza e poi"], ""], o   # nella casella si detta in coda alla bozza; se non si dice niente non parte
+    assert o["esce"] == [[], ""], o["esce"]   # uscire mentre si parla è un ripensamento: prima il pezzo già detto partiva
+    assert o["fermo"] == [[1, 0, 0], [1, 0, 0]] and o["finito"] == ["ciao"], o   # un tocco per fermare ferma: prima, se non avevi parlato, si riaccendeva da solo fino a 3 volte
+    assert o["risposta_di_altri"] == [1, 1], o["risposta_di_altri"]   # un altro dispositivo ha chiesto qualcosa: non riascolta e non resta scritto «Ti ascolto»
+    assert o["fermato_a_mano"] == [2, 0], o["fermato_a_mano"]   # riaperto e fermato a mano durante l'attesa: la riprova di prima non riaccende il microfono
+    h = _run(r"""
+      hudOn = true; hudMsg("Microfono negato"); hudState(); const prima = $("#hmsg").textContent; hudState("listen"); out.avviso = [prima, $("#hmsg").textContent, $("#hst").textContent];""",
+             r"""let rec = null, hudErr = null; const wakeOn = false, SR = null, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {};
+      """ + _cut("function hudState(st) {", "function enterHud() {"))
+    assert h["avviso"] == ["Microfono negato", "", "Ti ascolto"], h   # l'avviso vecchio sparisce quando ricomincia ad ascoltare
+    assert o["uscito"] == [1, 0] and o["sino"] == [2, 0], o # uscito mentre aspettava: non riapre il microfono; un Sì/No a voce non conta come risposta
+
+
+def test_frase_spezzata_nel_browser():
+    """fix271: la stessa regola nel browser: con un guasto del microfono il pezzo già sentito non parte e non vale come Sì."""
+    from tests.test_fix265 import _cut, _run
+    o = _run(r"""
+      const via = f => { reset(CHAT); inviati.length = fallito.length = fine.length = 0; followUp = false; vc = rec = null; hudOn = true; f && f(); $("#mic").onclick(); };
+      const evento = (err, testo) => { const r = rec; if (testo) r.onresult({results: [[{transcript: testo}]]}); if (err) r.onerror({error: err}); r.onend(); return [inviati.slice(), inp.value, fallito.slice(), fine.slice()]; };
+      via(); out.bene = evento("", "ciao"); via(); out.rete = evento("network", "cancella la cartella");
+      via(() => { hudOn = false; }); out.casella = evento("network", "cancella la"); via(() => { vc = {id: "x"}; busy = true; }); out.sino = evento("network", "sì");
+      via(() => { vc = {id: "x"}; busy = true; }); out.sino_bene = evento("", "sì"); via(); out.fermato = evento("aborted", "ciao");""",
+             r"""let vc = null, hudTurn = 0, followUp = false, dictated = false; const inviati = [], fallito = [], fine = [];
+      window.webkitSpeechRecognition = class { start() {} stop() {} }; window.isSecureContext = true;
+      function hudFail(t) { fallito.push(t); } function hudState() {} function wakeStop() {} function wakeStart() {} function vcEnd(t) { fine.push(t); }
+      async function send(t) { inviati.push(t ?? inp.value); if (t == null) inp.value = ""; }
+      """ + _cut("const SR = window.VabsNative", "// Ascolto della frase di avvio"))
+    if o:
+        assert o["bene"] == [["ciao"], "", [], []] and o["fermato"][0] == ["ciao"], o
+        assert o["rete"] == [[], "", ["Microfono non disponibile"], []] and o["casella"][:2] == [[], "cancella la"], o
+        assert o["sino"][3] == [""] and o["sino_bene"][3] == ["sì"], o
+
+
+def test_uscire_dallo_schermo_della_voce_annulla():
+    """fix271: uscendo con un Sì/No in attesa il microfono si riapriva da solo, fuori dallo schermo della voce; rientrando subito partivano le parole lasciate a metà."""
+    from tests.test_fix265 import _cut, _run
+    o = _run(r"""
+      const via = () => { reset(CHAT); ascolti = coda.length = inviati.length = 0; vc = rec = null; nativeTries = 0; followUp = false; enterHud(); }, poi = () => { while (coda.length) coda.shift()(); };
+      via(); busy = true; vc = {id: "x", tries: 0, timer: null}; sayDone(); poi(); out.dentro = ascolti;
+      via(); busy = true; vc = {id: "x", tries: 0, timer: null}; sayDone(); exitHud(); poi(); out.uscito = [ascolti, vc];
+      via(); nativeMic(); let n = window.vabsNative; n.onresult("parole lasc"); exitHud(); enterHud(); n.onresult("parole lasciate"); n.onend(); out.rientro = [inviati.slice(), $("#hme").textContent, inp.value];
+      nativeMic(); n = window.vabsNative; n.onresult("nuove"); n.onend(); out.nuove = [inviati.slice(), $("#hme").textContent];""",
+             r"""let vc = null, dictated = false, ascolti = 0; const coda = [], inviati = [], wakeOn = false, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {}; window.isSecureContext = true;
+      globalThis.setTimeout = f => { coda.push(f); return f; }; window.VabsNative = {listen() { ascolti++; }, stop() {}}; $("#mic").onclick = () => nativeMic();
+      function wakeStop() {} function wakeStart() {} function stopTalk() {} const speaking = () => false; function vcEnd() {} async function send(t) { inviati.push(t ?? inp.value); }
+      """ + _cut("function sayDone() {", "const VOICES = ") + _cut("function vcClear()", "async function vcAnswer(") + _cut("let hudErr = null;", "setInterval(() => { if (hudOn)")
+             + _cut("const SR = window.VabsNative", '$("#mic").onclick'))
+    if o:
+        assert o["dentro"] == 1 and o["uscito"] == [0, None], o   # la domanda resta nella chat, coi pulsanti
+        assert o["rientro"] == [[], "", ""] and o["nuove"] == [["nuove"], "nuove"], o
+
+
+def test_nell_app_il_microfono_si_apre_una_volta_sola():
+    """fix271: nell'app il permesso lo chiede Android; aprire il microfono anche dalla pagina metteva l'audio in «chiamata» per 0,6 s prima di ogni conversazione."""
+    from tests.test_fix265 import _cut, _run
+    for app, volte in (("{}", 0), ("undefined", 1)):
+        o = _run("let ttsAudio = null, volte = 0; const nav = {mediaDevices: {getUserMedia: async () => { volte++; return {getTracks: () => []}; }}}; Object.defineProperty(globalThis, 'navigator', {value: nav, configurable: true});"
+                 f"window.VabsNative = {app}; hudOn = true; await voicePerms(); out.volte = volte;", "function hudFail() {} " + _cut("async function voicePerms() {", '$("#gVoice").onclick').replace("ttsAudio = ttsAudio || new Audio();", ""))
+        assert not o or o["volte"] == volte, (app, o)
+    j = (A / "src/it/vabs/app/MainActivity.java").read_text()
+    assert "requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}" in j[j.index("void onCreate("):j.index("void onNewIntent(")]
+
+
+def test_il_guasto_si_legge_nello_schermo_della_voce():
+    """fix271: l'avviso arrivava col microfono ancora «acceso» e hudState lo cancellava subito: restava «In attesa», anche col microfono negato."""
+    from tests.test_fix265 import _cut, _run
+    finte = r"""let vc = null, hudTurn = 0, followUp = false, dictated = false; const wakeOn = false, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {}; window.isSecureContext = true;
+      function wakeStop() {} function wakeStart() {} function vcEnd() {} async function send() {}
+      """ + _cut("let hudErr = null;", "function enterHud() {")
+    casi = r"""const caso = (err, f) => { reset(CHAT); hudOn = true; hudErr = rec = vc = null; followUp = false; nativeTries = 3; f && f(); parla(); const s = $("#hst").textContent; finisce(err); return [s, $("#hst").textContent]; };
+      for (const e of ["error-2", "network", "not-allowed", "error-9", "no-speech", "aborted"]) out[e] = caso(e);
+      out.replica = caso("no-speech", () => { followUp = true; });"""
+    app = _run(r"const parla = nativeMic, finisce = e => { const n = window.vabsNative; n.onerror(e); n.onend(); };" + casi,
+               "window.VabsNative = {listen() {}, stop() {}}; " + finte + _cut("const SR = window.VabsNative", '$("#mic").onclick'))
+    web = _run(r"const parla = () => $('#mic').onclick(), finisce = e => { const r = rec; r.onerror({error: e}); r.onend(); }; let vecchio = globalThis.setTimeout; globalThis.setTimeout = () => 0;" + casi,
+               "window.webkitSpeechRecognition = class { start() {} stop() {} }; " + finte + _cut("const SR = window.VabsNative", "// Ascolto della frase di avvio"))
+    for o in (app, web):
+        if o:
+            assert o["error-2"] == o["network"] == ["Ti ascolto", "Microfono non disponibile"] and o["not-allowed"][1] == o["error-9"][1] == "Microfono negato", o   # 9 = Android: permesso mancante
+            assert o["no-speech"][1] == "Non ho sentito" and o["aborted"][1] == "In attesa", o
+            assert o["replica"][1] == "In attesa", o   # riaperto da solo dopo una risposta: se non dici niente si chiude in silenzio
+
+
 def test_icona_e_indirizzo_nel_pannello():
     root = Path(__file__).resolve().parent.parent
     assert "ic_launcher" in (root / "android/AndroidManifest.xml").read_text()

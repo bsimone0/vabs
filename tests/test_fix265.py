@@ -101,14 +101,15 @@ def test_solo_i_pulsanti_di_code_spariscono_in_chat():
 def test_testi_in_cinque_lingue():
     keys = set(re.findall(r'T\("([^"]+)"\)', _side() + _block()))
     keys |= {x for row in re.findall(r"const MODES = (\{.*?\});", _block(), re.S) for x in re.findall(r'"([^"]+)"', row)}
-    html = _cut('<div class="doors">', '<div class="aspbar">') + _cut('<aside id="side"', "</aside>") + _cut('<div id="krow">', "<footer>") + _cut('<div class="chips" id="chips">', '<div id="sug">') \
+    html = _cut('<div class="doors">', '<div class="aspbar">') + _cut('<div class="hbar">', '<div id="core"') + _cut('<aside id="side"', "</aside>") + _cut('<div id="krow">', "<footer>") + _cut('<div class="chips" id="chips">', '<div id="sug">') \
         + re.search(r'<button[^>]*id="cHome".*?>', HTML).group(0)
-    keys |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html)) | {t.strip() for t in re.findall(r"<(?:b|span|button)[^>]*>([^<]+)<", html) if re.search(r"[A-Za-z]{2}", t)}
+    keys |= set(re.findall(r'(?:title|aria-label|placeholder)="([^"]+)"', html)) | {t.strip() for t in re.findall(r"<(?:b|span|button|p)[^>]*>([^<]+)<", html) if re.search(r"[A-Za-z]{2}", t)}
+    keys -= {"V.A.B.S", "online"}   # nome e indirizzo del PC: non si traducono
     keys |= set(re.findall(r'"(voce spenta[^"]*)"', HTML)) - {"voce spenta"}
-    assert {"PARLA", "CHAT", "CODE", "Continua in Code", "Le chat di prima sono in Code"} <= keys and len(keys) > 45, sorted(keys)
+    assert {"PARLA", "CHAT", "CODE", "Chat o Code", "Continua in Code", "Le chat di prima sono in Code"} <= keys and len(keys) > 45, sorted(keys)
     for lang, cat in LANGS:
         assert not (miss := [k for k in keys if k not in cat]), (lang, miss)
-        assert (cat["CHAT"], cat["CODE"]) == ("CHAT", "CODE"), lang   # i nomi delle due porte sono uguali ovunque
+        assert (cat["CHAT"], cat["CODE"], cat["Chat"], cat["Code"]) == ("CHAT", "CODE", "Chat", "Code"), lang   # i nomi delle due porte sono uguali ovunque
         assert "CONTROLLO" not in cat, lang
 
 
@@ -210,18 +211,36 @@ def test_continua_in_code():
     assert o["occupato"][0][0] == [] and o["occupato"][0][1] == "" and "sto già rispondendo" in o["occupato"][1], o["occupato"]
 
 
-def test_parla_lavora_in_code():
+def test_a_voce_si_resta_dove_si_e():
+    """fix271: la voce lavora in Chat o in Code, dove si è; il nome sta in alto nello schermo della voce e un tocco lo cambia."""
     o = _run(r"""
-      reset(CHAT); await talkInCode(); out.admin = [posts(), kd.now];
-      reset(CODE); await talkInCode(); out.gia = posts();
-      reset(CHAT); role = {admin: false, voice: true}; await talkInCode(); out.altri = posts();
-      reset(CHAT); reply["/api/kind"] = BUSY; await talkInCode(); out.no = [kd.now, said];""")
+      const nome = () => [kd.now, $("#hkind").textContent, $("#hkind").hidden];
+      reset(CODE); role = {admin: false, voice: true}; kindSeen(CODE); out.solo_voce = [nome(), $("#hkind").disabled];
+      role.admin_set = true; await $("#gChat").click(); out.prima = [posts(), nome(), localStorage.vabsKind, $("#apw").c.has("show"), focused, $("#gerr").textContent];
+      role = {admin: true}; await enterKind(lastDoor()); out.dopo = [posts(), nome(), $("#hkind").disabled];
+      reset({guest: true}); out.ospite = $("#hkind").hidden;
+      reset(CODE); hudOn = true; $("#hme").textContent = "detto prima"; await $("#hkind").click(); out.voce = [posts(), nome(), $("#hme").textContent, [...said]];
+      reset(CODE); hudOn = true; $("#hme").textContent = "detto prima"; reply["/api/kind"] = BUSY; await $("#hkind").click(); out.voce_no = [kd.now, $("#hme").textContent, said];""")
     if o:
-        assert o["admin"] == [[{"kind": "code", "new": False}], "code"] and o["gia"] == [] and o["altri"] == [], o   # chi non è admin: ci pensa il server
-        assert o["no"][0] == "chat" and o["no"][1][0][0] == "hud", o["no"]
-    assert "talkInCode()" in _cut("function enterHud() {", "function exitHud() {")
-    send = _cut("async function send(text, viaVoice = false) {", "// allegati — menu")
-    assert "if (hudOn) await talkInCode();" in send and send.index("talkInCode") < send.index('api("/api/send"')
+        assert o["solo_voce"] == [["code", "Code", False], True] and o["ospite"] is True, o   # chi può solo parlare vede dove va la sua voce; per cambiarlo serve la password
+        assert o["prima"] == [[], ["code", "Code", False], "chat", True, "#apass", "Per scrivere o cambiare serve la password"], o["prima"]   # e dice perché la chiede
+        assert o["dopo"] == [[{"kind": "chat", "new": False}], ["chat", "Chat", False], False], o["dopo"]
+        assert o["voce"] == [[{"kind": "chat", "new": False}], ["chat", "Chat", False], "", [["hud", ""]]], o["voce"]
+        assert o["voce_no"][:2] == ["code", "detto prima"] and "sto già rispondendo" in o["voce_no"][2][0][1], o["voce_no"]
+    assert "talkInCode" not in HTML and "stay" not in _cut("async function send(text, viaVoice = false) {", "// allegati — menu")
+
+
+def test_tocca_e_parla_con_un_tocco():
+    """fix271: PARLA ascolta subito, senza un secondo tocco. Aperta dall'assistente o dalla frase di avvio (nessun dito) decide autoParla, che prima può salutare."""
+    o = _run(r"""
+      const prova = async (dito, f) => { ascolta = 0; rec = hudErr = null; busy = nega = esce = false; f && f(); await $("#gVoice").onclick({isTrusted: dito}); return ascolta; };
+      $("#core").onclick = () => { ascolta++; };
+      out.v = [await prova(true), await prova(false), await prova(true, () => { nega = true; }), await prova(true, () => { busy = true; }), await prova(true, () => { esce = true; }), await prova(true, () => { rec = {}; })];""",
+             r"""let rec = null, hudErr = null, ascolta = 0, nega = false, esce = false;
+      function enterHud() { hudOn = true; } async function voicePerms() { if (nega) hudErr = {t: "Microfono negato"}; if (esce) hudOn = false; }
+      """ + _cut('$("#gVoice").onclick', '$("#doadmin").onclick'))
+    if o:
+        assert o["v"] == [1, 0, 0, 0, 0, 0], o   # tocco vero · senza dito · microfono negato · sta rispondendo · uscito intanto · già in ascolto
 
 
 def test_riga_di_code():

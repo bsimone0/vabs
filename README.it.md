@@ -231,7 +231,7 @@ non lo approvi dal dispositivo principale o dal PC.
 
 **Due porte, Chat e Code.** **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la
 sua cartella (`~/progetti/Chat`). **Code** lavora nella cartella che scegli, come nel terminale. Ognuna ha il suo elenco di chat; se a una Chat serve
-di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla** è lo schermo della voce.
+di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla** è lo schermo della voce: lavora in quella che stavi usando; il nome è in alto, un tocco la cambia.
 
 **Android e iPhone.** Il lavoro lo fa il PC; il telefono è la finestra, via Tailscale.
 - **Android**: apri il link in Chrome e installa l'app web (PWA, anche l'unico posto con le notifiche Web Push), oppure

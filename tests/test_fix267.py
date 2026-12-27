@@ -115,8 +115,8 @@ def test_conferma_lunga_anche_nel_terminale():
 @web
 async def test_messaggio_scritto_nell_altro_tipo(w):
     await w.kind("chat")
-    await w.say(HARD + "che ore sono", admin=False)   # la voce di un altro dispositivo porta tutto in Code
-    assert w.ag.kind == "code"
+    await w.kind("code")   # un altro dispositivo è passato a Code
+    await w.say(HARD + "il sito")
     n = len(w.fc.prompts)
     s, r = await w.req("POST", "/api/send", {"text": HARD + "cancellare le foto", "kind": "chat"})
     assert s == 409 and r["kind"] == "code" and "Chat" in r["error"] and "Code" in r["error"] and len(w.fc.prompts) == n, (s, r)
@@ -149,7 +149,7 @@ def test_pagina_dice_dove_e_stato_scritto():
     assert o["portata"] == [{"text": "ciao", "kind": "code"}], o["portata"]                            # cambiato tipo da lui: la bozza lo segue
     assert o["svuotata"] == [{"text": "altro", "kind": "code"}] and o["dopo"] == ["chat", "code"], o
     assert o["menu"] == [{"text": "/clear", "kind": "chat"}] and o["vecchio"] == [{"text": "ciao"}], o
-    assert o["voce"] == [{"text": "che ore sono", "kind": "code"}], o["voce"]
+    assert o["voce"] == [{"text": "che ore sono", "kind": "chat"}], o["voce"]   # fix271: a voce si resta dove si è
 
 
 # ---------------------------------------------------------------- 4. lavori in background mentre qualcuno parla

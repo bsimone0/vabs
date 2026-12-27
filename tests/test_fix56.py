@@ -293,6 +293,9 @@ def _disc_router(behaviour, current=("gemini-a",)):
             if b == "slow":
                 import vabs.selfimprove as si
                 si.DISCOVER_SLOW_MS = -1
+            if b == "thinker" and max_tokens < 1000 or b in ("endless", "empty"):   # fix271: pensa e basta, oppure un guasto del momento
+                return types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(content="", tool_calls=None),
+                                                                           finish_reason="stop" if b == "empty" else "length")])
             msg = types.SimpleNamespace(content="Non so" if b == "wrong" else "42", tool_calls=None)
             return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
 
@@ -328,6 +331,19 @@ def test_e_discover_tries_new_models_and_keeps_only_good_free_ones():
         assert cache["found"] == {"gemini": ["gemini-ok"]} and not selfimprove.discover_due(Path(d))
         lines = run(selfimprove.discover(r, None, Path(d)))           # «non gratuito»/404 non si riprovano per 7 giorni
         assert "gemini-zero" not in "\n".join(lines) and "gemini-old" not in "\n".join(lines)
+
+
+def test_e_chi_ragiona_molto_non_e_scarso():
+    """fix271: con 200 token di tetto chi ragiona li finiva prima di rispondere e veniva scartato con «risposta sbagliata ('')»."""
+    from vabs import selfimprove
+    with tempfile.TemporaryDirectory() as d:
+        r = _disc_router({"gemini-pensa": "thinker", "gemini-infinito": "endless", "gemini-muto": "empty"})
+        txt = "\n".join(run(selfimprove.discover(r, None, Path(d))))
+        assert "✓ gemini-pensa" in txt and "gemini-infinito (ragiona troppo: 2000 token" in txt and "gemini-muto (risposta vuota)" in txt, txt
+        txt = "\n".join(run(selfimprove.discover(r, None, Path(d))))
+        assert "gemini-muto" in txt and "gemini-infinito" not in txt, txt   # il guasto del momento si riprova al prossimo giro, chi non finisce mai fra una settimana
+        txt = "\n".join(run(selfimprove.discover(r, None, Path(d))))
+        assert "gemini-muto" not in txt, txt   # muto due giri di fila non è un guasto: anche lui fra una settimana, non un tentativo al giorno per sempre
 
 
 def test_e_quota_429_is_not_a_broken_model():

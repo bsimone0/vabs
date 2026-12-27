@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import types
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
@@ -78,8 +77,10 @@ def test_pagina_messaggio_per_un_altro_progetto():
       pulisci(A); scrivi("Guarda"); ora = B; await send(); await send(); out.tardi = [chi(), prove()];   // la pagina non lo sapeva ancora
       pulisci(A); scrivi("Guarda"); await sideCmd("/cartella ~/b/sito"); inp.oninput(); sta(qui("b", true)); sta(B); busy = false; await send(); out.mia = [chi(), inp.value, prove()];   // cambiata da qui: la bozza la segue
       pulisci(A); scrivi("Guarda"); await sideCmd("/mode auto"); sta(qui("a", true)); sta(A); busy = false; sta(B); await send(); out.dopo = chi();   // il comando di prima non c'entra: il cambio è di un altro
-      pulisci({cwd: "/home/x/sito", mode: "normal"}); scrivi("ciao"); await send(); out.vecchio = mandati();""")
+      pulisci({cwd: "/home/x/sito", mode: "normal"}); scrivi("ciao"); await send(); out.vecchio = mandati();
+      pulisci(A); scrivi("bozza"); hudOn = true; await send("ciao", true); hudOn = false; out.voce = [mandati().map(x => x.text), inp.value];""")
     if o:
+        assert o["voce"] == [["ciao"], "bozza"], o   # fix271: a voce parte solo ciò che si è detto, la bozza resta nella casella
         assert o["fermo"] == ["", "Guarda", ["era per code /home/x/a/sito"]] and o["secondo"] == ["b", "", 2], o
         assert o["tardi"] == ["b", 2] and o["mia"] == ["b", "", 1] and o["dopo"] == "", o
         assert o["vecchio"] == [{"text": "ciao"}], o
@@ -174,23 +175,6 @@ async def test_cartella_e_chat_nuova_rimandano_all_elenco(w):
         assert "nell'elenco delle chat" in dette and "/history" not in dette, (cmd, dette)
     with mock.patch.dict(os.environ, {"VABS_LANG": "en"}):
         assert "chat list" in str(i18n.tr(dette)), i18n.tr(dette)
-
-
-@web
-async def test_voce_dice_perche_resta_in_chat(w):
-    await w.kind("chat")
-    w.srv.bg = types.SimpleNamespace(running=lambda: ["lavoro"], start=None)
-    r, s = w.srv.send(HARD + "che giorno è", False)
-    assert r["ok"] and "background" in r.get("stay", "") and w.ag.kind == "chat", (s, r)
-    await w.srv.task
-
-
-def test_pagina_voce_mostra_perche_resta_in_chat():
-    o = _page(r"""
-      pulisci(CHAT); role = {admin: false}; hudOn = true; reply["/api/send"] = {ok: true, stay: "lavori in corso"}; inp.value = "ciao"; await send(undefined, true);
-      out.detto = said.filter(x => x[0] === "hud").map(x => x[1]);""")
-    if o:
-        assert o["detto"] == ["Per ora resti in Chat: lavori in corso"], o
 
 
 def test_note_ritoccate_in_obsidian():
