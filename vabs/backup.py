@@ -3,13 +3,14 @@ vabs/backup.py — Copia di sicurezza dei dati di V.A.B.S.
 
 Cosa: la cartella dati (~/.local/share/vabs: chat, dispositivi, password admin, notifiche, memoria, smistamento imparato,
 lavori programmati, impostazioni) TRANNE ciò che si riscarica o si rifà: istantanee di /annulla (undo/), voci, modello
-vocale, file temporanei. Mai .env (le chiavi stanno lì o nel vault locale cifrato).
+vocale, file temporanei. In più le note (~/vabs-vault o VABS_NOTES), solo i file .md, sotto note-vault/. Mai .env (le chiavi stanno lì o nel vault locale cifrato).
 Dove: <dati>/backups/vabs-AAAAMMGG-HHMM.tar.gz, permessi 0600, si tengono le ultime KEEP.
 Quando: da sola all'avvio se l'ultima ha più di un giorno (in sottofondo), oppure `./vabs.sh --backup`.
-Ripristino: `tar -xzf FILE -C ~/.local/share/vabs` a V.A.B.S chiuso.
+Ripristino: `tar -xzf FILE -C ~/.local/share/vabs` a V.A.B.S chiuso; le note finiscono in ~/.local/share/vabs/note-vault: rimettile nella loro cartella.
 """
 from __future__ import annotations
 
+import io
 import os
 import tarfile
 import time
@@ -44,6 +45,29 @@ def _filter(ti: tarfile.TarInfo) -> tarfile.TarInfo | None:
     return ti
 
 
+def _add_notes(tf: tarfile.TarFile) -> None:
+    """Le note stanno fuori dai dati. File per file: uno illeggibile si salta, la copia delle chat non deve fallire per questo."""
+    from .notes import vault_dir
+    vault = vault_dir()
+    if vault is None or not vault.is_dir():
+        return
+    for base, _, files in os.walk(vault.resolve()):   # non segue i collegamenti a cartelle
+        for f in sorted(files):
+            p = Path(base) / f
+            if not f.endswith(".md") or p.is_symlink():
+                continue
+            try:
+                st = p.stat()
+                if st.st_size > MAX_FILE:
+                    continue
+                raw = p.read_bytes()
+            except OSError:
+                continue
+            ti = tarfile.TarInfo("note-vault/" + p.relative_to(vault.resolve()).as_posix())
+            ti.size, ti.mtime, ti.mode = len(raw), int(st.st_mtime), 0o600
+            tf.addfile(ti, io.BytesIO(raw))
+
+
 def make(data: Path | str) -> Path:
     data = Path(data)
     out_dir = _dir(data)
@@ -55,6 +79,7 @@ def make(data: Path | str) -> Path:
     try:
         with tarfile.open(tmp, "w:gz") as tf:
             tf.add(str(data), arcname=".", filter=_filter)
+            _add_notes(tf)
         os.chmod(tmp, 0o600)
         tmp.replace(out)
     finally:

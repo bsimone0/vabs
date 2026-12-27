@@ -267,7 +267,7 @@ footer{color:var(--soft);font-size:14px}
   <ul>
    <li><b>Watchdog</b>: every now and then it runs the diagnostics again and repairs what it can without models (cooldowns, free substitutes, services); it passes the rest to Claude.</li>
    <li><b>New free models</b>: once a day it looks for new free models; <code>/maintain</code> suggests substitutes, <code>/tune</code> reorders the providers from real results.</li>
-   <li><b>Data backup</b>: one a day at start, the last 7 in <code>~/.local/share/vabs/backups</code> (without <code>.env</code>). Right now: <code>--backup</code>.</li>
+   <li><b>Data backup</b>: one a day at start, the last 7 in <code>~/.local/share/vabs/backups</code>, notes included (without <code>.env</code>). It is on the same disk: now and then take one off the PC. Right now: <code>--backup</code>.</li>
    <li><b>Claude Code updates</b>: at every new version V.A.B.S checks that the options it uses are still there (diagnostics «claude-cli»).</li>
   </ul>
  </div>

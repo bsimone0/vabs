@@ -49,6 +49,35 @@ def test_backup():
             os.environ["VABS_BACKUP"] = "off"
 
 
+def test_backup_con_le_note():
+    """27/12: le note (~/vabs-vault o VABS_NOTES) stavano fuori dalla cartella dei dati e quindi dalla copia."""
+    prima = os.environ.get("VABS_NOTES")
+    with tempfile.TemporaryDirectory() as t:
+        d, v = Path(t) / "dati", Path(t) / "note"
+        (d / "sessions").mkdir(parents=True)
+        (d / "sessions" / "a.zip").write_text("chat")
+        (v / "sito").mkdir(parents=True)
+        (v / "sito" / "2026-12-27 perché.md").write_text("decisione", encoding="utf-8")
+        (v / "sito" / "video.mp4").write_text("allegato pesante")
+        (v / ".env").write_text("SEGRETO=1")
+        try:
+            os.environ["VABS_NOTES"] = str(v)
+            tf = tarfile.open(backup.make(d))
+            names = tf.getnames()
+            assert "./sessions/a.zip" in names and "note-vault/sito/2026-12-27 perché.md" in names, names
+            assert tf.extractfile("note-vault/sito/2026-12-27 perché.md").read() == b"decisione"
+            assert not any(n.endswith((".mp4", ".env")) for n in names), names
+            tf.close()
+            for dove in ("off", str(Path(t) / "manca")):   # note spente o cartella assente: la copia dei dati si fa lo stesso
+                os.environ["VABS_NOTES"] = dove
+                with tarfile.open(backup.make(d)) as tf:
+                    assert "./sessions/a.zip" in tf.getnames() and not any(n.startswith("note-vault") for n in tf.getnames())
+        finally:
+            os.environ.pop("VABS_NOTES", None)
+            if prima is not None:
+                os.environ["VABS_NOTES"] = prima
+
+
 @salta_su_windows("finto CLI in shell")
 def test_clicheck_solo_al_cambio_di_versione():
     with tempfile.TemporaryDirectory() as t:
