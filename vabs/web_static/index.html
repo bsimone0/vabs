@@ -578,6 +578,10 @@ function add(cls, html, raw) {
   log.appendChild(el); if (s) log.scrollTop = log.scrollHeight; return el;
 }
 function toEnd() { log.scrollTop = log.scrollHeight; }   // chi invia o entra in chat vede il fondo (prima la risposta finiva fuori vista)
+let logH = 0;   // se la chat si accorcia (allegati, più righe, tastiera) chi era in fondo ci resta
+function logFit() { const h = log.clientHeight; if (h < logH && log.scrollHeight - log.scrollTop - logH < 120) toEnd(); logH = h; }
+// fine logFit
+if (window.ResizeObserver) new ResizeObserver(logFit).observe(log);
 function setBusy(b) { busy = b; document.body.classList.toggle("busy", b); $("#send").textContent = b ? T("⏹ Stop") : T("➤ Invia"); if (hudOn && !speaking()) hudState(); }
 function speaking() { return (ttsAudio && !ttsAudio.paused && !ttsAudio.ended) || (window.speechSynthesis && speechSynthesis.speaking); }
 let ttsAudio = null, ttsLocal = true, sayId = 0, replay = false, firstLoad = true;
@@ -762,6 +766,7 @@ function gate() {
     $("#greet").textContent = g[h < 6 ? 0 : h < 13 ? 1 : h < 19 ? 2 : 3] + " · " + g[4]; }
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
   if (sideOver()) sideSet(false, false);
+  $("#chips").style.display = "none";   // o ricompariva aperto rientrando
   $("#apw").classList.remove("show"); $("#gate").classList.add("show");
 }
 let guestShown = false;
@@ -1395,6 +1400,7 @@ const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente 
 if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#cPush{display:none}"; document.head.appendChild(st); }
 const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
+  const box = text == null;   // un pulsante (menu ⋯, notifica) manda solo il suo comando: la bozza e gli allegati restano
   text = (text ?? $("#in").value).trim(); if (!text && !tray.length) return;
   lastVoice = viaVoice || dictated || hudOn; dictated = false; if (!lastVoice) stopTalk();
   if (voiceCommand(text)) { $("#in").value = ""; grow(); return; }
@@ -1410,14 +1416,14 @@ async function send(text, viaVoice = false) {
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
   if (hudOn) await talkInCode();   // (prima di caricare gli allegati, o resterebbero fra quelli della Chat)
-  const to = (!hudOn && kd.wrote) || kd.here;   // se intanto V.A.B.S è passato all'altro tipo (o a un altro progetto) il server lo dice; il secondo Invio lo manda qui
+  let files = false; const to = (box && !hudOn && kd.wrote) || kd.here;   // se intanto V.A.B.S è passato all'altro tipo (o a un altro progetto) il server lo dice; il secondo Invio lo manda qui
   if (tray.length && !text.startsWith("/")) {
     const marks = await uploadTray(to); if (marks === null) return;
-    text = (text || "Guarda gli allegati.") + "\n" + marks;
+    text = (text || "Guarda gli allegati.") + "\n" + marks; files = true;
   } else if (!text) return;
   const d = await api("/api/send", {text, ...to});
-  if (d.ok) { clearTray(); $("#in").value = ""; grow(); paintSug(); setBusy(true); }
-  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } moved(d); }
+  if (d.ok) { if (files) clearTray(); if (box) { $("#in").value = ""; grow(); paintSug(); } setBusy(true); if (hudOn && d.stay) hudMsg(`${T("Per ora resti in")} Chat: ${d.stay}`); }
+  else { if (d.ack === false) showAck(); add("sys err", d.error || "errore", true); if (hudOn) { hudMsg(d.error || "errore"); if (d.status === 403) chooseMode(); } if (box) moved(d); else if (d.kind) kindSeen(d); }
 }
 // allegati — menu «+» (file, foto, fotocamera, PC), trascina e incolla; tutto passa da /api/upload (admin)
 const attMenu = $("#attm");

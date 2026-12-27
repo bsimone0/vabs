@@ -20,6 +20,7 @@ import contextlib
 import functools
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -109,7 +110,21 @@ def fold(text: str) -> str:
 
 
 def find_text(text: str, want: str, around: int = 60) -> list[str] | None:
-    """[prima, trovato, dopo] del primo punto in cui compare `want` (già passato da fold), o None."""
+    """[prima, trovato, dopo] del primo punto in cui compare `want` (già passato da fold), o None.
+    Prima nel testo come si legge in chat (senza segni Markdown), poi in quello scritto davvero."""
+    seen = _as_read(text)
+    return _find(seen, want, around) or (_find(text, want, around) if seen != text else None)
+
+
+def _as_read(text: str) -> str:
+    """Toglie i segni che la pagina trasforma in grassetto e codice (md() in index.html); dentro i blocchi ``` non tocca nulla."""
+    if "**" not in text and "`" not in text:
+        return text
+    parts = re.split(r"```[^\n]*\n?", text)
+    return "".join(p if i % 2 else re.sub(r"\*\*([^*\n]+)\*\*", r"\1", re.sub(r"`([^`\n]+)`", r"\1", p)) for i, p in enumerate(parts))
+
+
+def _find(text: str, want: str, around: int) -> list[str] | None:
     flat = " ".join(text.split())
     i = fold(flat).find(want)
     if i < 0:

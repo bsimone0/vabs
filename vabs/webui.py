@@ -1697,12 +1697,13 @@ class WebServer:
                 return ({"ok": True}, "202 Accepted") if job else ({"error": why}, "409 Conflict")
         if self.busy():
             return {"error": "V.A.B.S sta già lavorando: aspetta o premi Stop (per lavorare in parallelo: «… e avvisami»)"}, "409 Conflict"
+        stay = ""
         if not admin and self._kind() == kinds.CHAT:   # «Parla» lavora con Code; se non si può passare risponde nei limiti di Chat
-            self._set_kind({"kind": kinds.CODE})
+            stay = self._set_kind({"kind": kinds.CODE})[0].get("error", "")
         self.hub.push("user", text=text, voice=not admin)
         self.ui.deny_confirms = not admin
         self.task = asyncio.get_running_loop().create_task(self._run(text))
-        return {"ok": True}, "202 Accepted"
+        return {"ok": True, **({"stay": stay} if stay else {})}, "202 Accepted"   # chi parla vede perché non si è passati a Code
 
     def _bg_command(self, rest: str) -> str:
         """/bg · /bg TESTO (avvia) · /bg N (risultato) · /bg stop N."""
@@ -1782,7 +1783,7 @@ class WebServer:
         if res.text.startswith("✓"):
             self.hub.forget(lambda e: "guest" not in e)
             self.hub.push("cleared")
-        return res.text
+        return res.text.replace("la precedente è in /history", "la precedente è nell'elenco delle chat")   # nell'app c'è la barra
 
     async def _command(self, line: str) -> None:
         cmd, _, rest = line.partition(" ")
@@ -1794,7 +1795,7 @@ class WebServer:
             a.clear()
             self.hub.forget(lambda e: "guest" not in e)      # P1: via la chat vecchia (le chat ospite restano)
             self.hub.push("cleared")
-            out = "✓ nuova chat (la precedente è in /history)"
+            out = "✓ nuova chat (la precedente è nell'elenco delle chat)"
         elif cmd == "/mode" and rest in ("strict", "normal", "auto") and self.toolbox is not None:
             self.toolbox.mode = rest
             out = f"modalità: {rest}"

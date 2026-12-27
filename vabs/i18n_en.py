@@ -1970,6 +1970,8 @@ EN = {
     "✓ frase: «{0}»{1}": "✓ phrase: \"{0}\"{1}",
     "✓ integra": "✓ intact",
     "✓ nessun programma per gli appunti (installa: sudo apt install xclip): testo salvato in {0}  ({1} caratteri)": "✓ no clipboard utility found (install: sudo apt install xclip): text saved to {0}  ({1} characters)",
+    "✓ nuova chat (la precedente è nell'elenco delle chat)": "✓ new chat (the previous one is in the chat list)",
+    "  chat nuova (la precedente è nell'elenco delle chat); .agentignore e VABS.md sono quelli di questa cartella": "  new chat (the previous one is in the chat list); .agentignore and VABS.md are this folder's",
     "✓ nuova chat (la precedente è in /history)": "✓ new chat (the previous one is in /history)",
     "✓ ordine salvato in providers.json": "✓ order saved to providers.json",
     "✓ ordine salvato in providers.json{0}": "✓ order saved in providers.json{0}",

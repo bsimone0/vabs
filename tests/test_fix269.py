@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import types
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
@@ -24,6 +25,7 @@ from tests.test_fix265 import HTML, LANGS, _cut, _run
 from tests.test_fix266 import HANDLE
 from tests.test_fix268 import _page
 from vabs import i18n, notes, webui
+from vabs.sessions import find_text
 
 DOORS = {"gVoiceNote": "a voce: tocca e parla", "gChat": "scrivi: domande, testi, ricerche, foto e file", "gCode": "lavora sui tuoi progetti e ne cambia i file"}
 NEXT = "apre una chat nuova in Code, che può modificare i tuoi file: la richiesta è già scritta, la invii tu"
@@ -122,6 +124,75 @@ def test_pagina_un_rifiuto_non_fa_dimenticare_per_chi_era():
 
 
 # ---------------------------------------------------------------- 2. note ritoccate a mano
+def test_pagina_un_comando_del_menu_non_tocca_la_bozza():
+    """26/12: con una bozza nella casella, toccare «stato» nel menu ⋯ la cancellava, allegati compresi."""
+    o = _page(r"""
+      const testi = () => partiti.map(x => x.text.split("\n")[0]);
+      pulisci(CODE); attach(file("a.jpg")); scrivi("Guarda"); await send("/status"); out.menu = [testi(), inp.value, tray.length, ups.length];
+      await send(); out.poi = [testi(), inp.value, tray.length, ups.length];
+      pulisci(CODE); attach(file("a.jpg")); scrivi("/status"); await send(); out.scritto = [testi(), inp.value, tray.length];
+      pulisci(CODE); scrivi("Guarda"); sta(ALTRO); await send("/status"); out.altrove = [testi(), inp.value]; await send(); out.fermo = [testi(), inp.value];
+      pulisci(CODE); scrivi("Guarda"); ora = ALTRO; await send("/status"); out.rifiutato = [testi(), inp.value]; await send(); out.ancora = [testi(), inp.value];""")
+    if o:
+        assert o["menu"] == [["/status"], "Guarda", 1, 0] and o["poi"] == [["/status", "Guarda"], "", 0, 1], o
+        assert o["scritto"] == [["/status"], "", 1], o["scritto"]   # con un comando gli allegati non partono: restano lì
+        assert o["altrove"] == [["/status"], "Guarda"] and o["fermo"] == [["/status"], "Guarda"], o   # il pulsante vale per dove si è, la bozza per il suo progetto
+        assert o["rifiutato"] == [[], "Guarda"] and o["ancora"] == [[], "Guarda"], o
+
+
+def test_pagina_il_menu_si_chiude_tornando_alle_porte():
+    """Uscendo da admin (o con la casa) il menu ⋯ restava aperto e ricompariva rientrando."""
+    assert '$("#chips").style.display = "none"' in _cut("function gate() {", "let guestShown = false;")
+
+
+def test_pagina_la_chat_resta_in_fondo_se_si_restringe():
+    """Con allegati, più righe o la tastiera aperta la chat si accorciava dal basso e l'ultimo messaggio finiva coperto."""
+    o = _run("""
+      let fondo = 0; toEnd = () => { fondo++; }; const alta = (h, top) => { log.clientHeight = h; log.scrollTop = top; logFit(); };
+      log.scrollHeight = 1000; alta(500, 500); out.prima = fondo; alta(400, 500); out.stretta = fondo; alta(500, 500); out.larga = fondo;
+      alta(500, 100); alta(400, 100); out.leggendo = fondo;""", _cut("let logH = 0;", "// fine logFit"))
+    if o:
+        assert o == {"prima": 0, "stretta": 1, "larga": 1, "leggendo": 1}, o   # chi sta rileggendo più su non viene spostato
+    assert "ResizeObserver(logFit).observe(log)" in HTML
+
+
+def test_ricerca_senza_segni_markdown():
+    """La ricerca mostrava gli asterischi e non trovava una frase con una parola in grassetto nel mezzo."""
+    t = "La Luna è a **384.400 km** dalla `Terra`."
+    assert find_text(t, "384.400") == ["La Luna è a ", "384.400", " km dalla Terra."], find_text(t, "384.400")
+    assert find_text(t, "a 384.400 km dalla terra")[1] == "a 384.400 km dalla Terra"
+    assert find_text("usa 2**10 e 3**2", "2**10")[1] == "2**10" and find_text(t, "**384")[1] == "**384"   # chi cerca i segni li trova
+    assert "a**b**c" in "".join(find_text("ecco\n```py\nx = a**b**c\n```\nfine", "x ="))   # nel codice restano
+
+
+@web
+async def test_cartella_e_chat_nuova_rimandano_all_elenco(w):
+    for cmd in ("/cartella sito", "/clear"):
+        seq = w.hub.seq
+        await w.say(cmd)
+        dette = " ".join(e.get("text", "") for e in w.hub.events if e["seq"] > seq and e["type"] == "command")
+        assert "nell'elenco delle chat" in dette and "/history" not in dette, (cmd, dette)
+    with mock.patch.dict(os.environ, {"VABS_LANG": "en"}):
+        assert "chat list" in str(i18n.tr(dette)), i18n.tr(dette)
+
+
+@web
+async def test_voce_dice_perche_resta_in_chat(w):
+    await w.kind("chat")
+    w.srv.bg = types.SimpleNamespace(running=lambda: ["lavoro"], start=None)
+    r, s = w.srv.send(HARD + "che giorno è", False)
+    assert r["ok"] and "background" in r.get("stay", "") and w.ag.kind == "chat", (s, r)
+    await w.srv.task
+
+
+def test_pagina_voce_mostra_perche_resta_in_chat():
+    o = _page(r"""
+      pulisci(CHAT); role = {admin: false}; hudOn = true; reply["/api/send"] = {ok: true, stay: "lavori in corso"}; inp.value = "ciao"; await send(undefined, true);
+      out.detto = said.filter(x => x[0] === "hud").map(x => x[1]);""")
+    if o:
+        assert o["detto"] == ["Per ora resti in Chat: lavori in corso"], o
+
+
 def test_note_ritoccate_in_obsidian():
     with _Vault() as tmp:
         here, d = tmp / "Chat", tmp / "vault" / "casa"

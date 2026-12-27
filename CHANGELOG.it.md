@@ -7,6 +7,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non ancora pubblicato]
 
+## [0.8.1] — 2026-12-27
+
+### Corretto
+- App: un comando toccato nel menu ⋯ non cancella più il messaggio che stavi scrivendo e i suoi allegati; il menu si chiude quando torni alla schermata iniziale.
+- App: la chat resta sull'ultimo messaggio quando aggiungi un allegato, scrivi più righe o si apre la tastiera.
+- Ricerca nelle chat: niente asterischi negli estratti, e si trovano anche le frasi con una parola in grassetto.
+- App: `/cartella` e la chat nuova rimandano all'elenco delle chat; a voce, se non si può passare a Code, viene detto il motivo.
+
 ## [0.8.0] — 2026-12-26
 
 ### Aggiunto

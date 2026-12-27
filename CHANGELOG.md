@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-27
+
+### Fixed
+- App: a command tapped in the ⋯ menu no longer deletes the message you were writing and its attachments; the menu closes when you go back to the home screen.
+- App: the chat stays on the last message when you add an attachment, type several lines or open the keyboard.
+- Chat search: no more asterisks in the excerpts, and sentences containing a bold word are found.
+- App: `/folder` and a new chat now point to the chat list; by voice, if switching to Code is not possible, the reason is given.
+
 ## [0.8.0] — 2026-12-26
 
 ### Added
