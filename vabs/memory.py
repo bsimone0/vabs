@@ -129,7 +129,8 @@ async def summarize(router: Any, text: str) -> str | None:
     out = " ".join(re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", str(res.get("text") or "")).split()).strip().strip('"«»')
     if not out or re.fullmatch(r"[A-Z\W]{1,12}", out) or re.fullmatch(r"\W*niente\W*", out, re.I) or out.upper().startswith("NIENTE"):
         return None
-    return _clip(out, 300)
+    # fermato dal tetto di token = frase a metà; si vede («…») invece di sembrare una nota completa
+    return _clip(out, min(300, len(out) - 1) if res.get("finish") == "length" else 300)
 
 
 async def memorize(router: Any, store: Any, cwd: Path | str, data: Path | str,

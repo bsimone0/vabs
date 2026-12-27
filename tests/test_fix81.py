@@ -137,6 +137,23 @@ def test_fix229_riassunto_chat_tagliato_a_parola_intera():
     assert len(out) <= 300 and out.endswith("parola…"), out[-20:]
 
 
+def test_fix270_riassunto_mozzato_si_vede():
+    """Un riassunto fermato dal tetto di token finiva in VABS.md e nelle note come se fosse completo («… passa local»)."""
+    from vabs import memory
+
+    def out(text, finish):
+        class R:
+            async def chat(self, *a, **k):
+                return {"text": text, "finish": finish}
+        return asyncio.run(memory.summarize(R(), "chat"))
+
+    assert out("Risolto bug sconti", "length") == "Risolto bug…", out("Risolto bug sconti", "length")
+    assert out("Risolto bug sconti", "stop") == "Risolto bug sconti"
+    lungo = out("parola " * 100, "length")
+    assert len(lungo) <= 300 and lungo.endswith("parola…"), lungo[-20:]
+    assert out("NIENTE", "length") is None
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

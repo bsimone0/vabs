@@ -188,6 +188,76 @@ def test_functions_prefix_is_normalized_only_for_offered_tools():
     assert text_tool_call('{"name": "functions.run_bash", "arguments": {}}', {"read_file"}) is None
 
 
+def _richiesta(provider: str, model: str, max_tokens: int, text: str = "ok", finish: str = "stop"):
+    """Passa da `chat` e ritorna (parametri arrivati al provider, risposta o None, registro degli eventi)."""
+    from dataclasses import replace
+    from types import SimpleNamespace as N
+
+    from openai import AsyncOpenAI
+    completions = type(AsyncOpenAI().chat.completions)
+    orig, seen = completions.create, []
+
+    async def create(self, **kw):
+        seen.append(kw)
+
+        async def gen():
+            yield N(usage=None, choices=[N(finish_reason=finish, delta=N(content=text, tool_calls=None))])
+        return gen()
+
+    completions.create = create
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            r = _small_only(d)
+            cap = 1000 if provider == "groq" else 0
+            s = replace(r.slots[0], model=model, provider=replace(r.slots[0].provider, name=provider, max_output_tokens=cap))
+            r.slots, r._by_provider, r.providers = [s], {provider: [s]}, {provider: s.provider}
+            r.task_order = {t: [provider] for t in ("fast", "smart", "long")}
+            r._terms_ok = lambda p: True
+            r.wait_budget = 0
+            try:
+                res = run(r.chat(MSGS, None, "fast", max_tokens=max_tokens))
+            except Exception:  # noqa: BLE001
+                res = None
+            log = (Path(d) / "r.jsonl").read_text() if (Path(d) / "r.jsonl").exists() else ""
+            return seen[0], res, log
+    finally:
+        completions.create = orig
+
+
+def test_fix270_tetto_corto_meno_ragionamento():
+    """Il tetto conta anche il ragionamento: con 200 token gpt-oss e nemotron rispondevano vuoto e gemini-3-flash si fermava
+    a «Risolto bug sconti». Ogni provider ha il suo parametro (provati dal vero il 27/12/2026)."""
+    off = {"reasoning": {"enabled": False}}
+    for prov, model, key, value in (
+        ("groq", "openai/gpt-oss-20b", "reasoning_effort", "low"), ("groq", "openai/gpt-oss-120b", "reasoning_effort", "low"),
+        ("gemini", "gemini-3-flash-preview", "reasoning_effort", "minimal"),
+        ("gemini", "gemini-3.5-flash-lite", "reasoning_effort", "minimal"),
+        ("openrouter", "nvidia/nemotron-3.5-super-vl:free", "extra_body", off),
+        ("openrouter", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "extra_body", off)):
+        for cap in (200, 700):
+            kw, _res, _log = _richiesta(prov, model, cap)
+            assert kw.get(key) == value and kw["max_tokens"] == cap, (model, cap, kw.get(key), kw["max_tokens"])
+        kw, _res, _log = _richiesta(prov, model, 4096)   # i turni normali ragionano come prima
+        assert "reasoning_effort" not in kw and "extra_body" not in kw, (model, sorted(kw))
+
+
+def test_fix270_modelli_non_provati_senza_parametri_nuovi():
+    """Un parametro sconosciuto fa rifiutare la richiesta: solo le famiglie provate lo ricevono."""
+    for prov, model in (("groq", "qwen/qwen3.8-27b"), ("gemini", "gemini-3-pro-preview"), ("openrouter", "liquid/lfm-3-1.7b:free"),
+                        ("openrouter", "openai/gpt-oss-20b:free"), ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b"), ("ollama", "gpt-oss:20b")):
+        kw, _res, _log = _richiesta(prov, model, 200)
+        assert "reasoning_effort" not in kw and "extra_body" not in kw, (prov, model, sorted(kw))
+
+
+def test_fix270_risposta_vuota_dice_il_motivo_e_chat_dice_come_finisce():
+    _kw, res, log = _richiesta("groq", "openai/gpt-oss-20b", 200, text="", finish="length")
+    assert res is None and "tetto di token" in log, log[-300:]
+    _kw, res, log = _richiesta("groq", "openai/gpt-oss-20b", 200, text="", finish="stop")
+    assert res is None and "risposta vuota" in log and "tetto di token" not in log, log[-300:]
+    _kw, res, _log = _richiesta("groq", "openai/gpt-oss-20b", 200, text="a metà", finish="length")
+    assert res["text"] == "a metà" and res["finish"] == "length", res
+
+
 if __name__ == "__main__":
     ok = total = 0
     for name, fn in list(globals().items()):

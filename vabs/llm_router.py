@@ -125,6 +125,23 @@ def _is_gemini3(slot: "Slot") -> bool:
     return "generativelanguage.googleapis.com" in slot.provider.base_url and "gemini" in slot.model
 
 
+# max_tokens conta anche il ragionamento. Con un tetto corto (i riassunti: 200-700) gpt-oss e nemotron finivano i token
+# prima di scrivere (risposta vuota) e gemini-3-flash si fermava a metà frase. Solo famiglie provate dal vero: un parametro
+# sconosciuto fa rifiutare la richiesta. Su Gemini «low» non basta; i turni normali (tetto più alto) ragionano come prima.
+SHORT_ANSWER = 1000
+_LESS_REASONING: tuple[tuple[str, str, dict[str, Any]], ...] = (
+    ("groq", r"gpt-oss", {"reasoning_effort": "low"}),
+    ("gemini", r"gemini-3[\d.]*-flash", {"reasoning_effort": "minimal"}),
+    ("openrouter", r"nemotron", {"extra_body": {"reasoning": {"enabled": False}}}),
+)
+
+
+def _less_reasoning(slot: "Slot", max_tokens: int) -> dict[str, Any]:
+    if max_tokens >= SHORT_ANSWER:
+        return {}
+    return next((kw for prov, model, kw in _LESS_REASONING if prov == slot.provider.name and re.search(model, slot.model)), {})
+
+
 def estimate_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> int:
     n = len(json.dumps(_without_extra(messages), ensure_ascii=False)) + (len(json.dumps(tools)) if tools else 0)
     return n // 3  # stima prudente senza tokenizer (niente tiktoken: RAM/download inutili)
@@ -609,7 +626,7 @@ class LLMRouter:
         temperature: float | None, max_tokens: int,
     ) -> AsyncIterator[dict[str, Any]]:
         kwargs: dict[str, Any] = {"model": slot.model, "messages": self._prepare_for_slot(slot, messages),
-                                  "max_tokens": max_tokens, "stream": True}
+                                  "max_tokens": max_tokens, "stream": True, **_less_reasoning(slot, max_tokens)}
         if temperature is not None:
             kwargs["temperature"] = temperature
         if tools and slot.provider.supports_tools:
@@ -667,7 +684,7 @@ class LLMRouter:
 
         parsed = [self._finalize_call(c) for c in calls if c["name"]]
         if text_len == 0 and not parsed:
-            raise EmptyResponse("risposta vuota")
+            raise EmptyResponse("risposta vuota" + (": tetto di token finito prima della risposta" if finish == "length" else ""))
         if parsed:
             yield {"type": "tool_calls", "calls": parsed}
         yield {"type": "done", "usage": usage, "finish": finish}
@@ -727,7 +744,7 @@ class LLMRouter:
 
     async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None,
                    task: str = "smart", **kw: Any) -> dict[str, Any]:
-        """Versione non interattiva: consuma lo stream e restituisce {text, tool_calls, message, provider, model, usage}."""
+        """Versione non interattiva: consuma lo stream e restituisce {text, tool_calls, message, provider, model, usage, finish}."""
         text: list[str] = []
         calls: list[dict[str, Any]] = []
         info: dict[str, Any] = {}
@@ -742,7 +759,7 @@ class LLMRouter:
             elif t == "provider":
                 info.update(provider=ev["provider"], model=ev["model"])
             elif t == "done":
-                info["usage"] = ev.get("usage")
+                info.update(usage=ev.get("usage"), finish=ev.get("finish"))
         body = "".join(text)
         return {"text": body, "tool_calls": calls, "message": self.assistant_message(body, calls), **info}
 
