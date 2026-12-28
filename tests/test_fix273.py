@@ -160,7 +160,7 @@ def test_modello_che_non_traduce():
     en = i18n_en.WEB
     for fn, code in ((lambda n, t: t, "pl"), (lambda n, t: en[t], "pl"), (lambda n, t: "Zz " + t, "ru"), (lambda n, t: None, "pl")):   # ricopia l'italiano, l'inglese, alfabeto sbagliato, niente
         with casa():
-            r = Traduttore(fn)
+            i18n.set_lang("it"); r = Traduttore(fn)   # i testi controllati sono in italiano, il sistema può non esserlo (su GitHub è in inglese)
             try:
                 run(languages.translate(r, code)); raise AssertionError(code)
             except languages.LanguageError as e:
@@ -180,6 +180,7 @@ def test_risposte_storte():
 def test_strumento_chiede_e_aggiunge():
     presi = []
     with casa(), tempfile.TemporaryDirectory() as t, mock.patch.object(tts, "installed", lambda: True), mock.patch.object(tts, "download", lambda v, *a: presi.append(v)):
+        i18n.set_lang("it")
         for kind in kinds.KINDS:   # in Chat e in Code
             with tempfile.TemporaryDirectory() as t2:
                 tb, ask, _ = _box(t2, kind=kind); tb.router = Traduttore(bene)

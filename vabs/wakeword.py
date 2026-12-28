@@ -47,8 +47,8 @@ DECOYS = {"es": ("la gente", "gente", "gerente", "despierta", "despierto", "desp
           "de": ("die", "agentur", "macht", "mach", "wacht", "wache"),
           "pt": ("gerente", "gente", "concorda", "acordo", "de acordo", "de", "a", "o")}
 # Secondo ascolto, solo quando la frase è scattata: «la gente si sveglia» suona quasi uguale. Con le esche nel primo ascolto si perdevano avvii
-# giusti (con l'eco 23 su 30 invece di 29); qui no: annulla solo una parola estranea, e «gente sveglia» è la frase sentita male. Voci sintetiche, due voci:
-# frase giusta sentita quanto prima (393 su 396), scatti sbagliati su frasi simili da 201 a 16 su 312. Lingua: (parole vicine, esche)
+# giusti (con l'eco 23 su 30 invece di 29); qui annulla solo una parola estranea, e «gente sveglia» è la frase sentita male. Due voci sintetiche:
+# frase giusta 724 volte su 732 (prima 726), scatti sbagliati su frasi simili e parlato da 399 a 33 su 624. Lingua: (parole vicine, esche)
 RECHECK = {"it": (("gente", "sveglia", "svegliami", "sveglio"),
                   ("la gente", "gerente", "si", "è", "svegliato", "svegliata", "svegliate", "svegliatevi", "che", "non", "un", "gentilmente", "niente", "già", "mi"))}
 CHUNK = RATE // 4 * 2          # 0,25 s di audio a 16 bit

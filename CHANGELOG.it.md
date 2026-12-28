@@ -22,7 +22,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
-- Frase di avvio italiana: «agente svegliati» poteva partire da sola sentendo frasi simili, come «la gente si sveglia presto». Ora, quando scatta, V.A.B.S riascolta e annulla se la frase era un'altra; quella giusta si sente come prima. Il servizio di ascolto va riavviato una volta.
+- Frase di avvio italiana: «agente svegliati» poteva partire da sola sentendo frasi simili, come «la gente si sveglia presto». Ora, quando scatta, V.A.B.S riascolta e annulla se la frase era un'altra. Con voci sintetiche: scatti sbagliati da 399 a 33 su 624, frase giusta sentita 724 volte su 732 (prima 726). Il servizio di ascolto va riavviato una volta.
 - App Android: «microfono error 11» mentre si parla. L'app rifaceva il riconoscitore di Android a ogni ascolto; ora ne tiene uno solo e, se Android lo scollega, la pagina riprova da sola (ricompila l'app con `./android/build.sh install`).
 - App, voce: una frase tagliata da un guasto del microfono non parte più come se fosse intera e non vale come Sì a voce.
 - App, voce: fermare il microfono o uscire dallo schermo della voce ora annulla davvero. Prima il microfono poteva riaccendersi da solo.

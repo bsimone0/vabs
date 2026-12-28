@@ -22,7 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
-- Italian wake phrase: “agente svegliati” could start by itself on similar sentences, such as “la gente si sveglia presto”. Now, when it fires, V.A.B.S listens again and cancels if the sentence was another one; the right phrase is heard as before. The listening service must be restarted once.
+- Italian wake phrase: “agente svegliati” could start by itself on similar sentences, such as “la gente si sveglia presto”. Now, when it fires, V.A.B.S listens again and cancels if the sentence was another one. With synthetic voices: false starts from 399 to 33 out of 624, right phrase heard 724 times out of 732 (726 before). The listening service must be restarted once.
 - Android app: “microphone error 11” while talking. The app rebuilt Android's speech recognizer at every listen; now it keeps one, and if Android drops it the page tries again by itself (rebuild the app with `./android/build.sh install`).
 - App, voice: a sentence cut off by a microphone failure is no longer sent as if it were complete, nor taken as a spoken Yes.
 - App, voice: stopping the microphone or leaving the voice screen now really cancels. Before, the microphone could switch itself back on.
