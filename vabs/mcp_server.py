@@ -276,7 +276,7 @@ class Team:
         old = (await asyncio.to_thread(memory.past, self.data, str(query), self.workdir, kinds.CHAT if chat else kinds.CODE))[0] if on and not solo_note else ""
         if notes.vault_dir() is None and not old:
             return "ERRORE: memoria lunga spenta (VABS_NOTES=off)"
-        hits = notes.search(str(query), None if tutti_i_progetti and not chat else self.workdir, others="nota" if tutti_i_progetti else "", auto=on)
+        hits = notes.search(str(query), None if tutti_i_progetti and not chat else self.workdir, others="nota" if tutti_i_progetti else "", auto=on and not solo_note)
         self._log("cerca_note", True, 0)
         return self.redact("\n\n".join(x for x in (notes.format_hits(hits) if hits or not old else "", esterni.clean(old), "" if on or solo_note else memory.OFF_NOTE) if x))
 

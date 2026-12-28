@@ -29,7 +29,7 @@ from .results import ToolResult
 from .sanitizer import _PH_RE
 from . import sandbox
 from .safety import classify_command, risky_parts, uses_git
-from . import kinds, undo
+from . import kinds, memory, undo
 from .tools_ext import EXT_SCHEMAS, AskSecretFn, ExtTools
 
 __all__ = ["ToolBox", "ToolResult", "TOOL_SCHEMAS", "GUEST_TOOLS"]  # ToolResult è definito in results.py
@@ -135,6 +135,8 @@ class ToolBox(ExtTools):
             return ToolResult(f"ERRORE: {args_error}. Richiama lo strumento con JSON valido.", False, summary="argomenti non validi")
         if self.guest and name not in GUEST_TOOLS:
             return ToolResult("ACCESSO NEGATO: da un dispositivo non fidato puoi solo cercare sul web.", False, summary="non consentito")
+        if name == "read_file" and Path(str((args or {}).get("path") or "")).name == memory.FILE and memory.no_password(self.confirm):
+            return ToolResult(memory.NOT_BY_VOICE, False, refused=True, summary="non a voce")
         fn = getattr(self, f"_t_{name}", None)
         if fn is None:
             names = ", ".join(t["function"]["name"] for t in TOOL_SCHEMAS)

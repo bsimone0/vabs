@@ -51,7 +51,7 @@ def test_quando_il_codice_e_nuovo():
         (h / "vabs/due.py").write_text("c = 1\n"); assert r.changed() == ""
         (h / "vabs/due.py").write_text("c = 22\n"); assert r.changed() == "" and r.changed()   # si muoveva ancora
         (h / "vabs/due.py").unlink(); (h / "main.py").unlink(); assert r.changed() == ""   # copia a metà: si aspetta
-    assert renew.BORN[1] and "vabs/renew.py" in str(list(renew.BORN[0])).replace(os.sep, "/")
+    assert renew.BORN[1] and any(Path(p).as_posix().endswith("vabs/renew.py") for p in renew.BORN[0])
     main = (ROOT / "main.py").read_text(encoding="utf-8"); assert main.index("from vabs import renew") < main.index("from vabs.agent import")   # l'impronta si prende prima di caricare il resto
 
 

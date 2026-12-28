@@ -23,6 +23,7 @@ from typing import Any, Callable
 __all__ = ["SECTION", "remember_request", "pending", "add_entry", "insert_note", "summarize", "memorize", "section_entries",
            "enabled", "set_enabled", "for_prompt", "unsummed", "search_chats", "found_text", "count", "forget"]
 
+FILE = "VABS.md"
 SECTION = "## Chat recenti (riassunti automatici)"
 MAX_ENTRIES = 15
 MAX_SECTION = 3000
@@ -282,8 +283,17 @@ def _day(m: Any) -> str:
     return time.strftime("%Y-%m-%d", time.localtime(m.updated))
 
 
+def no_password(confirm: Any) -> bool:
+    """Turno chiesto a voce senza password: chi parla non deve avere niente delle chat di prima, né ricerca né riassunti né VABS.md."""
+    return bool(getattr(getattr(confirm, "__self__", None), "deny_confirms", False))
+
+
+NOT_BY_VOICE = "NON CONSENTITO a voce senza password: in VABS.md ci sono i riassunti delle chat precedenti. Dillo in una riga e non cercare altre strade."
+
+
 def unsummed(store: Any, data: Path | str, cwd: Path | str, kind: str, skip: str = "", n: int = 3) -> str:
     """Le ultime chat chiuse che non hanno ancora un riassunto (si fa alla prima richiesta di quella dopo): titolo e ultima domanda, presi dal PC."""
+    from .esterni import clean   # può esserci testo incollato: niente finte cornici nelle istruzioni
     out, done = [], _load_done(Path(data)) or {}
     now = time.time()
     for m in _same_place(store, cwd, kind, skip):
@@ -294,7 +304,7 @@ def unsummed(store: Any, data: Path | str, cwd: Path | str, kind: str, skip: str
             continue
         asked = [q for r, t in store.transcript(m.id) if r == "user" and len(q := _said(t)) > 12]
         if asked:
-            out.append(f"- {_day(m)} «{_clip(' '.join((m.title or 'chat').split()), 50)}» (non ancora riassunta). Ultima domanda dell'utente: «{_clip(asked[-1], 160)}»")
+            out.append(f"- {_day(m)} «{clean(_clip(' '.join((m.title or 'chat').split()), 50))}» (non ancora riassunta). Ultima domanda dell'utente: «{clean(_clip(asked[-1], 160))}»")
     return "\n".join(reversed(out))
 
 

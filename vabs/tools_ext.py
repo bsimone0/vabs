@@ -612,7 +612,7 @@ class ExtTools:
     async def _t_search_notes(self, query: str, all_projects: bool = False) -> ToolResult:
         from . import esterni, memory, notes
         data = getattr(self, "data", None)
-        voice = bool(getattr(getattr(self.confirm, "__self__", None), "deny_confirms", False))   # type: ignore[attr-defined]   # chi parla senza password non legge le chat di prima
+        voice = memory.no_password(self.confirm)   # type: ignore[attr-defined]   # chi parla senza password non legge le chat di prima, nemmeno i riassunti
         past, out = "", False
         if data is not None and not voice and memory.enabled(data):   # anche dentro le chat salvate dello stesso posto
             past, out = await asyncio.to_thread(memory.past, data, str(query), self.root, self.kind)   # type: ignore[attr-defined]
@@ -623,7 +623,7 @@ class ExtTools:
         else:
             chat = self.kind == "chat"   # type: ignore[attr-defined]   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
             hits = notes.search(str(query), None if all_projects and not chat else self.root, others="nota" if all_projects else "",   # type: ignore[attr-defined]
-                                auto=data is None or memory.enabled(data))
+                                auto=not voice and (data is None or memory.enabled(data)))
         if out:   # in quelle chat c'erano pagine o allegati: valgono le stesse cautele
             self.watch.saw("chat precedenti", False)   # type: ignore[attr-defined]
         text = notes.format_hits(hits) if hits or not past else ""

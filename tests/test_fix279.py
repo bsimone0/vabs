@@ -32,7 +32,7 @@ BUONO = ("ok", "1.2 s", 1200)
 def _js(prova):
     node = shutil.which("node")
     if not node: return None
-    r = subprocess.run([node, "-e", prova], capture_output=True, text=True, timeout=30, encoding="utf-8")
+    r = subprocess.run([node, "-"], input=prova, capture_output=True, text=True, timeout=30, encoding="utf-8")
     assert r.returncode == 0, r.stderr[-900:]
     return json.loads(r.stdout)
 

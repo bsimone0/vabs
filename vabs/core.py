@@ -290,9 +290,13 @@ _TURN_TAG = re.compile(r"^\s*\[Turno \d+/\d+\]\s*|\n\s*\[Turno \d+/\d+\]\s*$")
 async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[bool, str, dict[str, Any] | None]:
     """(consentito, motivo, input riscritto o None). un Bash permesso gira dentro la sandbox (sandbox.py), così
     .agentignore vale anche per script, glob e link che il classificatore non può vedere."""
+    from . import memory
+    voice = perms is not None and memory.no_password(perms.confirm)   # chi parla senza password non legge le chat di prima
+    if voice and tool == "Read" and Path(str(inp.get("file_path") or "")).name == memory.FILE:
+        return False, memory.NOT_BY_VOICE, None
     ok, why = await decide(perms, tool, inp)
-    if ok and perms is not None and tool == f"mcp__{MCP_NAME}__cerca_note" and getattr(getattr(perms.confirm, "__self__", None), "deny_confirms", False):
-        return ok, why, {**inp, "solo_note": True}   # chi parla senza password non legge le chat di prima
+    if ok and voice and tool == f"mcp__{MCP_NAME}__cerca_note":
+        return ok, why, {**inp, "solo_note": True}
     if not ok or tool != "Bash" or perms is None:
         return ok, why, None
     from . import sandbox

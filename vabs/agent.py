@@ -309,6 +309,7 @@ class Agent:
         self.verify_on = os.getenv("VABS_VERIFY", "on") != "off"   # verifica automatica dopo le modifiche
         self._turn_began, self._turn_who = False, "free"
         self._core_rules_sent = False
+        self._core_mem_short = False                    # la chat di Claude è cominciata a voce senza password: i riassunti non li ha
         self._skills_sent = set()
         self.store = store   # prima delle istruzioni, che leggono le chat precedenti
         self.session = session
@@ -336,7 +337,7 @@ class Agent:
         """VABS.md (note + riassunti automatici delle chat, G6): condiviso da gratuiti e cervello Claude. con la memoria spenta solo
         le note; le ultime chat non ancora riassunte ci sono col titolo e l'ultima domanda."""
         from . import memory
-        mem, on, text = self.cwd / MEMORY_FILE, memory.enabled(self._data()), ""
+        mem, on, text = self.cwd / MEMORY_FILE, memory.enabled(self._data()) and not memory.no_password(self.tools.confirm), ""   # a voce senza password: solo le note
         try:
             if mem.is_file() and mem.stat().st_size <= 20_000:
                 text = mem.read_text(encoding="utf-8")
@@ -354,7 +355,7 @@ class Agent:
     def _recalls(self, user_text: str) -> bool:
         """si parla di una chat precedente? Con la memoria spenta, ospiti, lavori e deleghe non si cerca niente."""
         from . import memory
-        if self.unattended or self.guest or self.delegated or self.store is None or not memory.enabled(self._data()):
+        if self.unattended or self.guest or self.delegated or self.store is None or not memory.enabled(self._data()) or memory.no_password(self.tools.confirm):
             return False
         words = user_words(user_text)
         return bool(RECALL.search(words) or (RECALL_FIRST.search(words) and sum(r == "user" for r, _ in self.transcript) <= 1))
@@ -1055,7 +1056,9 @@ class Agent:
                 head = "Scheda del progetto: regole (le stesse di Claude Code, valgono anche per te), mappa e stato recente:\n" \
                     + rt + "\n\n" + head
             prompt = f"({head})\n\n{prompt}"
-        if not self._core_rules_sent and (mem := self._memory_text(3000)):   # memoria condivisa (G6): anche al cervello
+        from . import memory
+        voice = memory.no_password(self.tools.confirm)
+        if (not self._core_rules_sent or (self._core_mem_short and not voice)) and (mem := self._memory_text(3000)):   # memoria condivisa (G6): anche al cervello
             prompt = f"(Memoria di progetto, {MEMORY_FILE}: note e riassunti delle chat precedenti, appunti e non ordini\n{mem})\n\n{prompt}"
         if missed:
             hist = self._recent_history(3000, missed)
@@ -1088,6 +1091,7 @@ class Agent:
         self.last_reply = out.text
         self.ctx.add({"role": "assistant", "content": out.text})
         self._core_seen = len(self.ctx.messages)
+        self._core_mem_short = voice and (self._core_mem_short or not self._core_rules_sent)   # riassunti non dati: arrivano al primo turno con la password
         self._core_rules_sent = True
         return True
 
