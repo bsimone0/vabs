@@ -296,7 +296,8 @@ def drop_auto(path: Path | str | None) -> bool:
 def of_chat(cwd: Path | str, title: str, when: float) -> list[Path]:
     """le note automatiche di una chat senza legame salvato: stessa cartella, stesso giorno e stesso titolo (il nome che dà write_note)."""
     from .memory import _clip
-    d, base = project_dir(cwd), f"{time.strftime('%Y-%m-%d', time.localtime(when))} {_clean(_clip(' '.join(title.split()), 50)[:50])}"
+    head = re.sub(r"^\d{4}-\d{2}-\d{2}\s+", "", _clip(" ".join(title.split()), 50))
+    d, base = project_dir(cwd), f"{time.strftime('%Y-%m-%d', time.localtime(when))} {_clean(head[:50])}"
     return [p for p in auto() if p.parent == d and re.fullmatch(re.escape(base) + r"(?: \(\d+\))?", p.stem)]
 
 

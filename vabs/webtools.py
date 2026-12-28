@@ -36,6 +36,7 @@ MAX_BYTES = 1_500_000
 TOTAL_TIMEOUT = 30.0   # secondi per l'intera fetch, redirect compresi
 # «Web» accanto alla casella: "" = decide V.A.B.S · on = cerca prima di rispondere · off = niente ricerche né pagine
 CHOICES = ("", "on", "off")
+TOOLS = frozenset({"web_search", "web_fetch"})   # con «off» il modello non li vede nemmeno
 OFF_NOTE = ("RIFIUTATO: l'utente ha spento la ricerca sul web (pulsante «Web»). Rispondi con ciò che sai, senza passare da curl o altri comandi, "
             "e se servono dati aggiornati dillo: può riaccenderla da lì.")
 OFF_TURN = "La ricerca sul web è spenta dall'utente: rispondi con ciò che sai, senza cercare né aprire pagine, e se servono dati aggiornati dillo."

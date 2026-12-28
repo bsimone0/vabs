@@ -1474,7 +1474,7 @@ function oSearch(q) {   // prima chi ha le parole nel nome, poi chi le ha nella 
 function oFind() {
   const q = $("#oQ").value.trim(), box = $("#oRes"), was = box.innerHTML; oHits = oSearch(q);
   $("#opts").classList.toggle("finding", !!q); box.hidden = !q; $("#opts .top").classList.toggle("asking", !!q || document.activeElement === $("#oQ"));
-  const now = !q ? "" : oHits.map((h, i) => `<button class="orow ct" data-i="${i}"><span><b>${esc(h.name)}</b>${h.el ? `<small>${esc(T(OPTS[h.k]) + (h.more ? " · " + h.more : ""))}</small>` : ""}</span></button>`).join("") || `<p class="sys ct">${esc(T("Nessuna impostazione con «{q}»").replace("{q}", q))}</p>`;
+  const now = !q ? "" : oHits.map((h, i) => `<button class="orow ct" data-i="${i}"><span><b>${esc(h.name)}</b>${h.el ? `<small>${esc(T(OPTS[h.k]) + (h.more ? " · " + h.more : ""))}</small>` : ""}</span></button>`).join("") || `<p class="sys ct">${esc(T("Nessuna impostazione con «{q}»").replace("{q}", () => q))}</p>`;
   if (now !== oFind.last || !was) box.innerHTML = oFind.last = now;
 }
 function oClear() { $("#oQ").value = ""; oFind(); }
@@ -1482,7 +1482,7 @@ function oGo(h) {
   if (!h) return;
   if (h.el && !h.el.isConnected) h = oSearch($("#oQ").value).find(x => x.k === h.k && x.name === h.name) || {k: h.k};   // la sezione si è ridisegnata intanto
   $("#oQ").blur(); oClear(); oGoal = h.k; oEl = h.el; oMark(oGoal);   // resta accesa la sua voce anche in fondo alla pagina
-  if (!h.el) return oJump();
+  if (!h.el) { oJump(); return $(`#oNav [data-s=${h.k}]`).focus({preventScroll: true}); }   // chi usa la tastiera riparte da lì
   for (let d = h.el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
   oJump(); h.el.classList.add("found"); setTimeout(() => h.el.classList.remove("found"), 2300);
   (h.el.matches("button,a,summary") ? h.el : h.el.querySelector("button,input") || h.el).focus({preventScroll: true});

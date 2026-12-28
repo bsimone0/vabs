@@ -14,6 +14,8 @@ from tests.test_fix264 import Web
 from tests.test_fix281 import _Notes, _web
 
 from vabs import core, i18n_en, i18n_web, kinds, mcp_server, webtools
+from vabs.agent import FOLLOWS
+from vabs.tools import TOOL_SCHEMAS
 
 ROOT = Path(__file__).resolve().parent.parent
 HTML = (ROOT / "vabs/web_static/index.html").read_text(encoding="utf-8")
@@ -31,7 +33,7 @@ class _Rete:
         for p in self.p: p.start()
         return self
     def __exit__(self, *a):
-        for p in self.p: p.stop()
+        for p in reversed(self.p): p.stop()
 
 
 def _router(*testi):
@@ -61,6 +63,7 @@ def test_mai_vale_nel_codice():
         nomi, msgs = ag.router.visti[0]
         assert {"web_search", "web_fetch"} <= set(nomi) and webtools.OFF_TURN not in msgs[0]["content"] and rete.chiesto == []
         assert run(ag.tools.execute("web_search", {"query": "x"})).ok
+        assert webtools.TOOLS <= {t["function"]["name"] for t in TOOL_SCHEMAS}
 
 
 def test_mai_vale_per_claude_e_per_la_squadra():
@@ -93,12 +96,15 @@ def test_la_squadra_senza_web():
 def test_sempre_cerca_prima():
     with env() as e, _Notes(e.root / "vault"), _Rete() as rete:
         ag, _, _ = _agent(e, []); ag.tools.web = "on"
-        ag.router = _router("ha vinto la lista B (esempio.org)", "domani si riunisce il parlamento", "ciao!")
+        ag.router = _router("ha vinto la lista B (esempio.org)", "domani si riunisce il parlamento", "sole", "ciao!")
         run(ag.run_turn(LUNGA))
         assert rete.chiesto == [LUNGA]
         _, msgs = ag.router.visti[0]
         assert msgs[-1]["role"] == "tool" and "lista B" in msgs[-1]["content"] and webtools.UNTRUSTED.strip() in msgs[-1]["content"]   # stesse cautele di una ricerca chiesta dal modello
         run(ag.run_turn("e domani?")); assert rete.chiesto[-1] == LUNGA + " e domani?"   # un seguito breve porta con sé la domanda
+        run(ag.run_turn("meteo Roma")); assert rete.chiesto[-1] == "meteo Roma"   # breve ma nuova: la domanda di prima non esce, e non sporca la ricerca
+        for x in ("perché?", "e a Milano", "what about Rome?", "y mañana?", "et demain ?", "wann?", "E quando?"): assert FOLLOWS.match(x), x
+        for x in ("meteo Roma", "prezzo oro oggi", "elezioni Portogallo", "Euro 2028", "news today", "quanto costa iPhone"): assert not FOLLOWS.match(x), x
         n = len(rete.chiesto); run(ag.run_turn("ciao")); assert len(rete.chiesto) == n and not ag._web_first("continua")
         assert not ag.is_chat("meteo Roma") and ag.is_chat("ciao")   # breve ma da cercare: servono gli strumenti
         assert ag._web_first(LUNGA) and not ag._web_first(LUNGA + kinds.VOICE_NOTE)   # a voce conta la velocità
@@ -117,8 +123,10 @@ def test_sempre_non_manda_fuori_segreti():
 
 
 def test_haiku_non_boccia_cio_che_viene_dal_web():
-    with env() as e, _Notes(e.root / "vault"), _Rete():
-        for scelta, atteso in (("on", []), ("", [LUNGA])):   # senza ricerca il controllo resta
+    def rotto(q, n=6): raise webtools.WebError("bloccato")
+    with env() as e, _Notes(e.root / "vault"), _Rete() as rete:
+        for scelta, atteso in (("on", []), ("", [LUNGA]), ("on", [LUNGA])):   # senza ricerca, o se non riesce, il controllo resta
+            if scelta and atteso: rete.p.append(mock.patch.object(webtools, "search", rotto)); rete.p[-1].start()
             ag, _, _ = _agent(e, []); ag.tools.web = scelta; ag.router = _router("ha vinto la lista B")
             visto = []
             async def rivedi(testo): visto.append(testo)

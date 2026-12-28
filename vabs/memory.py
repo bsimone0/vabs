@@ -384,12 +384,12 @@ def drop_chats(data: Path | str, store: Any, gone: list[Any]) -> int:
     try:
         done = _load_done(data) or {}
         recs = [(m, done.pop(m.id, None)) for m in gone]
-        if all(r is None for _, r in recs):
-            return 0
-        _save_done(data, done)
+        if any(r is not None for _, r in recs):
+            _save_done(data, done)
         others = {str(r["line"]) for r in done.values() if isinstance(r, dict) and r.get("line")}
         heads = {_head(m) for m in store._metas()}
         for m, rec in recs:
+            rec = {} if rec is None else rec   # registro perso o rovinato: valgono data e titolo
             if not isinstance(rec, dict) or rec.get("state") == "niente":
                 continue
             ok, head = _drop(rec), _head(m)

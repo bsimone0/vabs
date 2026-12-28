@@ -153,6 +153,12 @@ def user_words(text: str) -> str:
     return text.replace(kinds.VOICE_NOTE, "")
 
 
+OUTSIDE = frozenset({"search_notes", "web_search"})   # riusciti: la risposta viene da note, chat e pagine, che chi ricontrolla non vede
+# breve seguito della domanda di prima («e domani?», «perché?», «what about Rome?»): da solo non dice niente a un motore di ricerca
+FOLLOWS = re.compile(r"^\W*(?:(?:e|ed|ma|però|invece|anche|allora|and|but|or|what about|how about|y|e?t|pero|mais|und|aber|mas)\s"
+                     r"|(?:perch[eé]|quando|dove|chi|come|come mai|quant[oaie]|qual[ei]|why|when|where|who|how|how much|por qu[eé]|cu[aá]ndo|d[oó]nde|qui[eé]n|pourquoi|quand|o[uù]|qui"
+                     r"|warum|wann|wo|wer|wie|porqu[eê]|quem|onde)\W*$)", re.I)
+
 # la richiesta parla di una chat precedente. I modelli piccoli non chiedono da soli di cercare: lo fa V.A.B.S prima di farli rispondere
 RECALL = re.compile(r"\b(?:altr[ae] (?:chat|conversazion\w+)|(?:chat|conversazion\w+) (?:precedent\w+|passat\w+|scors\w+|di (?:ieri|prima))|altra volta|(?:volta|settimana) scorsa"
                     r"|other chats?|(?:previous|earlier|last) (?:chats?|conversations?)|last time|otros? chats?|otra vez que|autres? (?:chats?|conversations?)|derni[eè]re fois"
@@ -723,7 +729,8 @@ class Agent:
             if self.guest:
                 tools = [t for t in TOOL_SCHEMAS if t["function"]["name"] in GUEST_TOOLS]
             if self.tools.web == "off":   # chi non può usarli non li vede
-                tools = [t for t in tools if t["function"]["name"] not in GUEST_TOOLS]
+                from .webtools import TOOLS as WEB_TOOLS
+                tools = [t for t in tools if t["function"]["name"] not in WEB_TOOLS]
             if self.is_chat(user_text):
                 # «ciao» faceva 16 chiamate (leggeva/modificava STATO.md per le regole): 32 s.
                 # Una chiacchiera ai gratuiti = una risposta sola, senza strumenti.
@@ -731,11 +738,11 @@ class Agent:
             pre: dict[str, Any] = {"preload": self.preload} if self.preload else {}
             more: dict[str, Any] = {"think": think, "max_tokens": THINK_ROOM[think]} if think else {}   # il pensiero conta nel tetto della risposta: di più, o resta a metà
             if tools and self._recalls(user_text) and "search_notes" in {t["function"]["name"] for t in tools}:
-                await self._run_first("ricorda01", "search_notes", {"query": user_words(user_text)[:300]})
-                ran_tools.add("search_notes")
+                if await self._run_first("ricorda01", "search_notes", {"query": user_words(user_text)[:300]}):
+                    ran_tools.add("search_notes")
             if tools and self._web_first(user_text):   # la ricerca c'è sempre, anche se il modello non la chiederebbe
-                await self._run_first("cercaweb1", "web_search", {"query": self._web_query(user_text)})
-                ran_tools.add("web_search")
+                if await self._run_first("cercaweb1", "web_search", {"query": self._web_query(user_text)}):
+                    ran_tools.add("web_search")   # non riuscita: la risposta viene da ciò che il modello sa, e si ricontrolla
             for _ in range(self.max_steps):
                 rep = await self.ctx.fit(self.router, self.turn_task, tools, **pre)
                 if rep.summarized_messages:
@@ -834,7 +841,7 @@ class Agent:
                                   "mandata. Chiamalo ora con text e seconds (se l'utente non ha dato un ritardo, seconds=0); poi dì in una riga cosa hai fatto."})
                     continue
                 if not calls:
-                    if self._review_q and not ran_tools & {"search_notes", "web_search"}:   # chi ricontrolla non vede note, chat e pagine, e scartava risposte giuste
+                    if self._review_q and not ran_tools & OUTSIDE:   # chi ricontrolla non vede note, chat e pagine, e scartava risposte giuste
                         await self._review_free(user_text)
                     return
                 if self.auto and self.turn_task == "fast":   # non era banale: servono strumenti -> modelli migliori
@@ -860,7 +867,8 @@ class Agent:
                         continue
                     self.ui.tool_start(c["name"], c["arguments"])
                     res = await self.tools.execute(c["name"], c["arguments"], c.get("arguments_error"))
-                    ran_tools.add(c["name"])
+                    if res.ok or c["name"] not in OUTSIDE:
+                        ran_tools.add(c["name"])
                     self.ui.tool_end(c["name"], res)
                     note, stop_now = self._track(c, res)
                     stop = stop or stop_now
@@ -963,7 +971,7 @@ class Agent:
         effort = cat.effort(model, d.effort) if cat is not None else d.effort
         return "claude", effort, f"Claude {self._mname(model)}, ragionamento {effort} ({how}){self._skill_note()}", model
 
-    async def _run_first(self, cid: str, name: str, args: dict[str, Any]) -> None:
+    async def _run_first(self, cid: str, name: str, args: dict[str, Any]) -> bool:
         """Uno strumento usato prima di far rispondere il modello, come se l'avesse chiesto lui: stessi filtri, stesse cautele."""
         c: dict[str, Any] = {"id": cid, "name": name, "arguments": args, "raw_arguments": json.dumps(args, ensure_ascii=False)}
         self.ctx.add(self.router.assistant_message("", [c]))
@@ -971,6 +979,7 @@ class Agent:
         res = await self.tools.execute(name, args)
         self.ui.tool_end(name, res)
         self.ctx.add({"role": "tool", "tool_call_id": cid, "content": res.text})
+        return res.ok
 
     def _web_first(self, user_text: str) -> bool:
         """«Web: sempre» vale per ciò che l'utente scrive: non a voce, non nei lavori automatici, non per «ciao» o «continua»."""
@@ -984,7 +993,7 @@ class Agent:
         said = [w for r, t in self.transcript if r == "user" and (w := memory._said(t))]
         now = memory._said(user_text) or user_text
         before = said[-2] if len(said) > 1 and said[-1] == now else ""
-        return (f"{before[:140]} {now}" if before and len(now.split()) < 5 else now)[:240].strip()
+        return (f"{before[:140]} {now}" if before and len(now.split()) < 5 and FOLLOWS.match(now) else now)[:240].strip()   # «meteo Roma» è una domanda nuova: va da sola
 
     def _think_now(self, user_text: str) -> str:
         """Il livello scelto dall'utente vale per ciò che scrive: a voce conta rispondere subito, e i lavori automatici non cambiano."""
