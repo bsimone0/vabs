@@ -114,6 +114,14 @@ def test_con_la_chat_va_via_il_riassunto():
                 R = _chat(w.st, d, "code", resta, ("user", "x")); X = _chat(w.st, d, "code", via, ("user", "x")); notes.write_note(d, "della rimasta", "chat", title=resta, when=R.updated)
                 assert (await w.req("POST", "/api/chats/delete", {"id": X.id}))[0] == 200 and restano()[0] == ["della rimasta"], restano()
                 assert (await w.req("POST", "/api/chats/delete", {"id": R.id}))[0] == 200 and restano()[0] == [], restano()
+            I1, I2 = (_chat(w.st, d, "code", "uguale", ("user", "x")) for _ in "12"); riga = f"{giorno} «uguale»: stesso testo"; memory.add_entry(f, riga)   # due riassunti identici = una riga sola
+            memory._save_done(e.data, {m.id: {"t": 1, "state": "fatto", "line": riga, "note": "", "cwd": str(d)} for m in (I1, I2)})
+            assert (await w.req("POST", "/api/chats/delete", {"id": I1.id}))[0] == 200 and restano()[1] == ["stesso testo"], restano()
+            assert (await w.req("POST", "/api/chats/delete", {"id": I2.id}))[0] == 200 and restano()[1] == [], restano()
+            ieri = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)); K = _chat(w.st, d, "code", "ripresa", ("user", "x")); O = _chat(w.st, d, "code", "ripresa", ("user", "x"), ago=86400)
+            memory.add_entry(f, f"{ieri} «ripresa»: di quella ripresa oggi"); memory._save_done(e.data, {})
+            assert (await w.req("POST", "/api/chats/delete", {"id": O.id}))[0] == 200 and restano()[1] == ["di quella ripresa oggi"], restano()   # nel dubbio non si tocca
+            f.write_text(f.read_text().replace(f"- {ieri} «ripresa»: di quella ripresa oggi\n", "")); assert (await w.req("POST", "/api/chats/delete", {"id": K.id}))[0] == 200
             P = _chat(w.st, d, "code", "persa", ("user", "x")); notes.write_note(d, "registro perso", "chat", title=P.title, when=P.updated); memory.add_entry(f, f"{giorno} «persa»: registro perso")
             memory._done_path(e.data).write_text("{rotto"); assert restano() == (["registro perso"], ["registro perso"])
             assert (await w.req("POST", "/api/chats/delete", {"id": P.id}))[0] == 200 and restano() == ([], []), restano()   # valgono data e titolo

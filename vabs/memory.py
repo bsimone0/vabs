@@ -364,9 +364,10 @@ def past(data: Path | str, query: str, cwd: Path | str, kind: str) -> tuple[str,
         return "", False
 
 
-def _drop(rec: dict[str, Any]) -> bool:
+def _drop(rec: dict[str, Any], keep: set[str] | frozenset[str] = frozenset()) -> bool:
+    """Toglie riga e nota di un riassunto. keep = righe di altre chat: due riassunti identici sono una riga sola."""
     from . import notes
-    ok = bool(rec.get("line")) and drop_entry(Path(str(rec.get("cwd") or "")) / "VABS.md", str(rec["line"]))
+    ok = bool(rec.get("line")) and str(rec["line"]) not in keep and drop_entry(Path(str(rec.get("cwd") or "")) / "VABS.md", str(rec["line"]))
     return notes.drop_auto(rec.get("note")) or ok
 
 
@@ -388,19 +389,25 @@ def drop_chats(data: Path | str, store: Any, gone: list[Any]) -> int:
             _save_done(data, done)
         others = {str(r["line"]) for r in done.values() if isinstance(r, dict) and r.get("line")}
         left = store._metas()
-        heads, names = {_head(m) for m in left}, {notes.chat_name(m.title or "chat", m.updated) for m in left}
+
+        def held(m: Any, name: Any) -> bool:
+            """Può essere di una chat rimasta: stesso nome, e quel giorno o dopo (ripresa più tardi, la sua data è cambiata)."""
+            return any(_day(x) >= _day(m) and name(x)[10:] == name(m)[10:] for x in left)
+
+        def note_name(m: Any) -> str:
+            return notes.chat_name(m.title or "chat", m.updated)
         kept = {str(r["note"]) for r in done.values() if isinstance(r, dict) and r.get("note")}
         for m, rec in recs:
             rec = rec if isinstance(rec, dict) else {}   # registro perso o rovinato: valgono data e titolo
             if rec.get("state") == "niente":
                 continue
-            ok, head = _drop(rec), _head(m)
-            if head not in heads:
+            ok, head = _drop(rec, others), _head(m)
+            if not held(m, _head):
                 path = Path(m.cwd) / "VABS.md"   # riga corretta a mano o senza legame
                 for ln in _entries(path.parent):
                     if ln[2:].startswith(head) and ln[2:] not in others:
                         ok = drop_entry(path, ln[2:]) or ok
-                if not rec.get("note") and notes.chat_name(m.title or "chat", m.updated) not in names:   # la nota può essere di una chat rimasta
+                if not rec.get("note") and not held(m, note_name):
                     ok = any([notes.drop_auto(p) for p in notes.of_chat(m.cwd, m.title or "chat", m.updated) if str(p) not in kept]) or ok
             n += ok
     except Exception:  # noqa: BLE001
