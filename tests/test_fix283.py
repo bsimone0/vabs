@@ -244,7 +244,8 @@ def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
       stato = 404; await readAloud(a, "Prima."); o.manca = ttsLocal; detto.length = 0; muta = true; await readAloud(a, "Prima."); o.muta = [detto.length, avvisi.length, a.title];
       detto.length = 0; await say("non richiesta"); o.zitta = detto.length;
       muta = false; replay = false; aperta = false; parla = true; const lenta = readAloud(a, lunga); await attesa(1); await say("Risposta a voce."); await lenta; await attesa(20); o.voce = [detto.at(-1), detto.filter(x => x === "qui:Risposta a voce.").length, a.title, spenti];
-      ttsLocal = true; stato = 200; n = 0; ttsFetch = async t => n++ ? {ok: false, status: 500} : vera(t); detto.length = finite = 0; await say(lunga.slice(0, 700)); o.voce_a_meta = [detto.map(x => x.replace("qui:", "")).join(" ") === lunga.slice(0, 700).trim(), detto.filter(x => x.startsWith("qui:")).length > 0, finite]; ttsFetch = vera;
+      ttsLocal = true; stato = 200; n = 0; ttsFetch = async t => n++ ? {ok: false, status: 500} : vera(t); detto.length = finite = 0; await say(lunga.slice(0, 700)); o.voce_a_meta = [detto.map(x => x.replace("qui:", "")).join(" ") === lunga.slice(0, 700).trim(), detto.filter(x => x.startsWith("qui:")).length > 0, finite];
+      delete window.speechSynthesis; ttsLocal = true; n = 0; detto.length = finite = 0; await say(lunga.slice(0, 700)); o.senza_browser = [detto.length, finite]; ttsFetch = vera;
       console.log(JSON.stringify(o)); })();""")
     if o is None:
         return
@@ -260,6 +261,7 @@ def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
     assert o["ripiego"] == [["qui:Prima. Seconda."], True] and o["manca"] is False, o   # senza la voce del PC c'è quella del browser
     assert o["voce"] == ["qui:Risposta a voce.", 1, "Ascolta", 0], o   # la risposta a voce ferma la lettura, e la lettura fermata non la interrompe
     assert o["voce_a_meta"] == [True, True, 1], o   # lo stesso per le risposte a voce, e il microfono si riapre una volta sola
+    assert o["senza_browser"] == [1, 1], o   # app Android: la voce del browser non c'è, ma il microfono si riapre lo stesso
     assert o["muta"] == [0, 1, "Ascolta"] and o["zitta"] == 0, o   # nessuna voce: lo dice; il resto parla solo quando deve
 
 

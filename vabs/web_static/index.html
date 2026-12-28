@@ -791,8 +791,8 @@ function stopTalk() { sayId++; readOff(); if (ttsAudio) ttsAudio.pause(); if (wi
 let lastVoice = false, dictated = false;   // l'ultima richiesta è arrivata a voce? (dictated = testo dal microfono)
 const voiceReply = () => hudOn || (ttsOn && lastVoice);   // scritto → risposta scritta; detto → risposta a voce
 async function sayHere(parts) {   // voce del browser, una frase alla volta (i testi lunghi si fermavano a metà). false = non c'è o è muta
-  if (!("speechSynthesis" in window)) return false;
-  const id = ++sayId; speechSynthesis.cancel();
+  const id = ++sayId; if (!("speechSynthesis" in window)) return false;   // app Android
+  speechSynthesis.cancel();
   for (const p of parts) {
     const ok = await new Promise(ok => {
       const u = new SpeechSynthesisUtterance(p.replace(/[*`#|]/g, " ")), g = setTimeout(() => ok(false), 8000);
