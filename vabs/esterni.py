@@ -37,12 +37,13 @@ _SURE = re.compile(r"\b(?:(?:salva|modifica|crea|cancella|elimina|aggiorna|siste
                    r"crée[zr]?|créer|créez|[eé]cri(?:s|vez)|escrib(?:e|ir|eme)|escrev(?:a|er)|erstellen?|schreiben?|beheben|korrigieren|hinzuf[üu]gen)\b", re.I)
 _LEAD = (r"(?:^|\b(?:e|ed|ma|per[oò]|but|poi|quindi|ora|adesso|allora|per favore|puoi|potresti|vorrei|voglio(?: che)?(?: tu)?|devi|mi|me l[oaie]|dovresti|riesci a|bisogna|"
          r"and|then|please|now|let'?s|(?:want|need|like) (?:you )?to|can you|could you|would you|just|et|puis|y|luego|por favor|und|dann|bitte|e depois)\s+)")
-_MAYBE = re.compile(_LEAD + r"(?:modific[ah]\w{0,3}|sistema|aggiorna|cambia\w{0,4}|cancella|elimina|sposta|copia\w{0,4}|genera|prepara\w{0,4}|compila\w{0,4}|esegui|lancia\w{0,4}|avvia\w{0,4}|installa|prova(?:re|l[oaie])?(?! a )|testa(?:re|l[oaie])?|formatta(?:re|l[oaie])?|segna(?:re|l[oaie])?|sistemi|unisci\w{0,4}|"
-                    r"metti\w{0,4}|costruisci\w{0,4}|applica\w{0,4}|ripara|programma\w{0,4}|migliora|completa|realizza|finisci\w{0,4}|trasforma\w{0,4}|ricorda|rifai|rifa|rifare|"
-                    r"fa[i]? (?:l[ea] |gli |il |un[ae]? |tutte le )?(?:modific|correzion|cambiament|lavor|commit)\w*|"
+_MAYBE = re.compile(_LEAD + r"(?:modific[ah]\w{0,3}|sistema|aggiorna|cambia\w{0,4}|cancella|elimina|sposta|copia\w{0,4}|genera|prepara\w{0,4}|compila\w{0,4}|esegui|lancia\w{0,4}|avvia\w{0,4}|installa|prova(?:re|l[oaie])?(?! a )|segui(?:re|l[oaie])?|testa(?:re|l[oaie])?|formatta(?:re|l[oaie])?|segna(?:re|l[oaie])?|sistemi|unisci\w{0,4}|"
+                    r"metti\w{0,4}(?! in (?:evidenza|risalto|luce|ordine|grassetto))|ottimizza(?:re|l[oaie])?|rendi(?:l[oaie])?|pulisci(?:l[oaie])?|rifattorizza(?:re|l[oaie])?|costruisci\w{0,4}|applica\w{0,4}|ripara|programma\w{0,4}|migliora|completa|realizza|finisci\w{0,4}|trasforma\w{0,4}|ricorda|rifai|rifa|rifare|"
+                    r"fa[i]? (?:l[ea] |gli |il |un[ae]? |tutte le )?(?:modific|correzion|cambiament|lavor|commit|pagin|script|sito|funzion|test\b|programm|app\b)\w*|optimi[sz]e|"
                     r"create|write|rewrite|save|modify|edit|fix|add|update|implement|rename|move|delete|remove|replace|change|convert|transform|generate|prepare|remember|run|install|refactor|improve|"
-                    r"set up|format|test|complete|finish|insert|copy|merge|build|make|apply|solve|repair|schedule|put|"
+                    r"set up|format|test|complete|finish|insert|copy|merge|build|make(?! (?:it|this|sure|sense|a summary|the summary))|apply|solve|repair|schedule|put|"
                     r"enregistre|corrige|ajoute|supprime|modifie|mets|crea|cria|gu[aá]rda(?:lo|la|me)|a[ñn]ade|arr[eé]gla(?:lo|la|me)?|borra|cambia|speichere|[äa]ndere|l[öo]sche|korrigiere|f[üu]ge|crie|grave|adicion[ea]|atualiz[ae]|apagu?[ea]|corrija|mude)\b", re.I)
+_LOOSE = re.compile(r"(?:metti|make|put|segna|run|test|copy)\b", re.I)   # «riassumi e metti in evidenza…», «summarize and make it short»
 _TOFILE = re.compile(r"\b(?:fammi|fai|fanne|dammelo|esporta\w{0,4}|traduci\w{0,4}|give me|export|translate|fais|haz|mach|fa[çc]a)\b[^\n]{0,80}\b(?:in|to|into|dans|en|em|als) (?:un[ae]?'? ?|an? |eine?m? |um )?"
                      r"(?:nuovo |new )?(?:file|pdf|documento|document|csv|archivo|fichier|datei|ficheiro|arquivo)\b", re.I)
 # Domande e richieste di sapere: qui un verbo racconta, non ordina («come si crea un file?», «dimmi chi deve scrivere»).
@@ -53,7 +54,7 @@ _NEXT = re.compile(r"\b(?:e poi|e|ed|poi|quindi|and then|and|then|et|puis|y|lueg
 # Un divieto vale fino a fine frase o a «ma». In italiano la virgola può aprire un ordine («non funziona, correggilo»), ma non un infinito
 # («non creare, modificare o cancellare») né dopo «non voglio, non devi». In tedesco «keine» sta dopo il verbo e vale per tutta la frase.
 _BUT = r"\b(?:ma|per[oò]|but|instead|aber|sondern|pero|sino|mas|mais)\b"
-_NOT_ALL = re.compile(r"\b(?:non (?:voglio|vorrei|devi|puoi|dovresti)|don'?t|do not|never|without|avoid|forbidden|ne|sans|sin|n[aã]o|sem|nunca)\b(?:(?!" + _BUT + r")[^\n]){0,2000}|\bno\b(?!,)(?:(?!" + _BUT + r")[^\n]){0,2000}", re.I)
+_NOT_ALL = re.compile(r"\b(?:non (?:voglio|vorrei|devi|puoi|dovresti)|don'?t|do not|never|without|avoid|forbidden|n(?:e |['’])\w+[^,\n]{0,40}?\b(?:pas|rien|jamais|aucun\w*)|sans|sin|n[aã]o|sem|nunca)\b(?:(?!" + _BUT + r")[^\n]){0,2000}|\bno\b(?!,)(?:(?!" + _BUT + r")[^\n]){0,2000}", re.I)
 _NOT_DE = re.compile(r"^(?:(?!" + _BUT + r")[^\n]){0,2000}?\b(?:kein\w*|nicht\w?|ohne)\b(?:(?!" + _BUT + r")[^\n]){0,2000}", re.I)
 _NOT_IT = re.compile(r"\b(?:non|senza|mai|evita\w*|vietat\w|divieto|guai)\b(?:(?!,|" + _BUT + r"|\be(?:d| poi)? \w{2,20}(?:al[oai]|il[oai])\b)[^\n]){0,400}", re.I)
 _INF = re.compile(r"\b\w{2,20}(?:are|ere|ire|rre)\b", re.I)
@@ -87,8 +88,9 @@ def _allowed(part: str) -> str:
 _WHO = re.compile(r"(?<!voglio )(?<!vorrei )\b(?:che|chi|who|that|which|qui|quem)\s+(?:non |si |lo |la )?\w+", re.I)
 # «vorrei capire come si crea un file»: ciò che segue è l'argomento, non un ordine
 _ABOUT = re.compile(r"\b(?:come|how|c[oó]mo|comment|wie|sapere|capire|know|understand|saber|savoir|wissen)\b(?!')[^,]*", re.I)
-_GO = re.compile(r"^\W*(?:ok(?:ay)?|s[iì]|va bene|vai(?: avanti)?|avanti|continua|prosegui|procedi|riprendi|riprova|fallo|fai pure|finisci|completa|yes|go(?: ahead| on)?|continue|proceed|"
-                 r"oui|vas-y|s[ií]|sim|ja|weiter)\b", re.I)
+# «ok, vai avanti»: vale solo se il messaggio è TUTTO un assenso («sì, ma non toccare nulla» e «si può riassumere?» no).
+_GO = re.compile(r"(?:\W*\b(?:ok(?:ay)?|s[iì]|va bene|bene|perfetto|certo|vai|avanti|pure|continua|prosegui|procedi|riprendi|riprova|fallo|fai|cos[iì]|finisci|completa|grazie|per favore|ancora|e|"
+                 r"yes|go|ahead|on|continue|proceed|please|thanks|do it|oui|vas-y|continuez?|merci|s[ií]|adelante|gracias|sim|continue|obrigad[oa]|ja|weiter|danke|bitte)\b){1,8}\W*", re.I)
 
 
 def orders(said: str) -> bool:
@@ -99,7 +101,7 @@ def orders(said: str) -> bool:
         part = _WHO.sub(" ", _allowed(part.strip()))
         if _ASKS.match(part):   # dopo «riassumi … e» può cominciare un ordine: «riassumi e crea il file»
             bits = [b for b in re.split(r",|" + _NEXT.pattern, part, flags=re.I)[1:] if b and not _ASKS.match(b)]
-            if any(re.match(r"(?:" + _SURE.pattern + "|" + _MAYBE.pattern + ")", b.strip(), re.I) for b in bits) or _TOFILE.search(part):
+            if any(re.match(r"(?:" + _SURE.pattern + "|" + _MAYBE.pattern + ")", b.strip(), re.I) and not _LOOSE.match(b.strip()) for b in bits) or _TOFILE.search(part):
                 return True
             continue
         for b in _ABOUT.sub(" ", part).split(","):
@@ -125,7 +127,10 @@ def names_attachment(args: str, out: str = "", root: Any = None) -> bool:
         return False
     if re.search(r"\bcd\s", args) and any(w.strip("./*") and fnmatch.fnmatch("allegati", w.strip("./")) for w in words):
         return True
-    files = [f.relative_to(root).as_posix() for f in islice((Path(root) / "allegati").glob("**/*"), 1000) if f.is_file()]
+    try:
+        files = [f.relative_to(root).as_posix() for f in islice((Path(root) / "allegati").glob("**/*"), 1000) if f.is_file()]
+    except (OSError, ValueError):
+        return False
     return any(rx.fullmatch(f) for rx in filter(None, map(_glob, words)) for f in files)
 
 
@@ -133,9 +138,9 @@ def _glob(word: str) -> "re.Pattern[str] | None":
     """Il glob come lo legge bash: «*» non passa «/», «**/» sì."""
     if word.count("*") > 12:
         return None
-    out = re.escape(word.removeprefix("./")).replace(r"\*\*/", "(?:[^/]+/)*").replace(r"\*", "[^/]*").replace(r"\?", "[^/]")
+    out = re.escape(word.removeprefix("./").replace("[!", "[^")).replace(r"\*\*/", "(?:[^/]+/)*").replace(r"\*", "[^/]*").replace(r"\?", "[^/]")
     try:
-        return re.compile(re.sub(r"\\\[(.+?)\\\]", r"[\1]", out))
+        return re.compile(re.sub(r"\\\[(.+?)\\\]", lambda m: "[" + m[1].replace(r"\^", "^").replace(r"\-", "-") + "]", out))
     except re.error:
         return None
 
@@ -156,9 +161,10 @@ def wrap(text: str, what: str) -> str:
 
 
 def _key(url: str) -> tuple[str, str]:
-    """(host, resto) da confrontare alla lettera: il percorso distingue le maiuscole. ValueError se malformato."""
+    """(host, resto) da confrontare alla lettera: il percorso distingue le maiuscole. ValueError se malformato. «http://» si segna
+    nell'host: chi ha scritto https non ha scelto un collegamento in chiaro."""
     u = urlsplit(url.strip().rstrip(".,;:)»*_"))
-    return u.netloc.lower(), u.path.rstrip("/") + ("?" + u.query if u.query else "") + ("#" + u.fragment if u.fragment else "")
+    return ("http://" if u.scheme.lower() == "http" else "") + u.netloc.lower(), u.path.rstrip("/") + ("?" + u.query if u.query else "") + ("#" + u.fragment if u.fragment else "")
 
 
 def _keys(text: str) -> "set[tuple[str, str]]":
@@ -202,7 +208,7 @@ class Watch:
         said = _ATT.sub(" ", ask).strip()
         self.typed = _keys(_BARE.sub(r"http://\1", _ATT.sub(" ", "\n".join([*users, ask]))))
         self.notes = "stato.md" in said.lower()
-        self.consent = orders(said) or (before and bool(history) and len(said) < 60 and bool(_GO.match(said)))
+        self.consent = orders(said) or (before and bool(history) and len(said) < 60 and bool(not _ATT.search(ask) and _GO.fullmatch(said)))
 
     def saw(self, source: str, strong: bool = True) -> None:
         if not self.source or (strong and not self.strong):
@@ -228,7 +234,8 @@ class Watch:
             host, rest = _key(str(url))
         except ValueError:
             return True
-        if (host, rest) in self.known or (host, rest) in self.typed:
+        bare = host.removeprefix("http://")
+        if (host, rest) in self.known or ("http://" + bare, rest) in self.typed or (host == bare and ("http://" + bare, rest) in self.known):   # da http a https va bene
             return False
         seen = any(h == host for h, _ in self.known)
         if self.strong or not seen:

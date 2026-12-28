@@ -15,7 +15,7 @@ agree that it is published under that license.
 3. **Complete code.** No TODOs or half-finished functions.
 4. **Every change has a test** in `tests/` (`tests/test_<nome>.py`, runnable with `python -m tests.test_<nome>`; `<nome>` = name).
    Tests do not use the network: `tests/stubs.py` simulates openai/httpx. A test must fail without your change.
-5. **Languages**: the program's interface is in Italian and English, with short and clear messages. A new message is
+5. **Languages**: the program's interface is in Italian and English (the app also in Spanish, French, German and Portuguese: `vabs/i18n_web.py`), with short and clear messages. A new message is
    written in Italian in the code and its English goes in `vabs/i18n_en.py` (same placeholders `{0}`; `vabs/i18n.py`
    translates it where it is shown; `tests/test_fix124.py` checks the catalog). The public documentation exists in
    English and Italian: a change to a document must also be made in the other language (glossary in
@@ -29,11 +29,11 @@ agree that it is published under that license.
 ./setup.sh
 source .venv/bin/activate
 for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | tail -1; done
-./vabs.sh --controlli      # controlli d'integrità (gli stessi di ogni avvio)
+./vabs.sh --checks      # controlli d'integrità (gli stessi di ogni avvio)
 ./vabs.sh --diagnostica    # salute generale, senza modelli
 ```
 
-`--controlli` runs the integrity checks (the same as at every start); `--diagnostica` checks the overall health,
+`--checks` runs the integrity checks (the same as at every start); `--diagnostica` checks the overall health,
 without models.
 
 On a PC with little memory, limit each test: `(ulimit -v 2000000; timeout -s KILL 120 python -m tests.test_x)`.

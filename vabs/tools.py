@@ -425,7 +425,7 @@ class ToolBox(ExtTools):
         risk = classify_command(command, self.mode, self.root, self.guard)
         if risk.level == "blocked":
             return ToolResult("BLOCCATO: " + "; ".join(risk.reasons) + ". Non eseguirò questo comando: scegli un'alternativa sicura.", False, summary="bloccato")
-        if self.mode == "normal" and risk.level == "auto" and self.watch.unasked() and self.watch.strong and classify_command(command, "strict", self.root, self.guard).level != "auto":
+        if self.mode == "normal" and risk.level == "auto" and self.watch.unasked() and classify_command(command, "strict", self.root, self.guard).level != "auto":
             risk.escalate("confirm", self.watch.title("comando che non è di sola lettura"))
         leaves_box = risk.host   # prima della riga sotto: su Windows ogni comando diventa «host» solo per chiedere
         if oscompat.IS_WIN:   # senza gabbia ogni comando chiede Sì/No, anche in auto (fail-closed)

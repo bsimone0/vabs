@@ -152,7 +152,7 @@ class _Router(Protocol):
 
 
 SUMMARY_PROMPT = (
-    "Sei un compressore di contesto per un agente di coding da terminale. Riassumi in italiano, in modo denso e fattuale "
+    "Sei un compressore di contesto per un agente di coding. Riassumi in italiano, in modo denso e fattuale "
     "(max 350 parole), la conversazione seguente. Conserva: obiettivo dell'utente, decisioni prese, file creati/modificati "
     "(con percorso), comandi eseguiti e loro esito, errori ancora aperti, prossimi passi. Ometti convenevoli e codice lungo. "
     "I segnaposto tipo [REDACTED_KEY_1] vanno copiati identici."
@@ -222,7 +222,7 @@ class ContextManager:
                 c = (c + " " if c else "") + f"[chiama: {calls}]"
             if role == "tool":
                 c = truncate_text(str(c), 150, head_ratio=0.5)
-            out.append(f"{role.upper()}: {c[:1200]}".replace("\n", "\n    "))   # «USER: …» dentro un file non sembra un turno
+            out.append(f"{role.upper()}: {c[:1200]}".replace("\r", "\n").replace("\n", "\n    "))   # «USER: …» dentro un file non sembra un turno
         return "\n".join(out)
 
     async def fit(self, router: _Router, task: str = "smart", tools: list[dict[str, Any]] | None = None,

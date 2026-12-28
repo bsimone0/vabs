@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-main.py — V.A.B.S: agente AI da terminale (interfaccia rich; la TUI Textual arriva nell'ultimo step).
+main.py — V.A.B.S: agente AI per il PC: ingresso e interfaccia classica nel terminale (app in vabs/desktop.py e vabs/webui.py, pannelli in vabs/tui.py).
 
 Uso:
   ./vabs.sh                       sessione interattiva nella cartella corrente
@@ -554,7 +554,7 @@ def main() -> None:
     from vabs import osservice
     osservice.ensure_streams("background")   # pythonw.exe su Windows (lavori, app web) non ha stdout/stderr
     i18n.install_streams()   # in inglese i print() dei comandi da riga di comando vengono tradotti
-    ap = argparse.ArgumentParser(prog="vabs", description="Agente AI da terminale su API gratuite")
+    ap = argparse.ArgumentParser(prog="vabs", description="Agente AI per il tuo PC, su modelli gratuiti o quelli che colleghi")
     ap.add_argument("prompt", nargs="*", help="(opzionale) prompt singolo, equivale a -p")
     ap.add_argument("-p", "--print", dest="oneshot", metavar="TESTO", help="esegue un solo prompt ed esce")
     ap.add_argument("--dir", default=".", help="cartella di lavoro (default: corrente)")

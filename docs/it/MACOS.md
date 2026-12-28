@@ -2,7 +2,7 @@
 
 **Lingua / Language:** Italiano · [English](../en/MACOS.md)
 
-> **Stato: non ancora provato su un Mac vero.**
+> **Stato: mai provato a mano su un Mac vero.** I test automatici girano sui Mac di GitHub.
 
 ## 1. Cosa serve
 

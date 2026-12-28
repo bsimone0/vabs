@@ -1,4 +1,4 @@
-"""V.A.B.S — agente di coding da terminale che usa solo API LLM gratuite."""
+"""V.A.B.S — agente AI per il PC (app, telefono, voce, terminale) sui modelli gratuiti o su quelli che colleghi."""
 import os as _os
 
 if _os.name == "nt":

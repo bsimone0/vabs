@@ -15,7 +15,7 @@ pauses longer than 1.5 s are shortened. The same work can be done in the termina
 Italian (`/language it`).*
 
 > **Platform:** fully tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
-> supported natively (no WSL) and **macOS** (Apple Silicon) too; Windows is **partly tested**, macOS **not yet tested**: same features as Linux (table
+> supported natively (no WSL) and **macOS** (Apple Silicon) too; Windows is **partly tested**, macOS **never tried by hand** (only the automatic tests, on GitHub's Macs): same features as Linux (table
 > below), but no full sandbox on Windows (every command asks Yes/No). Details:
 > [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
 
@@ -23,8 +23,8 @@ Italian (`/language it`).*
 
 - **Spares your Claude quota**: measured against a real Claude Code setup, V.A.B.S cost 58% less at the same speed
   (table [below](#claude-code-with-far-fewer-tokens)).
-- **Linux, macOS and Windows**: one install per system, the same features everywhere (macOS not yet tested
-  on real hardware, Windows only partly: see the note above).
+- **Linux, macOS and Windows**: one install per system, the same features everywhere (macOS never tried
+  by hand, Windows only partly: see the note above).
 - **Private by design**: API keys and secrets are filtered out before anything reaches a model, `.agentignore` hides
   files from it, and chats, notes and settings stay on your PC.
 - **Your models, free works fine**: connect the models you want (free-tier providers, local models with Ollama,
@@ -118,7 +118,7 @@ Line by line: `setup.sh` installs the system packages with `apt` (including `bub
 creates `.venv` and installs the dependencies from `requirements.lock` with verified SHA-256 hashes (it stops instead of
 installing anything unverified); in `.env` (created by `setup.sh`, permissions 600) paste **your** free API keys, which
 are sent only to their own provider; `--diagnostics` checks keys, providers, sandbox and hardware and
-tells you what is missing; the last line starts the chat in the current folder. Every command and option also works
+tells you what is missing; the last line opens the app window (or the chat in the terminal, if there is no screen). Every command and option also works
 with its Italian name (`--diagnostica`).
 
 ### macOS (Apple Silicon, not yet tested)
@@ -166,7 +166,7 @@ Full guide, voice, updates, uninstalling and settings: **[docs/en/INSTALL.md](do
 | OpenRouter (`:free` models) | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY` |
 | NVIDIA (optional, after `./vabs.sh --nvidia-terms`) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
 
-You can also add keys from the chat with `/chiave`. Free tiers have per-minute and daily limits and each provider has
+You can also add keys from the chat with `/key`. Free tiers have per-minute and daily limits and each provider has
 its own terms (age, data use). **Gemini** is used only after you run `./vabs.sh --gemini-terms`: Google's terms say the
 API is for developers with professional or business purposes, not consumer use, and in the EEA, Switzerland and the UK
 apps offered to other users must use paid services, so web app guests never use Gemini. Your confirmation is stored on
@@ -191,8 +191,8 @@ local Ollama models. What leaves your PC and who decides about the data: [PRIVAC
 In order: the app window (or the chat in the terminal, if there is no screen or browser; `VABS_UI=cli` always chooses the terminal); panel interface in the terminal; ask before every action that is not a read; a single
 question, then exit; resume the last chat; the integrity checks done at every start.
 
-In the chat: `/help` lists the commands, `annulla` ("undo") reverts the last change, `/clear` opens a new chat,
-`/cartella` or `/folder` followed by a path moves to another project folder without restarting. To show V.A.B.S a screenshot or a photo, give the
+In the chat: `/help` lists the commands, `/undo` reverts the last change, `/clear` opens a new chat,
+`/folder` followed by a path moves to another project folder without restarting. To show V.A.B.S a screenshot or a photo, give the
 file name: a free model that can see images reads it (`VABS_VISION_MODELS` chooses which).
 
 ### Local models (optional)
@@ -212,7 +212,7 @@ file name: a free model that can see images reads it (`VABS_VISION_MODELS` choos
    If an Ollama server is already running, V.A.B.S uses it and never stops it. Requirements: the `ollama` command
    in `PATH`, the model already downloaded; nothing is changed in the Ollama installation or its service.
    `VABS_OLLAMA_AVVIO=utente|sistema` forces one of the two ways, `VABS_OLLAMA_AUTOSTART=off` disables the start.
-6. Diagnosis: `./vabs.sh --controlli` shows the `locali` line. «attivo ma senza il modello qwen2.5:1.5b» with the
+6. Diagnosis: `./vabs.sh --checks` shows the `locali` line. «attivo ma senza il modello qwen2.5:1.5b» with the
    model in `~/.ollama/models` means the running server is the system service (which uses `/usr/share/ollama`):
    stop it (`sudo systemctl stop ollama`) and reopen V.A.B.S. «porta 11434 è occupata» means another program holds
    the port (`ss -ltnp | grep 11434`). Offline test: `VABS_OFFLINE=1 ./vabs.sh -p "..."` answers with
@@ -221,13 +221,10 @@ file name: a free model that can see images reads it (`VABS_VISION_MODELS` choos
 ### Control from your phone or another PC (optional)
 
 ```bash
-./vabs.sh --web-setup          # servizio web + Tailscale (solo i tuoi dispositivi), QR di collegamento usa-e-getta
-./vabs.sh --admin-password     # password per i comandi da amministratore
-./vabs.sh --dispositivi        # elenco dei dispositivi, fiducia, blocchi
+./vabs.sh --web-setup          # web service + Tailscale (your devices only), one-time pairing QR code
+./vabs.sh --admin-password     # password for administrator commands
+./vabs.sh --devices            # list of devices, trust, blocks
 ```
-
-In order: web service + Tailscale (your devices only) and a one-time pairing QR code; password for administrator
-commands; list of devices, trust and blocks.
 
 Open the link on your phone (with Tailscale installed and the same account). Every new device joins as a guest until you
 approve it from the main device or from the PC.
@@ -289,14 +286,14 @@ the PC. Details: [SECURITY.md](SECURITY.md#privacy).
 
 ## Configuration
 
-Keys go in `.env` (section above, or `/chiave` in the chat). Other settings (sandbox limits, device trust, local model
+Keys go in `.env` (section above, or `/key` in the chat). Other settings (sandbox limits, device trust, local model
 memory): "Useful settings" table in [docs/en/INSTALL.md](docs/en/INSTALL.md). The rules you give Claude in `CLAUDE.md`
 (global and per project) also apply to V.A.B.S.
 
 ## Linux, macOS and Windows
 
 The same features on all three systems; only the plumbing changes. Linux is tested on a real computer (Debian 13);
-macOS: **not yet tested**. Windows: **partly tested** (see the Windows guide).
+macOS: **never tried by hand**, only the automatic tests on GitHub's Macs. Windows: **partly tested** (see the Windows guide).
 
 | What you can do | Linux | macOS | Windows |
 |---|---|---|---|
@@ -304,11 +301,11 @@ macOS: **not yet tested**. Windows: **partly tested** (see the Windows guide).
 | Command sandbox | bubblewrap + passt + seccomp | `sandbox-exec`, only if the startup self-test passes | low integrity + Yes/No for every command |
 | Scheduled jobs (`--job-add`) | systemd timers | launchd agents | Task Scheduler, no admin |
 | Start at login, desktop launcher | yes | yes (Terminal) | yes (Startup folder) |
-| Desktop app window | native pywebview window (Chromium app mode as fallback) | native (WKWebView), not yet tested | native (WebView2), not yet tested |
+| Desktop app window | native pywebview window (Chromium app mode as fallback) | native (WKWebView), not yet tested | native (WebView2); only opening it was tested |
 | Voice and voice wake-up (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg from Homebrew); wake phrase with Vosk 0.3.44, not yet tested on a real Mac | `install.ps1 -Voice` (ffmpeg from winget) |
 | Web app service (`--web-setup`) | dormant port, 0% CPU until you connect | on at login, low priority | on at login |
 | Public link for a few hours, power off from the phone, notifications | yes | yes | yes |
-| Free models look at images, `/cartella` to change folder | yes | yes | yes |
+| Free models look at images, `/folder` to change folder | yes | yes | yes |
 | Binary analysis helpers (suggested, never installed) | `apt` | `brew` | MSYS2, GitHub releases, `cargo` |
 
 Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed elsewhere).
@@ -316,9 +313,9 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 ## Known limitations
 
 - Fully tested on a real computer only on **Linux x86_64** (Debian 13, Python 3.13). Windows: partly, on one PC.
-  macOS: not yet tested. Linux aarch64: package resolution only ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
+  macOS and Linux ARM: only the automatic tests, on GitHub's machines ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
-  `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
+  `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/language it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
   fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; added languages
   are translated by the free models, not by a native speaker. Claude and the free models are instructed to reply in the interface language: it is an

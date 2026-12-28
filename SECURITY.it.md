@@ -75,12 +75,11 @@ dell'autore non copre la colpa grave.
   V.A.B.S riconosce i comandi che provano ad accenderlo, non gli script già scritti che lo fanno: quelli li ferma la gabbia, da dove i dati di V.A.B.S non si possono cambiare. Dove la gabbia non c'è, ogni comando chiede Sì/No: leggi cosa approvi.
 - **Istruzioni nascoste (prompt injection)**: un file, una pagina web o l'output di un comando può contenere testo che
   inganna il modello. Gabbia, filtro e Sì/No limitano i danni, non lo impediscono: con i progetti altrui non usare `auto`.
-  Quando nella chat c'è un allegato, una foto, un video o una pagina web e tu non hai chiesto di fare modifiche, in `normal` scrivere un file o salvare una nota chiede Sì/No, con scritto da dove può venire (con allegati, foto e
-  video anche un comando che non sia di sola lettura). Un indirizzo web che non hai scritto tu e che V.A.B.S non ha trovato alla lettera in una ricerca o in una pagina può portare fuori un pezzo della chat: prima di aprirlo chiede (in `auto`
+  Quando nella chat c'è un allegato, una foto, un video o una pagina web e tu non hai chiesto di fare modifiche, in `normal` scrivere un file o salvare una nota chiede Sì/No, con scritto da dove può venire (anche un comando che non sia di sola lettura). Un indirizzo web che non hai scritto tu e che V.A.B.S non ha trovato alla lettera in una ricerca o in una pagina può portare fuori un pezzo della chat: prima di aprirlo chiede (in `auto`
   con le opzioni di sempre). Restano questi limiti:
   - se chiedi tu «crea» o «correggi», in quel turno V.A.B.S non distingue la tua richiesta da un ordine nascosto nell'allegato; che cosa è un ordine lo decide un elenco di parole, che può sbagliare;
   - con la sola pagina web (senza allegati) un percorso corto su un sito già visto si apre senza domanda; una pagina può preparare più collegamenti e far uscire qualcosa dalla scelta di quale aprire; il testo di una ricerca va al motore di ricerca;
-  - i file del progetto non sono trattati come allegati: un'istruzione in un sorgente altrui può far scrivere in quella cartella (si torna indietro con `annulla`);
+  - i file del progetto non sono trattati come allegati: un'istruzione in un sorgente altrui può far scrivere in quella cartella (si torna indietro con `/annulla`); un comando che compone a pezzi, con variabili, il percorso di un allegato non viene riconosciuto come lettura di un allegato;
   - in `auto` le scritture non chiedono; i lavori programmati e la squadra gratuita lavorano senza queste domande; una notifica può partire senza domanda;
   - la risposta può sempre contenere frasi suggerite dall'allegato, come un consiglio o un sito.
 - **Chat non è una seconda gabbia**: toglie strumenti, non rende affidabile il modello. In una Chat non ci sono comandi né accesso ai tuoi progetti (lo controlla il codice, per Claude e per i modelli gratuiti), ma il modello può
@@ -122,7 +121,7 @@ dell'autore non copre la colpa grave.
   percorsi propri, né un hard link alle credenziali creato in precedenza dentro la cartella di lavoro. Non tutti i
   modi possibili di salvare credenziali di git sono coperti: se usi un sistema diverso, ricontrolla cosa è leggibile.
 - L'oscuramento dei dati sensibili verso i modelli è a espressioni regolari: non riconosce segreti scritti in prosa.
-- In modalità `auto` i comandi con effetti solo nella cartella, recuperabili con «annulla», non chiedono conferma.
+- In modalità `auto` i comandi con effetti solo nella cartella, recuperabili con `/annulla`, non chiedono conferma.
 - Le chat sono salvate in chiaro in `~/.local/share/vabs/` (permessi 700/600).
 - La voce sul PC richiede Python 3.11+: su 3.10 non si installa, così `filelock` 4.1.0 (vulnerabile) non entra mai.
 - Installazione: solo pacchetti con hash verificati (`--require-hashes`), senza ripieghi; se il lock non va bene

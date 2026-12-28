@@ -2,7 +2,7 @@
 
 **Language:** English · [Italiano](../it/WINDOWS.md)
 
-> **Status: partly tested on a real computer** (2026-12-24, Windows 11 Home, Celeron, 4 GB): installation, diagnostics, web app start and low-integrity commands. **Not yet tested:** the app window, voice, scheduled jobs and uninstalling.
+> **Status: partly tested on a real computer** (2026-12-24, Windows 11 Home, Celeron, 4 GB): installation, diagnostics, web app start, low-integrity commands, scheduled jobs, speech output, opening the app window and uninstalling. **Not yet tested:** chatting in the app, the microphone, `uninstall.ps1 -PurgeData`, and the versions after that day (only the automatic tests, on GitHub's machines).
 >
 > If voice does not load, update Visual C++: https://aka.ms/vs/17/release/vc_redist.x64.exe. Do not run V.A.B.S as administrator: low integrity does not apply (V.A.B.S detects it, and every command still asks Yes/No).
 
@@ -107,9 +107,9 @@ is not WSL). Without Git Bash it stays off and V.A.B.S says so.
 - Voice: `install.ps1 -Voice` (same hashed packages as Linux, ffmpeg from winget). Other microphone: `VABS_MIC_DEVICE`.
 - Power off from the phone: `shutdown /s`; notifications: a balloon in the notification area.
 - `--ollama-permission` is Linux-only: it explains why it is not needed.
-- **Not yet tested.** `uninstall.ps1` removes the Startup files and the `VABS` tasks.
+- `uninstall.ps1` removes the Startup files and the `VABS` tasks.
 
-- Desktop app: `install.ps1` puts «V.A.B.S» in the Start menu; the window is Edge/Chrome in app mode (native pywebview + WebView2 window as an optional fallback, with hashes). It checks integrity and diagnostics at launch and shows them in the window. **Not yet tested on a real Windows PC.**
+- Desktop app: `install.ps1` puts «V.A.B.S» in the Start menu; the window is Edge/Chrome in app mode (native pywebview + WebView2 window as an optional fallback, with hashes). It checks integrity and diagnostics at launch and shows them in the window. **On a real Windows PC only opening it was tested.**
 
 ## 7. Where things are
 

@@ -82,7 +82,7 @@ footer{color:var(--soft);font-size:14px}
   <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a></div>
   <h1>V.A.B.S: everything it can do</h1>
   <p class="lead">A coding assistant you use from the keyboard, from your phone or by voice, on Linux, macOS, Windows, Android and iPhone. The free models do most of the work; Claude decides, reviews and does the hard parts, so your Claude usage lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
-  <p class="note">The program's interface is in English or Italian (English by default; switch with /language it or VABS_LANG=it, which also switches the voices). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Voice on the PC is Italian. Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
+  <p class="note">The program's interface is in English or Italian, and the app also in Spanish, French, German, Portuguese and the languages you add (English by default; switch with /language it or VABS_LANG=it, which also switches the voices). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
   <div class="route" aria-label="Path of a request">
    <div class="stop"><b>You</b><small>keyboard (terminal or TUI), app on the phone, voice</small></div>
    <div class="stop"><b>Routing</b><small>chooses who answers based on the request, Claude's quota and the connection</small></div>
@@ -192,7 +192,7 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Changes and folders</b> (Code): <b>View</b>, under the answer, shows file by file what the last request changed; the folder is changed with the button above the message box or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
    <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. "Sign out of admin", in Phone, needs two taps, so you do not leave by accident.</li>
    <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app and the PC app do not support them, so the Alerts tile is not there.</li>
-   <li><b>Android app</b> (optional): in the chat sidebar, <b>Phone → Phone app</b> shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language (Italian or English). There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
+   <li><b>Android app</b> (optional): in the chat sidebar, <b>Phone → Phone app</b> shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language. There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
   </ul>
  </div>
  <div>
@@ -311,7 +311,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Guide updated on 27 December 2026, version 0.8.1 (translation of the Italian guide; if the two differ, the Italian version prevails). The tests also pass on macOS, Windows and Linux ARM in GitHub CI, with fake models; not every feature has been tried for real, and none on a real Mac or iPhone. On a real Windows 11 PC, installation, commands, scheduled jobs and speech output were tried, before the latest security fixes.</div></footer>
+<footer class="band"><div class="wrap">Guide updated on 28 December 2026, version 0.8.1 (translation of the Italian guide; if the two differ, the Italian version prevails). The tests also pass on macOS, Windows and Linux ARM in GitHub CI, with fake models; not every feature has been tried for real, and none on a real Mac or iPhone. On a real Windows 11 PC, installation, commands, scheduled jobs, speech output, opening the app window and uninstalling were tried, before the latest security fixes.</div></footer>
 
 <script>
 {

@@ -166,13 +166,13 @@ def test_cli_help_in_english() -> None:
     env = {**os.environ, "VABS_LANG": "en", "PYTHONUTF8": "1"}
     out = subprocess.run([sys.executable, str(ROOT / "main.py"), "--help"], capture_output=True, text=True, env=env,
                          timeout=60, stdin=subprocess.DEVNULL).stdout
-    assert "--diagnostics" in out and "--checks" in out and "Terminal AI agent on free APIs" in out, out[:500]
+    assert "--diagnostics" in out and "--checks" in out and "AI agent for your PC, on free models" in out, out[:500]
     left = [ln for ln in out.splitlines() if IT_WORDS.search(ln) and "--" not in ln.strip()[:2]]
     assert len(left) <= 2, left
     env["VABS_LANG"] = "it"
     out = subprocess.run([sys.executable, str(ROOT / "main.py"), "--help"], capture_output=True, text=True, env=env,
                          timeout=60, stdin=subprocess.DEVNULL).stdout
-    assert "Agente AI da terminale su API gratuite" in out
+    assert "Agente AI per il tuo PC, su modelli gratuiti" in out
 
 
 def test_web_translation() -> None:

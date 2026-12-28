@@ -2,7 +2,7 @@
 
 **Language:** English · [Italiano](../it/INSTALLAZIONE.md)
 
-Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in English (default) or Italian (
+Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in English (default) or Italian, the app also in other languages (
 `/language en|it` in the chat, Italian name `/lingua it|en`, or `VABS_LANG=en|it`); commands and options have English and Italian names (for example
 `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`). Translation of terms: [GLOSSARY.md](../GLOSSARY.md).
 
@@ -35,17 +35,16 @@ cp .env.example .env && chmod 600 .env
 Then paste at least one free key into `.env` (see the README, section "Free API keys") and check:
 
 ```bash
-./vabs.sh --diagnostica          # chiavi, provider, isolamento, hardware (--live: prova anche i provider)
-./vabs.sh --controlli            # gli stessi controlli d'integrità di ogni avvio
+./vabs.sh --diagnostics          # keys, providers, isolation, hardware (--live: also tests the providers)
+./vabs.sh --checks               # the same integrity checks as at every start
 ```
 
-`--diagnostica` checks keys, providers, isolation and hardware (`--live` also tests the providers); `--controlli` runs
-the same integrity checks as at every start. The comments in `.env.example` are in Italian.
+The comments in `.env.example` are in Italian.
 
 ### Voice (optional, fully offline) — requires Python 3.11 or newer
 
 ```bash
-./setup_voice.sh                 # faster-whisper + Vosk da requirements-voice.lock, modello scaricato una volta
+./setup_voice.sh                 # faster-whisper + Vosk from requirements-voice.lock, model downloaded once
 ```
 
 It installs faster-whisper + Vosk from `requirements-voice.lock`; the model is downloaded once.

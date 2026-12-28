@@ -59,7 +59,7 @@ ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUT
                  "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1"}   # niente skill interne: misurato +3400 → +943 token a richiesta
 
 CORE_PROMPT = (
-    "Sei il CERVELLO di V.A.B.S, un assistente da terminale e a voce dell'utente. Rispondi in italiano, breve e diretto. "
+    "Sei il CERVELLO di V.A.B.S, l'assistente dell'utente da app, voce e terminale. Rispondi in italiano, breve e diretto. "
     "Hai una SQUADRA GRATUITA (strumenti MCP `mcp__vabs__*`, modelli Gemini/Groq) e dei subagenti. Per risparmiare "
     "l'abbonamento Claude dell'utente delega SOLO letture grandi e compiti lunghi o ripetitivi; il resto fallo tu direttamente.\n"
     "1) `mcp__vabs__delega` per leggere/riassumere file GRANDI (>400 righe), log, molti file e per compiti lunghi o ripetitivi "
@@ -319,7 +319,7 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         return ok, "" if ok else "rifiutato dall'utente"
     if watch is not None and tool not in WRITE_TOOLS:   # ciò che Claude sta per leggere conta da subito
         from . import esterni
-        if (tool == "Read" and str(inp.get("file_path", "")).lower().endswith((*esterni.IMAGES, ".pdf"))) or esterni.names_attachment(json.dumps(inp, ensure_ascii=False, default=str)):
+        if (tool == "Read" and str(inp.get("file_path", "")).lower().endswith((*esterni.IMAGES, ".pdf"))) or esterni.names_attachment(json.dumps(inp, ensure_ascii=False, default=str), "", perms.root):
             watch.saw(Path(str(inp.get("file_path") or "allegato")).name)
     if watch is not None and tool == f"mcp__{MCP_NAME}__cerca_web":
         watch.saw("ricerca web", False)
@@ -335,7 +335,7 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         d = perms.guard.check(target, "write")
         if not d.ok:
             return False, d.reason
-        if doubt and not watch.notes and Path(target).name == "STATO.md":
+        if doubt and not watch.notes and Path(target) == Path(perms.root) / "STATO.md":
             from . import esterni
             return False, esterni.NOT_NOW
         from . import sandbox
@@ -360,7 +360,7 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         if bad:
             return False, "; ".join(bad)[:300]
         risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
-        if doubt and watch.strong and risk.level == "auto" and classify_command(cmd, "strict", perms.root, perms.guard).level != "auto":
+        if doubt and risk.level == "auto" and classify_command(cmd, "strict", perms.root, perms.guard).level != "auto":
             ok = await perms.confirm(watch.title("Claude vuole eseguire un comando"), cmd)
             if not ok:
                 return False, "rifiutato dall'utente: non ottenere lo stesso effetto per altra via"

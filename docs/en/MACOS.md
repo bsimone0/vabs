@@ -2,7 +2,7 @@
 
 **Language:** English · [Italiano](../it/MACOS.md)
 
-> **Status: not yet tested on a real Mac.**
+> **Status: never tried by hand on a real Mac.** The automatic tests run on GitHub's Macs.
 
 ## 1. What you need
 
@@ -36,7 +36,7 @@ Paste at least one free key into `.env` (README, section "Free API keys"), then:
 
 ```bash
 ./vabs.sh --diagnostica
-./vabs.sh --controlli
+./vabs.sh --checks
 ./vabs.sh
 ```
 

@@ -2,7 +2,7 @@
 
 **Lingua / Language:** Italiano · [English](../en/WINDOWS.md)
 
-> **Stato: provato in parte su un computer vero** (24/12/2026, Windows 11 Home, Celeron, 4 GB): installazione, diagnostica, avvio dell'app web e comandi con integrità bassa. **Non ancora provati:** finestra dell'app, voce, lavori programmati e disinstallazione.
+> **Stato: provato in parte su un computer vero** (24/12/2026, Windows 11 Home, Celeron, 4 GB): installazione, diagnostica, avvio dell'app web, comandi con integrità bassa, lavori programmati, sintesi vocale, apertura della finestra dell'app e disinstallazione. **Non ancora provati:** la chat nell'app, il microfono, `uninstall.ps1 -PurgeData` e le versioni successive a quel giorno (solo i test automatici, sulle macchine di GitHub).
 >
 > Se la voce non si carica, aggiorna Visual C++: https://aka.ms/vs/17/release/vc_redist.x64.exe. Non avviare V.A.B.S come amministratore: l'integrità bassa non si applica (V.A.B.S se ne accorge e il Sì/No resta su ogni comando).
 
@@ -109,9 +109,9 @@ annulla le ultime modifiche ai file, `/language` passa da inglese a italiano.
 - Voce: `install.ps1 -Voice` (stessi pacchetti con hash di Linux, ffmpeg da winget). Altro microfono: `VABS_MIC_DEVICE`.
 - Spegnimento dal telefono: `shutdown /s`; notifiche: fumetto nell'area di notifica.
 - `--ollama-permission` esiste solo su Linux: spiega perché qui non serve.
-- **Non ancora provato.** `uninstall.ps1` toglie i file di Esecuzione automatica e i lavori `VABS`.
+- `uninstall.ps1` toglie i file di Esecuzione automatica e i lavori `VABS`.
 
-- App desktop: `install.ps1` mette «V.A.B.S» nel menu Start; la finestra è Edge/Chrome in modalità app (finestra nativa pywebview + WebView2 come ripiego opzionale, con hash). All'avvio controlla integrità e diagnostica e li mostra nella finestra. **Non ancora provata su un vero PC Windows.**
+- App desktop: `install.ps1` mette «V.A.B.S» nel menu Start; la finestra è Edge/Chrome in modalità app (finestra nativa pywebview + WebView2 come ripiego opzionale, con hash). All'avvio controlla integrità e diagnostica e li mostra nella finestra. **Su un vero PC Windows è stata provata solo l'apertura.**
 
 ## 7. Dove stanno le cose
 

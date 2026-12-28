@@ -67,19 +67,18 @@ negligence.
   `sandbox-exec` only if a real self-test at startup passes. macOS has not been tried on a personal Mac yet (GitHub machines only), Windows only in part. Processes left in the background are closed, but on macOS one that detaches with `setsid` can survive. On Windows the rule files (`.agentignore`, git hooks, `.claude/`) are not read-only: a command you approve can change them.
 - `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
   screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
-- `screen_control` (off by default, turned on only from a terminal on the PC with `./vabs.sh --schermo on`; used by the free models and by Claude) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
+- `screen_control` (off by default, turned on only from a terminal on the PC with `./vabs.sh --screen on`; used by the free models and by Claude) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
   window can contain text that tries to steer the model (prompt injection). Every action asks Yes/No (even in auto mode) and the
   voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. On X11 it never types or clicks in the V.A.B.S window (it cannot answer its own prompts) nor clicks on password windows, even inactive ones. A screenshot is a whole-screen image that cannot be
   redacted and goes to a vision model. Keep it off when passwords, banking or private chats are visible. macOS/Windows/Wayland: not yet tested.
   V.A.B.S recognises commands that try to turn it on, not scripts already written that do so: the sandbox stops those, because V.A.B.S's own data cannot be changed from inside it. Where there is no sandbox, every command asks Yes/No: read what you are approving.
 - **Hidden instructions (prompt injection)**: a file, a web page or the output of a command can contain text that
   misleads the model. Sandbox, filter and Yes/No limit the damage, they do not prevent it: do not use `auto` on other people's projects.
-  When the chat holds an attachment, a photo, a video or a web page and you did not ask for changes, in `normal` writing a file or saving a note asks Yes/No and says where it may come from (with attachments, photos and
-  videos, so does any command that is not read-only). A web address that you did not write, and that V.A.B.S did not find word for word in a search or a page, could carry out a piece of the chat: it asks before opening it (in `auto`
+  When the chat holds an attachment, a photo, a video or a web page and you did not ask for changes, in `normal` writing a file or saving a note asks Yes/No and says where it may come from (so does any command that is not read-only). A web address that you did not write, and that V.A.B.S did not find word for word in a search or a page, could carry out a piece of the chat: it asks before opening it (in `auto`
   with the usual options). These limits remain:
   - if you do ask to “create” or “fix”, in that turn V.A.B.S cannot tell your request from an order hidden in the attachment; what counts as an order is decided by a list of words, which can be wrong;
   - with only a web page (no attachments) a short path on a site already seen opens without a question; a page can prepare several links and let something out through the choice of which one is opened; the text of a search goes to the search engine;
-  - project files are not treated as attachments: an instruction in someone else's source can make it write in that folder (go back with `annulla`);
+  - project files are not treated as attachments: an instruction in someone else's source can make it write in that folder (go back with `/undo`); a command that builds the path of an attachment in pieces, with variables, is not recognised as reading one;
   - in `auto` writes do not ask; scheduled jobs and the free team work without these questions; a notification can be sent without a question;
   - the reply can always contain sentences suggested by the attachment, such as a recommendation or a website.
 - **Chat is not a second sandbox**: it removes tools, it does not make the model trustworthy. A Chat has no commands and no access to your projects (checked in the code, for Claude and for the free models), but the model can
@@ -120,7 +119,7 @@ negligence.
   different system, check again what is readable.
 - Masking of sensitive data sent to the models is based on regular expressions: it does not recognize secrets written
   in prose.
-- In `auto` mode, commands whose effects stay in the folder and can be recovered with «annulla» ("undo") do not ask for
+- In `auto` mode, commands whose effects stay in the folder and can be recovered with `/undo` do not ask for
   confirmation.
 - Chats are saved in clear text in `~/.local/share/vabs/` (permissions 700/600).
 - Voice on the PC requires Python 3.11+: on 3.10 it is not installed, so `filelock` 4.1.0 (vulnerable) never gets in.

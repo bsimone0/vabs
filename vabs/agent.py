@@ -62,7 +62,7 @@ def os_facts(os_name: str | None = None) -> dict[str, str]:
 
 MEMORY_FILE = "VABS.md"
 
-SYSTEM_PROMPT = """Sei V.A.B.S, un agente di coding da terminale (stile Claude Code) che lavora su {os_name}.
+SYSTEM_PROMPT = """Sei V.A.B.S, un agente di coding (stile Claude Code), usato da app, telefono, voce o terminale, che lavora su {os_name}.
 Cartella di lavoro: {cwd}
 Rispondi nella lingua dell'interfaccia (indicata in fondo), in modo diretto e conciso, anche
 quando la risposta è una sola parola: nomi di luoghi e termini comuni nella forma di quella lingua (Lisbona in italiano,
@@ -1011,7 +1011,7 @@ class Agent:
             if not isinstance(c, str) or not c.strip():
                 continue
             role = {"user": "utente", "assistant": "V.A.B.S", "tool": "strumento"}.get(m.get("role", ""), m.get("role", ""))
-            out.append(f"{role}: {c.strip()[:150 if role == 'strumento' else 500]}".replace("\n", "\n    "))   # una riga «utente: …» dentro un file non sembra dell'utente
+            out.append(f"{role}: {c.strip()[:150 if role == 'strumento' else 500]}".replace("\r", "\n").replace("\n", "\n    "))   # una riga «utente: …» dentro un file non sembra dell'utente
         return "\n".join(out)[-limit_chars:]
 
     async def _escalate(self, user_text: str, reason: str, details: str = "") -> None:

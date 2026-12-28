@@ -5,12 +5,12 @@
 | | Linux x86_64 | Linux ARM (aarch64) | macOS | Windows 10/11 x64 | Android | iPhone |
 |---|---|---|---|---|---|---|
 | Installazione | `setup.sh` · `update.sh` · `uninstall.sh` | uguale | `setup.sh` con Homebrew (Apple Silicon; su Intel alcuni pacchetti bloccati non hanno versioni pronte) | `install.ps1` · `-Update` · `uninstall.ps1` (Windows ARM64 rifiutato da `install.ps1`) | app web in Chrome (PWA), oppure l'app nativa che **compili tu** su un PC con `./android/build.sh` (JDK + SDK, niente Play Store) | solo app web (PWA): Safari → Condividi → Aggiungi alla schermata Home. **Nessuna app nativa** |
-| Provato su un dispositivo vero | **sì** (Debian 13, Python 3.13) | non ancora provato | non ancora provato | in parte (un PC, Windows 11 Home) | app nativa provata sul telefono Samsung dell'autore; provata anche la PWA | non ancora provato |
+| Provato su un dispositivo vero | **sì** (Debian 13, Python 3.13) | solo i test automatici, sulle macchine di GitHub | solo i test automatici, sui Mac di GitHub | in parte (un PC, Windows 11 Home) | app nativa provata sul telefono Samsung dell'autore; provata anche la PWA | non ancora provato |
 | Agente e gabbia dei comandi | bubblewrap + passt + seccomp | bubblewrap, ma seccomp è scritto per x86_64 (limite dichiarato); non ancora provato | `sandbox-exec`, acceso solo se una prova vera all'avvio riesce, altrimenti Sì/No a ogni comando; non ancora provato | nessuna gabbia completa: comandi a integrità bassa se una prova riesce, e Sì/No a ogni comando, anche in auto; provato su un PC vero | gira sul PC (il telefono è solo la finestra), nella gabbia del PC | come Android |
-| Ingresso vocale | `./setup_voice.sh` (faster-whisper, Vosk, Piper; Python 3.11+) | non ancora provato | `./setup_voice.sh` (ffmpeg da Homebrew); non ancora provato | `install.ps1 -Voice` (ffmpeg da winget); non ancora provato | riconoscitore vocale di sistema dentro l'app (può usare un servizio remoto del sistema); avvio dell'ascolto provato su un telefono vero | riconoscimento vocale del browser nella PWA: **non verificato** |
+| Ingresso vocale | `./setup_voice.sh` (faster-whisper, Vosk, Piper; Python 3.11+) | non ancora provato | `./setup_voice.sh` (ffmpeg da Homebrew); non ancora provato | `install.ps1 -Voice` (ffmpeg da winget); microfono non ancora provato, sintesi vocale provata | riconoscitore vocale di sistema dentro l'app (può usare un servizio remoto del sistema); avvio dell'ascolto provato su un telefono vero | riconoscimento vocale del browser nella PWA: **non verificato** |
 | Parola di sveglia (`--wake`) | sì (Vosk) | non ancora provato | Vosk 0.3.44 si installa con `./setup_voice.sh`; servizio launchd; non ancora provato (microfono e frase mai provati su un Mac vero) | Esecuzione automatica; non ancora provato | nessuna parola propria: gesto/tasto dell'assistente di sistema, o «Ok Google, apri V.A.B.S» | no |
-| Finestra dell'app desktop | finestra nativa (pywebview), Chromium in modalità app come ripiego | non ancora provato | nativa (WKWebView) con Chromium in modalità app come ripiego; non ancora provato | nativa (WebView2) con Chromium/Edge in modalità app come ripiego; non ancora provato | non applicabile | non applicabile |
-| Servizi, lavori programmati, avvio automatico | systemd (timer, servizi utente) | non ancora provato | agenti launchd; non ancora provato | Utilità di pianificazione (senza admin) e cartella Esecuzione automatica; non ancora provato | girano sul PC | girano sul PC |
+| Finestra dell'app desktop | finestra nativa (pywebview), Chromium in modalità app come ripiego | non ancora provato | nativa (WKWebView) con Chromium in modalità app come ripiego; non ancora provato | nativa (WebView2) con Chromium/Edge in modalità app come ripiego; provata l'apertura, non ancora la chat | non applicabile | non applicabile |
+| Servizi, lavori programmati, avvio automatico | systemd (timer, servizi utente) | non ancora provato | agenti launchd; non ancora provato | Utilità di pianificazione (senza admin) e cartella Esecuzione automatica; lavori programmati provati | girano sul PC | girano sul PC |
 | Spegni il PC | dall'app (`/spegni`, timer systemd) | non ancora provato | System Events; non ancora provato | `shutdown /s`; non ancora provato | comando inviato al PC | comando inviato al PC |
 | Controllo dello schermo (`/schermo`, spento di serie) | X11 provato; Wayland (grim + ydotool) non ancora provato | non ancora provato | `screencapture` + `cliclick`; non ancora provato | PowerShell; non ancora provato | non applicabile | non applicabile |
 | Notifiche | notifiche del desktop | non ancora provato | Centro notifiche; non ancora provato | fumetto; non ancora provato | Web Push solo dalla PWA (la WebView dell'app nativa non ha Web Push); provato | Web Push solo con la PWA installata nella schermata Home (iOS 16.4+): **non verificato** |
@@ -22,7 +22,8 @@ Git for Windows, mai il `bash.exe` di WSL); cartella dei dati `~/.local/share/va
 anche **DPAPI**: `--vault-create FILE --dpapi`); avvio all'accesso solo se lo chiedi (`--autostart on`); solo su Linux le
 pianificazioni `cal:<…>` e `--ollama-permission`.
 
-macOS, Windows, Linux ARM e iPhone: **non ancora provati**.
+«Non ancora provato» vuol dire che nessuno l'ha provato a mano su un dispositivo vero. Su macOS, Windows e Linux ARM i test
+automatici girano anche sulle macchine di GitHub (vedi [Come è stato verificato](#come-è-stato-verificato)). iPhone: mai provato.
 
 Windows passo per passo: [WINDOWS.md](WINDOWS.md).
 
@@ -37,7 +38,7 @@ avvio automatico usano launchd; la parola di sveglia vocale si installa anche su
 fermano spiegando il motivo (nessun ripiego senza hash). Su Windows usa il Python di python.org, non quello del
 Microsoft Store.
 
-**Lingua:** l'interfaccia è in inglese o in italiano su ogni piattaforma (inglese di base, `/language` o `/lingua`,
+**Lingua:** l'interfaccia è in inglese o in italiano su ogni piattaforma; l'app anche in spagnolo, francese, tedesco, portoghese e nelle lingue che aggiungi (inglese di base, `/language` o `/lingua`,
 `VABS_LANG`). La documentazione è in inglese e in italiano.
 
 ## Perché Windows non ha la gabbia, e cosa fa V.A.B.S
@@ -56,15 +57,15 @@ finge: su Windows **chiude** (fail-closed).
 
 ## Come è stato verificato
 
-- GitHub CI (2026-12-23): 153 file di test su 153 passano su macOS (Apple Silicon e Intel), Linux ARM e Windows, con prove
-  saltate perché specifiche di altri sistemi (5 su macOS, 89 su Windows). Sono modelli finti su macchine virtuali: non è una
+- GitHub CI: a ogni modifica la suite intera gira su Linux x86_64, Linux ARM, Windows e macOS su Intel; su macOS con Apple
+  Silicon una volta alla settimana, quando GitHub ha una macchina libera (ultimo giro completo: 23/12/2026). Le prove fatte per un altro sistema si saltano, molte su Windows. Sono modelli finti su macchine virtuali: non è una
   prova su un computer vero.
-- Linux x86_64: suite di test automatica completa (2026-12-23); installazione vera dal lock con hash su Python 3.10,
+- Linux x86_64: suite di test automatica completa (2026-12-28); installazione vera dal lock con hash su Python 3.10,
   3.12 e 3.13 (2026-12-10).
-- Windows: **nessun computer Windows vero è stato usato**. Gli adattatori Windows (`vabs/oscompat.py`,
-  `vabs/dpapi.py`) sono provati su Linux forzando il ramo Windows e con un DPAPI finto; `install.ps1`/`uninstall.ps1`
-  sono controllati con il parser di PowerShell (`pwsh`), non eseguiti su Windows. Windows e macOS: **non ancora
-  provati**.
+- Windows: un computer vero (24/12/2026, Windows 11 Home, 4 GB): installazione, diagnostica, comandi a integrità bassa,
+  lavori programmati, sintesi vocale, apertura della finestra dell'app, disinstallazione. Lì **non ancora provati**: la chat
+  nell'app, il microfono, `uninstall.ps1 -PurgeData` e le versioni successive a quel giorno.
+- macOS: **mai provato a mano** su un Mac vero.
 - `lockcheck.py`: risoluzione con pip, hash compresi, di `requirements.lock` per Linux x86_64, Linux aarch64 e
   Windows x64 × Python 3.10–3.13.
 

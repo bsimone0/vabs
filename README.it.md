@@ -15,7 +15,7 @@ Code spento; le pause oltre 1,5 s sono accorciate. Lo stesso lavoro si può fare
 italiano (`/lingua it`); di base è in inglese.*
 
 > **Piattaforma:** provato a fondo su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
-> supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), il primo **provato in parte**, il secondo **non ancora provato**: stesse
+> supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), il primo **provato in parte**, il secondo **mai provato a mano** (solo i test automatici, sui Mac di GitHub): stesse
 > funzioni di Linux (tabella più sotto), ma su Windows niente gabbia completa (ogni comando chiede Sì/No). Dettagli:
 > [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md).
 
@@ -23,8 +23,8 @@ italiano (`/lingua it`); di base è in inglese.*
 
 - **Risparmia la quota di Claude**: misurato contro un Claude Code reale, V.A.B.S è costato il 58% in meno a parità di
   velocità (tabella [più sotto](#claude-code-con-molti-meno-token)).
-- **Linux, macOS e Windows**: un'installazione per sistema, stesse funzioni ovunque (macOS non ancora provato
-  su hardware vero, Windows solo in parte: vedi la nota sopra).
+- **Linux, macOS e Windows**: un'installazione per sistema, stesse funzioni ovunque (macOS mai provato
+  a mano, Windows solo in parte: vedi la nota sopra).
 - **Privato per progetto**: chiavi e segreti vengono tolti prima che qualcosa arrivi a un modello, `.agentignore` gli
   nasconde i file, e chat, note e impostazioni restano sul tuo PC.
 - **I tuoi modelli, il gratuito basta**: colleghi i modelli che vuoi (provider gratuiti, modelli locali con Ollama,
@@ -122,7 +122,7 @@ Riga per riga: `setup.sh` installa con `apt` i pacchetti di sistema (anche `bubb
 `.venv` e installa le dipendenze da `requirements.lock` con hash SHA-256 verificati (si ferma invece di installare
 qualcosa di non verificato); in `.env` (creato da `setup.sh`, permessi 600) incolla le **tue** chiavi API gratuite, che
 vengono inviate solo al loro provider; `--diagnostics` (in italiano `--diagnostica`) controlla chiavi,
-provider, gabbia e hardware e dice cosa manca; l'ultima riga avvia la chat nella cartella corrente.
+provider, gabbia e hardware e dice cosa manca; l'ultima riga apre la finestra dell'app (o la chat nel terminale, se non c'è uno schermo).
 
 ### macOS (Apple Silicon, non ancora provato)
 
@@ -196,7 +196,7 @@ modelli `:free` di OpenRouter o con i modelli locali di Ollama. Cosa esce dal PC
 Nell'ordine: la finestra dell'app (o la chat nel terminale, se non c'è uno schermo o un browser; con `VABS_UI=cli` sempre il terminale); interfaccia a pannelli nel terminale; chiede conferma per ogni azione che non sia
 lettura; una domanda sola e poi esce; riprende l'ultima chat; i controlli d'integrità fatti a ogni avvio.
 
-Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova,
+Nella chat: `/help` elenca i comandi, `/annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova,
 `/cartella` o `/folder` seguito da un percorso passa a un'altra cartella di progetto senza riavviare. Per mostrare a V.A.B.S uno screenshot o una
 foto basta il nome del file: lo guarda un modello gratuito che vede le immagini (`VABS_VISION_MODELS` sceglie quale).
 
@@ -296,7 +296,7 @@ Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche
 ## Linux, macOS e Windows
 
 Le stesse funzioni sui tre sistemi; cambiano solo i meccanismi. Linux è provato su un computer vero (Debian 13);
-macOS: **non ancora provato**. Windows: **provato in parte** (vedi la guida Windows).
+macOS: **mai provato a mano**, solo i test automatici sui Mac di GitHub. Windows: **provato in parte** (vedi la guida Windows).
 
 | Cosa puoi fare | Linux | macOS | Windows |
 |---|---|---|---|
@@ -304,7 +304,7 @@ macOS: **non ancora provato**. Windows: **provato in parte** (vedi la guida Wind
 | Gabbia per i comandi | bubblewrap + passt + seccomp | `sandbox-exec`, solo se la prova all'avvio riesce | integrità bassa + Sì/No per ogni comando |
 | Lavori programmati (`--job-add`) | timer systemd | agenti launchd | Utilità di pianificazione, senza admin |
 | Avvio all'accesso, collegamento sul desktop | sì | sì (Terminale) | sì (Esecuzione automatica) |
-| Finestra dell'app desktop | finestra nativa pywebview (Chromium in modalità app come ripiego) | nativa (WKWebView), non ancora provata | nativa (WebView2), non ancora provata |
+| Finestra dell'app desktop | finestra nativa pywebview (Chromium in modalità app come ripiego) | nativa (WKWebView), non ancora provata | nativa (WebView2); provata solo l'apertura |
 | Voce e avvio vocale (`--wake`) | `./setup_voice.sh` | `./setup_voice.sh` (ffmpeg da Homebrew); parola di sveglia con Vosk 0.3.44, non ancora provata su un Mac vero | `install.ps1 -Voice` (ffmpeg da winget) |
 | Servizio dell'app web (`--web-setup`) | porta in attesa, 0% CPU finché non ti colleghi | acceso dall'accesso, bassa priorità | acceso dall'accesso |
 | Link pubblico per qualche ora, spegnimento dal telefono, notifiche | sì | sì | sì |
@@ -316,7 +316,7 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 ## Limitazioni note
 
 - Provato a fondo su un computer vero solo su **Linux x86_64** (Debian 13, Python 3.13). Windows: in parte, su un PC.
-  macOS: non ancora provato. Linux aarch64: solo risoluzione dei pacchetti ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
+  macOS e Linux ARM: solo i test automatici, sulle macchine di GitHub ([docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md)).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256

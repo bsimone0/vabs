@@ -2,7 +2,7 @@
 
 **Lingua / Language:** Italiano · [English](../en/INSTALL.md)
 
-Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: inglese (di base) o italiano (
+Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: inglese (di base) o italiano, nell'app anche altre (
 `/lingua it|en` nella chat, oppure `VABS_LANG=it|en`); comandi e opzioni hanno anche il nome inglese (`--diagnostics`…).
 
 ## Linux (Debian, Ubuntu e derivate) — consigliato
