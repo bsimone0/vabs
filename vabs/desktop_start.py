@@ -105,7 +105,7 @@ def state_from(check: dict[str, Any], lang: str) -> dict[str, Any]:
 def backend_error_state(why: str, root: Path, lang: str) -> dict[str, Any]:
     t = texts(lang)
     lines: list[list[str]] = [["err", why]]
-    tail = backend_log_tail(root)
+    tail = backend_log_tail(root) if "desktop-backend.log" in why else []   # solo se il servizio l'ha avviato l'app, se no sono righe vecchie
     if tail:
         lines.append(["warn", t["log"] + ":"])
         lines += [["warn", x] for x in tail]

@@ -135,7 +135,7 @@ def test_bring_up_mostra_il_motivo_e_non_avvia_se_bloccato():
             # servizio che non parte → il MOTIVO dal registro
             (Path(t) / "logs").mkdir()
             (Path(t) / "logs" / "desktop-backend.log").write_text("riga\nValueError: porta già usata\n")
-            desktop.Session.ensure_local = lambda self, idle_min=0: (False, "il server di V.A.B.S non è partito")
+            desktop.Session.ensure_local = lambda self, idle_min=0: (False, "il server di V.A.B.S non è partito: vedi logs/desktop-backend.log")
             states.clear()
             ok, why = desktop.bring_up(sess, "it", states.append)
             assert not ok and states[-1]["phase"] == "error" and any("porta già usata" in l[1] for l in states[-1]["lines"])

@@ -218,6 +218,15 @@ def backend_ready(port: int, timeout: float = 3.0) -> bool:
     return status == 200 and b"V.A.B.S" in body
 
 
+def other_server(port: int) -> bool:
+    """Sulla porta RISPONDE qualcosa che non è V.A.B.S? Chi accetta e tace può essere V.A.B.S che si sveglia (systemd tiene la porta)."""
+    try:
+        status, body = _get("127.0.0.1", port, "/manifest.json", timeout=2.0)
+    except (OSError, http.client.HTTPException):
+        return False
+    return not (status == 200 and b"V.A.B.S" in body)
+
+
 def port_in_use(port: int) -> bool:
     with socket.socket() as s:
         s.settimeout(0.5)
@@ -271,9 +280,15 @@ class Session:
             if backend_ready(self.port):
                 return True, ""
             if port_in_use(self.port) and self.proc is None:
-                if wait_ready(self.port, None, 20.0):   # es. servizio systemd «dormiente»: si sveglia alla prima richiesta
+                busy = f"la porta {self.port} è occupata da un altro programma (cambia con {ENV_PORT}=PORTA)"
+                if other_server(self.port):
+                    return False, busy
+                if wait_ready(self.port, None):   # servizio systemd «dormiente»: si sveglia alla prima richiesta, a PC carico anche in 25 s
                     return True, ""
-                return False, f"la porta {self.port} è occupata da un altro programma (cambia con {ENV_PORT}=PORTA)"
+                if other_server(self.port):
+                    return False, busy
+                return False, (f"V.A.B.S non risponde ancora: se il PC è carico si sta avviando, premi «Riprova» tra poco. Se resta così, "
+                               f"la porta {self.port} la usa un altro programma (cambia con {ENV_PORT}=PORTA)")
             if self.proc is not None and self.proc.poll() is None:   # «Riprova» dopo un timeout: stesso processo, mai un secondo sulla stessa porta
                 if wait_ready(self.port, self.proc):
                     return True, ""

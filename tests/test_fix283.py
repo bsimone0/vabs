@@ -168,6 +168,9 @@ def test_scelta_dall_app():
 
 def test_pagina():
     for x in ('id="kWeb"', 'id="oQ"', 'id="oRes"'): assert HTML.count(x) == 1, x
+    # fix285, scelta dell'utente: la X nell'angolo della finestra, «Cerca» sotto il titolo e larga quanto la pagina; le ancore tengono conto della riga in più
+    assert "#oClose{position:absolute;" in HTML and "#opts:not(.solo) .top h2{flex:1 0 100%" in HTML and "#opts .top .find{flex:1;" in HTML and "asking" not in HTML
+    assert HTML.count("+ var(--oh) + env(safe-area-inset-top)") == 3 and "- var(--oh) - env(safe-area-inset-top)" in HTML
     for k in ("Web sempre", "Senza web", "Cerca nelle impostazioni", "Nessuna impostazione con «{q}»"):
         for d in (i18n_en.WEB, i18n_web.ES, i18n_web.FR, i18n_web.DE, i18n_web.PT): assert d.get(k), k
     node = shutil.which("node")

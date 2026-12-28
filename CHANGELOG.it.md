@@ -39,6 +39,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- App sul PC: a computer carico non dice più che la porta è occupata da un altro programma mentre V.A.B.S si sta ancora avviando. Inoltre aspetta di più.
 - App: le domande che il browser mostrava in una finestra sua ora fanno parte dell'app.
 - App: un download lasciato a metà non impedisce più al servizio di chiudersi. Prima l'app poteva restare irraggiungibile finché il download non finiva.
 - App: un lavoro programmato che il sistema rifiuta di accendere non risulta più acceso.

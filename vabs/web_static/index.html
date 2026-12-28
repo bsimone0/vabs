@@ -307,13 +307,17 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 #opts h3{margin:18px 0 10px;font-size:14px;font-weight:600;color:var(--soft)}
 #opts section{display:flex;flex-direction:column;gap:10px}#opts section[hidden],body:not(.adm) #opts .aa{display:none}
 /* Impostazioni, una pagina sola che scorre. I pulsanti restano sempre di lato: sul PC col nome, sul telefono la sola icona. .solo = una voce e basta (ospiti, schermata d'ingresso) */
-#opts:not(.solo){padding:0 12px max(28px,env(safe-area-inset-bottom))}#opts .top{gap:6px}#opts:not(.solo) .top{position:sticky;top:0;z-index:2;padding:max(10px,env(safe-area-inset-top)) 0 6px 6px;background:var(--bg)}
+#opts:not(.solo){padding:0 12px max(28px,env(safe-area-inset-bottom))}#opts .top{gap:6px}
+/* la X nell'angolo della finestra, «Cerca» sotto il titolo e larga quanto la pagina; --oh = la riga in più che resta ferma in alto. Telefono di traverso: una riga sola */
+#opts{--oh:52px}#opts:not(.solo)>.top{position:sticky;top:0;z-index:2;flex-wrap:wrap;gap:4px 14px;max-width:none;padding:max(10px,env(safe-area-inset-top)) max(0px,calc((100% - 920px)/2)) 10px;background:var(--bg)}
+#opts:not(.solo) .top h2{flex:1 0 100%;padding-inline:6px 48px;line-height:44px}#opts:not(.solo) #oClose{position:absolute;top:max(10px,env(safe-area-inset-top));inset-inline-end:-6px}
+@media (max-height:480px) and (min-width:560px){#opts{--oh:0px}#opts:not(.solo) .top h2{flex:none;padding-inline-end:0}#opts:not(.solo) .top .find{margin-inline-end:44px}}
 #opts.solo :is(#oNav,.oh,.find),#opts.finding:not(.solo) .obody{display:none}
-#opts .top .find{flex:0 1 320px;min-width:96px}#oQ{text-align:start}#oRes{display:flex;flex-direction:column;gap:10px;padding-top:6px}#oRes[hidden]{display:none}#oRes .sys{align-self:center;padding:28px 0}
-#opts:not(.solo) :is(.orow,.lkh,summary,.langs button){scroll-margin-top:calc(84px + env(safe-area-inset-top))}.found{animation:ofound 2.200s ease-out}@keyframes ofound{0%,60%{outline:2px solid var(--cy);outline-offset:2px}100%{outline:2px solid transparent;outline-offset:2px}}
-@media (max-width:559px){#opts .top.asking h2{display:none}#opts .top.asking .find{flex:1}}   /* */#opts:not(.solo) .obody{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;align-items:start}
-#oNav{position:sticky;top:calc(62px + env(safe-area-inset-top));grid-column:1;grid-row:1/span 40;display:flex;flex-direction:column;gap:2px;max-height:calc(var(--ah,100dvh) - 74px - env(safe-area-inset-top));overflow-y:auto;scrollbar-width:none}
-#opts:not(.solo) section{grid-column:2;scroll-margin-top:calc(64px + env(safe-area-inset-top));padding-bottom:42px}#opts .oh{margin:0 0 2px;font-size:19px;font-weight:700;color:var(--txt)}
+#opts .top .find{flex:1;min-width:96px}#oQ{text-align:start}#oRes{display:flex;flex-direction:column;gap:10px;padding-top:6px}#oRes[hidden]{display:none}#oRes .sys{align-self:center;padding:28px 0}
+#opts:not(.solo) :is(.orow,.lkh,summary,.langs button){scroll-margin-top:calc(84px + var(--oh) + env(safe-area-inset-top))}.found{animation:ofound 2.200s ease-out}@keyframes ofound{0%,60%{outline:2px solid var(--cy);outline-offset:2px}100%{outline:2px solid transparent;outline-offset:2px}}
+#opts:not(.solo) .obody{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;align-items:start}
+#oNav{position:sticky;top:calc(62px + var(--oh) + env(safe-area-inset-top));grid-column:1;grid-row:1/span 40;display:flex;flex-direction:column;gap:2px;max-height:calc(var(--ah,100dvh) - 74px - var(--oh) - env(safe-area-inset-top));overflow-y:auto;scrollbar-width:none}
+#opts:not(.solo) section{grid-column:2;scroll-margin-top:calc(64px + var(--oh) + env(safe-area-inset-top));padding-bottom:42px}#opts .oh{margin:0 0 2px;font-size:19px;font-weight:700;color:var(--txt)}
 #oNav h3{margin:16px 12px 6px;font-size:13px;color:var(--faint)}#oNav h3:first-child{margin-top:0}
 #oNav button{flex:none;display:flex;align-items:center;gap:14px;width:100%;min-height:42px;padding:0 12px;border:0!important;border-radius:12px;background:none!important;box-shadow:none!important;text-align:start;font-size:15px;font-weight:500;color:var(--txt)}
 #oNav svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}#oNav span{flex:1;min-width:0;overflow-wrap:anywhere}#oNav button[aria-current=true]{background:var(--tint)!important}#oNav button[aria-current=true] svg.ic{color:var(--cy)}
@@ -1438,7 +1442,7 @@ function oJump(how) { const s = oGoal && (oEl && oEl.isConnected ? oEl : documen
 function oSeen() {   // la voce che si sta leggendo resta accesa di lato
   if (!oFull() || oGoal) return;
   const o = $("#opts"), all = [...document.querySelectorAll("#opts section")].filter(s => s.offsetHeight), end = o.scrollTop + o.clientHeight >= o.scrollHeight - 4;
-  const now = end && o.scrollTop > 4 ? all[all.length - 1] : all.filter(s => s.getBoundingClientRect().top < 140).pop() || all[0];
+  const now = end && o.scrollTop > 4 ? all[all.length - 1] : all.filter(s => s.getBoundingClientRect().top < $("#opts .top").offsetHeight + 80).pop() || all[0];
   if (now) oMark(now.dataset.o);
 }
 function openOpts(k, full) {   // senza voce: tutta la pagina, dall'inizio; full = tutta la pagina, a quella voce; altrimenti quella voce e basta
@@ -1473,7 +1477,7 @@ function oSearch(q) {   // prima chi ha le parole nel nome, poi chi le ha nella 
 }
 function oFind() {
   const q = $("#oQ").value.trim(), box = $("#oRes"), was = box.innerHTML; oHits = oSearch(q);
-  $("#opts").classList.toggle("finding", !!q); box.hidden = !q; $("#opts .top").classList.toggle("asking", !!q || document.activeElement === $("#oQ"));
+  $("#opts").classList.toggle("finding", !!q); box.hidden = !q;
   const now = !q ? "" : oHits.map((h, i) => `<button class="orow ct" data-i="${i}"><span><b>${esc(h.name)}</b>${h.el ? `<small>${esc(T(OPTS[h.k]) + (h.more ? " · " + h.more : ""))}</small>` : ""}</span></button>`).join("") || `<p class="sys ct">${esc(T("Nessuna impostazione con «{q}»").replace("{q}", () => q))}</p>`;
   if (now !== oFind.last || !was) box.innerHTML = oFind.last = now;
 }
