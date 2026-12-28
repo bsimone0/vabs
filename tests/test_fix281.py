@@ -122,6 +122,10 @@ def test_con_la_chat_va_via_il_riassunto():
             memory.add_entry(f, f"{ieri} «ripresa»: di quella ripresa oggi"); memory._save_done(e.data, {})
             assert (await w.req("POST", "/api/chats/delete", {"id": O.id}))[0] == 200 and restano()[1] == ["di quella ripresa oggi"], restano()   # nel dubbio non si tocca
             f.write_text(f.read_text().replace(f"- {ieri} «ripresa»: di quella ripresa oggi\n", "")); assert (await w.req("POST", "/api/chats/delete", {"id": K.id}))[0] == 200
+            N1, N2 = (_chat(w.st, d, "code", "nota rifatta", ("user", "x")) for _ in "12"); nota = notes.write_note(d, "della seconda", "chat", title="nota rifatta", when=N2.updated)   # la prima era stata cancellata a mano: stesso file
+            memory._save_done(e.data, {m.id: {"t": 1, "state": "fatto", "line": "", "note": str(nota), "cwd": str(d)} for m in (N1, N2)})
+            assert (await w.req("POST", "/api/chats/delete", {"id": N1.id}))[0] == 200 and restano()[0] == ["della seconda"], restano()
+            assert (await w.req("POST", "/api/chats/delete", {"id": N2.id}))[0] == 200 and restano()[0] == [], restano()
             P = _chat(w.st, d, "code", "persa", ("user", "x")); notes.write_note(d, "registro perso", "chat", title=P.title, when=P.updated); memory.add_entry(f, f"{giorno} «persa»: registro perso")
             memory._done_path(e.data).write_text("{rotto"); assert restano() == (["registro perso"], ["registro perso"])
             assert (await w.req("POST", "/api/chats/delete", {"id": P.id}))[0] == 200 and restano() == ([], []), restano()   # valgono data e titolo

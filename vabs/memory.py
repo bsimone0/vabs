@@ -365,10 +365,10 @@ def past(data: Path | str, query: str, cwd: Path | str, kind: str) -> tuple[str,
 
 
 def _drop(rec: dict[str, Any], keep: set[str] | frozenset[str] = frozenset()) -> bool:
-    """Toglie riga e nota di un riassunto. keep = righe di altre chat: due riassunti identici sono una riga sola."""
+    """Toglie riga e nota di un riassunto. keep = righe e note di altre chat: due riassunti identici sono una riga sola."""
     from . import notes
     ok = bool(rec.get("line")) and str(rec["line"]) not in keep and drop_entry(Path(str(rec.get("cwd") or "")) / "VABS.md", str(rec["line"]))
-    return notes.drop_auto(rec.get("note")) or ok
+    return (str(rec.get("note") or "") not in keep and notes.drop_auto(rec.get("note"))) or ok
 
 
 def _head(m: Any) -> str:
@@ -401,7 +401,7 @@ def drop_chats(data: Path | str, store: Any, gone: list[Any]) -> int:
             rec = rec if isinstance(rec, dict) else {}   # registro perso o rovinato: valgono data e titolo
             if rec.get("state") == "niente":
                 continue
-            ok, head = _drop(rec, others), _head(m)
+            ok, head = _drop(rec, others | kept), _head(m)
             if not held(m, _head):
                 path = Path(m.cwd) / "VABS.md"   # riga corretta a mano o senza legame
                 for ln in _entries(path.parent):
