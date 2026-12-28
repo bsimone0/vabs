@@ -823,12 +823,15 @@ async function say(text, all) {   // prima la voce umana del PC (Piper), se manc
         ttsAudio.src = URL.createObjectURL(blob);
         if (hudOn) { wakeStop(); hudState("speak"); }
         const ended = new Promise(ok => { ttsAudio.onended = ttsAudio.onerror = ttsAudio.onpause = ok; });
-        await ttsAudio.play(); played++; await ended;
-        if (id !== sayId) return;
+        await ttsAudio.play(); if (!all) played++; await ended;
+        if (id !== sayId) return true;
+        if (all && ttsAudio.error) break;   // pezzo rotto: da qui in poi legge il browser
+        if (all && !ttsAudio.ended) { stopTalk(); return true; }   // in pausa da fuori (telefonata, tasto delle cuffie): si ferma, non salta al pezzo dopo
+        if (all) played++;
       }
     } catch (e) { /* rete o audio bloccato */ }
     if (id !== sayId) return true;   // fermata o superata intanto
-    if (all && played && played < parts.length) return sayHere(parts.slice(played));   // il PC ha smesso a metà: il resto lo legge il browser
+    if (played && played < parts.length) { const mia = sayId + 1, ok = await sayHere(parts.slice(played)); if (!all && mia === sayId) sayDone(); return ok; }   // il PC ha smesso a metà: il resto lo legge il browser
     if (played) { sayDone(); return true; }   // nulla riprodotto: voce del browser (mai silenzio)
   }
   if (all) return sayHere(parts);

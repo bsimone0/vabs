@@ -211,10 +211,10 @@ def _nodo(codice: str) -> dict | None:
 
 VOCE = """
 const T = s => s, esc = s => s, LOC = "it-IT", PAGE = "it", CP = "copia", OK = "ok", detto = [], avvisi = [], DESKTOP_APP = true, NATIVE = false;
-let hudOn = false, replay = true, ttsLocal = true, sayId = 0, ttsAudio = null, stato = 200, muta = false, lento = false;
-let aperta = true, parla = false, spenti = 0; const voiceReply = () => parla, $ = () => ({classList: {contains: () => aperta}}), sayDone = () => {}, tell = t => avvisi.push(t), stick = () => false, window = {speechSynthesis: 1}, URL = {createObjectURL: b => "blob:" + b, revokeObjectURL() {}};
+let hudOn = false, replay = true, ttsLocal = true, sayId = 0, ttsAudio = null, stato = 200, muta = false, lento = false, rotto = false;
+let finite = 0, aperta = true, parla = false, spenti = 0; const voiceReply = () => parla, $ = () => ({classList: {contains: () => aperta}}), sayDone = () => { finite++; }, tell = t => avvisi.push(t), stick = () => false, window = {speechSynthesis: 1}, URL = {createObjectURL: b => "blob:" + b, revokeObjectURL() {}};
 let ttsFetch = async t => stato === 200 ? {ok: true, status: 200, blob: async () => t} : {ok: false, status: stato};
-class Audio { constructor(s) { this.src = s || ""; } pause() { this.onpause && this.onpause(); } async play() { if (this.src.startsWith("blob:")) { detto.push(this.src.slice(5)); if (!lento) setTimeout(() => this.onended(), 0); } } }
+class Audio { constructor(s) { this.src = s || ""; } pause() { this.onpause && this.onpause(); } async play() { if (this.src.startsWith("blob:")) { detto.push(this.src.slice(5)); this.ended = false; this.error = rotto && detto.length === 2 ? {code: 3} : null; const fine = this.error ? this.onerror : this.onended; if (!lento) setTimeout(() => { this.ended = !this.error; fine(); }, 0); } } }
 class SpeechSynthesisUtterance { constructor(t) { this.text = t; } }
 let ora = null; const speechSynthesis = {cancel() { if (ora && ora.text === "Risposta a voce.") spenti++; const u = ora; ora = null; if (u && u.onerror) u.onerror(); }, speak(u) { if (muta) return u.onerror(); ora = u; detto.push("qui:" + u.text); if (u.onstart) u.onstart(); setTimeout(() => { if (ora === u) { ora = null; if (u.onend) u.onend(); } }, 3); }};
 const bottone = () => ({innerHTML: "", title: "", attr: {}, setAttribute(k, v) { this.attr[k] = v; }}), attesa = (n = 5) => new Promise(ok => setTimeout(ok, n));
@@ -238,10 +238,13 @@ def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
       detto.length = 0; const vera = ttsFetch, blocco = {}; blocco.p = new Promise(ok => blocco.vai = ok); ttsFetch = async t => ({ok: true, status: 200, blob: async () => { await blocco.p; return t; }});
       const giro = readAloud(a, "In arrivo."); await attesa(); readAloud(a, "In arrivo."); blocco.vai(); await giro; await attesa(); o.tardi = [detto.length, a.title];
       let n = 0; ttsFetch = async t => n++ ? {ok: false, status: 500} : vera(t); await readAloud(a, lunga); o.meta = [detto[0].startsWith("qui:"), detto.slice(1).every(x => x.startsWith("qui:")), detto.map(x => x.replace("qui:", "")).join(" ") === lunga, avvisi.length]; ttsFetch = vera;
+      detto.length = 0; lento = true; const pausa = readAloud(a, lunga); await attesa(); ttsAudio.pause(); await pausa; await attesa(); o.pausa = [detto.length, a.title, avvisi.length]; lento = false;
+      detto.length = 0; rotto = true; await readAloud(a, lunga); rotto = false; o.rotto = [detto[2] === "qui:" + detto[1], detto.length, avvisi.length];
       detto.length = 0; stato = 503; await readAloud(a, "Prima. Seconda."); o.ripiego = [detto.slice(), ttsLocal];
       stato = 404; await readAloud(a, "Prima."); o.manca = ttsLocal; detto.length = 0; muta = true; await readAloud(a, "Prima."); o.muta = [detto.length, avvisi.length, a.title];
       detto.length = 0; await say("non richiesta"); o.zitta = detto.length;
       muta = false; replay = false; aperta = false; parla = true; const lenta = readAloud(a, lunga); await attesa(1); await say("Risposta a voce."); await lenta; await attesa(20); o.voce = [detto.at(-1), detto.filter(x => x === "qui:Risposta a voce.").length, a.title, spenti];
+      ttsLocal = true; stato = 200; n = 0; ttsFetch = async t => n++ ? {ok: false, status: 500} : vera(t); detto.length = finite = 0; await say(lunga.slice(0, 700)); o.voce_a_meta = [detto.map(x => x.replace("qui:", "")).join(" ") === lunga.slice(0, 700).trim(), detto.filter(x => x.startsWith("qui:")).length > 0, finite]; ttsFetch = vera;
       console.log(JSON.stringify(o)); })();""")
     if o is None:
         return
@@ -253,8 +256,10 @@ def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
     assert [p[0] <= 401 for p in o["pezzi"]] == [True, True] and o["pezzi"][0][1] == 4199 and o["svelto"] and o["frasi"] == "Vedi  a.com. Poi basta", o   # senza punti si divide lo stesso, senza perdere niente
     assert o["tardi"] == [0, "Ascolta"], o   # fermata mentre il pezzo arriva: non parte dopo
     assert o["meta"] == [False, True, True, 0], o   # il PC smette a metà: il resto lo legge il browser
+    assert o["pausa"] == [1, "Ascolta", 0] and o["rotto"] == [True, 21, 0], o   # in pausa da fuori (telefonata, cuffie) si ferma; un pezzo rotto si rilegge col browser
     assert o["ripiego"] == [["qui:Prima. Seconda."], True] and o["manca"] is False, o   # senza la voce del PC c'è quella del browser
     assert o["voce"] == ["qui:Risposta a voce.", 1, "Ascolta", 0], o   # la risposta a voce ferma la lettura, e la lettura fermata non la interrompe
+    assert o["voce_a_meta"] == [True, True, 1], o   # lo stesso per le risposte a voce, e il microfono si riapre una volta sola
     assert o["muta"] == [0, 1, "Ascolta"] and o["zitta"] == 0, o   # nessuna voce: lo dice; il resto parla solo quando deve
 
 
