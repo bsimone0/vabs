@@ -81,7 +81,7 @@ CORE_PROMPT = (
     "o funzioni in più, test solo quelli pertinenti; fermati quando passano. Non modificare file che l'utente non ha chiesto, salvo STATO.md come dicono le Regole "
     "(il contatore [Turno X/10] lo mostra V.A.B.S: non scriverlo). "
     " Se `mcp__vabs__delega` dà errore usa `mcp__vabs__ripara`, poi "
-    "procedi da solo. «Ricorda che…» o una preferenza per il futuro: salvala con `mcp__vabs__ricorda` (VABS.md + memoria lunga). Fatti o decisioni passate non in VABS.md: `mcp__vabs__cerca_note`. `mcp__vabs__quota` mostra le quote gratuite; `mcp__vabs__trova_modelli_gratis` propone nuovi modelli "
+    "procedi da solo. «Ricorda che…» o una preferenza per il futuro: salvala con `mcp__vabs__ricorda` (VABS.md + memoria lunga). Fatti, decisioni o chat passate: `mcp__vabs__cerca_note`. `mcp__vabs__quota` mostra le quote gratuite; `mcp__vabs__trova_modelli_gratis` propone nuovi modelli "
     "gratuiti (cloud e LOCALI via Ollama). SQUADRA INSUFFICIENTE: se una delega risponde male/sbagliato o ricevi una "
     "richiesta che i gratuiti non hanno saputo fare, PRIMA rispondi tu all'utente, POI (stesso turno) trova un modello "
     "gratuito capace per le prossime volte. Idem se chiede un modello più capace. Fai TUTTO da solo senza "
@@ -184,6 +184,11 @@ class Outcome:
     usage: dict[str, Any] = field(default_factory=dict)
 
 
+# $ per milione di token: ingresso, scrittura e lettura della cache, uscita (platform.claude.com/docs/en/about-claude/pricing, 28/12/2026;
+# il più caro dei modelli attuali di ogni famiglia; nome sconosciuto = il più caro). Servono solo a stimare un lavoro interrotto.
+LIST_PRICES = {"haiku": (0.5, 1.0, 0.05, 2.5), "sonnet": (3.0, 6.0, 0.3, 15.0), "opus": (5.0, 10.0, 0.5, 25.0), "": (10.0, 20.0, 1.0, 50.0)}
+
+
 class _Turn:
     """Conti di un turno: token per modello, chiamate per subagente, deleghe alla squadra gratuita."""
     def __init__(self) -> None:
@@ -237,6 +242,24 @@ class _Turn:
                              **({"cost_usd": v["costUSD"]} if "costUSD" in v else {})}
                          for m, v in mu.items() if isinstance(v, dict)}
 
+    def since(self, base: dict[str, dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], bool]:
+        """`modelUsage` è il totale del programma aperto, non del messaggio: si toglie ciò che era già contato.
+        Ritorna il totale e se era davvero cresciuto da quello di prima."""
+        total = {m: dict(r) for m, r in self.by_model.items()}
+        grown = bool(base) and all(m in total and all(total[m].get(k, 0) >= v for k, v in r.items()) for m, r in base.items())
+        if grown:
+            new = {m: {k: v - base.get(m, {}).get(k, 0) for k, v in r.items()} for m, r in total.items()}
+            self.by_model = {m: r for m, r in new.items() if any(r.values())}
+        return total, grown
+
+    def estimate(self) -> float:
+        """Dollari stimati dai token visti, per un lavoro finito senza il conto di Claude Code (tempo scaduto, fermato, programma morto)."""
+        usd = 0.0
+        for m, r in self.by_model.items():
+            p = next((v for k, v in LIST_PRICES.items() if k in m), LIST_PRICES[""])
+            usd += sum(int(r.get(k) or 0) * x for k, x in zip(("in", "cache_write", "cache_read", "out"), p)) / 1e6
+        return round(usd, 4)
+
     def as_dict(self) -> dict[str, Any]:
         return {"by_model": self.by_model, "subagents": self.subagents, "sub_model": self.sub_model,
                 "team": self.team, "claude_tools": self.claude_tools}
@@ -268,6 +291,8 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
     """(consentito, motivo, input riscritto o None). un Bash permesso gira dentro la sandbox (sandbox.py), così
     .agentignore vale anche per script, glob e link che il classificatore non può vedere."""
     ok, why = await decide(perms, tool, inp)
+    if ok and perms is not None and tool == f"mcp__{MCP_NAME}__cerca_note" and getattr(getattr(perms.confirm, "__self__", None), "deny_confirms", False):
+        return ok, why, {**inp, "solo_note": True}   # chi parla senza password non legge le chat di prima
     if not ok or tool != "Bash" or perms is None:
         return ok, why, None
     from . import sandbox
@@ -323,6 +348,10 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
             watch.saw(Path(str(inp.get("file_path") or "allegato")).name)
     if watch is not None and tool == f"mcp__{MCP_NAME}__cerca_web":
         watch.saw("ricerca web", False)
+    if watch is not None and tool == f"mcp__{MCP_NAME}__cerca_note":   # nelle chat di prima possono esserci pagine e allegati
+        from . import memory
+        if memory.enabled(getattr(perms.box, "data", None)):
+            watch.saw("chat precedenti", False)
     if tool.startswith(f"mcp__{MCP_NAME}__") or tool in AUTO_TOOLS:
         return True, ""
     from .safety import classify_command
@@ -462,7 +491,15 @@ class ClaudeCore:
     @property
     def budget_stop(self) -> str:
         """tetto di spesa giornaliero scelto dall'utente (VABS_BUDGET_CLAUDE_USD_DAY), '' se non raggiunto."""
-        from . import budget
+        from . import budget, claude_access, collegamenti
+        if getattr(self, "_blind", False):   # si riprova: il disco può essersi liberato
+            try:
+                self.log_path.open("a", encoding="utf-8").close()
+                self._blind = False
+            except OSError:
+                pass
+        if getattr(self, "_blind", False) and claude_access.mode() == "api_key" and collegamenti.claude_cap():
+            return f"non riesco a scrivere quanto spende la chiave di Claude ({self.log_path.name}): finché è così Claude resta fermo, rispondono gli altri modelli"
         return budget.claude_over(self.log_path)
 
     @property
@@ -590,10 +627,18 @@ class ClaudeCore:
         self._sock_dir = d
 
     async def start(self) -> None:
+        from . import claude_access, oscompat
+        auth = claude_access.mode()
+        if auth == "api_key":
+            auth += " " + (os.getenv(claude_access.API_KEY_ENV) or "").strip()
         if self.proc is not None and self.proc.returncode is None:
-            return
+            if getattr(self, "_auth", auth) == auth:
+                return
+            p, self.proc = self.proc, None   # chiave accesa, spenta o cambiata: quello aperto ha ancora la vecchia. Stessa conversazione
+            _kill(p)
+        self._auth = auth
+        self._base = ({}, 0.0)   # totali già contati di questo programma
         await self._serve_perms()
-        from . import oscompat
         env = child_env()
         env["PYTHONPATH"] = str(self.home)
         env.update(ISOLATION_ENV)
@@ -725,6 +770,12 @@ class ClaudeCore:
                     ok = not ev.get("is_error") and ev.get("subtype", "success") == "success"
                     turns, cost = int(ev.get("num_turns") or 0), ev.get("total_cost_usd")
                     turn.result_usage(ev)
+                    if isinstance(ev.get("modelUsage"), dict) and ev["modelUsage"]:
+                        base, self._base = getattr(self, "_base", None) or ({}, 0.0), ({}, 0.0)
+                        total, grown = turn.since(base[0])
+                        self._base = total, float(cost or 0)
+                        if cost is not None and grown and cost >= base[1]:
+                            cost = round(cost - base[1], 6)
                     got_result = True
                     return   # la sessione resta viva per la prossima richiesta
 
@@ -761,15 +812,20 @@ class ClaudeCore:
     # ------------------------------------------------------------------ consumi
     def _log(self, ok: bool, seconds: float, turns: int, cost: Any, turn: _Turn, cancelled: bool = False,
              limited: bool = False) -> None:
+        from . import claude_access
+        auth = "api_key" if (getattr(self, "_auth", "") or claude_access.mode()).startswith("api_key") else "account"
+        guess = cost is None and auth == "api_key"
         try:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             rec = {"t": time.time(), "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "CORE_TURN", "ok": ok,
-                   "seconds": round(seconds, 1), "turns": turns, "cost_usd": cost, "cancelled": cancelled, "limited": limited,
+                   "auth": auth, **({"cost_est": True} if guess else {}),
+                   "seconds": round(seconds, 1), "turns": turns, "cost_usd": turn.estimate() if guess else cost, "cancelled": cancelled, "limited": limited,
                    "main_model": self.model, **turn.as_dict()}
             with self.log_path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            self._blind = False
         except OSError:
-            pass
+            self._blind = True   # con la chiave API non si può più sapere quanto si spende: budget_stop
 
 
 def load_quota(path: Path | None) -> dict[str, Any]:

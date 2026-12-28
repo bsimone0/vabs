@@ -113,9 +113,14 @@ def check_free(free: Any) -> list[Check]:
     if free is None:
         return [Check("solo-gratis", WARN, "FreeGuard non attivo", "avvia V.A.B.S normalmente")]
     if free.locked:
-        n = len(getattr(free, "violations", []) or [])
+        n = len(getattr(free, "stop", []) or [])
         return [Check("solo-gratis", ERR, f"BLOCCATO ({n} problema/i)", "/free per i dettagli e il rimedio")]
-    return [Check("solo-gratis", OK, "nessun piano a pagamento rilevato")]
+    if getattr(free, "stuck", False):
+        return [Check("solo-gratis", ERR, "nessun modello usabile finché non decidi: " + ", ".join(free.aside), "Impostazioni → Collegamenti, oppure /free")]
+    if getattr(free, "aside", None):
+        return [Check("solo-gratis", WARN, "messi da parte: " + ", ".join(free.aside), "decidi in Impostazioni → Collegamenti (o /free)")]
+    paid = free._paid() if hasattr(free, "_paid") else []
+    return [Check("solo-gratis", OK, "a pagamento per tua scelta: " + ", ".join(paid) if paid else "nessun piano a pagamento rilevato")]
 
 
 async def check_tools() -> list[Check]:
@@ -370,10 +375,16 @@ async def check_live(router: Any, free: Any, timeout: float = 20) -> list[Check]
         return [Check("ping", ERR, "saltato: solo-gratis BLOCCATO", "/free")]
     seen: set[str] = set()
     targets = []
+    skipped: list[Check] = []
     for s in router.slots:                      # il primo slot vivo di ogni chiave
         if s.key_tag not in seen and not s.dead:
             seen.add(s.key_tag)
-            targets.append(s)
+            if getattr(getattr(s, "provider", None), "paid", False):   # un controllo generale non spende
+                skipped.append(Check("ping", OK, f"{s.label}: a pagamento, non provato per non spendere"))
+            elif hasattr(router, "_allowed") and not router._allowed(s):
+                skipped.append(Check("ping", WARN, f"{s.label}: saltato, aspetta una tua scelta", "Impostazioni → Collegamenti"))
+            else:
+                targets.append(s)
 
     async def ping(s: Any) -> Check:
         t0 = time.monotonic()
@@ -390,9 +401,9 @@ async def check_live(router: Any, free: Any, timeout: float = 20) -> list[Check]
             quota = fix.startswith("limite gratuito")   # quota finita = modello sano, solo da aspettare
             return Check("ping", WARN if quota else ERR, f"{s.label} [{s.key_tag}] {m}", fix)
 
-    if not targets:
+    if not targets and not skipped:
         return [Check("ping", ERR, "nessuna chiave da provare", "compila .env")]
-    return list(await asyncio.gather(*(ping(s) for s in targets)))
+    return list(await asyncio.gather(*(ping(s) for s in targets))) + skipped
 
 
 # ---------------------------------------------------------------------- insieme

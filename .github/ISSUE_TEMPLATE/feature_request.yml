@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        V.A.B.S uses only free APIs, libraries and services: a proposal that needs a paid service cannot be accepted.
-        V.A.B.S usa solo API, librerie e servizi gratuiti: una proposta che richiede un servizio a pagamento non può essere accettata.
+        V.A.B.S must always work for free: a proposal that makes a paid service mandatory cannot be accepted.
+        V.A.B.S deve sempre funzionare gratis: una proposta che rende obbligatorio un servizio a pagamento non può essere accettata.
   - type: textarea
     id: problem
     attributes:

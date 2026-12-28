@@ -142,6 +142,16 @@ def turns_on_screen(command: str) -> bool:
     return bool(_SCREEN_ON.search(command) or _SCREEN_ON.search(re.sub(r"[\"'\\]", "", command)))
 
 
+# cosa è gratis, cosa si può spendere e quali condizioni si accettano lo decide l'utente, non un modello (stesso criterio)
+_OWNER_CHOICE = re.compile(r"--(?:free-c\w*|(?:gemi?n?i?|groq?|nvi?d?i?a?)(?:-t\w*)?(?![\w-])|(?:colle\w*|links)[\s=]+(?!sta)\w"
+                           r"|chatg\w*[\s=]+(?:login|collega|entra))|\bcollegamenti(?:_uso)?\.(?:json|log)\b", re.I)
+OWNER_CHOICE_REASON = "riguarda i tuoi soldi, le tue chiavi o le condizioni di un fornitore: di solito lo fai tu, dal terminale"
+
+
+def owner_choice(command: str) -> bool:
+    return bool(_OWNER_CHOICE.search(command) or _OWNER_CHOICE.search(re.sub(r"[\"'\\]", "", command)))
+
+
 def shown(detail: str, limit: int) -> str:
     """il testo di un Sì/No, tagliato solo dicendolo IN CIMA: ciò che non si vede non si può approvare per sbaglio."""
     if len(detail) <= limit:
@@ -202,6 +212,8 @@ def classify_command(
     root_p = Path(root or Path.cwd()).resolve()
     if turns_on_screen(cmd):   # prima degli heredoc: anche uno script che lo contiene. Niente host: il Sì non toglie la gabbia
         risk.escalate("confirm", SCREEN_ON_REASON)
+    if owner_choice(command) and re.search(r"vabs|main\.py|collegamenti\.json", command):
+        risk.escalate("confirm", OWNER_CHOICE_REASON)
     # il corpo di un heredoc è testo da scrivere, non comandi (vedi vabs/heredoc.py)
     if interpreter_heredoc(cmd):
         risk.escalate("confirm", "codice letto da heredoc (bash/python/ssh … <<EOF)")

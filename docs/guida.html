@@ -135,7 +135,7 @@ footer{color:var(--soft);font-size:14px}
  <div>
   <h3>Quando Claude non c'è</h3>
   <ul>
-   <li><b>Tetto di spesa del giorno raggiunto</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> nel <code>.env</code>, in dollari) o limite di Claude raggiunto: si continua solo coi gratuiti, poi Claude riprende con il riassunto di cosa è successo nel frattempo.</li>
+   <li><b>Tetto di spesa del giorno raggiunto</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> nel <code>.env</code>, in dollari: 5 se non lo cambi) o limite di Claude raggiunto: si continua solo coi gratuiti, poi Claude riprende con il riassunto di cosa è successo nel frattempo.</li>
    <li><b>Senza internet</b>: risponde il modello locale (Ollama, qwen2.5:1.5b), più lento e semplice.</li>
    <li><code>/cervello off</code>: solo gratuiti, per scelta.</li>
   </ul>
@@ -161,14 +161,14 @@ footer{color:var(--soft);font-size:14px}
    <p>Esegue i test collegati ai file cambiati, dentro la gabbia, senza rete né chiavi e con limiti di memoria e tempo (dove la gabbia non c'è, come su Windows, non partono da soli e V.A.B.S lo dice); se cambia il codice di sicurezza prova 27 comandi pericolosi noti, che non devono mai passare senza conferma; se cambiano file delicati Haiku rilegge il diff. Se qualcosa fallisce, Sonnet corregge una volta e la verifica si ripete.</p>
   </div>
   <div>
-   <h3>Segreti e solo gratuito</h3>
+   <h3>Segreti e spesa</h3>
    <ul>
     <li>Le chiavi stanno solo in <code>.env</code> o in un vault cifrato; il sanitizer le toglie da tutto ciò che va ai modelli.</li>
-    <li>Il FreeGuard blocca V.A.B.S se un provider risulta a pagamento (controlli sulla configurazione, la tua conferma che l'account non ha fatturazione, una risposta «pagamento richiesto»); non può controllare come un provider addebita il tuo account. Unica eccezione voluta: Claude, con la tua chiave API Anthropic (a tuo carico; il login dell'abbonamento è spento nella versione pubblica). Gemini si usa solo dopo <code>./vabs.sh --gemini-terms</code>.</li>
+    <li>Un fornitore che risulta a pagamento viene messo da parte finché non decidi in Impostazioni → Collegamenti (controlli sulla configurazione, la tua conferma che l'account non ha fatturazione, una risposta «pagamento richiesto»); non può controllare come un provider addebita il tuo account. Ciò che costa funziona solo se lo colleghi tu e permetti la spesa: una chiave a pagamento, il tuo piano ChatGPT, oppure Claude con la tua chiave API Anthropic (il login dell'abbonamento Claude è spento nella versione pubblica). Gemini si usa solo dopo <code>./vabs.sh --gemini-terms</code>.</li>
     <li>Letture fuori dalla cartella solo con <code>/allow-outside</code>.</li>
    </ul>
    <h3>Dispositivi</h3>
-   <p>Il primo telefono con la password admin è quello principale. Gli altri sono ospiti: solo app, una cartella propria, niente file del PC finché non li approvi. Nel pannello 📱 i dispositivi sono divisi in «App Android» e «Web»: c'è un principale per ciascun canale.</p>
+   <p>Il primo telefono con la password admin è quello principale. Gli altri sono ospiti: solo app, una cartella propria, niente file del PC finché non li approvi. In Impostazioni → Telefono i dispositivi sono divisi in «App Android» e «Web»: c'è un principale per ciascun canale.</p>
   </div>
  </div>
 </div></section>
@@ -184,14 +184,18 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Code</b> (admin): lavora nella cartella scritta sopra la casella del messaggio: legge, modifica e prova i file. Un tocco sulla cartella o sulla modalità le cambia. Sotto la risposta c'è scritto quanti file ha cambiato, con <b>Vedi</b> e <b>Annulla</b>.</li>
    <li>In Chat e Code risponde a voce solo se hai parlato; se scrivi, risponde per iscritto.</li>
    <li>«… e avvisami» o <code>/bg</code>: il lavoro gira in background (massimo 2) e ti arriva una notifica che apre il risultato.</li>
-   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); si cambia con <b>Lingua</b>, nel pannello delle chat (italiano, inglese, spagnolo, francese, tedesco, portoghese). I modelli rispondono nella lingua scelta.</li>
+   <li><b>Lingua</b>: l'app segue il telefono o il browser (cookie, poi lingua del browser, poi quella del PC); si cambia in <b>Impostazioni → Lingua</b> (italiano, inglese, spagnolo, francese, tedesco, portoghese). I modelli rispondono nella lingua scelta.</li>
    <li><b>Altre lingue</b> (admin): chiedila a parole, «aggiungi il polacco», in Chat o in Code, oppure <code>/lingua aggiungi polacco</code>. V.A.B.S chiede Sì/No, traduce i testi dell'app con i modelli gratuiti, scarica una voce se ce n'è una libera, e la lingua compare in <b>Lingua</b>. Se si interrompe, richiedila e riparte da dov'era. Ce ne sono 70: 27 hanno una voce propria, le altre usano quella del telefono o del browser. Le traduzioni sono automatiche e qualche frase può suonare strana; il «sì» a voce non vale in queste lingue, si tocca il pulsante. Per toglierla: «togli il polacco».</li>
    <li><b>Chat salvate</b>: il <b>pannello a sinistra</b> ha un elenco solo, diviso per data; sotto ogni titolo c'è scritto dove hai parlato (Chat, oppure Code con la cartella). Un tocco riapre una chat, la ricerca guarda anche nel testo (<code>Ctrl+K</code>), i tre puntini accanto al titolo la rinominano o la eliminano. Sul telefono si apre col pulsante in alto a sinistra; la matita in alto a destra apre una <b>chat nuova</b>. Le chat fatte prima della 0.8.0 sono tutte in Code.</li>
-   <li><b>Strumenti</b>: in fondo al pannello delle chat ci sono nove riquadri: Note, Voce, Telefono, Notifiche, Stato (anche i consumi), Aspetto (i colori), Lingua, Aiuto, Spegni PC.</li>
+   <li><b>Strumenti</b>: in fondo al pannello delle chat ci sono Note, Stato (anche i consumi), Aiuto e Spegni PC. Sotto c'è <b>Impostazioni</b>: Aspetto (i colori), Lingua, Notifiche, Voce, Testo incollato, Modelli, Collegamenti, Skill, Lavori programmati, Telefono, Memoria, Chat salvate, Privacy e Manutenzione.</li>
+    <li><b>Pensiero</b>: il pulsante sopra la casella sceglie quanto il modello pensa prima di rispondere (Automatico, Basso, Medio, Alto, Massimo). Più pensiero vuol dire più lento e più quota; a voce non vale.</li>
+    <li><b>Memoria</b>: V.A.B.S riassume le chat finite e, quando parli di una precedente, cerca in quelle salvate sul PC. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella. Si accende e si spegne in Impostazioni → Memoria. In <b>Chat salvate</b> si eliminano tutte, solo le Chat o solo quelle di Code.</li>
+   <li><b>Collegamenti</b> (Impostazioni, dal PC): incolli la chiave di un'altra IA e V.A.B.S ti dice se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa; il tetto è di 30 richieste al giorno e si cambia.</li>
+   <li><b>Testo incollato</b>: oltre 4.000 caratteri diventa un allegato, che puoi rileggere, togliere o rimettere nella casella. Si spegne dalle Impostazioni.</li>
    <li><b>Modifiche e cartelle</b> (Code): <b>Vedi</b>, sotto la risposta, mostra file per file cosa ha cambiato l'ultima richiesta; la cartella si cambia dal pulsante sopra la casella o con <code>/cartella</code>, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
    <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «Esci da admin», in Telefono, vuole due tocchi, per non farti uscire per sbaglio.</li>
-   <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android e quella del PC non le supportano, e lì il riquadro Notifiche non c'è.</li>
-   <li><b>App Android</b> (facoltativa): nel pannello delle chat, <b>Telefono → App telefono</b> dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia (italiano o inglese). Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
+   <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android e quella del PC non le supportano, e lì la voce Notifiche non c'è.</li>
+   <li><b>App Android</b> (facoltativa): nel pannello delle chat, <b>Impostazioni → Telefono → App telefono</b> dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia. Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
   </ul>
  </div>
  <div>
@@ -208,8 +212,8 @@ footer{color:var(--soft);font-size:14px}
    <li>Chiede ancora la password admin: hai toccato «Esci da admin» (due tocchi) o la sessione sul browser è scaduta (168 ore).</li>
    <li>La voce non risponde: l'ingresso VOCE lo accende l'admin. Sì/No fermo: i pulsanti si riattivano dopo 25 secondi.</li>
    <li>Risposte lente: di solito è il modello gratuito (20-30 secondi); Groq e Gemini restano spenti finché non li abiliti tu con <code>--groq-terms</code> o <code>--gemini-terms</code>.</li>
-   <li>Notifiche: arrivano solo dalla web app (PWA) installata da Chrome, non dall'app Android; tocca Notifiche una volta sola.</li>
-   <li>Lingua: segue il telefono o il browser; si cambia con Lingua, nel pannello delle chat.</li>
+   <li>Notifiche: arrivano solo dalla web app (PWA) installata da Chrome, non dall'app Android; accendi Notifiche una volta sola, da Impostazioni.</li>
+   <li>Lingua: segue il telefono o il browser; si cambia in Impostazioni → Lingua.</li>
   </ul>
   <h3>Lavori programmati</h3>
   <p>«Ogni lunedì alle 9 controlla i test e avvisami»: V.A.B.S prepara il lavoro, chiede Sì/No e su quali dispositivi avvisarti. Da riga di comando: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
@@ -269,7 +273,7 @@ footer{color:var(--soft);font-size:14px}
   <h2>Manutenzione: in gran parte da sola</h2>
   <ul>
    <li><b>Sorveglianza</b>: ogni tanto rifà la diagnostica e ripara ciò che può senza modelli (cooldown, sostituti gratuiti, servizi); il resto lo passa a Claude.</li>
-   <li><b>Modelli gratuiti nuovi</b>: una volta al giorno cerca modelli gratuiti nuovi; <code>/maintain</code> propone sostituti, <code>/tune</code> riordina i provider dai risultati veri.</li>
+   <li><b>Modelli gratuiti nuovi</b>: una volta al giorno cerca modelli gratuiti nuovi; <b>Impostazioni → Modelli → Cerca modelli nuovi</b> (o <code>/maintain</code>) aggiunge i buoni, toglie i ritirati e aggiorna gli elenchi dei Collegamenti; <code>/maintain prova</code> guarda soltanto. «Metti in ordine» (<code>/tune apply</code>) mette prima chi ha risposto meglio.</li>
    <li><b>Copia dei dati</b>: una al giorno all'avvio, le ultime 7 in <code>~/.local/share/vabs/backups</code>, note comprese (senza <code>.env</code>). È sullo stesso disco: ogni tanto portane una fuori dal PC. Subito: <code>--backup</code>.</li>
    <li><b>Aggiornamenti di Claude Code</b>: a ogni nuova versione V.A.B.S controlla che le opzioni che usa ci siano ancora (diagnostica «claude-cli»).</li>
   </ul>
@@ -280,7 +284,7 @@ footer{color:var(--soft);font-size:14px}
    <li><code>./vabs.sh --diagnostica</code> (aggiungi <code>--live</code> per provare i provider) e <code>--controlli</code>.</li>
    <li><code>/ripara</code>: riparazioni sicure, poi Claude con i test.</li>
    <li><code>/quota</code>: token usati e quando si ricaricano; <code>/quota riprova</code> azzera le attese.</li>
-   <li><code>/chiave groq</code> (o gemini, openrouter, nvidia): aggiunge una chiave; la scrivi solo tu.</li>
+   <li><code>/chiave groq</code> (o gemini, openrouter, nvidia), oppure Impostazioni → Collegamenti per ogni IA: aggiunge una chiave; la scrivi solo tu.</li>
   </ul>
  </div>
 </div></section>
@@ -291,7 +295,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 171 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 175 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, autoavvio, altri PC: servono le tue mani</li>
   </ul>
@@ -323,8 +327,8 @@ const cmds = [
  ["/autocollaudo [rapido|ripristina]", "(solo ambiente di sviluppo) rifà da solo tutte le prove, si corregge in modalità auto, torna al backup se peggiora"],
  ["/annulla [lista]", "annulla l'ultima modifica ai file (Sì/No) o mostra le istantanee"], ["/voice [lingua]", "detta la richiesta col microfono; al silenzio parte da sola"],
  ["/cervello [on|off]", "Claude acceso o spento, consumi"], ["/quota [riprova]", "token usati e ricarica dei modelli"], ["/memory", "mostra VABS.md"],
- ["/free [confirm X|all|recheck]", "stato «solo gratuito» e conferme"], ["/providers", "provider e modelli"], ["/chiave NOME [togli|come]", "aggiunge o toglie la chiave di un provider gratuito"],
- ["/tune [apply]", "riordina i provider dai risultati veri"], ["/maintain [apply]", "controlla i modelli e propone sostituti"],
+ ["/free [confirm X|all|recheck]", "cosa è gratis e cosa è messo da parte"], ["/providers", "provider e modelli"], ["/collegamenti", "le chiavi delle altre IA: gratis o a pagamento, accese o spente"], ["/chiave NOME [togli|come]", "aggiunge o toglie la chiave di un provider gratuito"],
+ ["/tune [apply]", "riordina i provider dai risultati veri"], ["/maintain [prova]", "cerca i modelli gratuiti nuovi, cambia i ritirati e aggiorna le impostazioni (prova = guarda soltanto)"],
  ["/watch add|remove|list|check|summary", "sorveglia file e salute del sistema senza token"], ["/jobs [on|off|remove|run NOME]", "lavori programmati"],
  ["/bg [N]", "lavori in background (app web)"], ["/diagnostica [live]", "controllo di salute"], ["/ripara [solo]", "autoriparazione"],
  ["/allow-outside", "permette letture fuori dalla cartella"], ["/quit", "esce"]
@@ -336,7 +340,7 @@ const opts = [
  ["--admin-password", "password di Chat e Code nell'app"], ["--wake on|off|status|prova", "frase di avvio a voce"],  ["--autostart on|off|status", "apre V.A.B.S a ogni accesso al desktop"], ["--desktop", "collegamento sul desktop"], ["--ollama-permesso", "regola per accendere senza password il servizio di sistema di Ollama (serve solo se ~/.ollama/models è vuoto)"],
  ["--vault-create FILE", "cifra le chiavi di .env in un vault locale (--dpapi su Windows)"], ["--vault-check FILE", "elenca le chiavi del vault"], ["--vault-forget-token FILE", "elimina un vecchio token di Claude"], ["--gemini-terms", "condizioni di Google per Gemini: conferma o revoca"], ["--vault FILE", "usa le chiavi di un vault"],
  ["--jobs · --job-add · --job-remove", "lavori programmati (con --schedule e --job-prompt)"], ["--maintain · --tune [--apply]", "manutenzione dei modelli gratuiti"],
- ["--watch …", "sorveglianza di una cartella"], ["--free", "stato «solo gratuito»"]
+ ["--watch …", "sorveglianza di una cartella"], ["--free", "cosa è gratis e cosa è messo da parte"]
 ];
 document.getElementById("cmds").innerHTML = cmds.map(row).join("");
 document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Comando"', 'data-l="Opzione"')).join("");

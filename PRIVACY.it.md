@@ -11,7 +11,7 @@ un'informazione, non una consulenza legale; V.A.B.S non dichiara la conformità 
 - **Tu, il proprietario del PC**, decidi quali provider usare, quali cartelle l'agente può leggere e chi può usare
   l'app web. Per i dati che tratti con V.A.B.S sei tu a dover avere un motivo per trattarli (per esempio secondo il
   GDPR, se sono dati personali di altre persone).
-- **I provider AI** che colleghi (OpenRouter, Groq, Gemini, NVIDIA) trattano ciò che V.A.B.S manda loro secondo le
+- **I provider AI** che colleghi (OpenRouter, Groq, Gemini, NVIDIA e, solo se aggiungi la loro chiave, Cerebras, Mistral, OpenAI, xAI, DeepSeek o Anthropic) trattano ciò che V.A.B.S manda loro secondo le
   loro condizioni e informative, con la **tua** chiave API. Leggile prima di inviare dati personali o riservati.
 - **Gli autori di V.A.B.S** non vedono mai i tuoi dati.
 
@@ -32,9 +32,10 @@ condizioni (`./vabs.sh --groq-terms`, `--gemini-terms`, `--nvidia-terms`); la co
 
 ## Cosa resta sul PC
 
-- Chiavi: `.env` (permessi 600) o il vault cifrato. Il permesso di ChatGPT, se l'hai collegato: `chatgpt.json` nella cartella dati di V.A.B.S (permessi 600, non cifrato, escluso dalle copie giornaliere); `./vabs.sh --chatgpt logout` lo revoca e lo cancella.
+- Chiavi: `.env` (permessi 600) o il vault cifrato. Quando aggiungi una chiave, V.A.B.S la prova solo presso il suo fornitore; se non è sicuro di chi sia, prima te lo chiede. Le tue scelte (gratis o a pagamento, acceso o spento, tetto) stanno in `collegamenti.json` nella cartella dati, senza chiavi. Il permesso di ChatGPT, se l'hai collegato: `chatgpt.json` nella cartella dati di V.A.B.S (permessi 600, non cifrato, escluso dalle copie giornaliere); `./vabs.sh --chatgpt logout` lo revoca e lo cancella.
 - Chat, impostazioni, dispositivi dell'app web: `~/.local/share/vabs/` (Windows: `%LOCALAPPDATA%\vabs`).
 - Log: `logs/` nella cartella del progetto. Note: `~/vabs-vault`. Memoria del progetto: `VABS.md` nella cartella di lavoro.
+- Memoria delle chat (accesa di serie, Impostazioni → Memoria): i modelli gratuiti ricevono il testo di una chat finita per riassumerla, e il modello che ti risponde può ricevere quei riassunti e pezzi di chat precedenti dello stesso tipo e della stessa cartella. Prima si tolgono chiavi e password riconosciute. Spenta = niente di tutto questo. Eliminare le chat non elimina riassunti e note (lo fa Impostazioni → Memoria), e le ultime 7 copie giornaliere nella cartella dei dati le contengono ancora.
 
 Per cancellare tutto basta togliere queste cartelle e questi file.
 

@@ -71,7 +71,7 @@ def test_comandi_pannello_app_e_cartella_tolta():
 def test_app_android_senza_funzioni_impossibili():
     html = (ROOT / "vabs/web_static/index.html").read_text()
     assert "const NATIVE = !!window.VabsNative" in html
-    assert "#cPush{display:none}" in html          # niente Web Push nella WebView
+    assert "#oNav [data-s=notifiche]{display:none}" in html          # niente Web Push nella WebView
     assert "d.apk && NATIVE" in html               # niente download APK dentro l'app
     assert 'NATIVE && am[1].toLowerCase() === "notifiche"' in html
 

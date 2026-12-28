@@ -22,6 +22,8 @@ from tests.test_step11 import env, run  # noqa: E402
 from vabs import core, memory  # noqa: E402
 from vabs.sessions import SessionStore  # noqa: E402
 
+os.environ["VABS_MEMORY"] = "on"
+
 
 class SumRouter:
     def __init__(self, answers):
@@ -142,7 +144,7 @@ def test_agent_triggers_and_core_gets_memory():
             ag.new_session()
             assert ag._mem_started is False                           # la nuova chat riassumerà quella appena chiusa
         finally:
-            os.environ["VABS_MEMORY"] = "off"
+            os.environ["VABS_MEMORY"] = "on"   # fix281: spenta vale anche per memorize(), qui serve accesa
 
 
 def main() -> int:

@@ -22,6 +22,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import threading
 import time
 import unicodedata
@@ -147,6 +148,19 @@ class SessionMeta:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+def _drop_claude(cid: Any) -> None:
+    """Claude Code tiene una sua copia di ciò che gli passa (~/.claude/projects/…/<id>.jsonl). Eliminata la chat va via anche
+    quella: solo i file col numero di una conversazione aperta da V.A.B.S, mai le altre dell'utente."""
+    if not isinstance(cid, str) or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", cid):
+        return
+    root = Path(os.getenv("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    for p in (*root.glob(f"*/{cid}.jsonl"), *root.glob(f"*/{cid}")):
+        try:
+            shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+        except OSError:
+            pass
+
+
 class SessionStore:
     def __init__(self, data: str | Path) -> None:
         self.dir = Path(data) / "sessions"
@@ -258,6 +272,21 @@ class SessionStore:
             except OSError:
                 continue
             n += self.archive(sid)
+        return n
+
+    def drop_loose(self, idle: float = 3600.0) -> int:
+        """messaggi rimasti senza la loro chat (programma chiuso a metà della prima risposta): l'elenco non li vede e non si riprendono.
+        Se ne vanno con «Elimina tutte le chat»; mai quelli di un processo vivo o appena scritti."""
+        n = 0
+        for p in (q for e in PACKED for q in self.dir.glob(f"*.{e}")):
+            sid = p.name.split(".", 1)[0]
+            try:
+                if (self.dir / f"{sid}.meta").exists() or self.live_pid(sid) or time.time() - p.stat().st_mtime < idle:
+                    continue
+                p.unlink()
+                n += 1
+            except OSError:
+                continue
         return n
 
     # ------------------------------------------------------------------ creazione / salvataggio
@@ -392,7 +421,9 @@ class SessionStore:
 
     @_locked
     def delete(self, sid: str) -> bool:
-        gone = False
+        gone, meta = False, self.get(sid)
+        for cid in (meta.extra or {}).get("claude") or [] if meta is not None else []:
+            _drop_claude(cid)
         for ext in ("json", "meta", "live", "transcript.jsonl", "zip"):
             try:
                 (self.dir / f"{sid}.{ext}").unlink()

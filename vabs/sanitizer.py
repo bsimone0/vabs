@@ -54,6 +54,10 @@ _TOKEN_RE = re.compile(
             r"sk-[A-Za-z0-9_\-]{20,}",
             r"gsk_[A-Za-z0-9]{20,}",
             r"AIza[0-9A-Za-z_\-]{30,}",
+            r"AQ\.[0-9A-Za-z_\-]{30,}",   # chiavi Google nuove, poi Cerebras, xAI e NVIDIA
+            r"csk-[A-Za-z0-9]{20,}",
+            r"xai-[A-Za-z0-9]{20,}",
+            r"nvapi-[A-Za-z0-9_\-]{20,}",
             r"gh[pousr]_[A-Za-z0-9]{30,}",
             r"github_pat_[A-Za-z0-9_]{30,}",
             r"xox[abprs]-[A-Za-z0-9\-]{10,}",

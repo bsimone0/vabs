@@ -27,9 +27,14 @@ OAUTH_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
 LEGAL_URL = "https://code.claude.com/docs/en/legal-and-compliance"
 
 
+def _key_on() -> bool:
+    from . import collegamenti   # l'utente può spegnere la chiave senza toglierla
+    return collegamenti.claude_key_on()
+
+
 def mode() -> str:
     """api_key | account | blocked."""
-    if (os.getenv(API_KEY_ENV) or "").strip():
+    if (os.getenv(API_KEY_ENV) or "").strip() and _key_on():
         return "api_key"
     return "account" if SUBSCRIPTION_LOGIN_ALLOWED else "blocked"
 
@@ -52,4 +57,6 @@ def reason() -> str:
 def scrub_env(env: dict[str, str]) -> dict[str, str]:
     """Ambiente per `claude`: mai il token OAuth passato da V.A.B.S."""
     env.pop(OAUTH_ENV, None)
+    if not _key_on():
+        env.pop(API_KEY_ENV, None)
     return env

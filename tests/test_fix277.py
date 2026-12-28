@@ -348,7 +348,8 @@ def test_ospiti_mai_e_nessun_altro_modo():
         for nome in ("chatgpt", "oai"):   # una chiave API di OpenAI resta vietata, e il nome è riservato
             providers.save_config(home, {"providers": [{"name": nome, "base_url": "https://api.openai.com/v1", "key_env": "OAI_API_KEY", "models": ["g"], "max_input_tokens": 9000, "free_evidence": "https://x.example"}]})
             os.environ["OAI_API_KEY"] = "chiave-finta-lunga-123"
-            assert router(home, d, guard=True).guard.locked, nome
+            r2 = router(home, d, guard=True)   # fix278: non ferma tutto, ma da providers.json non parte lo stesso
+            assert not any(r2._allowed(s) for s in r2._by_provider.get("oai", [])) and r2.guard.violations, nome
     g = FreeGuard(home, d)   # la guardia lascia passare solo quel provider, a quell'indirizzo e senza chiave
     for spec, buono in ((providers.ProviderSpec("chatgpt", VERI["API"], "", ("g",), 9), True), (providers.ProviderSpec("chatgpt", VERI["API"], "OPENAI_API_KEY", ("g",), 9), False),
                         (providers.ProviderSpec("altro", VERI["API"], "", ("g",), 9), False)):

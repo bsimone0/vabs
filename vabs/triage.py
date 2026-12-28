@@ -311,7 +311,8 @@ class Triage:
     def _log(self, kind: str, ok: bool, seconds: float, **kw: Any) -> None:
         if not self.log_path:
             return
-        row = {"t": time.time(), "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "TRIAGE", "kind": kind, "ok": ok,
+        from . import claude_access
+        row = {"t": time.time(), "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "TRIAGE", "kind": kind, "ok": ok, "auth": claude_access.mode(),
                "seconds": round(seconds, 1), **kw}
         try:
             with self.log_path.open("a", encoding="utf-8") as f:

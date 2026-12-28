@@ -61,7 +61,7 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
         {"path": _S, "commit": {**_B, "description": "true = aggiorna il riferimento dopo il controllo"}}, []),
     _fn("remember", "Aggiunge una riga di memoria di progetto a VABS.md (convenzioni, comandi di test, errori già risolti) e una nota nel vault della memoria lunga. Max 300 caratteri, niente segreti.",
         {"note": _S}, ["note"]),
-    _fn("search_notes", "Cerca nella MEMORIA LUNGA (vault ~/vabs-vault: tutte le note e i riassunti delle chat passate, anche quelli non più in VABS.md, e le correzioni dell'utente). Usalo quando servono decisioni o fatti passati del progetto.",
+    _fn("search_notes", "Cerca nella MEMORIA LUNGA (vault ~/vabs-vault: note, riassunti e correzioni dell'utente) e dentro le CHAT PRECEDENTI. Usalo quando servono decisioni o fatti passati, o l'utente parla di una chat di prima.",
         {"query": {**_S, "description": "parole chiave"}, "all_projects": {**_B, "description": "true = anche gli altri progetti"}}, ["query"]),
     _fn("analyze_binary", "Reverse engineering LECITO, sola lettura, di un file binario dell'utente nella cartella di lavoro "
         "(ELF, PE/Windows, Mach-O, APK/JAR/DEX, ZIP, WebAssembly): formato, SHA-256, entropia, protezioni, stringhe, simboli, "
@@ -225,7 +225,7 @@ class ExtTools:
             return ToolResult(f"ERRORE: {e}", False, summary="dati non validi")
         host = base_url.split("/")[2] if "//" in base_url else base_url
         if is_paid_host(host):
-            return ToolResult(f"ERRORE: {host} è un servizio a pagamento: non è ammesso.", False, summary="a pagamento")
+            return ToolResult(f"ERRORE: {host} è a pagamento: può collegarlo solo l'utente, da Impostazioni → Collegamenti.", False, summary="a pagamento")
         detail = (f"Provider:  {spec.name}\nEndpoint:  {spec.base_url}\nModelli:   {', '.join(spec.default_models)}\n"
                   f"Limite input stimato: {spec.max_input_tokens} token\nPiano gratuito documentato in:\n  {spec.free_evidence}\n\n"
                   f"Rispondendo SÌ dichiari di aver verificato che il piano è gratuito e che sull'account NON c'è\n"
@@ -253,7 +253,7 @@ class ExtTools:
             save_config(home, cfg)
             self.router.reload()
             self.free.attest(spec.name)                      # l'utente l'ha appena dichiarato nella conferma
-            bad = self.free.refresh()
+            bad = self.free.problems(spec.name)
             if bad:
                 raise _Rollback("il FreeGuard rifiuta la modifica:\n" + self.free.format(bad))
             pings = await self.router.ping(every_model=True, provider=spec.name)
@@ -265,7 +265,7 @@ class ExtTools:
                 cfg["providers"][-1]["models"] = good
                 save_config(home, cfg)
                 self.router.reload()
-            bad = self.free.refresh()
+            bad = self.free.problems(spec.name)
             if bad:
                 raise _Rollback("il FreeGuard rifiuta la modifica:\n" + self.free.format(bad))
         except _Rollback as e:
@@ -403,8 +403,8 @@ class ExtTools:
         """schermo, mouse e tastiera. Spento di serie; ogni azione chiede Sì/No (anche in auto); voce/ospiti: mai (la conferma è negata)."""
         if not screen.enabled(self.data):
             from . import oscompat
-            return ToolResult(oscompat.hint(f"ERRORE: il controllo dello schermo è SPENTO (di serie). Lo accende solo l'utente, da un terminale del PC: {screen.HOW_ON}   "
-                                            "(dall'app non si può; dopo, ogni azione gli chiederà Sì/No). Digli questo comando e fermati: non tentare la stessa cosa per altra via."), False)
+            return ToolResult(oscompat.hint(f"ERRORE: il controllo dello schermo è SPENTO (di serie). Lo accende solo l'utente: nell'app aperta sul PC (Impostazioni → Privacy) o da un terminale del PC: {screen.HOW_ON}   "
+                                            "(dal telefono non si può; dopo, ogni azione gli chiederà Sì/No). Digli queste due strade e fermati: non tentare la stessa cosa per altra via."), False)
         be, why = screen.backend()
         if not be:
             return ToolResult(f"ERRORE: {why}", False)
@@ -610,12 +610,26 @@ class ExtTools:
         return ToolResult(f"OK: nota salvata in {MEMORY_FILE}" + (" e nella memoria lunga." if saved else "."), summary=note[:60])
 
     async def _t_search_notes(self, query: str, all_projects: bool = False) -> ToolResult:
-        from . import notes
+        from . import esterni, memory, notes
+        data = getattr(self, "data", None)
+        voice = bool(getattr(getattr(self.confirm, "__self__", None), "deny_confirms", False))   # type: ignore[attr-defined]   # chi parla senza password non legge le chat di prima
+        past, out = "", False
+        if data is not None and not voice and memory.enabled(data):   # anche dentro le chat salvate dello stesso posto
+            past, out = await asyncio.to_thread(memory.past, data, str(query), self.root, self.kind)   # type: ignore[attr-defined]
         if notes.vault_dir() is None:
-            return ToolResult("Memoria lunga spenta (VABS_NOTES=off).", False)
-        chat = self.kind == "chat"   # type: ignore[attr-defined]   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
-        hits = notes.search(str(query), None if all_projects and not chat else self.root, others="nota" if all_projects else "")   # type: ignore[attr-defined]
-        return ToolResult(notes.format_hits(hits), summary=f"{len(hits)} note")
+            if not past:
+                return ToolResult("Memoria lunga spenta (VABS_NOTES=off).", False)
+            hits: list[Any] = []
+        else:
+            chat = self.kind == "chat"   # type: ignore[attr-defined]   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
+            hits = notes.search(str(query), None if all_projects and not chat else self.root, others="nota" if all_projects else "",   # type: ignore[attr-defined]
+                                auto=data is None or memory.enabled(data))
+        if out:   # in quelle chat c'erano pagine o allegati: valgono le stesse cautele
+            self.watch.saw("chat precedenti", False)   # type: ignore[attr-defined]
+        text = notes.format_hits(hits) if hits or not past else ""
+        if data is not None and not voice and not memory.enabled(data):   # «non ho trovato niente» sarebbe falso: non ha cercato
+            text = f"{text}\n\n{memory.OFF_NOTE}"
+        return ToolResult("\n\n".join(x for x in (text, esterni.clean(past)) if x), summary=" + ".join(x for x in (f"{len(hits)} note" if hits or not past else "", "chat precedenti" if past else "") if x))
 
     # ------------------------------------------------------------------ lavori programmati
     async def _t_schedule_job(self, name: str, schedule: str, prompt: str, directory: str = ".", policy: str = "readonly") -> ToolResult:
@@ -654,7 +668,9 @@ class ExtTools:
         store = scheduler.JobStore(self.data)
         try:
             store.add(job)
-            bad = self.free.refresh() if self.free else []
+            if self.free:
+                self.free.refresh()
+            bad = self.free.stop if self.free else []
             if bad:
                 store.remove(name)
                 return ToolResult("ERRORE: il FreeGuard rifiuta la modifica:\n" + self.free.format(bad), False, summary="FreeGuard")

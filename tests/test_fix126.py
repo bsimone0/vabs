@@ -129,7 +129,7 @@ def test_riepilogo_strumento_tradotto_nella_console():
         with mock.patch.dict(os.environ, {"VABS_LANG": "en"}):
             main.RichUI.notice(type("U", (), {"close": lambda self: None})(),
                                "🔎 ho provato i modelli gratuiti nuovi dei tuoi provider: " + " | ".join(i18n.tr(x) for x in found)
-                               + " → /maintain apply per aggiungerli (in coda, non tolgono niente)")
+                               + " → aggiungili da Impostazioni → Modelli (o /maintain): vanno in coda, non tolgono niente")
         out = buf.getvalue()
         assert "new for gemini: ✓ m1, ✓ m2 · discarded: m3" in out and "new for groq: none good" in out, out
         assert "nuovi" not in out and "scartati" not in out and "aggiungerli" not in out, out

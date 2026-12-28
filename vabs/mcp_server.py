@@ -36,6 +36,12 @@ DELEGA_TIMEOUT = float(os.getenv("VABS_DELEGA_TIMEOUT", "600"))
 MAX_REPLY = 12000   # caratteri restituiti a Claude: il risultato deve restare breve (risparmio token)
 
 
+def _paid_note() -> str:
+    from . import collegamenti
+    paid = sorted(collegamenti.paid_names() - {"anthropic"})
+    return f" Se i gratuiti non bastano risponde anche {', '.join(paid)}, che all'utente costa denaro: non delegare lavoro inutile." if paid else ""
+
+
 def _tool(name: str, desc: str, props: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"name": name, "description": desc,
             "inputSchema": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}
@@ -62,9 +68,11 @@ TOOLS: list[dict[str, Any]] = [
     _tool("ricorda", "Salva una preferenza o convenzione dell'utente nella memoria di progetto (VABS.md, letta a ogni chat). "
           "USALO quando l'utente dice «ricorda che…» o dà una regola da rispettare in futuro. Max 300 caratteri, niente segreti.",
           {"nota": {"type": "string"}}, ["nota"]),
-    _tool("cerca_note", "Cerca nella MEMORIA LUNGA di V.A.B.S (vault ~/vabs-vault: note, riassunti di tutte le chat passate, correzioni "
-          "dell'utente in Obsidian). Locale, senza modelli. Usalo per decisioni o fatti passati che non sono in VABS.md.",
-          {"query": {"type": "string"}, "tutti_i_progetti": {"type": "boolean"}}, ["query"]),
+    _tool("cerca_note", "Cerca nella MEMORIA LUNGA di V.A.B.S (vault ~/vabs-vault: note, riassunti, correzioni dell'utente in Obsidian) e dentro "
+          "le CHAT PRECEDENTI dello stesso posto. Locale, senza modelli. Usalo per decisioni o fatti passati che non sono in VABS.md, o quando "
+          "l'utente parla di una chat di prima.",
+          {"query": {"type": "string"}, "tutti_i_progetti": {"type": "boolean"},
+           "solo_note": {"type": "boolean", "description": "true = non guardare nelle chat"}}, ["query"]),
     _tool("quota", "Stato dei provider gratuiti (quote, cooldown) e uso di Claude Code oggi. Consultalo prima dei lavori lunghi.", {}, []),
     _tool("trova_modelli_gratis",
           "Controlla i modelli gratuiti configurati (catalogo reale + ping) e propone sostituti gratuiti per quelli morti. "
@@ -189,9 +197,9 @@ class Team:
         self.ensure()
         if not self.router.has_providers:
             return "ERRORE: nessun provider gratuito configurato (.env). Fai il compito da solo."
-        bad = self.free.refresh()
-        if bad:
-            return "ERRORE: FreeGuard ha bloccato V.A.B.S (qualcosa non risulta gratuito): " + self.free.format(bad)[:300]
+        self.free.refresh()
+        if self.free.locked:
+            return "ERRORE: FreeGuard ha bloccato V.A.B.S (qualcosa non risulta gratuito): " + self.free.format(self.free.stop)[:300]
         livello = livello if livello in LEVELS else "auto"
         ui = _Collect()
         refused: list[str] = []
@@ -260,15 +268,17 @@ class Team:
             return "nessun risultato"
         return webtools.UNTRUSTED + "\n".join(f"- {r.get('title', '')}\n  {r.get('url', '')}\n  {r.get('snippet', '')}" for r in res)
 
-    async def cerca_note(self, query: str, tutti_i_progetti: bool = False) -> str:
-        """memoria lunga (vault Obsidian), solo lettura locale."""
-        from . import notes
-        if notes.vault_dir() is None:
+    async def cerca_note(self, query: str, tutti_i_progetti: bool = False, solo_note: bool = False) -> str:
+        """memoria lunga (vault Obsidian), solo lettura locale. anche dentro le chat salvate dello stesso posto."""
+        from . import esterni, memory, notes
+        self.ensure()   # serve il filtro dei segreti: nelle chat può esserci di tutto
+        on, chat = memory.enabled(self.data), self.kind == kinds.CHAT   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
+        old = (await asyncio.to_thread(memory.past, self.data, str(query), self.workdir, kinds.CHAT if chat else kinds.CODE))[0] if on and not solo_note else ""
+        if notes.vault_dir() is None and not old:
             return "ERRORE: memoria lunga spenta (VABS_NOTES=off)"
-        chat = self.kind == kinds.CHAT   # dagli altri progetti solo ciò che l'utente ha chiesto di ricordare
-        hits = notes.search(str(query), None if tutti_i_progetti and not chat else self.workdir, others="nota" if tutti_i_progetti else "")
+        hits = notes.search(str(query), None if tutti_i_progetti and not chat else self.workdir, others="nota" if tutti_i_progetti else "", auto=on)
         self._log("cerca_note", True, 0)
-        return self.redact(notes.format_hits(hits))
+        return self.redact("\n\n".join(x for x in (notes.format_hits(hits) if hits or not old else "", esterni.clean(old), "" if on or solo_note else memory.OFF_NOTE) if x))
 
     async def quota(self) -> str:
         from .escalate import ClaudeBridge
@@ -422,7 +432,7 @@ class Server:
                 result: Any = {"protocolVersion": params.get("protocolVersion") or PROTOCOL,
                                "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER_INFO,
                                "instructions": "Strumenti di V.A.B.S per una Chat: web, promemoria, file e telefono dell'utente." if self.chat else
-                               "Squadra gratuita di V.A.B.S: delega qui letture grandi e compiti lunghi o ripetitivi."}
+                               "Squadra gratuita di V.A.B.S: delega qui letture grandi e compiti lunghi o ripetitivi." + _paid_note()}
             elif method == "ping":
                 result = {}
             elif method == "tools/list":

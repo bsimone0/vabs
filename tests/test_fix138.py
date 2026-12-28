@@ -63,7 +63,7 @@ class FakeClient:
 def _router(slots: dict[str, list], order: list[str]):
     san = SimpleNamespace(redact=lambda s: s.replace("sk-SEGRETO", "[KEY]"), restore=lambda s: s)
     return SimpleNamespace(_by_provider=slots, _order=lambda task: order, _terms_ok=lambda p: p != "gemini",
-                           san=san, guard=SimpleNamespace(assert_ok=lambda: None))
+                           san=san, guard=SimpleNamespace(assert_ok=lambda: None, allows=lambda *a: True))
 
 
 def _slot(prov: str, model: str, client, local: bool = False, pattern: str = ""):

@@ -243,6 +243,8 @@ def test_mcp_delega_is_unattended_and_safe():
             self.last_reply = f"risposta a {text} (conferma={ok}) chiave=SEGRETA123"
 
     class Free:
+        locked, stop = False, []
+
         def refresh(self, force=False):
             return []
 
@@ -275,8 +277,7 @@ def test_mcp_delega_is_unattended_and_safe():
             assert len(log) == 2 and json.loads(log[0])["level"] == "fast"
 
             class Locked(Free):
-                def refresh(self, force=False):
-                    return ["x"]
+                locked, stop = True, ["x"]
 
                 def format(self, bad):
                     return "non gratuito"

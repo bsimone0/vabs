@@ -50,7 +50,8 @@ CHAT_PROMPT = (
     "con un nome chiaro, e di' come si chiama il file; `mcp__vabs__copia_file` lo copia in Documenti/Scrivania…; `mcp__vabs__offri_file` manda "
     "all'utente un file di quelle cartelle. Promemoria entro un'ora: `mcp__vabs__notifica`; più lontani o ripetuti: `mcp__vabs__programma_lavoro`. "
     "Chiamate, SMS, mappe: `mcp__vabs__azione_telefono`. Lo schermo del PC (`mcp__vabs__schermo`) solo se l'utente lo chiede. «Ricorda che…»: "
-    "`mcp__vabs__ricorda`; cose dette in passato: `mcp__vabs__cerca_note`. Quote dei modelli: `mcp__vabs__quota`. Una lingua in più per V.A.B.S: `mcp__vabs__aggiungi_lingua`. "
+    "`mcp__vabs__ricorda`; cose dette in passato o in un'altra chat: `mcp__vabs__cerca_note` (non dire che non ricordi senza aver cercato)."
+    " Quote dei modelli: `mcp__vabs__quota`. Una lingua in più per V.A.B.S: `mcp__vabs__aggiungi_lingua`. "
     + _HONEST + _SAFE + "Il contatore [Turno X/10] lo mostra V.A.B.S: non scriverlo.")
 
 # Istruzioni per i modelli gratuiti (al posto di agent.SYSTEM_PROMPT)
@@ -62,7 +63,7 @@ STRUMENTI: web_search e web_fetch (web); read_file, view_image (immagini) e anal
 in questa cartella: di' come si chiama il file); export_file (copia un file di qui in Documenti/Scrivania… con Sì/No); offer_file (trova un file del PC per nome e lo
 offre da scaricare sul dispositivo); notify_me (notifica subito o entro un'ora); schedule_job (lavori e promemoria più lontani o ripetuti, con Sì/No); phone_action
 (chiamata, SMS o mappa sul telefono: pulsante da toccare); screen_control (schermo, mouse e tastiera del PC: SOLO se l'utente l'ha acceso e lo chiede; ogni azione
-chiede Sì/No); remember («ricorda che…», solo fatti duraturi) e search_notes (cose dette in passato); list_providers (modelli gratuiti);
+chiede Sì/No); remember («ricorda che…», solo fatti duraturi) e search_notes (cose dette in passato o in un'altra chat: cerca prima di dire che non ricordi); list_providers (modelli gratuiti);
 add_language (aggiunge una lingua a V.A.B.S).
 REGOLE:
 - """ + _HONEST + """

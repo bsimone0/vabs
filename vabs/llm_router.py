@@ -53,9 +53,9 @@ from openai import (
 
 from .lean_tools import ALTRI, SMALL_LIMIT, bare, compact, extra_from, hidden_call
 from .config import vabs_home
-from .freeguard import FreeGuard
+from .freeguard import FreeGuard, FreeGuardLocked
 from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
-from . import budget as tetti, chatgpt, netcheck, provider_terms
+from . import budget as tetti, chatgpt, collegamenti, netcheck, provider_terms
 from .sanitizer import Sanitizer
 
 ABANDON_AFTER = 4          # fallimenti consecutivi -> pivot
@@ -142,6 +142,21 @@ def _less_reasoning(slot: "Slot", max_tokens: int) -> dict[str, Any]:
     return next((kw for prov, model, kw in _LESS_REASONING if prov == slot.provider.name and re.search(model, slot.model)), {})
 
 
+# il livello di pensiero scelto dall'utente. Provato dal vero il 2026-12-28 sui modelli in uso: su Gemini e Groq i token di
+# ragionamento cambiano davvero (gemini-3.1-flash-lite 0 → 130 → 590, gpt-oss-120b 68 → 895); chi non è in elenco risponde come sempre.
+THINK = ("low", "medium", "high", "xhigh")
+_THINKERS: tuple[tuple[str, str], ...] = (("groq", r"gpt-oss|qwen3"), ("gemini", r"gemini-(?:[23]|flash)"), ("openrouter", r""))
+HIGH_NEEDS = 2000                # «alto» su gpt-oss usa ~900 token prima di scrivere: con un tetto corto (Groq, 1000) la risposta resta vuota
+
+
+def _more_reasoning(slot: "Slot", level: str, max_tokens: int) -> dict[str, Any]:
+    if slot.no_think or level not in THINK or max_tokens < SHORT_ANSWER \
+            or not any(p == slot.provider.name and re.search(m, slot.model) for p, m in _THINKERS):
+        return {}
+    eff = level if level in ("low", "medium") else "high" if max_tokens >= HIGH_NEEDS else "medium"
+    return {"extra_body": {"reasoning": {"effort": eff}}} if slot.provider.name == "openrouter" else {"reasoning_effort": eff}
+
+
 def estimate_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> int:
     n = len(json.dumps(_without_extra(messages), ensure_ascii=False)) + (len(json.dumps(tools)) if tools else 0)
     return n // 3  # stima prudente senza tokenizer (niente tiktoken: RAM/download inutili)
@@ -158,6 +173,7 @@ class Slot:
     dead: bool = False
     dead_reason: str = ""
     no_tools: bool = False
+    no_think: bool = False     # ha rifiutato il livello di pensiero, non glielo si chiede più
     too_big_at: int = 0        # token stimati con cui lo slot ha risposto 413: inutile riprovare con richieste uguali o più grandi
     local: bool = False        # modello sul PC (Ollama): l'unico usabile senza internet (G4)
 
@@ -204,6 +220,8 @@ class LLMRouter:
         self.config_errors: list[str] = []
         self.guard = guard
         self._perf: dict[str, deque[tuple[float, bool, int]]] = {}
+        self._told_paid = ""              # ultimo collegamento a pagamento annunciato in chat
+        self._links: Any = ()             # versione dei collegamenti scelti dall'utente (collegamenti.stamp)
         self._build_slots()
         self._restore_cooldowns()
         self._seed_perf()
@@ -217,6 +235,7 @@ class LLMRouter:
         self.san.refresh_env()
         self.slots, self._by_provider = [], {}
         self._build_slots()
+        self._restore_cooldowns()
         if self.guard is not None:
             self.guard.refresh(force=True)
 
@@ -242,15 +261,26 @@ class LLMRouter:
 
     def _build_slots(self) -> None:
         self.providers, self.task_order, self.config_errors = load_providers(self.home)
+        self._links = collegamenti.stamp()
+        collegamenti.extend(self.providers, self.task_order)   # le chiavi accese dall'utente nella pagina Collegamenti
+        for name in list(self.providers):
+            if name in collegamenti.CATALOG:
+                self.providers[name] = collegamenti.tune(self.providers[name])
         for spec in self.providers.values():
-            base = os.getenv(f"{spec.name.upper()}_BASE_URL", spec.base_url)
-            models = _split(os.getenv(f"{spec.name.upper()}_MODELS", "")) or list(spec.default_models)
+            linked = spec.name in collegamenti.CATALOG
+            if linked and collegamenti.off(spec.name) and (spec.builtin or collegamenti.record(spec.name)):
+                continue
+            own = linked and spec.builtin and (spec.name not in BUILTIN or spec.paid)   # modello e indirizzo dalla pagina
+            base = spec.base_url if own and spec.name not in BUILTIN else os.getenv(f"{spec.name.upper()}_BASE_URL", spec.base_url)
+            models = ([] if own else _split(os.getenv(f"{spec.name.upper()}_MODELS", ""))) or list(spec.default_models)
             for i, key in enumerate(self._keys(spec), 1):
                 self.san.add_secret(key, "KEY")
-                client = AsyncOpenAI(
+                client: Any = AsyncOpenAI(
                     api_key=key, base_url=base, timeout=self._timeout, max_retries=0,
                     default_headers=dict(spec.headers) or None,
                 )
+                if spec.name == "openai" and spec.paid:
+                    client = collegamenti.KeyClient(key, base, self._timeout)
                 for model in models:
                     slot = Slot(spec, f"{spec.name}#{i}", model, client, local=is_local_url(base))
                     self.slots.append(slot)
@@ -267,7 +297,11 @@ class LLMRouter:
 
     def _order(self, task: str) -> list[str]:
         override = _split(os.getenv("VABS_PROVIDER_ORDER", ""))
-        order = override if override and task == "smart" else self.task_order.get(task, self.task_order["smart"])
+        order = self.task_order.get(task, self.task_order["smart"])
+        if override and task == "smart":   # i collegamenti dell'utente ci sono sempre: al loro posto (primi o di riserva)
+            mine = [p for p in order if p not in override and p in self.providers and (self.providers[p].paid or p == chatgpt.NAME)]
+            head = [p for p in mine if not collegamenti.reserve(p, task)]
+            order = head + override + [p for p in mine if p not in head]
         return self._adapt([p for p in order if p in self._by_provider], task)
 
     # ------------------------------------------------------------------ salute recente
@@ -305,7 +339,8 @@ class LLMRouter:
         good = [p for p in order if not info[p]["bad"]]
         if task == "fast":   # stabile: misurati più veloci avanti, i non misurati restano nella fascia «normale»
             good.sort(key=lambda p: 99 if p == chatgpt.NAME else (info[p]["ms"] // PERF_BUCKET_MS) if info[p]["n"] >= PERF_MIN and info[p]["ms"] else 1)
-        return good + [p for p in order if info[p]["bad"]]
+        out = good + [p for p in order if info[p]["bad"]]
+        return [p for p in out if not collegamenti.reserve(p, task)] + [p for p in out if collegamenti.reserve(p, task)]   # chi costa non passa avanti perché è veloce
 
     def demoted(self) -> list[str]:
         return [p for p in self._by_provider if self.perf(p)["bad"]]
@@ -321,6 +356,9 @@ class LLMRouter:
             return False
         if tetti.provider_limit(provider) and tetti.provider_over(self.log_path, provider):   # tetto utente
             return False
+        if provider in self.providers and self.providers[provider].paid:   # mai gli ospiti, mai oltre il tetto al giorno
+            if "local" in EXCLUDE.get() or collegamenti.over(provider):
+                return False
         if provider == provider_terms.GROQ:     # Groq «not for consumer use», conferma dell'utente
             return provider_terms.groq_ok()
         if provider == provider_terms.NVIDIA:   # condizioni di prova NVIDIA, conferma dell'utente
@@ -338,6 +376,7 @@ class LLMRouter:
         """Condizioni del provider ed esclusioni del turno (ospiti)."""
         return (
             self._terms_ok(s.provider.name)
+            and (self.guard is None or self.guard.allows(s.provider.name, s.model))   # solo lui messo da parte
             and not any(m.startswith("model:") and m[6:] in s.model.lower() for m in EXCLUDE.get())   # modelli esclusi (Gemma per gli ospiti)
             and not (any(m.startswith("allow:") for m in EXCLUDE.get()) and "allow:" + s.model not in EXCLUDE.get())   # ospiti = solo modelli dell'allowlist (ID esatto)
             and not (s.local and "local" in EXCLUDE.get())   # niente modelli sul PC per gli ospiti
@@ -361,13 +400,17 @@ class LLMRouter:
             remote_fit = [s for s in fit if not s.local]
             if est_small is not None:   # finché c'è un modello grande, va a lui (ha tutti gli strumenti)
                 remote_fit.sort(key=lambda s: s.provider.max_input_tokens < SMALL_LIMIT)
-            if remote_fit:
-                return remote_fit[0]
+            free_fit = [s for s in remote_fit if not collegamenti.reserve(s.provider.name, task)]   # un gratuito piccolo viene prima di uno grande che costa
+            if free_fit:
+                return free_fit[0]
             # stima prudente (car./3) appena sopra i 5000 di Groq → rispondeva qwen 3B locale.
             # Un remoto «quasi» capiente si prova prima: se è davvero troppo grande lo segna too_big_at e tocca al locale.
             near = [s for s in pool if not s.local and self._est(s, est_tokens, est_small) <= s.provider.max_input_tokens * NEAR_FIT]
-            if near:
+            near.sort(key=lambda s: collegamenti.reserve(s.provider.name, task))
+            if near and not collegamenti.reserve(near[0].provider.name, task):
                 return near[0]
+            if remote_fit or near:
+                return (remote_fit or near)[0]
         if fit:
             return fit[0]
         pool.sort(key=lambda s: -s.provider.max_input_tokens)  # nessuno ci sta: scegli il più capiente
@@ -377,7 +420,7 @@ class LLMRouter:
         """Secondi prima che si liberi un modello REMOTO del task (in pausa per un limite), o None se nessuno."""
         now = time.monotonic()
         waits = [s.cooldown_until - now for p in self._order(task) for s in self._by_provider[p]
-                 if not s.local and not s.dead and s.cooldown_until > now
+                 if not s.local and not s.dead and not s.provider.paid and self._allowed(s) and s.cooldown_until > now
                  and not (s.too_big_at and self._est(s, est_tokens, est_small) >= s.too_big_at)
                  and self._est(s, est_tokens, est_small) <= s.provider.max_input_tokens * NEAR_FIT
                  and not (need_tools and (s.no_tools or not s.provider.supports_tools))]
@@ -402,12 +445,15 @@ class LLMRouter:
         if local_only:
             ordered = [s for s in ordered if s.local] + [s for s in self.slots if s.local and s not in ordered]
         usable = [s for s in ordered if s.available(now) and self._allowed(s)]
+        if any(not s.local and not collegamenti.reserve(s.provider.name, task) for s in usable):   # finché un gratuito può rispondere il testo si prepara per lui
+            usable = [s for s in usable if not collegamenti.reserve(s.provider.name, task)]
         if not usable:
             return min((p.max_input_tokens for p in self.providers.values()), default=7_000)
         big = None if local_only else next(
             (s for s in usable if not s.local and s.provider.max_input_tokens >= SMALL_LIMIT
              and not s.no_tools and s.provider.supports_tools), None)
-        return (big or usable[0]).provider.max_input_tokens
+        first = usable[0] if local_only else next((s for s in usable if not s.local), usable[0])   # come `_pick`: quelli in rete prima del PC
+        return (big or first).provider.max_input_tokens
 
     # ------------------------------------------------------------------ gestione errori
     @staticmethod
@@ -443,12 +489,16 @@ class LLMRouter:
                 observe(slot.provider.name, str(exc))
             except Exception:  # noqa: BLE001
                 pass
+        if slot.provider.paid and (getattr(exc, "status_code", 0) == 402 or "insufficient_quota" in msg):   # credito finito
+            self._cooldown(slot, collegamenti.CREDIT_WAIT, whole_key=True)
+            self._log("failure", slot, reason="credito finito", detail=str(exc)[:200])
+            return "credito finito presso il fornitore"
         if getattr(exc, "status_code", 0) == 402:
             slot.dead, slot.dead_reason = True, "richiede un pagamento (402)"
             reason = "402 richiede un pagamento"
             self._log("PAID", slot, reason=reason)
             if self.guard is not None:
-                self.guard.report_paid(slot.label, "402 Payment Required")
+                self.guard.report_paid(f"{slot.provider.name}/{slot.model}", "402 Payment Required")
             return reason
         if isinstance(exc, (AuthenticationError, PermissionDeniedError)):
             for s in self.slots:
@@ -520,11 +570,16 @@ class LLMRouter:
         temperature: float | None = 0.2,
         max_tokens: int = 4096,
         preload: tuple[str, ...] = (),
+        think: str = "",
     ) -> AsyncIterator[dict[str, Any]]:
+        if collegamenti.stamp() != self._links:   # l'utente ha cambiato un collegamento, anche da un'altra finestra
+            self.reload()
         if self.guard is not None:
-            self.guard.assert_ok()  # SOLO GRATUITO: se qualcosa non lo è, nessuna richiesta parte
+            self.guard.assert_ok()  # il programma stesso chiama servizi a pagamento: nessuna richiesta parte
+            if self.guard.stuck:
+                raise FreeGuardLocked([v for bad in self.guard.aside.values() for v in bad])   # niente da usare finché l'utente non decide
         if not self.slots:
-            raise AllProvidersFailed("Nessuna API key configurata: compila il file .env (vedi .env.example).")
+            raise AllProvidersFailed("Nessuna chiave: aggiungine una da Impostazioni → Collegamenti o con ./vabs.sh --collegamenti aggiungi.")
         over = tetti.free_over(self.log_path)   # tetto dei gratuiti scelto dall'utente
         if over and not any(s.local for s in self.slots):
             raise AllProvidersFailed("STOP: " + over)
@@ -562,16 +617,20 @@ class LLMRouter:
                     continue
                 hint = ("\n" + OFFLINE_HINT) if offline else ""
                 raise AllProvidersFailed("Tutti i provider hanno fallito." + hint + "\n" + "\n".join(errors[-8:] or self.status_text()))
-            if slot.local and not offline:
+            if (slot.local or collegamenti.reserve(slot.provider.name, task)) and not offline:   # prima di spendere si aspetta un gratuito
                 wait = self._remote_wait(task, est, bool(tools), est_small)
                 budget = MAX_TOTAL_WAIT if getattr(self, "wait_budget", None) is None else self.wait_budget  # type: ignore[attr-defined]
                 if wait is not None and wait <= LOCAL_AVOID_WAIT and waited_total + wait <= max(budget, LOCAL_AVOID_WAIT):
                     waited_total += wait + 0.5
-                    yield {"type": "status", "message": f"Limite di velocità dei provider: attendo {wait:.0f}s un modello migliore di quello locale"}
+                    yield {"type": "status", "message": f"Limite di velocità dei provider: attendo {wait:.0f}s " + (
+                        "un modello migliore di quello locale" if slot.local else "un modello gratuito prima di usare quello a pagamento")}
                     await asyncio.sleep(wait + 0.5)
                     tried.clear()
                     continue
             tried.add(id(slot))
+            if slot.provider.paid and not await asyncio.to_thread(collegamenti.claim, slot.provider.name):   # si conta PRIMA di mandare
+                errors.append(f"- {slot.label}: tetto di richieste al giorno raggiunto, o spesa non più permessa")
+                continue
             small = est_small is not None and slot.provider.max_input_tokens < SMALL_LIMIT
             slot_tools, slot_est = (lean, est_small) if small else (tools, est)
             limit = slot.provider.max_input_tokens
@@ -584,13 +643,19 @@ class LLMRouter:
                 errors.append(f"- {slot.label}: contesto troppo grande per questo slot")
                 continue
             yield {"type": "provider", "provider": slot.provider.name, "model": slot.model}
+            if not slot.provider.paid or slot.provider.name == chatgpt.NAME:
+                self._told_paid = ""
+            elif self._told_paid != slot.provider.name:   # chi paga deve vederlo: una riga quando comincia, non a ogni richiesta
+                self._told_paid = slot.provider.name
+                yield {"type": "notice", "message": f"€ risponde {slot.provider.name}, a pagamento"}
             cap = slot.provider.max_output_tokens
             slot_max = min(max_tokens, cap) if cap else max_tokens
             emitted = False
             out_chars, usage = 0, None
             t0 = time.monotonic()
+            more = _more_reasoning(slot, think, slot_max) if think else {}
             try:
-                async for ev in self._run_slot(slot, safe, slot_tools, temperature, slot_max):
+                async for ev in self._run_slot(slot, safe, slot_tools, temperature, slot_max, **({"more": more} if more else {})):
                     if ev["type"] == "text":
                         emitted = True
                         out_chars += len(ev["delta"])
@@ -610,6 +675,10 @@ class LLMRouter:
                 self._note_perf(slot.provider.name, True, ms)
                 return
             except Exception as exc:  # GeneratorExit/CancelledError non vengono catturati (BaseException)
+                if more and not emitted and getattr(exc, "status_code", 0) in (400, 422) and re.search(r"reasoning|thinking|effort", str(exc), re.I):
+                    slot.no_think, again = True, slot   # stesso modello, senza il livello
+                    self._log("no_think", slot)
+                    continue
                 name = hidden_call(exc, slot_tools, tools) if small and not recovered else None
                 if name:
                     wider = compact(tools, extra_from(messages, preload) | {name})
@@ -632,10 +701,11 @@ class LLMRouter:
 
     async def _run_slot(
         self, slot: Slot, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None,
-        temperature: float | None, max_tokens: int,
+        temperature: float | None, max_tokens: int, more: dict[str, Any] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         kwargs: dict[str, Any] = {"model": slot.model, "messages": self._prepare_for_slot(slot, messages),
-                                  "max_tokens": max_tokens, "stream": True, **_less_reasoning(slot, max_tokens)}
+                                  slot.provider.max_tokens_field: max(max_tokens, slot.provider.min_output_tokens), "stream": True,
+                                  **_less_reasoning(slot, max_tokens), **(more or {}), **dict(slot.provider.extra)}
         if temperature is not None:
             kwargs["temperature"] = temperature
         if tools and slot.provider.supports_tools:
@@ -886,7 +956,7 @@ class LLMRouter:
         out += ["",
                 "Token = quelli comunicati dall'API quando ci sono ('api N/M' = N risposte su M con i numeri del provider), altrimenti "
                 "stime di V.A.B.S (caratteri / 3). La quota residua i provider gratuiti non la comunicano. 'ric' = richieste, 'err' = rifiutate.",
-                "Costo dei modelli gratuiti: 0 (livelli gratuiti; il FreeGuard blocca ciò che non lo è).",
+                "Costo dei modelli gratuiti: 0. Quelli a pagamento li accendi tu: la spesa in denaro si vede sul sito del fornitore.",
                 *tetti.status_lines(self.log_path, None),
                 "L'orario di ricarica è quello comunicato dal provider con l'errore 429. Per riprovare subito gli slot in attesa:  /quota riprova"]
         return out
@@ -901,8 +971,14 @@ class LLMRouter:
                 continue
             if not every_model and id(slot.client) in seen:
                 continue
+            if slot.provider.paid and provider is None:   # un controllo generale non spende
+                results.append((slot.label, True, "a pagamento: non provato per non spendere"))
+                continue
             seen.add(id(slot.client))
-            if not self._terms_ok(slot.provider.name):   # nessuna richiesta senza le condizioni confermate
+            if provider is None and self.guard is not None and not self.guard.allows(slot.provider.name, slot.model):
+                results.append((slot.label, False, "saltato: messo da parte finché non decidi (Impostazioni → Collegamenti)"))
+                continue
+            if not self._terms_ok(slot.provider.name) or (slot.provider.paid and not collegamenti.claim(slot.provider.name)):   # nessuna richiesta senza le condizioni confermate
                 results.append((slot.label, False, "saltato: condizioni del provider non confermate o escluso"))
                 continue
             t0 = time.monotonic()
@@ -925,6 +1001,9 @@ class LLMRouter:
             seen.add(id(slot.client))
             if not self._terms_ok(slot.provider.name):   # neanche l'elenco dei modelli senza conferma
                 out[slot.key_tag] = ["saltato: condizioni del provider non confermate"]
+                continue
+            if self.guard is not None and slot.provider.name in self.guard.aside:
+                out[slot.key_tag] = ["errore: messo da parte finché non decidi (Impostazioni → Collegamenti)"]
                 continue
             try:
                 page = await slot.client.models.list()

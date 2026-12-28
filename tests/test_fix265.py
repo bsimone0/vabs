@@ -48,7 +48,7 @@ class El {
   querySelector(s) { return $(this.n + " " + s); } click() { return this.onclick && this.onclick({target: this, stopPropagation() {}}); } }
 const $ = s => els[s] = els[s] || new El(s);
 const document = {body: $("body"), documentElement: $("html"), activeElement: null, addEventListener() {}, querySelectorAll: () => []};
-const window = {}, matchMedia = () => ({matches: true, addEventListener() {}}), confirm = t => { asked.push(t); return yes; };
+const window = {}, matchMedia = () => ({matches: true, addEventListener() {}}), ask = async t => { asked.push(t); return yes; };
 const log = $("#log"), inp = $("#in"), LOC = "it-IT", T = s => s, esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let localStorage = {}, role = {admin: true}, busy = false, hudOn = false, cmdsLoaded = false;
 async function api(p, body) { calls.push(body === undefined ? [p] : [p, body]); const r = reply[p.split("?")[0]]; if (r === "rete") throw new Error("rete"); return typeof r === "function" ? r(body) : r || {}; }
@@ -98,7 +98,8 @@ def test_home():
 
 
 def test_cartella_e_modalita_solo_in_code():
-    assert "#krow{display:none}" in HTML and "body.adm[data-kind=code] #krow{display:flex" in HTML   # cartella e modalità: solo in Code, solo admin
+    assert "#krow{display:none}" in HTML and "body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex" in HTML   # solo admin
+    assert "body[data-kind=chat] :is(#kDir,#kMode)" in HTML and "body[data-kind=chat]:not([data-think]) #krow{display:none!important}" in HTML   # cartella e modalità: solo in Code; in Chat c'è il pensiero (fix281)
     assert "body[data-kind=old] #kChat" in HTML and "body[data-kind=guest]:not(.locked) #kCode{display:none}" in HTML   # servizio vecchio: solo Code; ospiti: solo Chat
     assert '"#krow"' in _side() and '"#hud"' in _side() and '"#hero"' in _side()   # sotto il velo della barra non si tocca
     assert re.search(r"html\.short \.ring\{width:\d\dpx", HTML) and 'classList.toggle("short"' in HTML   # telefono in orizzontale o tastiera aperta: cerchio piccolo
@@ -107,10 +108,10 @@ def test_cartella_e_modalita_solo_in_code():
 def test_ogni_voce_del_vecchio_menu_ha_un_posto():
     """fix272: il menu ⋯ non c'è più. Le sue diciotto voci stanno nella pagina, ognuna una volta sola."""
     tiles, opts = _cut('<div id="tiles"', "</aside>"), _cut('<div class="screen" id="opts"', '<div id="now">')
-    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "voce", "telefono", "cPush", "cUsage", "aspetto", "lingua", "/help", "cOff"]
-    assert re.findall(r'id="(c\w+)"', opts) == ["cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit"] and 'id="gWake"' in opts and 'id="themes"' in opts and 'id="langs"' in opts
+    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "cUsage", "/help", "cOff", "cSet"]   # fix278: le impostazioni hanno la loro scheda
+    assert re.findall(r'id="(c\w+)"', opts) == ["cPush", "cVoice", "cVConf", "cPaste", "cDev", "cPhone", "cPair", "cExit", "cScreen", "cuBox"] and 'id="gWake"' in opts and 'id="themes"' in opts and 'id="langs"' in opts
     assert 'data-cmd="/status"' in _cut('<div class="screen" id="usage">', '<div class="screen" id="devs"')
-    for q in ("cNotes", "cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit", "cPush", "cUsage", "cOff", "cSide", "cNew", "sNew"):
+    for q in ("cNotes", "cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit", "cPush", "cPaste", "cUsage", "cOff", "cSet", "cSide", "cNew", "sNew"):
         assert HTML.count(f'id="{q}"') == 1 and re.search(r'\$\("#' + q + r'"\)(?: = \$\("#\w+"\))*\.onclick = |= \$\("#' + q + r'"\)\.onclick = ', HTML), q
     assert all(re.search(r'class="orow aa" id="' + q + '"', opts) for q in ("cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit")) and "body:not(.adm) #opts .aa{display:none}" in HTML   # voci dell'admin: mai agli altri
 

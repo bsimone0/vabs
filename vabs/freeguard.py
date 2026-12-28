@@ -1,9 +1,12 @@
 """
-vabs/freeguard.py — GUARDIA "SOLO GRATUITO": se qualcosa non risulta gratuito, V.A.B.S si BLOCCA finché non è sistemato.
+vabs/freeguard.py — GUARDIA DELLA SPESA: niente costa denaro senza che l'utente l'abbia deciso (prima «solo gratuito»).
 
 Viene rieseguita all'avvio, a ogni turno, dopo ogni modifica (write/edit, pip/apt, .env, providers.json), prima di ogni lavoro
-programmato e prima di usare il microfono. Finché esiste anche una sola violazione: il router rifiuta qualsiasi richiesta
-(FreeGuardLocked), l'agente non parte, i lavori programmati escono con codice 3. Restano usabili solo /free, /status e /quit.
+programmato e prima di usare il microfono. Due esiti diversi:
+  * un collegamento che non risulta gratuito, e di cui l'utente non ha permesso la spesa, viene MESSO DA PARTE (`aside`):
+    il router non lo usa, tutti gli altri continuano. Si decide nella pagina Collegamenti (collegamenti.py);
+  * se è il programma stesso a essere cambiato (codice, pacchetti o trascrizione che chiamano servizi a pagamento) tutto si
+    ferma (`locked`): il router rifiuta qualsiasi richiesta (FreeGuardLocked), i lavori programmati escono con codice 3.
 
 Cosa controlla (per i provider con una chiave configurata):
   PAID_HOST         l'endpoint è un servizio notoriamente a pagamento (OpenAI, Anthropic, xAI, DeepSeek, Azure, Bedrock...)
@@ -18,8 +21,8 @@ Cosa controlla (per i provider con una chiave configurata):
   STT_UNKNOWN       il programma di trascrizione vocale non è tra quelli locali/gratuiti noti e non è stato confermato
   CONFIG            providers.json non valido
 
-Eccezione scelta dall'utente: il suo abbonamento ChatGPT, collegato con `--chatgpt login` (chatgpt.py). Vale solo per quel
-provider, con l'indirizzo fisso e senza chiavi: una chiave API di OpenAI resta bloccata.
+A pagamento per scelta dell'utente: il suo abbonamento ChatGPT (chatgpt.py) e le chiavi di cui ha permesso la spesa nella
+pagina Collegamenti. Solo collegamenti.py può segnare `paid` un fornitore: providers.json e i modelli no.
 
 LIMITI ONESTI: nessun programma può PROVARE che un account non verrà mai addebitato. Dove l'API non lo permette la garanzia è
 la conferma scritta dell'utente (con scadenza) più il blocco automatico alla prima risposta 402. Il controllo riguarda la
@@ -50,7 +53,7 @@ ATTEST_DAYS = 90
 WARN_DAYS = 7
 
 PAID_HOSTS = (
-    "api.openai.com", "api.anthropic.com", "api.x.ai", "api.deepseek.com", "api.perplexity.ai",
+    "api.openai.com", "api.anthropic.com", "api.x.ai", "api.grok.com", "api.deepseek.com", "api.perplexity.ai",
     "openai.azure.com", "cognitiveservices.azure.com", "api.elevenlabs.io", "api.assemblyai.com",
     "api.deepgram.com", "speech.googleapis.com", "texttospeech.googleapis.com",
 )
@@ -79,7 +82,8 @@ class Violation:
 class FreeGuardLocked(RuntimeError):
     def __init__(self, violations: list[Violation]) -> None:
         self.violations = list(violations)
-        super().__init__("V.A.B.S è BLOCCATO: qualcosa non risulta gratuito.\n" + FreeGuard.format(violations))
+        super().__init__("V.A.B.S è BLOCCATO: qualcosa non risulta gratuito e non hai deciso di pagarlo (Impostazioni → Collegamenti).\n"
+                         + FreeGuard.format(violations))
 
 
 class FreeGuard:
@@ -92,6 +96,8 @@ class FreeGuard:
         self.router: Any = None
         self.violations: list[Violation] = []
         self.warnings: list[str] = []
+        self.aside: dict[str, list[Violation]] = {}      # fornitore → perché è messo da parte
+        self.stop: list[Violation] = []                  # ciò che ferma tutto
         self._pkg_cache: tuple[float, list[Violation]] = (0.0, [])
 
     def bind(self, router: Any) -> None:
@@ -160,25 +166,44 @@ class FreeGuard:
         v: list[Violation] = []
         self.warnings = []
         active: list[tuple[ProviderSpec, list[str]]] = self.router.active_providers() if self.router else []
-        if self.router:
+        aside: dict[str, list[Violation]] = {}
+        if self.router:   # la voce sbagliata non viene caricata: si segnala e basta
             v += [Violation("CONFIG", "providers.json", e, "correggi o rimuovi la voce in providers.json") for e in self.router.config_errors]
         for spec, models in active:
-            v += self._check_provider(spec, models)
-        v += self._check_runtime({f"{spec.name}/{m}" for spec, ms in active for m in ms})
-        v += self._check_packages(force)
-        v += self._check_sources()
-        v += self._check_stt()
-        v += self._check_live()
-        self.violations = v
+            if bad := self._check_provider(spec, models):
+                aside[spec.name] = bad
+        runtime = self._check_runtime({f"{spec.name}/{m}" for spec, ms in active for m in ms})
+        for x in runtime:   # il modello che ha chiesto un pagamento; il resto del fornitore continua
+            aside.setdefault(x.subject, []).append(x)
+        for x in self._check_live():
+            aside.setdefault(x.subject, []).append(x)
+        v += [x for bad in aside.values() for x in bad]
+        sources = self._check_sources()
+        v += sources
+        self.stop = [x for x in sources if x.subject != "providers.json"] + self._check_packages(force) + self._check_stt()
+        v += [x for x in self.stop if x not in v]
+        self.violations, self.aside = v, aside
         return v
+
+    def halted(self, force: bool = False) -> list[Violation]:
+        """Ciò che ferma tutto: il programma stesso, oppure nessun fornitore utilizzabile. Uno solo messo da parte non ferma gli altri."""
+        self.refresh(force)
+        return self.stop or ([x for bad in self.aside.values() for x in bad] if self.stuck else [])
+
+    def problems(self, name: str) -> list[Violation]:
+        """Ciò che impedisce di usare questo fornitore (o che ferma tutto)."""
+        self.refresh()
+        return self.stop + [x for k, bad in self.aside.items() if k == name or k.startswith(name + "/") for x in bad]
 
     def _check_provider(self, spec: ProviderSpec, models: list[str]) -> list[Violation]:
         out: list[Violation] = []
         host = urlparse(spec.base_url).hostname or ""
         if spec.name == PLAN and spec.base_url == PLAN_API and not spec.key_env:   # abbonamento collegato dall'utente (chatgpt.py), mai una chiave
             return out
+        if spec.paid:   # la spesa con questa chiave l'ha permessa l'utente (solo collegamenti.py mette `paid`)
+            return out
         if is_paid_host(host):
-            out.append(Violation("PAID_HOST", spec.name, f"{host} è un servizio a pagamento", f"rimuovi '{spec.name}' da providers.json e la sua chiave da .env"))
+            out.append(Violation("PAID_HOST", spec.name, f"{host} è un servizio a pagamento", f"togli '{spec.name}' da providers.json e metti la chiave da Impostazioni → Collegamenti"))
             return out
         if is_local_url(spec.base_url):
             return out  # modello locale: gratuito per definizione
@@ -232,7 +257,7 @@ class FreeGuard:
 
     def _check_sources(self) -> list[Violation]:
         files = [self.home / "main.py", self.home / "providers.json", self.data / "jobs.json"]
-        files += [p for p in sorted((self.home / "vabs").glob("*.py")) if p.name not in ("freeguard.py", "chatgpt.py")]
+        files += [p for p in sorted((self.home / "vabs").glob("*.py")) if p.name not in ("freeguard.py", "chatgpt.py", "collegamenti.py")]
         out: list[Violation] = []
         for f in files:
             try:
@@ -269,7 +294,7 @@ class FreeGuard:
     def _check_live(self) -> list[Violation]:
         rec = self._read("free_live.json").get("openrouter")
         if isinstance(rec, dict) and rec.get("bad") and self.router is not None:
-            active = {m for spec, ms in self.router.active_providers() if spec.name == "openrouter" for m in ms}
+            active = {m for spec, ms in self.router.active_providers() if spec.name == "openrouter" and not spec.paid for m in ms}
             bad = [m for m in rec["bad"] if m in active]
             if bad:
                 return [Violation("LIVE_PRICING", "openrouter", f"prezzo diverso da zero per: {', '.join(bad)}",
@@ -319,24 +344,52 @@ class FreeGuard:
     # ------------------------------------------------------------------ uso
     @property
     def locked(self) -> bool:
-        return bool(self.violations)
+        return bool(self.stop)
+
+    @property
+    def stuck(self) -> bool:
+        """Tutto ciò che è collegato è messo da parte: nessun modello del router può rispondere finché l'utente non decide."""
+        rows = self.router.active_providers() if self.router and self.aside else []
+        return bool(rows) and not any(self.allows(s.name, m) for s, ms in rows for m in ms)
+
+    def allows(self, name: str, model: str = "") -> bool:
+        return name not in self.aside and f"{name}/{model}" not in self.aside
 
     def assert_ok(self) -> None:
-        if self.violations:
-            raise FreeGuardLocked(self.violations)
+        if self.stop:
+            raise FreeGuardLocked(self.stop)
+
+    def headline(self) -> str:
+        """Una riga per la barra di stato."""
+        if self.stop:
+            return "⛔ BLOCCATO (/free)"
+        paid = self._paid()
+        out = "€ a pagamento acceso: " + ", ".join(paid) if paid else "✓ tutto gratuito"
+        return out + (" · messi da parte: " + ", ".join(self.aside) if self.aside else "")
+
+    def _paid(self) -> list[str]:
+        return [s.name for s, _ in self.router.active_providers() if s.paid or s.name == PLAN] if self.router else []
 
     @staticmethod
     def format(violations: list[Violation]) -> str:
         return "\n".join(f"  ✗ [{v.code}] {v.subject}: {v.message}\n      → {v.fix}" for v in violations)
 
     def report(self) -> str:
-        if not self.violations:
-            extra = ("\n" + "\n".join("  ⚠ " + w for w in self.warnings)) if self.warnings else ""
-            att = self.attestations()
-            plan = self.router and any(s.name == PLAN for s, _ in self.router.active_providers())
-            extra += "\n  • ChatGPT: collegato da te col tuo abbonamento. Non è gratuito: consuma il tuo piano" if plan else ""
-            return ("✓ Nessuna violazione." if plan else "✓ Tutto gratuito: nessuna violazione.") + extra + (("\nConferme di gratuità:\n" + "\n".join(att)) if att else "")
-        return "✗ BLOCCATO — da sistemare:\n" + self.format(self.violations) + ("\n" + "\n".join("  ⚠ " + w for w in self.warnings) if self.warnings else "")
+        att = self.attestations()
+        tail = "".join("\n  ⚠ " + w for w in self.warnings)
+        if self.stop:
+            return "✗ BLOCCATO — da sistemare:\n" + self.format(self.stop) + tail
+        paid = self._paid()
+        out = "✓ Nessuna violazione." if paid else "✓ Tutto gratuito: nessuna violazione."
+        rest = [x for x in self.violations if x not in self.stop]
+        if rest:
+            out = "⚠ Messo da parte finché non decidi (il resto funziona):\n" + self.format(rest)
+        if PLAN in paid:
+            out += "\n  • ChatGPT: collegato da te col tuo abbonamento. Non è gratuito: consuma il tuo piano"
+        keys = [n for n in paid if n != PLAN]
+        if keys:
+            out += "\n  • A pagamento per tua scelta: " + ", ".join(keys) + " (Impostazioni → Collegamenti)"
+        return out + tail + (("\nConferme di gratuità:\n" + "\n".join(att)) if att else "")
 
 
 def _nonzero(v: Any) -> bool:

@@ -129,6 +129,7 @@ class UI:
     def turn_end(self) -> None: ...
 
 
+SKILL_FREE, SKILL_SMALL = 6000, 1200   # caratteri di ogni skill nelle istruzioni dei modelli del router (grandi / piccoli)
 CLAUDE_WAIT_BUDGET = 20.0   # secondi di attesa dei cooldown dei gratuiti quando Claude può subentrare
 FOLLOWUP_RE = re.compile(r"^(?:ok|okay|s[iì]|va bene|vai|vai avanti|avanti|continua|prosegui|procedi|riprendi|riprova|"
                          r"rifallo|fallo|fai pure|finisci|completa|ancora|e poi|allora)\b", re.I)
@@ -152,6 +153,14 @@ def user_words(text: str) -> str:
     return text.replace(kinds.VOICE_NOTE, "")
 
 
+# la richiesta parla di una chat precedente. I modelli piccoli non chiedono da soli di cercare: lo fa V.A.B.S prima di farli rispondere
+RECALL = re.compile(r"\b(?:altr[ae] (?:chat|conversazion\w+)|(?:chat|conversazion\w+) (?:precedent\w+|passat\w+|scors\w+|di (?:ieri|prima))|altra volta|(?:volta|settimana) scorsa"
+                    r"|other chats?|(?:previous|earlier|last) (?:chats?|conversations?)|last time|otros? chats?|otra vez que|autres? (?:chats?|conversations?)|derni[eè]re fois"
+                    r"|anderen? chats?|letztes mal|outros? chats?|[uú]ltima vez)\b", re.I)
+RECALL_FIRST = re.compile(r"\b(?:ti ricordi|(?:avevamo|abbiamo|avevi|mi hai) (?:gi[aà] )?(?:dett|parlat|decis|pensat|scelt|consigliat|discuss|vist)\w+|come dicev\w+"
+                          r"|do you remember|we (?:talked|discussed|decided|said|chose)|te acuerdas|hablamos de|tu te souviens|on avait (?:dit|d[eé]cid[eé]|parl[eé])"
+                          r"|erinnerst du|wir hatten|lembras|t[ií]nhamos)\b", re.I)   # in una chat già avviata parlano di quella
+THINK_ROOM = {"low": 4096, "medium": 4096, "high": 8192, "xhigh": 12000}   # tetto della risposta, pensiero compreso
 MAX_CONTINUE = 3
 CONTINUE_NOTE = ("(La tua risposta si è interrotta per il limite di lunghezza. Continua ESATTAMENTE dal punto in cui ti sei "
                  "fermato, senza ripetere nulla e senza preamboli.)")
@@ -262,11 +271,13 @@ class Agent:
         self._last_core: tuple[str | None, str | None] | None = None   # (effort, modello) dell'ultimo turno fatto da Claude
         self._core_failed = False                      # il cervello ha già fallito in questo turno: non richiamarlo
         self._review_q = ""                            # domanda da far ricontrollare a Haiku a fine turno
+        self.think = ""                                # pensiero scelto dall'utente (low…xhigh); "" = decide V.A.B.S
         self.triage = None                             # smistamento (triage.py): solo col cervello
         self.models = None                             # catalogo dei modelli Claude del piano (claude_models.py)
         self.skills = None                             # skill attivate per messaggio (skills.py)
         self._skills_now: list[str] = []               # skill scelte per il turno in corso
         self._skills_sent: set[str] = set()            # skill il cui testo Claude ha già ricevuto in questa chat
+        self._aside_said: set[str] = set()   # collegamenti messi da parte già segnalati in questa sessione
         self._skills_last: tuple[list[str], str] = ([], "")   # skill dell'ultimo turno di Claude (per «annulla»)
         self._models_task: asyncio.Task[Any] | None = None
         if core is not None and not unattended:
@@ -283,6 +294,13 @@ class Agent:
                                      dd / "skills" / "terzi" if dd else None) if SKILLS_ON else None   # terzi
             self.triage = Triage(dd, getattr(core, "binary", None), getattr(core, "log_path", None),
                                  team_file=providers_path(home) if home else None, catalog=self.models, skills=self.skills)
+        elif not unattended and not guest:   # le skill servono anche senza Claude (ChatGPT, gratuiti, modelli sul PC)
+            from .core import SKILLS_ON
+            from .skills import SkillIndex, default_roots
+            dd = getattr(free, "data", None)
+            self.skills = SkillIndex(default_roots(dd), dd / "skills_learned.json" if dd else None,
+                                     dd / "skills" / "terzi" if dd else None) if SKILLS_ON else None
+        self._skills_free = False                      # il turno in corso lo fa il router: le skill vanno nelle sue istruzioni
         self._tried: list[str] = []
         # Regole di Claude Code anche per V.A.B.S (vabs/rules.py): solo nelle chat presidiate (TUI, web, terminale);
         # i lavori senza presidio e le deleghe MCP / -p sono commissionati da chi le regole le segue già.
@@ -292,6 +310,8 @@ class Agent:
         self._turn_began, self._turn_who = False, "free"
         self._core_rules_sent = False
         self._skills_sent = set()
+        self.store = store   # prima delle istruzioni, che leggono le chat precedenti
+        self.session = session
         self.ctx = ContextManager(self._system_text())
         self.max_steps = max_steps
         self.task = "smart"          # task scelto a mano (/fast /smart /long); con auto=True lo decide l'orchestratore turno per turno
@@ -300,8 +320,6 @@ class Agent:
         self.turn_task = "smart"     # task effettivamente usato dal turno in corso
         self.pivot_log = Path(pivot_log)
         self.free = free
-        self.store = store
-        self.session = session
         self.fail_streak = 0
         self.pivots = 0
         self.last_reply = ""
@@ -315,23 +333,43 @@ class Agent:
 
     # ------------------------------------------------------------------ system prompt + memoria di progetto
     def _memory_text(self, limit: int = 6000) -> str:
-        """VABS.md (note + riassunti automatici delle chat, G6): condiviso da gratuiti e cervello Claude."""
-        mem = self.cwd / MEMORY_FILE
+        """VABS.md (note + riassunti automatici delle chat, G6): condiviso da gratuiti e cervello Claude. con la memoria spenta solo
+        le note; le ultime chat non ancora riassunte ci sono col titolo e l'ultima domanda."""
+        from . import memory
+        mem, on, text = self.cwd / MEMORY_FILE, memory.enabled(self._data()), ""
         try:
             if mem.is_file() and mem.stat().st_size <= 20_000:
-                return mem.read_text(encoding="utf-8").strip()[:limit]
-        except OSError:
+                text = mem.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
             pass
-        return ""
+        new = ""
+        if on and self.store is not None and not (self.unattended or self.guest or self.delegated):
+            try:
+                new = memory.unsummed(self.store, self.store.dir.parent, self.cwd, self.kind, getattr(self.session, "id", ""))
+            except Exception:  # noqa: BLE001 — la memoria non deve mai fermare una risposta
+                new = ""
+        text = memory.for_prompt(text, max(limit - len(new), limit // 2), on)
+        return "\n".join(x for x in (text, new) if x)
+
+    def _recalls(self, user_text: str) -> bool:
+        """si parla di una chat precedente? Con la memoria spenta, ospiti, lavori e deleghe non si cerca niente."""
+        from . import memory
+        if self.unattended or self.guest or self.delegated or self.store is None or not memory.enabled(self._data()):
+            return False
+        words = user_words(user_text)
+        return bool(RECALL.search(words) or (RECALL_FIRST.search(words) and sum(r == "user" for r, _ in self.transcript) <= 1))
+
+    def _data(self) -> Path | None:
+        return self.store.dir.parent if self.store is not None else getattr(self.tools, "data", None)
 
     def _memorize_bg(self) -> None:
         """Una volta per chat: riassume in sottofondo le chat chiuse della cartella in VABS.md (modelli gratuiti)."""
         if self.unattended or self.store is None or getattr(self, "_mem_started", False):
             return
         self._mem_started = True
-        if os.getenv("VABS_MEMORY", "").lower() in ("off", "0", "no"):
-            return
         from . import memory
+        if not memory.enabled(self.store.dir.parent):
+            return
         guard = self.tools.guard
 
         def can_write(p: Path) -> bool:
@@ -343,7 +381,7 @@ class Agent:
 
     def _discover_bg(self) -> None:
         """una volta al giorno prova in sottofondo i modelli gratuiti nuovi dei provider (selfimprove.discover)
-        e, se ne trova di buoni, lo dice: si aggiungono con /maintain apply (mai da soli)."""
+        e, se ne trova di buoni, lo dice: si aggiungono da Impostazioni → Modelli o con /maintain (mai da soli)."""
         if self.unattended or self.guest or self.delegated or getattr(self, "_disc_started", False):
             return
         self._disc_started = True
@@ -364,7 +402,7 @@ class Agent:
             found = [ln.strip() for ln in lines if "✓" in ln]
             if found:
                 self.ui.notice("🔎 ho provato i modelli gratuiti nuovi dei tuoi provider: " + " | ".join(i18n.tr(x) for x in found)
-                               + " → /maintain apply per aggiungerli (in coda, non tolgono niente)")
+                               + " → aggiungili da Impostazioni → Modelli (o /maintain): vanno in coda, non tolgono niente")
         task = asyncio.get_running_loop().create_task(go())
         self._bg_tasks.add(task)
         task.add_done_callback(self._bg_tasks.discard)
@@ -391,6 +429,10 @@ class Agent:
                 text += "\n\n## Turno\n" + rules.turn_note(self.replies, project=not talk)
         if chat:   # misurato, 9 saluti su 24 chiedevano «come posso aiutarti con il tuo progetto?»; con questa riga nessuno
             text += "\n\nMessaggio breve: rispondi in una frase, senza nominare progetto o cartella (a un saluto: «Ciao! Come posso aiutarti?»)."
+        if self._skills_free and self._skills_now and self.skills is not None and not chat:
+            # solo per questo turno (le istruzioni si rifanno a ogni messaggio); a un modello piccolo una, accorciata
+            text += "\n\n## Skill\n" + self.skills.inject(self._skills_now[:1] if small else self._skills_now, set(),
+                                                          SKILL_SMALL if small else SKILL_FREE).strip()
         # lingua dell'interfaccia (VABS_LANG > /lingua > predefinita) anche per i modelli gratuiti, IN FONDO: vale
         # anche contro regole (CLAUDE.md) che chiedono l'italiano. Prima solo Claude (core.py) la riceveva.
         return text + i18n.reply_rule()
@@ -417,6 +459,9 @@ class Agent:
             try:
                 self.session.mode, self.session.task = self.tools.mode, self.task
                 self.session.extra["kind"] = self.kind
+                cid = getattr(self.core, "session_id", None)   # eliminando la chat va via anche la copia di Claude Code
+                if cid and cid not in (ids := self.session.extra.setdefault("claude", [])):
+                    ids.append(cid)
                 self.store.save(self.session, self.ctx.messages, self.ctx.summary)
             except Exception:  # noqa: BLE001 - salvare la cronologia non deve mai rompere un turno
                 pass
@@ -495,9 +540,13 @@ class Agent:
     # ------------------------------------------------------------------ SOLO GRATUITO
     def _free_check(self) -> None:
         if self.free is not None:
-            bad = self.free.refresh()
-            if bad:
-                raise FreeGuardLocked(bad)
+            self.free.refresh()
+            self.free.assert_ok()
+            news = {n: bad for n, bad in self.free.aside.items() if n not in self._aside_said}
+            if news:   # messo da parte solo quello, il resto lavora: lo si dice una volta per sessione
+                self._aside_said |= set(news)
+                self.ui.notice("⚠ messo da parte: " + "; ".join(f"{n} ({bad[0].message})" for n, bad in news.items())
+                               + ". Decidi in Impostazioni → Collegamenti")
 
     # ------------------------------------------------------------------ turno
     async def run_turn(self, user_text: str) -> None:
@@ -603,6 +652,7 @@ class Agent:
             self._persist()
             self.ui.turn_end()
             return
+        self._skills_free = False
         self.ctx.system_prompt = self._system_text(chat=self.is_chat(user_text))
         self.ctx.add({"role": "user", "content": user_text})
         self.transcript_add("user", user_text)
@@ -636,6 +686,9 @@ class Agent:
                 self._how(f"orchestratore: task {self.turn_task} ({why})")
         else:
             self.turn_task = self.task
+        think = self._think_now(user_text)
+        if think in ("high", "xhigh") and self.turn_task == "fast" and not is_greeting(user_words(user_text)):
+            self.turn_task = "smart"
         continued, cont_text = 0, ""   # riprese dopo una risposta tagliata (finish_reason «length»)
         echo_retry = False   # una sola nuova prova se il modello ripete solo il contatore
         notify_nudge = False   # una sola spinta se il modello dice «notifica programmata» senza chiamare notify_me
@@ -645,6 +698,8 @@ class Agent:
         try:
             if self._core_on():
                 route, effort, why, model = await self._core_route(user_text, hard)
+                if think and route == "claude":
+                    effort, why, model = self._chosen(think, model)
                 if why:
                     self._how(why)
                 self._last_core = None
@@ -658,6 +713,7 @@ class Agent:
             if hard and self._claude_on():
                 await self._escalate(user_text, hard)
                 return
+            self._free_skills(user_text)
             usable = [t for t in TOOL_SCHEMAS if t["function"]["name"] in kinds.CHAT_TOOLS] if self.kind == kinds.CHAT else TOOL_SCHEMAS
             tools = usable + [CLAUDE_SCHEMA] if self._claude_on() else usable
             if self.guest:
@@ -667,6 +723,16 @@ class Agent:
                 # Una chiacchiera ai gratuiti = una risposta sola, senza strumenti.
                 tools = None
             pre: dict[str, Any] = {"preload": self.preload} if self.preload else {}
+            more: dict[str, Any] = {"think": think, "max_tokens": THINK_ROOM[think]} if think else {}   # il pensiero conta nel tetto della risposta: di più, o resta a metà
+            if tools and self._recalls(user_text) and "search_notes" in {t["function"]["name"] for t in tools}:
+                q = {"query": user_words(user_text)[:300]}
+                c: dict[str, Any] = {"id": "ricorda01", "name": "search_notes", "arguments": q, "raw_arguments": json.dumps(q, ensure_ascii=False)}
+                self.ctx.add(self.router.assistant_message("", [c]))   # come se l'avesse chiesto il modello: stessi filtri, stesse cautele
+                self.ui.tool_start(c["name"], c["arguments"])
+                res = await self.tools.execute(c["name"], c["arguments"])
+                self.ui.tool_end(c["name"], res)
+                self.ctx.add({"role": "tool", "tool_call_id": c["id"], "content": res.text})
+                ran_tools.add(c["name"])
             for _ in range(self.max_steps):
                 rep = await self.ctx.fit(self.router, self.turn_task, tools, **pre)
                 if rep.summarized_messages:
@@ -682,7 +748,7 @@ class Agent:
                     self.router.wait_budget = CLAUDE_WAIT_BUDGET if self._claude_on() and not self._core_failed else None
                 except AttributeError:
                     pass
-                stream = self.router.stream(self.ctx.build(), tools=tools, task=self.turn_task, **pre)
+                stream = self.router.stream(self.ctx.build(), tools=tools, task=self.turn_task, **pre, **more)
                 try:
                     async for ev in stream:
                         t = ev["type"]
@@ -765,7 +831,7 @@ class Agent:
                                   "mandata. Chiamalo ora con text e seconds (se l'utente non ha dato un ritardo, seconds=0); poi dì in una riga cosa hai fatto."})
                     continue
                 if not calls:
-                    if self._review_q:
+                    if self._review_q and "search_notes" not in ran_tools:   # chi ricontrolla non vede note e chat, e scartava risposte giuste
                         await self._review_free(user_text)
                     return
                 if self.auto and self.turn_task == "fast":   # non era banale: servono strumenti -> modelli migliori
@@ -894,6 +960,20 @@ class Agent:
         effort = cat.effort(model, d.effort) if cat is not None else d.effort
         return "claude", effort, f"Claude {self._mname(model)}, ragionamento {effort} ({how}){self._skill_note()}", model
 
+    def _think_now(self, user_text: str) -> str:
+        """Il livello scelto dall'utente vale per ciò che scrive: a voce conta rispondere subito, e i lavori automatici non cambiano."""
+        return self.think if self.think in THINK_ROOM and not (self.unattended or self.guest or self.delegated) and kinds.VOICE_NOTE not in user_text else ""
+
+    def _chosen(self, think: str, model: str | None) -> tuple[str | None, str, str | None]:
+        """(ragionamento, avviso, modello) col livello scelto dall'utente. Haiku non ha livelli: per pensarci di più serve almeno il medio."""
+        cat, effort = self.models, think
+        if cat is not None:
+            model = model or getattr(self.core, "model", None) or "sonnet"
+            if think in ("high", "xhigh") and cat.tier(model) < 2:
+                model = cat.fit(cat.best(2), cat.cap_for(self.core.pressure()[1]))   # type: ignore[union-attr]
+            effort = cat.effort(model, think) or think
+        return effort, f"Claude {self._mname(model or 'sonnet')}, ragionamento {effort} (scelto da te){self._skill_note()}", model
+
     def _show_claude(self, model: str | None, effort: str | None) -> None:
         """pannello «LLM» e riga finale col nome del modello Claude (prima «-»)."""
         name = self._mname(model or getattr(self.core, "model", None) or "sonnet")
@@ -916,6 +996,23 @@ class Agent:
     def _skill_index(self) -> Any:
         """le skill sono istruzioni per lavorare sul codice (test, comandi): in una Chat non servono."""
         return None if self.kind == kinds.CHAT else self.skills
+
+    def _free_skills(self, user_text: str) -> None:
+        """le skill anche a ChatGPT, ai gratuiti e ai modelli sul PC. Una delega di Claude no: le ha già lui."""
+        self._skills_now, self._skills_free = [], False
+        guard = getattr(self.tools, "guard", None)
+        if guard is not None:
+            guard.read_roots = ()
+        if self._skill_index is None or self.guest or self.delegated or self.is_chat(user_text):
+            return
+        self._skills_now = self._skill_index.pick(user_words(user_text))
+        if self._skills_now:
+            self._skills_free = True
+            self._skills_last = (list(self._skills_now), user_text)
+            if guard is not None:   # i file citati dalla skill si possono leggere (quelle di terzi restano chiuse nei dati di V.A.B.S)
+                guard.read_roots = tuple(sk[n].folder.resolve() for sk in (self._skill_index.skills(),) for n in self._skills_now if n in sk)
+            self._how(self._skill_note().removeprefix(" · "))
+            self.ctx.system_prompt = self._system_text(chat=False)
 
     def _skill_note(self) -> str:
         return f" · skill: {', '.join(self._skills_now)}" if self._skills_now else ""

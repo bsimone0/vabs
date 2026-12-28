@@ -161,7 +161,7 @@ def test_codice_saltato_nella_lingua_della_voce():
 def test_riquadri():
     o = _run(r"""
       let chiesti = 0; const online = true, loadCmds = () => { chiesti++; }; const sez = ["voce", "telefono", "aspetto", "lingua"].map(o => ({dataset: {o}, hidden: true})), bt = sez.map(s => ({dataset: {opts: s.dataset.o}})); let tasti = []; document.addEventListener = (t, f) => { if (t === "keydown") tasti.push(f); };
-      document.querySelectorAll = q => q === "#opts section" ? sez : q === "[data-opts]" ? bt : [];""" + _cut("const OPTS = {", "let exitArm = 0;") + r"""
+      document.querySelectorAll = q => q === "#opts section" ? sez : q === "[data-opts]" ? bt : [];""" + "const WIDE = {matches: false};" + _cut("const OPTS = {", "// INIZIO COLLEGAMENTI") + "const linksLoad = () => {}, skillsLoad = linksLoad, toolsLoad = linksLoad, pasteOn = () => true; let lkWait = 0, tlWait = 0;" + r"""
       out.v = bt.map(b => { b.onclick(); return [$("#oT").textContent, sez.filter(s => !s.hidden).map(s => s.dataset.o).join(), $("#opts").style.display, focused]; });
       let fermato = 0; tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); out.esc = [$("#opts").style.display, fermato, chiesti];""")
     if o:
@@ -172,7 +172,7 @@ def test_riquadri():
     assert "Vale anche il «sì» di chi ti sta vicino" in voce and "senza password" in voce   # i due interruttori dicono il loro rischio
     for k, t in (("aspetto", "Aspetto"), ("lingua", "Lingua")):   # fix273: due pulsanti, ognuno col suo riquadro, anche prima della password e per gli ospiti (chiesto dall'utente)
         nomi = re.findall(r'<button[^>]*data-opts="' + k + r'">(?:<svg.*?</svg><span>)?([^<]+)<', HTML)
-        assert nomi == [t] * 2 and HTML.count(f'data-opts="{k}"') == 3, nomi
+        assert nomi == [t] and HTML.count(f'data-opts="{k}"') == 2 and HTML.count(f'<button data-s="{k}"') == 1, nomi   # fix278: per chi ha la password le due voci stanno nelle Impostazioni, sempre divise
     assert "Aspetto e lingua" not in HTML
     riquadro, nome = (re.search(r"^#tiles " + q + r"\{([^}]*)\}", HTML, re.M).group(1) for q in ("button", "span"))
     assert "justify-content:flex-start" in riquadro and "nowrap" not in nome and "text-wrap:balance" in nome   # nel riquadro stretto del telefono un nome lungo va su due righe, intero, e le icone restano allineate
@@ -204,7 +204,7 @@ def test_nomi_usati_da_app_e_finestra_pc():
     """L'app Android già installata e la finestra del PC chiamano la pagina con questi nomi: cambiarli le romperebbe senza un errore visibile."""
     for x in ("window.vabsBack = ", "window.vabsAutoParla = ", "window.vabsGreet = ", 'id="gVoice"', 'id="core"', 'id="mic"', 'id="hud"', 'id="gate"', 'classList.add("hudon")', "#ascolta"):
         assert x in HTML, x
-    assert re.search(r'if \(NATIVE \|\| DESKTOP_APP\) \{[^\n]*"#tiles #cPush\{display:none\}#tiles button\{flex-basis:22%\}"', HTML)   # lì le notifiche non funzionano: niente riquadro (con «#cPush» soltanto vinceva la regola dei riquadri e si vedeva)
+    assert re.search(r'if \(NATIVE \|\| DESKTOP_APP\) \{[^\n]*"#oNav \[data-s=notifiche\]\{display:none\}"', HTML)   # lì le notifiche non funzionano: niente voce «Notifiche» nelle Impostazioni
     desktop = (ROOT / "vabs/desktop.py").read_text(encoding="utf-8")
     for q in set(re.findall(r"""querySelector\(['"]#(\w+)|getElementById\(['"](\w+)""", desktop)):
         assert f'id="{q[0] or q[1]}"' in HTML, q

@@ -7,9 +7,10 @@ venga pubblicata con quella licenza.
 
 ## Regole del progetto
 
-1. **Solo gratuito.** Niente API, librerie o servizi a pagamento. Un provider nuovo deve avere un livello gratuito
-   documentato (link nel campo `free_evidence` di `vabs/providers.py`); `vabs/freeguard.py` blocca il resto. Uniche eccezioni: gli abbonamenti che
-   l'utente ha già e collega da sé (Claude Code, ChatGPT in `vabs/chatgpt.py`), mai obbligatori e mai usati dagli ospiti.
+1. **Deve funzionare sempre gratis.** Nessuna API, libreria o servizio a pagamento può essere obbligatorio. Un provider in `vabs/providers.py` deve
+   avere un livello gratuito documentato (`free_evidence`); `vabs/freeguard.py` mette da parte il resto. Chiavi e abbonamenti a pagamento si usano solo
+   se l'utente li collega e permette la spesa (`vabs/collegamenti.py`, `vabs/chatgpt.py`): spenti di serie, con un tetto, mai per gli ospiti, mai
+   decisi da un modello.
 2. **Sicurezza prima di tutto.** Nessun segreto verso i modelli (passa sempre dal sanitizer), nessun comando nuovo che
    scavalchi `vabs/safety.py` o la gabbia di `vabs/sandbox.py`, chiavi solo in `.env`. Se una modifica tocca questi file,
    spiega nella richiesta cosa cambia per la sicurezza.

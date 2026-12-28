@@ -11,7 +11,7 @@ information, not legal advice; V.A.B.S does not claim compliance with the GDPR o
 - **You, the owner of the PC**, decide which providers to use, which folders the agent can read and who can use the web
   app. For the data you process with V.A.B.S you are the one who must have a reason to process it (for example under
   the GDPR, if it is other people's personal data).
-- **The AI providers** you connect (OpenRouter, Groq, Gemini, NVIDIA) process what V.A.B.S sends them under their own
+- **The AI providers** you connect (OpenRouter, Groq, Gemini, NVIDIA and, only if you add their key, Cerebras, Mistral, OpenAI, xAI, DeepSeek or Anthropic) process what V.A.B.S sends them under their own
   terms and privacy policies, with **your** API key. Read them before sending personal or confidential data.
 - **The authors of V.A.B.S** never see your data.
 
@@ -32,9 +32,10 @@ keeps files out of reach. Groq, Gemini and NVIDIA are used only after you confir
 
 ## What stays on the PC
 
-- Keys: `.env` (permissions 600) or the encrypted vault. The ChatGPT permission, if you connected it: `chatgpt.json` in V.A.B.S's data folder (permissions 600, not encrypted, left out of the daily backups); `./vabs.sh --chatgpt logout` revokes and deletes it.
+- Keys: `.env` (permissions 600) or the encrypted vault. When you add a key, V.A.B.S tests it only with the provider it belongs to; if it is not sure, it asks you first. What you chose (free or paid, on or off, cap) is in `collegamenti.json` in the data folder, without keys. The ChatGPT permission, if you connected it: `chatgpt.json` in V.A.B.S's data folder (permissions 600, not encrypted, left out of the daily backups); `./vabs.sh --chatgpt logout` revokes and deletes it.
 - Chats, settings, devices of the web app: `~/.local/share/vabs/` (Windows: `%LOCALAPPDATA%\vabs`).
 - Logs: `logs/` in the project folder. Notes: `~/vabs-vault`. Project memory: `VABS.md` in the working folder.
+- Chat memory (on by default, Settings → Memory): the free models receive the text of a finished chat to sum it up, and the model that answers you may receive those summaries and excerpts of earlier chats of the same kind and folder. Keys and passwords that are recognized are removed first. Off = none of this. Deleting the chats does not delete summaries and notes (Settings → Memory does), and the last 7 daily backups in the data folder still contain them.
 
 To delete everything, remove these folders and files.
 

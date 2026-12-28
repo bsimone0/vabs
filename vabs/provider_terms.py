@@ -91,6 +91,15 @@ GROQ_INFO = (
 )
 
 
+# testo e domande delle condizioni, le stesse nel terminale e nella pagina Collegamenti
+READ = "Hai letto le condizioni e non invierai dati personali di altre persone?"
+QUESTIONS = {
+    GEMINI: (INFO, ("Hai almeno 18 anni e usi Gemini come sviluppatore per finalità professionali o aziendali?", READ)),
+    GROQ: (GROQ_INFO, ("Hai almeno 18 anni e usi Groq come sviluppatore per finalità professionali, non da consumatore?", READ)),
+    NVIDIA: (NV_INFO, ("Sei maggiorenne e usi NVIDIA solo per prova, non in produzione?", READ)),
+}
+
+
 def _path(data: Path | None = None) -> Path:
     return (data or data_dir()) / FILE
 

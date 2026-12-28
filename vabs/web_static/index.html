@@ -162,13 +162,13 @@ body.side #side{transform:none;visibility:visible;transition:transform .2s ease,
 @media (hover:hover){#sList .more{opacity:0}#sList li:hover .more,#sList .more:focus-visible,#sList .more[aria-expanded=true],#sList .now .more{opacity:1}}
 #sList .acts{display:flex;flex-wrap:wrap;gap:6px;padding:2px 8px 8px}#sList .acts button{flex:1;font-size:13px;padding:8px;white-space:nowrap}
 #sList .acts input{flex:1 1 100%;min-width:0;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
-#sList .acts p{flex:1 1 100%;margin:0;color:var(--txt)}#sList .acts .bad{color:#fff!important;background:#c62845!important;border-color:#c62845!important}
+#sList .acts p{flex:1 1 100%;margin:0;color:var(--txt)}#sList .acts .bad,.bts .bad,#dlg .bad{color:#fff!important;background:#c62845!important;border-color:#c62845!important}
 #sMore{width:100%;margin-top:8px;font-size:13px}
 /* Chat e Code. data-kind = chat | code | old (servizio non ancora riavviato) | guest */
 #krow{display:none}
 #krow>button b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kMode{flex:none}
 body[data-mode=auto] #kMode b{color:var(--warn)}
-#kpop{position:absolute;left:10px;right:10px;bottom:calc(100% + 6px);max-width:420px;max-height:min(46dvh,340px);overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:20}
+#kpop{position:absolute;left:max(10px,calc((100% - var(--col))/2));right:10px;bottom:calc(100% + 6px);max-width:420px;max-height:min(56dvh,400px);overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:20}
 #kpop[hidden]{display:none}
 #kpop button{display:block;width:100%;min-height:44px;padding:7px 12px 7px 34px;position:relative;text-align:left;background:none!important;border:0!important;box-shadow:none!important}
 #kpop button:hover,#kpop button:focus-visible{background:rgba(127,140,160,.16)!important}
@@ -208,7 +208,7 @@ body[data-kind=old] #kChat,body[data-kind=guest]:not(.locked) #kCode{display:non
 #gStat:disabled{cursor:default}#gStat .dot{width:8px;height:8px}#gStat .dot.on{background:var(--cy);box-shadow:none}
 #gQ{color:var(--violet)}#gQ:not(:empty)::before{content:"·";margin-right:8px;color:var(--soft)}#gQ.w{color:var(--warn)}#gQ.e{color:var(--err)}
 #log{gap:12px;padding:8px max(14px,calc((100% - var(--col))/2)) 16px}
-.msg{padding:10px 14px;border-radius:16px}.me{max-width:86%}
+.msg{padding:10px 14px;border-radius:16px}.me{max-width:86%}.ract{align-self:flex-start;margin:-12px 0 -6px 2px}.ract .ico{width:40px;height:36px;border-radius:10px;opacity:.65}.ract .ico:hover,.ract .ico:focus-visible{opacity:1}.ract svg.ic{width:17px!important;height:17px!important}
 .fresh #log{flex:0 1 auto;max-height:45%;padding-top:0;padding-bottom:12px}.fresh #log:empty{display:none}   /* gli avvisi stanno sotto il nome, senza mandare via la home */
 .wait footer,.wait #krow{visibility:hidden}   /* finché non si sa chi è: niente casella che poi diventa una password */
 .locked :is(#log,#now,#tray,#krow,footer){display:none!important}
@@ -236,7 +236,8 @@ footer{flex:none;display:block;padding:0 max(14px,calc((100% - var(--col))/2)) c
 #mic.rec{background:var(--err)!important;color:#fff}
 #attm{left:0;bottom:calc(100% + 8px)}
 #sug{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:21;max-height:min(38dvh,260px);border:1px solid var(--line);border-radius:18px;background:var(--sheet);box-shadow:0 8px 30px rgba(0,0,0,.45)}
-body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:8px;padding:0 max(14px,calc((100% - var(--col))/2)) 10px}
+body[data-kind=chat] :is(#kDir,#kMode),body:not([data-think]) #kThink,body[data-kind=chat]:not([data-think]) #krow{display:none!important}#kThink{flex:none}body[data-think=low] #kThink,body[data-think=medium] #kThink,body[data-think=high] #kThink,body[data-think=xhigh] #kThink{color:var(--cy)}
+body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex;flex:none;position:relative;gap:8px;padding:0 max(14px,calc((100% - var(--col))/2)) 10px}
 #krow>button{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:0 14px;border-radius:22px;border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.035);font-size:14px;color:var(--soft)}
 #krow>button svg.ic{flex:none;width:18px;height:18px}
 
@@ -292,6 +293,7 @@ body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:8px;
 #tiles svg.ic{width:22px;height:22px}#tiles #cOff{color:#ffb4ab}#tiles #cPush[aria-pressed=true]{color:var(--cy);border-color:var(--cy)!important}
 #tiles span{max-width:100%;padding-bottom:1px;overflow:hidden;text-overflow:ellipsis;line-height:1.2;text-wrap:balance}   /* un nome lungo va su due righe e le icone restano allineate */
 @media(max-width:340px){#tiles button{font-size:11px}}   /* telefoni molto stretti: «Téléphone» entra anche con quattro riquadri per riga */
+#tiles button{flex-basis:22%}#tiles #cSet{flex:1 1 100%;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:14.5px}#tiles #cSet span{padding:0}   /* quattro riquadri e, in fondo, le Impostazioni (come ChatGPT, Claude e Gemini) */
 html.xl #tiles span{overflow-wrap:anywhere;hyphens:auto}   /* lingue aggiunte: nessuno ha misurato i nomi, una parola lunga va a capo invece di sparire */
 /* lingue che si scrivono da destra a sinistra: il pannello si apre dal lato del suo pulsante, i testi in altre lingue e il codice tengono il loro verso */
 [dir=rtl] #side{left:auto;right:0;transform:translateX(102%);border-right:0;border-left:1px solid var(--line)}[dir=rtl] body.side #side{transform:none}
@@ -303,9 +305,40 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 #opts>*{width:100%;max-width:560px;margin-inline:auto}:is(#usage,#devs,#notes)>*{width:100%;max-width:760px;margin-inline:auto}   /* sul PC le schede stanno al centro, come i riquadri */
 #opts h3{margin:18px 0 10px;font-size:14px;font-weight:600;color:var(--soft)}
 #opts section{display:flex;flex-direction:column;gap:10px}#opts section[hidden],body:not(.adm) #opts .aa{display:none}
+/* Impostazioni, una pagina sola che scorre. I pulsanti restano sempre di lato: sul PC col nome, sul telefono la sola icona. .solo = una voce e basta (ospiti, schermata d'ingresso) */
+#opts:not(.solo){padding:0 12px max(28px,env(safe-area-inset-bottom))}#opts .top{gap:6px}#opts:not(.solo) .top{position:sticky;top:0;z-index:2;padding:max(10px,env(safe-area-inset-top)) 0 6px 6px;background:var(--bg)}
+#opts.solo :is(#oNav,.oh){display:none}#opts:not(.solo) .obody{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;align-items:start}
+#oNav{position:sticky;top:calc(62px + env(safe-area-inset-top));grid-column:1;grid-row:1/span 40;display:flex;flex-direction:column;gap:2px;max-height:calc(var(--ah,100dvh) - 74px - env(safe-area-inset-top));overflow-y:auto;scrollbar-width:none}
+#opts:not(.solo) section{grid-column:2;scroll-margin-top:calc(64px + env(safe-area-inset-top));padding-bottom:42px}#opts .oh{margin:0 0 2px;font-size:19px;font-weight:700;color:var(--txt)}
+#oNav h3{margin:16px 12px 6px;font-size:13px;color:var(--faint)}#oNav h3:first-child{margin-top:0}
+#oNav button{flex:none;display:flex;align-items:center;gap:14px;width:100%;min-height:42px;padding:0 12px;border:0!important;border-radius:12px;background:none!important;box-shadow:none!important;text-align:start;font-size:15px;font-weight:500;color:var(--txt)}
+#oNav svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}#oNav span{flex:1;min-width:0;overflow-wrap:anywhere}#oNav button[aria-current=true]{background:var(--tint)!important}#oNav button[aria-current=true] svg.ic{color:var(--cy)}
+@media (hover:hover){#oNav button:not([aria-current=true]):hover{background:rgba(127,140,160,.14)!important}}
+@media (max-width:759px){#opts:not(.solo)>*{max-width:none}#oNav h3{height:1px;margin:5px 10px;overflow:hidden;color:transparent;background:var(--line)}#oNav h3:first-child{display:none}#oNav button{justify-content:center;padding:0}#oNav span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (min-width:760px){#opts:not(.solo)>*{max-width:920px}#opts:not(.solo) .obody{grid-template-columns:220px minmax(0,1fr);gap:0 36px}#opts:not(.solo) section{padding-bottom:64px}}
+#opts #oMsg{position:fixed;z-index:1;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(92vw,560px);margin:0;padding:11px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.45);font-size:14px;line-height:1.45;color:var(--txt);text-align:center;overflow-wrap:anywhere}#opts #oMsg:empty{display:none}#opts #oMsg.err{border-color:var(--err);color:var(--err)}
+:is(#mdBox,#jbBox,#cuBox,#meBox,#arBox){display:flex;flex-direction:column;gap:10px;text-align:start}.orow:disabled{cursor:default;opacity:1}:is(#meBox,#arBox) .orow:disabled{opacity:.5}.orow.run svg.ic{color:var(--cy);animation:orun 1.2s linear infinite}@keyframes orun{to{transform:rotate(1turn)}}
+.res{padding:12px 14px;font-size:14px;line-height:1.5}.res p{margin:0 0 8px;overflow-wrap:anywhere}.res ul{margin:0 0 10px;padding-inline-start:20px;overflow-wrap:anywhere}.res>:last-child{margin-bottom:0}.res pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,monospace;color:var(--soft)}
+#opts summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;color:var(--cy)}#opts summary::before{content:"›";margin-inline-end:8px;font-size:18px}#opts details[open]>summary::before{transform:rotate(90deg)}#opts details>div{display:flex;flex-direction:column;gap:10px}
+#lkBox,#skBox,#opts [data-o=privacy]{text-align:start}:is(#lkBox,#skBox,#meBox,#arBox,#opts [data-o=privacy])>.sys{align-self:stretch;max-width:none;margin:0;text-align:start;font-size:13.5px;line-height:1.5}#lkKey{text-align:start}
+.lk{border:1px solid var(--edge);border-radius:16px;background:var(--fill)}.lk+.lk,#lkBox h3+.lk{margin-top:0}#lkBox,#skBox{display:flex;flex-direction:column;gap:10px}
+.lkh{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 0}.lkn,.lkn:hover{flex:1;min-width:0;min-height:60px;padding:8px 0 8px 14px;text-align:left;color:var(--txt)!important;white-space:normal}
+.lkn b{font-size:15px;font-weight:600;margin-inline-end:6px}.lkd p,.lkn small{overflow-wrap:anywhere}.lkn small,.lkd small,.lkd p{display:block;margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--soft);font-weight:400}
+.lkh .sw,.lkh .sw:hover{flex:none;min-height:44px;padding:8px 0;background:none!important;border:0!important;box-shadow:none!important}.lkh .sw .tog{display:block}
+.plan{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-style:normal;font-weight:600;color:var(--soft);background:rgba(127,140,160,.2);white-space:nowrap}
+.plan.free{color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}.plan.paid{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.lkd{display:flex;flex-direction:column;gap:10px;padding:2px 14px 14px}.lkd .bts{display:flex;flex-wrap:wrap;gap:8px}.lkd .bts :is(button,a){min-height:44px;display:inline-flex;align-items:center;font-size:14px}
+.lkd .seg button[aria-pressed=true]{border-color:var(--cy)!important;color:var(--cy)}.lkd label{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:14px}.lkd label.ck{flex-wrap:nowrap;align-items:flex-start}
+.lkd input[type=checkbox]{flex:none;width:20px;height:20px;margin:2px 0 0}.lkd :is(select,input[type=number]),#lkWho{width:auto;max-width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:12px}.lkd,#lkAsk{color-scheme:dark;accent-color:var(--cy)}html[data-theme=carta] :is(.lkd,#lkAsk){color-scheme:light}.lkd input[type=number]{width:110px}
+.lkd pre{margin:0;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 inherit;font-family:inherit;color:var(--soft)}.lkd .ask{display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid var(--warn);border-radius:12px}
+.lkrow{display:flex;gap:8px;flex-wrap:wrap}.lkrow input{flex:1 1 170px;width:auto;min-width:0;min-height:44px;font-size:16px;-webkit-text-security:disc}.lka{color:var(--cy);font-size:14px}
+#ptx{justify-content:flex-start;align-items:stretch;text-align:left;gap:12px;z-index:7}#ptx>*{width:100%;max-width:760px;margin-inline:auto}#ptx #pBack{width:auto;align-self:flex-start;margin-inline:max(0px,calc((100% - 760px)/2));min-height:44px}#pBody{margin-block:0;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--fill);white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,monospace}
+.att .nm.open{cursor:pointer}
+#dlg{width:min(420px,calc(100vw - 32px));max-height:80dvh;padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--txt);box-shadow:0 18px 60px rgba(0,0,0,.5)}#dlg::backdrop{background:rgba(0,0,0,.55)}
+#dlg p{margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;text-align:start}#dlg :is(input,textarea){width:100%;margin:0 0 16px;padding:10px 12px;min-height:44px;border:1px solid var(--edge);border-radius:12px;background:var(--fill);color:var(--txt);font:inherit;font-size:16px}#dlg .bts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;padding:0 18px}
 .orow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:var(--fill);text-align:left;color:var(--txt);cursor:pointer}
 .orow>svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}.orow>span{flex:1;min-width:0}.orow b{display:block;font-size:15px;font-weight:600}.orow small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--soft)}
-.orow input{position:absolute;opacity:0;width:1px!important;height:1px;margin:0;padding:0}
+a.orow{text-decoration:none}.orow input{position:absolute;opacity:0;width:1px!important;height:1px;margin:0;padding:0}
 .tog{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:rgba(127,140,160,.35);transition:background .15s}
 .tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
 [aria-checked=true]>.tog,input:checked+.tog{background:var(--cy)}[aria-checked=true]>.tog::after,input:checked+.tog::after{transform:translateX(18px)}input:focus-visible+.tog{outline:2px solid var(--cy);outline-offset:2px}
@@ -384,8 +417,8 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div id="sMsg" role="status"></div>
   <nav id="sList" aria-label="Chat salvate"></nav>
   <div id="tiles" role="group" aria-label="Strumenti e impostazioni">
-    <button id="cNotes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/></svg><span>Note</span></button><button data-opts="voce"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voce</span></button><button data-opts="telefono"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Telefono</span></button><button id="cPush" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Notifiche</span></button>
-    <button id="cUsage"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Stato</span></button><button data-opts="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto</span></button><button data-opts="lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.200 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.200-6.400 3.800-9z"/></svg><span>Lingua</span></button><button data-cmd="/help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></svg><span>Aiuto</span></button><button id="cOff"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><span>Spegni PC</span></button>
+    <button id="cNotes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/></svg><span>Note</span></button><button id="cUsage"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Stato</span></button><button data-cmd="/help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></svg><span>Aiuto</span></button><button id="cOff"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><span>Spegni PC</span></button>
+    <button id="cSet"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0-1.2-2.9h-.2a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 2.9-1.2v-.2a2 2 0 1 1 4 0V3a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg><span>Impostazioni</span></button>
   </div>
 </aside>
 <header>
@@ -393,7 +426,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div id="kinds" role="group" aria-label="Chat, Code o Parla">
     <button class="bare" id="kChat" aria-pressed="false" title="scrivi: domande, testi, ricerche, foto e file">Chat</button><button class="bare" id="kCode" aria-pressed="false" title="lavora sui tuoi progetti e ne cambia i file">Code</button><i aria-hidden="true"></i><button class="bare" id="gVoice" aria-pressed="false" title="a voce: tocca e parla">Parla</button>
   </div>
-  <button class="bare ico" id="cNew" title="Nuova chat" aria-label="Nuova chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.6l-3.7.9.9-3.7z"/></svg></button><button class="bare ico" id="cLang" data-opts="lingua" title="Lingua" aria-label="Lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.200 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.200-6.400 3.800-9z"/></svg></button><button class="bare ico" id="cLook" data-opts="aspetto" title="Aspetto" aria-label="Aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+  <button class="bare ico" id="cNew" title="Nuova chat" aria-label="Nuova chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.6l-3.7.9.9-3.7z"/></svg></button><button class="bare ico" id="cLang" data-opts="lingua" title="Lingua" aria-label="Lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.2 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.2-6.400 3.800-9z"/></svg></button><button class="bare ico" id="cLook" data-opts="aspetto" title="Aspetto" aria-label="Aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
   <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
   <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
 </header>
@@ -435,7 +468,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div id="dBody">…</div>
   <div class="dim" style="font-size:12px">Solo i dispositivi FIDATI accedono ai file di questo PC, ai modelli e ai comandi. Gli altri sono ospiti: chat e ricerche web.</div>
 </div>
-<div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
+<div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:7">
   <div class="top"><h2>Note</h2><button id="nRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="nClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div style="display:flex;gap:6px"><input id="nQ" placeholder="cerca nella memoria…" style="flex:1"><label class="dim" style="font-size:12px;align-self:center"><input type="checkbox" id="nAll"> tutti</label></div>
   <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">💾 salva</button></div>
@@ -445,33 +478,65 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div class="top"><h2>Modifiche</h2><button id="fClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="fBody">…</div>
 </div>
+<div class="screen" id="ptx" role="dialog" aria-label="Testo incollato">
+  <div class="top"><h2>Testo incollato</h2><button class="bare ico" id="pClose" title="chiudi" aria-label="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <button id="pBack">Rimetti nel testo</button>
+  <pre class="ct" id="pBody" tabindex="0"></pre>
+</div>
 <div class="screen" id="opts" role="dialog" aria-labelledby="oT">
   <div class="top"><h2 id="oT"></h2><button class="bare ico" id="oClose" title="chiudi" aria-label="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <section data-o="voce" hidden>
+  <div class="obody">
+  <nav id="oNav" aria-label="Impostazioni">
+    <h3>App</h3><button data-s="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto</span></button><button data-s="lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.2 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.2-6.400 3.800-9z"/></svg><span>Lingua</span></button><button data-s="notifiche"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Notifiche</span></button><button data-s="voce"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voce</span></button><button data-s="chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM15 5h3v15H6V5h3"/><path d="M9 12h6M9 16h4"/></svg><span>Testo incollato</span></button>
+    <h3>Modelli e strumenti</h3><button data-s="modelli"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span>Modelli</span></button><button data-s="collegamenti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12h6M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 0 10h-3"/></svg><span>Collegamenti</span></button><button data-s="skill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.2 5.6 .700-4.1 3.9 1.1 5.6L12 15.6 7 18.400l1.100-5.6L4 8.900l5.600-.7z"/></svg><span>Skill</span></button><button data-s="lavori"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 13v3l2 1"/></svg><span>Lavori programmati</span></button>
+    <h3>Dispositivi e dati</h3><button data-s="telefono"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Telefono</span></button><button data-s="memoria"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.500 4A3 3 0 0 0 6.500 7a3.500 3.500 0 0 0-2 6 3.500 3.500 0 0 0 3 5.500A2.500 2.500 0 0 0 12 18V6.500A2.500 2.500 0 0 0 9.500 4zM14.500 4a3 3 0 0 1 3 3 3.500 3.500 0 0 1 2 6 3.500 3.500 0 0 1-3 5.500A2.500 2.500 0 0 1 12 18"/></svg><span>Memoria</span></button><button data-s="archivio"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 4h18v4H3zM10 12h4"/></svg><span>Chat salvate</span></button><button data-s="privacy"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Privacy</span></button><button data-s="cura"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6a4 4 0 0 0-5 5L4 16.500V20h3.500l5.500-5.500a4 4 0 0 0 5-5l-2.500 2.500-3-.500-.500-3z"/></svg><span>Manutenzione</span></button>
+  </nav>
+  <section data-o="aspetto" hidden><h2 class="oh">Aspetto</h2>
+    <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
+  </section>
+  <section data-o="lingua" hidden><h2 class="oh">Lingua</h2>
+    <div class="langs" id="langs" role="group" aria-label="Lingua"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
+  </section>
+  <section data-o="notifiche" hidden><h2 class="oh">Notifiche</h2>
+    <button class="orow" id="cPush" role="switch" aria-checked="false"><span><b>Notifiche su questo dispositivo</b><small>i Sì/No da dare, le risposte lente e i lavori finiti, anche ad app chiusa</small></span><i class="tog"></i></button>
+  </section>
+  <section data-o="voce" hidden><h2 class="oh">Voce</h2>
     <button class="orow aa" id="cVoice" role="switch" aria-checked="false"><span><b>Voce normale</b><small>chi ha l'app può parlare con V.A.B.S senza password: niente comandi, niente azioni da autorizzare</small></span><i class="tog"></i></button>
     <button class="orow aa" id="cVConf" role="switch" aria-checked="false"><span><b>Sì/No a voce</b><small>in Parla rispondi «sì» o «no» a voce, solo per le azioni adatte. Vale anche il «sì» di chi ti sta vicino</small></span><i class="tog"></i></button>
     <label class="orow" id="gWakeRow" style="display:none"><span><b>Frase di avvio</b><small id="gWakeTx"></small></span><input type="checkbox" id="gWake"><i class="tog"></i></label>
     <p id="gWakeNo" class="sys" hidden>qui la frase di avvio non c'è: la ascolta il PC, oppure Chrome con l'app aperta</p>
   </section>
-  <section data-o="telefono" hidden>
+  <section data-o="chat" hidden><h2 class="oh">Testo incollato</h2>
+    <button class="orow" id="cPaste" role="switch" aria-checked="true"><span><b>Testo lungo come allegato</b><small>se incolli più di 4.000 caratteri diventano un file: la casella resta libera e il testo si può rileggere o rimettere lì</small></span><i class="tog"></i></button>
+  </section>
+  <section data-o="modelli" hidden><h2 class="oh">Modelli</h2><div id="mdBox"></div></section>
+  <section data-o="collegamenti" hidden><h2 class="oh">Collegamenti</h2><div id="lkBox"></div></section>
+  <section data-o="skill" hidden><h2 class="oh">Skill</h2><div id="skBox"></div></section>
+  <section data-o="lavori" hidden><h2 class="oh">Lavori programmati</h2><div id="jbBox"></div></section>
+  <section data-o="telefono" hidden><h2 class="oh">Telefono</h2>
     <button class="orow aa" id="cDev"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span><b>Dispositivi</b><small>chi può entrare: approva, togli, rinomina</small></span></button>
     <button class="orow aa" id="cPhone"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>App telefono</b><small>come installarla, indirizzo e codice per entrare</small></span></button>
     <button class="orow aa" id="cPair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700L12 17"/></svg><span><b>Collega un telefono</b><small>un link a tempo, con il codice QR da inquadrare</small></span></button>
     <button class="orow aa" id="cExit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/></svg><span><b>Esci da admin</b><small>su questo dispositivo servirà di nuovo la password</small></span></button>
   </section>
-  <section data-o="aspetto" hidden>
-    <h3>Colori</h3>
-    <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
+  <section data-o="memoria" hidden><h2 class="oh">Memoria</h2><div id="meBox"></div></section>
+  <section data-o="archivio" hidden><h2 class="oh">Chat salvate</h2><div id="arBox"></div></section>
+  <section data-o="privacy" hidden><h2 class="oh">Privacy</h2>
+    <a class="orow" href="/privacy.html" target="_blank" rel="noopener"><span><b>Informativa sulla privacy</b><small>quali dati escono da questo PC, verso chi e perché</small></span></a>
+    <button class="orow aa" id="cScreen" role="switch" aria-checked="false"><span><b>Controllo di schermo e mouse</b><small>V.A.B.S può usare il PC al posto tuo e chiede Sì/No a ogni azione. Si accende solo dall'app aperta sul PC, se è un dispositivo principale; si spegne da qualsiasi dispositivo</small></span><i class="tog"></i></button>
+    <p class="sys">Conversazioni, note e chiavi restano su questo PC. Ai modelli online va solo ciò che serve per rispondere, senza chiavi né password riconosciute.</p>
   </section>
-  <section data-o="lingua" hidden>
-    <div class="langs" id="langs" role="group" aria-label="Lingua"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
-  </section>
+  <section data-o="cura" hidden><h2 class="oh">Manutenzione</h2><div id="cuBox"></div></section>
+  </div>
+  <p id="oMsg" role="status"></p>
 </div>
+<dialog id="dlg" class="ct"></dialog>
 <div id="now"><i class="reactor"></i><span id="sub"></span></div>
 <div id="tray" aria-label="allegati"></div>
 <div id="krow">
   <button id="kDir" title="cartella in cui lavora V.A.B.S: tocca per cambiarla" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b class="ct"></b></button>
   <button id="kMode" title="quanto può fare da solo V.A.B.S: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b></b></button>
+  <button id="kThink" title="quanto pensa prima di rispondere: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.700 10.700c.7.6 1.200 1.400 1.200 2.300h5c0-.9.500-1.700 1.200-2.300A6 6 0 0 0 12 3z"/></svg><b></b></button>
   <div id="kpop" role="menu" hidden></div>
 </div>
 <footer><div class="field">
@@ -621,6 +686,18 @@ function add(cls, html, raw) {
   const s = stick(), el = document.createElement("div");
   el.className = cls; if (raw) el.textContent = html; else el.innerHTML = html;
   log.appendChild(el); if (s) log.scrollTop = log.scrollHeight; return el;
+}
+function copyRow(el, text) {   // «Copia» sotto ogni risposta, come nelle app delle IA. Copia il testo com'è scritto, senza i dettagli del turno
+  if (el.nextElementSibling && el.nextElementSibling.classList.contains("ract")) return;
+  const s = stick(), d = document.createElement("div"); d.className = "ract";
+  d.innerHTML = `<button class="bare ico" title="Copia" aria-label="Copia">${CP}</button>`; el.after(d); if (s) toEnd();
+  d.firstChild.onclick = async e => { const b = e.currentTarget, ok = await copyText(text.trim()); b.innerHTML = ok ? OK : CP; b.title = T(ok ? "Copiato" : "non riuscito: riprova"); setTimeout(() => { b.innerHTML = CP; b.title = T("Copia"); }, 1800); };
+}
+const CP = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>`, OK = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select();   // finestra dell'app sul PC: gli appunti nuovi possono essere negati
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok;
 }
 function toEnd() { log.scrollTop = log.scrollHeight; }   // chi invia o entra in chat vede il fondo (prima la risposta finiva fuori vista)
 let logH = 0;   // se la chat si accorcia (allegati, più righe, tastiera) chi era in fondo ci resta
@@ -838,7 +915,7 @@ function gate() {   // dispositivo non ancora admin: la stessa pagina, con la pa
 function openPage() {   // admin: si entra subito dove V.A.B.S sta lavorando, pronti a scrivere
   document.body.classList.remove("locked"); $("#gate").classList.remove("show"); tabs(); paintAdmin(); homeLoad(); changes();
 }
-function toChat() { $("#opts").style.display = $("#usage").style.display = "none"; if (sideOver()) sideSet(false, false); if (hudOn) exitHud(); }   // ciò che risponde in chat si deve vedere
+function toChat() { optsOff(); $("#usage").style.display = "none"; if (sideOver()) sideSet(false, false); if (hudOn) exitHud(); }   // ciò che risponde in chat si deve vedere
 let guestShown = false;
 function enterGuest() {
   sideOff();
@@ -947,7 +1024,7 @@ $("#cPair").onclick = () => { toChat(); pair(""); };
 async function powerOff(what) {   // «/spegni [MINUTI|annulla|stato]» o ⏻ → spegnimento pulito del PC (con conferma)
   if (!role.admin) { add("sys err", "/spegni: solo l'admin dal telefono fidato", true); return; }
   const plain = !/^(annulla|stop|stato)$/i.test(what || "");
-  if (plain && !confirm(T(`Spegnere il PC ${what ? "tra " + what + " minuti" : "tra 1 minuto"}?\nPoi si riaccende solo a mano (o con la presa smart).`))) return;
+  if (plain && !await ask(T(`Spegnere il PC ${what ? "tra " + what + " minuti" : "tra 1 minuto"}?\nPoi si riaccende solo a mano (o con la presa smart).`), {yes: "Spegni", bad: true})) return;
   const d = await api("/api/poweroff", {what: what || ""}, 30000);
   if (d.scheduled || /ANNULLATO/.test(d.msg || "")) return;   // lo mostra già l'avviso a tutti i dispositivi
   add(d.ok ? "sys" : "sys err", "🔌 " +(d.msg || d.error || "errore"), true);
@@ -956,13 +1033,13 @@ $("#cOff").onclick = () => { toChat(); powerOff(""); };
 $("#cVConf").onclick = async () => { const d = await api("/api/admin/voice", {confirm: !role.voice_confirm}); if (d.ok) role = d; paintAdmin(); };
 
 $("#cVoice").onclick = async () => { const d = await api("/api/admin/voice", {on: !role.voice_on}); if (d.ok) role = d; paintAdmin(); tabs(); };
-const tell = t => { add("sys", t, true); if (sideOn()) sideMsg(T(t)); };   // dal pannello delle chat la risposta si legge lì, e resta anche in chat
+const tell = t => { add("sys", t, true); if ($("#opts").style.display === "flex") oMsg(t); else if (sideOn()) sideMsg(T(t)); };   // dal pannello delle chat la risposta si legge lì, e resta anche in chat
 // notifiche push (G2): Sì/No e risposte lente arrivano anche ad app chiusa (Android/desktop; iPhone: solo app installata)
 function b64bytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); const b = atob(s + "=".repeat((4 - s.length % 4) % 4));
   return Uint8Array.from(b, c => c.charCodeAt(0)); }
 async function pushSub() { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
   return r && r.pushManager ? [r, await r.pushManager.getSubscription()] : [r, null]; }
-async function paintPush() { try { const [, s] = await pushSub(); $("#cPush").setAttribute("aria-pressed", !!s);
+async function paintPush() { try { const [, s] = await pushSub(); $("#cPush").setAttribute("aria-checked", !!s);
   if (s && role.admin && !sessionStorage.subBound) { sessionStorage.subBound = "1"; api("/api/push/subscribe", {sub: s.toJSON()}); } } catch (e) {} }   // lega l'iscrizione a questo dispositivo (G9)
 $("#cPush").onclick = async () => {
   try {
@@ -1043,15 +1120,15 @@ function renderDevs(list) {
       sec.querySelectorAll("button").forEach(b => { if (!me || b.dataset.a === "primary" || b.dataset.a === "trust") b.remove(); }); });
   $("#dBody").querySelectorAll("button").forEach(b => b.onclick = async () => {
     const id = b.closest(".dev").dataset.id, a = b.dataset.a; let d;
-    if (a === "rename" || a === "trust") { const n = prompt("Nome del dispositivo (es. Telefono principale, PC ufficio):", ""); if (a === "rename" && !n) return;
+    if (a === "rename" || a === "trust") { const n = await ask("Nome del dispositivo (es. Telefono principale, PC ufficio):", {value: ""}); if (n === null || (a === "rename" && !n)) return;
       d = await api(a === "rename" ? "/api/devices/rename" : "/api/devices/trust", {id, ok: true, name: n || ""}); }
-    else if (a === "untrust") { if (!confirm("Revocare la fiducia? Non accederà più ai file del PC.")) return; d = await api("/api/devices/trust", {id, ok: false}); }
-    else if (a === "remove") { if (!confirm("Togliere il dispositivo dall'elenco?")) return; d = await api("/api/devices/remove", {id}); }
+    else if (a === "untrust") { if (!await ask("Revocare la fiducia? Non accederà più ai file del PC.")) return; d = await api("/api/devices/trust", {id, ok: false}); }
+    else if (a === "remove") { if (!await ask("Togliere il dispositivo dall'elenco?")) return; d = await api("/api/devices/remove", {id}); }
     else d = await api("/api/devices/primary", {id});
-    if (d.devices) renderDevs(d.devices); else if (d.error) alert(d.error); });
+    if (d.devices) renderDevs(d.devices); else if (d.error) tell2(d.error); });
 }
 async function openDevs() {
-  $("#opts").style.display = "none";
+  optsOff();
   $("#devs").style.display = "flex"; $("#dBody").textContent = "carico…";
   try { const d = await api("/api/devices"); if (d.error) $("#dBody").textContent = d.error; else renderDevs(d.devices); }
   catch (e) { $("#dBody").textContent = "errore: " + e.message; }
@@ -1126,16 +1203,16 @@ async function sideCmd(line, tell = sideMsg) {   // come scriverlo in chat, ma s
   if (!d.ok) { tell(d.error || T("non riuscito: riprova")); return; }
   kd.own = true; sideMsg(""); setBusy(true); if (hudOn) exitHud(); if (sideOver()) sideSet(false, false); if (!matchMedia("(pointer:coarse)").matches) $("#in").focus();
 }
-$("#sList").onclick = e => {
+$("#sList").onclick = async e => {
   const b = e.target.closest("button"); if (!b || !side.d) return;
   if (b.dataset.a === "more") { side.n += 200; sideLoad(); return; }
   const li = b.closest("li"), c = side.d.chats.find(v => v.id === li.dataset.id), a = b.dataset.a; if (!c) return;
   if (a === "open") {
     if (c.current) { if (sideOver()) sideSet(false); return; }
     if (c.open) { sideMsg(T("in uso altrove")); return; }
-    const ask = c.here || c.kind === "chat" ? "" : !c.go ? T("V.A.B.S ora non può aprire la cartella di questa chat: lavorerà in un'altra. Riprenderla?")
+    const warn = c.here || c.kind === "chat" ? "" : !c.go ? T("V.A.B.S ora non può aprire la cartella di questa chat: lavorerà in un'altra. Riprenderla?")
       : !c.kind || c.kind === kd.now ? T("Questa chat è di un'altra cartella: V.A.B.S si sposta lì. Riprenderla?") : "";
-    if (!busy && ask && !confirm(ask + "\n📁 " + c.folder)) return;
+    if (!busy && warn && !await ask(warn + "\n📁 " + c.folder, {yes: "Riprendi"})) return;
     sideCmd("/resume " + c.id);
   } else if (a === "menu") {
     const was = li.querySelector(".acts"); side.edit = null; document.querySelectorAll("#sList .acts").forEach(x => x.remove());
@@ -1173,6 +1250,9 @@ document.addEventListener("keydown", e => {
 // FINE BARRA CHAT
 // CHAT E CODE: due porte, Chat e Code (vabs/kinds.py). Il tipo lo dice SEMPRE il server: se non lo dice non è ancora stato riavviato, e resta la sola Code, come il vecchio «Controllo».
 const MODES = {strict: ["sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
+const THINK = {"": ["Automatico", "decide V.A.B.S, domanda per domanda"], low: ["Basso", "risponde prima e consuma meno"], medium: ["Medio", "un po' di ragionamento, per l'uso di tutti i giorni"],
+  high: ["Alto", "ci pensa di più: per problemi difficili, più lento"], xhigh: ["Massimo", "il più possibile: lento, consuma molta più quota"]};
+function thinkSeen(v) { if (v === undefined || !THINK[v]) return; document.body.dataset.think = v; put($("#kThink b"), T(v ? THINK[v][0] : "Pensiero")); $("#kThink").setAttribute("aria-label", T("Pensiero") + ": " + T(THINK[v][0])); }
 const placeOf = p => (p.kind || "") + "/" + (p.cwd || ""), kd = {now: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // l'ultima scelta fatta qui: serve dopo la password
 
@@ -1185,7 +1265,7 @@ function tabs() {   // in alto è acceso dove si è; in Parla resta acceso piano
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
-  put($("#kMode b"), m ? T(m[0]) : s.mode || "");
+  put($("#kMode b"), m ? T(m[0]) : s.mode || ""); thinkSeen(s.think);
   const cwd = String(s.cwd || ""), here = now ? {kind: now, cwd} : {}; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
   if (placeOf(here) !== placeOf(kd.here)) { kd.here = here; if (kd.own && kd.wrote) kd.wrote = here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
   if (!s.busy) kd.own = false;
@@ -1201,7 +1281,7 @@ async function setKind(k, fresh = false, files = []) {   // "" = fatto (o già l
   if (busy) return T("sto già rispondendo: aspetta o premi Stop");
   let d; try { d = await api("/api/kind", {kind: k, new: fresh, ...(files.length ? {files} : {})}); } catch (e) { d = {}; }
   if (!d.ok) return d.error || T("non riuscito: riprova");
-  kindSeen({kind: d.kind, cwd: d.cwd, mode: d.mode}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.here; return "";   // cambiato da qui: la bozza lo segue
+  kindSeen({kind: d.kind, cwd: d.cwd, mode: d.mode, think: d.think}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.here; return "";   // cambiato da qui: la bozza lo segue
 }
 
 async function enterKind(k) {   // dopo la password. Se il cambio non riesce si entra lo stesso, dove V.A.B.S sta lavorando (lì c'è Ferma), e si dice perché
@@ -1244,7 +1324,7 @@ function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la ri
   };
 }
 const kindErr = t => { if (t) add("sys err", t, true); };
-function popClose() { const p = $("#kpop"), was = !p.hidden; p.hidden = true; for (const b of ["#kDir", "#kMode"]) $(b).setAttribute("aria-expanded", "false"); return was; }
+function popClose() { const p = $("#kpop"), was = !p.hidden; p.hidden = true; for (const b of ["#kDir", "#kMode", "#kThink"]) $(b).setAttribute("aria-expanded", "false"); return was; }
 function popOpen(btn, rows, note) {   // .ct = nomi dell'utente: mai tradotti
   kd.rows = rows; $("#kpop").hidden = false; $(btn).setAttribute("aria-expanded", "true");
   $("#kpop").innerHTML = rows.map((r, i) => `<button role="menuitemradio" aria-checked="${!!r.on}" data-i="${i}"><b class="ct">${esc(r.name)}</b><small class="ct">${esc(r.more)}</small></button>`).join("") + (note ? `<p>${esc(note)}</p>` : "");
@@ -1256,7 +1336,12 @@ $("#kDir").onclick = async e => {
   popOpen("#kDir", d.folders.map(f => ({cmd: "/cartella " + f.path, name: f.name, more: f.path, on: f.here})), T("Cambiando cartella si apre una chat nuova; quella di adesso resta nell'elenco."));
 };
 $("#kMode").onclick = e => { e.stopPropagation(); if (!popClose()) popOpen("#kMode", Object.entries(MODES).map(([m, [n, t]]) => ({cmd: "/mode " + m, name: T(n), more: T(t), on: m === document.body.dataset.mode}))); };
-$("#kpop").onclick = e => { e.stopPropagation(); const b = e.target.closest("button"), r = b && kd.rows[b.dataset.i]; if (!r) return; popClose(); if (!r.on) return sideCmd(r.cmd, kindErr); };
+$("#kThink").onclick = e => { e.stopPropagation(); if (popClose()) return;
+  popOpen("#kThink", Object.entries(THINK).map(([v, [n, t]]) => ({name: T(n), more: T(t), on: v === document.body.dataset.think, run: async () => {
+    let d; try { d = await api("/api/tools", {act: "think", level: v}); } catch (x) { d = {error: T("il PC non risponde")}; }
+    if (d.error) return kindErr(d.error); thinkSeen(v);
+  }})), T("Vale per ciò che scrivi, non a voce. I modelli senza livelli rispondono come sempre.")); };
+$("#kpop").onclick = e => { e.stopPropagation(); const b = e.target.closest("button"), r = b && kd.rows[b.dataset.i]; if (!r) return; popClose(); if (!r.on) return r.run ? r.run() : sideCmd(r.cmd, kindErr); };
 document.addEventListener("click", popClose); document.addEventListener("keydown", e => { if (e.key === "Escape") popClose(); });
 // FINE CHAT E CODE
 // modifiche dell'ultima richiesta
@@ -1295,15 +1380,30 @@ async function changes() {
   at.appendChild(r); if (end) toEnd();
 }
 // FINE FILE CAMBIATI
+// domande dentro l'app. Quelle del browser nella finestra del PC si presentavano come «JavaScript - http://127.0.0.1:8765/»
+function ask(text, o = {}) {   // sì/no → true o false; con value → il testo, o null se si annulla
+  const d = $("#dlg"), typed = o.value !== undefined; if (d.open) d.close();
+  d.innerHTML = `<form method="dialog"><p>${esc(T(text))}</p>${typed ? (o.long ? `<textarea rows="6"></textarea>` : `<input maxlength="80">`) : ""}<div class="bts"><button value="no">${T("Annulla")}</button><button class="${o.bad ? "bad" : "pri"}" value="ok">${T(o.yes || "OK")}</button></div></form>`;
+  const i = d.querySelector("textarea,input"); if (i) i.value = o.value;
+  if (o.info) d.querySelector("[value=no]").remove();
+  return new Promise(ok => { d.returnValue = ""; d.onclose = () => ok(d.returnValue === "ok" ? (typed ? i.value.trim() : true) : typed ? null : false);
+    d.querySelectorAll("button").forEach(b => { b.onclick = e => { e.preventDefault(); d.close(b.value); }; });
+    if (i && !o.long) i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); d.close("ok"); } };
+    d.showModal(); (i || d.querySelector(o.bad ? "[value=no]" : "[value=ok]")).focus(); });
+}
+const tell2 = t => ask(t, {info: true});
 // memoria lunga (vault ~/vabs-vault) dal telefono: cerca, leggi, correggi, aggiungi
 function renderNotes(d) {
   $("#nBody").innerHTML = (d.notes || []).map(n => `<section class="dev" data-id="${esc(n.id)}"><b>${esc(n.title)}</b>
     <small>${esc(n.project || "nota libera")}</small><div class="ntext" style="white-space:pre-wrap;font-size:13px">${esc(n.text)}</div>
-    <button data-a="edit">✏️ correggi</button></section>`).join("") || "nessuna nota" + ($("#nQ").value ? " trovata" : " (chiedi a V.A.B.S «ricorda che…»)");
+    <div style="display:flex;gap:6px;justify-content:flex-end"><button data-a="edit">✏️ correggi</button><button data-a="del">🗑 elimina</button></div></section>`).join("") || "nessuna nota" + ($("#nQ").value ? " trovata" : " (chiedi a V.A.B.S «ricorda che…»)");
   $("#nBody").querySelectorAll("button[data-a=edit]").forEach(b => b.onclick = async () => {
     const sec = b.closest("section"), old = sec.querySelector(".ntext").textContent;
-    const t = prompt("Correggi la nota:", old); if (t === null || t === old) return;
-    const r = await api("/api/notes" + noteQs(), {id: sec.dataset.id, text: t}); if (r.error) alert(r.error); else renderNotes(r); });
+    const t = await ask("Correggi la nota:", {value: old, long: true}); if (t === null || t === old) return;
+    const r = await api("/api/notes" + noteQs(), {id: sec.dataset.id, text: t}); if (r.error) tell2(r.error); else renderNotes(r); });
+  $("#nBody").querySelectorAll("button[data-a=del]").forEach(b => b.onclick = async () => {
+    if (!await ask("Eliminare questa nota per sempre?", {yes: "Elimina", bad: true})) return;
+    const r = await api("/api/notes" + noteQs(), {id: b.closest("section").dataset.id, delete: true}); if (r.error) tell2(r.error); else renderNotes(r); });
 }
 function noteQs() { const q = $("#nQ").value.trim(); return "?q=" + encodeURIComponent(q) + ($("#nAll").checked ? "&all=1" : ""); }
 async function openNotes() {
@@ -1313,17 +1413,247 @@ async function openNotes() {
 }
 $("#cNotes").onclick = openNotes; $("#nRef").onclick = openNotes; $("#nAll").onchange = openNotes;
 $("#nQ").onkeydown = e => { if (e.key === "Enter") openNotes(); };
-$("#nClose").onclick = () => { $("#notes").style.display = "none"; };
+$("#nClose").onclick = () => { $("#notes").style.display = "none"; if (oFull()) toolsLoad(); };   // aperte da Impostazioni → Memoria: si torna lì, coi conti aggiornati
 $("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) return;
-  const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) alert(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
+  const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) tell2(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
 $("#cUsage").onclick = $("#gStat").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
-// Voce, Telefono e Aspetto: un foglio solo con le voci che stavano nel menu ⋯ e sulla vecchia home
-const OPTS = {voce: "Voce", telefono: "Telefono", aspetto: "Aspetto", lingua: "Lingua"};   // un pulsante = una finestra (chiesto dall'utente il 28/12)
-function openOpts(k) { if (k === "lingua" && online) loadCmds();   // una lingua appena aggiunta compare senza riaprire l'app
-  $("#oT").textContent = T(OPTS[k]); document.querySelectorAll("#opts section").forEach(s => { s.hidden = s.dataset.o !== k; }); $("#opts").style.display = "flex"; $("#opts").scrollTop = 0; $("#oClose").focus(); }
+// Impostazioni, una pagina sola: i pulsanti di lato portano al punto giusto. Aspetto e Lingua restano due voci, ognuna col suo contenuto e basta (chiesto dall'utente il 28/12)
+const OPTS = {aspetto: "Aspetto", lingua: "Lingua", notifiche: "Notifiche", voce: "Voce", chat: "Testo incollato", modelli: "Modelli", collegamenti: "Collegamenti", skill: "Skill", lavori: "Lavori programmati", telefono: "Telefono", memoria: "Memoria", archivio: "Chat salvate", privacy: "Privacy", cura: "Manutenzione"};
+let oWait = 0;
+function oMsg(t, bad) { const m = $("#oMsg"); m.textContent = T(t || ""); m.classList.toggle("err", !!bad); clearTimeout(oWait); if (t && !bad && t !== "un momento…") oWait = setTimeout(() => { m.textContent = ""; }, 6000); }
+let oGoal = "";   // dove ha chiesto di andare: si resta lì anche se ciò che sta sopra arriva dopo, finché non scorre da sé
+function optsOff() { $("#opts").style.display = "none"; oGoal = ""; clearTimeout(lkWait); clearTimeout(tlWait); }
+const oFull = () => $("#opts").style.display === "flex" && !$("#opts").classList.contains("solo");
+function oMark(k) { const n = $("#oNav"); document.querySelectorAll("#oNav button").forEach(b => { const me = b.dataset.s === k; b.setAttribute("aria-current", me); if (me && n.scrollHeight > n.clientHeight) n.scrollTop = b.offsetTop - n.clientHeight / 2; }); }
+function oJump(how) { const s = oGoal && document.querySelector(`#opts section[data-o=${oGoal}]`); if (s) s.scrollIntoView({block: "start", behavior: how || "auto"}); }
+function oSeen() {   // la voce che si sta leggendo resta accesa di lato
+  if (!oFull() || oGoal) return;
+  const o = $("#opts"), all = [...document.querySelectorAll("#opts section")].filter(s => s.offsetHeight), end = o.scrollTop + o.clientHeight >= o.scrollHeight - 4;
+  const now = end && o.scrollTop > 4 ? all[all.length - 1] : all.filter(s => s.getBoundingClientRect().top < 140).pop() || all[0];
+  if (now) oMark(now.dataset.o);
+}
+function openOpts(k, full) {   // senza voce: tutta la pagina, dall'inizio; full = tutta la pagina, a quella voce; altrimenti quella voce e basta
+  const o = $("#opts"), solo = !!k && !full;
+  if ((!solo || k === "lingua") && online) loadCmds();   // una lingua appena aggiunta compare senza riaprire l'app
+  o.classList.toggle("solo", solo); $("#oT").textContent = T(solo ? OPTS[k] : "Impostazioni");
+  document.querySelectorAll("#opts section").forEach(s => { s.hidden = solo && s.dataset.o !== k; });
+  oMsg(""); o.style.display = "flex"; o.scrollTop = 0; $("#oClose").focus();
+  if (solo) return;
+  oGoal = k || ""; oMark(k || "aspetto"); oJump();
+  $("#cPaste").setAttribute("aria-checked", pasteOn()); toolsLoad(); linksLoad(); skillsLoad();
+}
 document.querySelectorAll("[data-opts]").forEach(b => { b.onclick = () => openOpts(b.dataset.opts); });
-$("#oClose").onclick = () => { $("#opts").style.display = "none"; };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#opts").style.display === "flex") { e.stopImmediatePropagation(); $("#oClose").click(); } }, true);
+document.querySelectorAll("#oNav button").forEach(b => { b.title = T(OPTS[b.dataset.s]); b.onclick = () => { oMsg(""); oGoal = b.dataset.s; oMark(oGoal); oJump(matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"); }; });
+$("#opts").addEventListener("scroll", oSeen, {passive: true});
+for (const t of ["wheel", "touchmove", "pointerdown", "keydown"]) $("#opts").addEventListener(t, () => { oGoal = ""; }, {passive: true, capture: true});
+$("#cSet").onclick = () => openOpts();
+$("#oClose").onclick = optsOff;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").open && $("#opts").style.display === "flex") { e.stopImmediatePropagation(); if ($("#notes").style.display === "flex") $("#nClose").onclick(); else optsOff(); } }, true);
+$("#cPaste").onclick = () => { try { localStorage.pasteFile = pasteOn() ? "0" : "1"; } catch (e) {} $("#cPaste").setAttribute("aria-checked", pasteOn()); };
+// INIZIO COLLEGAMENTI
+let lk = null, lkOpen = "", lkWait = 0, lkArm = "";
+const PLANS = {free: "Gratis", paid: "A pagamento", "": "Non si sa"}, SAYS = {fornitore: "Lo dice il fornitore", dedotto: "Dedotto da come risponde il fornitore", utente: "L'hai detto tu", catalogo: "Vale per tutti i conti"};
+const OLD_SRV = "V.A.B.S sul PC si sta aggiornando: riprova fra un paio di minuti. Se resta così: systemctl --user restart vabs-web.service";
+const boxErr = (q, t) => { $(q).innerHTML = `<div class="lk res"><p>${esc(T(t))}</p><div class="lkd" style="padding:0"><div class="bts"><button data-a="reload">Riprova</button></div></div></div>`; };   // una parte che non arriva lo dice lì dov'è, non resta vuota
+const plan = p => `<i class="plan ${p || "q"}">${PLANS[p] || PLANS[""]}</i>`;
+const sw = (on, a) => `<button class="sw" role="switch" aria-checked="${!!on}" data-a="${a}" aria-label="acceso"><i class="tog"></i></button>`;
+const ext = (u, t) => u ? `<a class="lka" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : "";
+const chooser = (list, now, a, none) => (now && !list.includes(now) && (list = [now, ...list]), `<select data-a="${a}">${none ? `<option value="">${none}</option>` : ""}${list.map(m => `<option class="ct" value="${esc(m)}"${m === now ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>`);
+async function linksLoad() {
+  if (!lk) $("#lkBox").textContent = "carico…";
+  let d; try { d = await api("/api/links"); } catch (e) { d = {error: "il PC non risponde"}; }
+  if (d.status === 404) d.error = OLD_SRV;
+  if (d.error) { boxErr("#lkBox", d.error); return oJump(); }
+  lk = d; linksPaint(); oJump();
+}
+async function linkDo(body) {
+  oMsg("un momento…"); let d;
+  try { d = await api("/api/links", body, 60000); } catch (e) { d = {error: "il PC non risponde"}; }
+  if (d.error) { oMsg(d.error, true); return d; }
+  if (d.links) { lk = d; if (d.added) lkOpen = d.added; linksPaint(); }
+  oMsg(d.text || ""); return d;
+}
+function linkLine(r) {   // una riga: com'è messo adesso
+  if (r.terms) return "aspetta la tua conferma delle condizioni del fornitore";
+  if (r.why) return esc(r.why);
+  if (!r.plan) return "è gratis o a pagamento? Dillo tu";
+  if (r.plan === "paid" && !r.spend) return "spento: prima devi permettere la spesa";
+  if (!r.on) return "spento";
+  if (r.claude) return (r.limit ? T("oggi {n} $ su {m}").replace("{m}", r.limit) : T("oggi {n} $")).replace("{n}", r.used || 0) + " · " + T("Claude lavora con questa chiave, a consumo");
+  if (r.plan === "free") return "acceso";
+  return (r.limit ? T("oggi {n} richieste su {m}").replace("{n}", r.used || 0).replace("{m}", r.limit) : T("oggi {n} richieste").replace("{n}", r.used || 0)) + " · " + T(r.first ? "prima per i lavori difficili" : "di riserva: solo se i gratuiti online non possono");
+}
+function linkMore(r) {
+  const h = lk.here, out = [];
+  if (r.detail || r.source) out.push(`<p>${r.source ? `<span>${SAYS[r.source] || ""}</span>. ` : ""}<span>${esc(r.detail)}</span></p>`);
+  if (!h) return out.join("") + `<p>Le chiavi, la spesa e le condizioni si cambiano solo dal PC su cui gira V.A.B.S.</p>`;
+  if (!r.fixed) out.push(`<div class="bts seg"><button data-a="plan" data-v="free" aria-pressed="${r.plan === "free"}">È gratis</button><button data-a="plan" data-v="paid" aria-pressed="${r.plan === "paid"}">È a pagamento</button></div>`);
+  if (r.plan === "paid" && !r.spend) out.push(`<div class="ask">${r.spend_text.map(t => `<p>${esc(t)}</p>`).join("")}<div class="bts"><button class="pri" data-a="spend">Permetti la spesa</button></div></div>`);
+  if (r.terms) out.push(`<div class="ask"><pre>${esc(r.terms_text)}</pre>${r.terms_ask.map(q => `<label class="ck"><input type="checkbox" class="tq"><span>${esc(q)}</span></label>`).join("")}<div class="bts"><button class="pri" data-a="terms">Confermo</button></div></div>`);
+  if (!r.claude && r.models.length && (r.model || r.plan === "paid")) out.push(`<label><span>Modello</span>${chooser(r.models, r.model, "model", r.model ? "" : "scelto da V.A.B.S")}</label>`);
+  if (r.plan === "paid" && r.spend && r.claude) out.push(`<label><span>Dollari al giorno, al massimo (0 = senza tetto)</span><input type="number" min="0" max="100000" value="${r.limit}" data-a="limit"></label>`);
+  if (r.plan === "paid" && r.spend && !r.claude) out.push(`<label><span>Richieste al giorno, al massimo (0 = senza tetto)</span><input type="number" min="0" max="100000" value="${r.limit}" data-a="limit"></label>`,
+    `<label class="ck"><input type="checkbox" data-a="first"${r.first ? " checked" : ""}><span>Usalo per primo nei lavori difficili (altrimenti è di riserva)</span></label>`);
+  out.push(`<div class="bts"><button data-a="check">Ricontrolla</button><button data-a="remove">${lkArm === r.name ? "tocca ancora per togliere" : "Togli la chiave"}</button>${r.plan === "paid" ? ext(r.spend_page, "Spesa e tetto in denaro") : ""}</div>`);
+  return out.join("");
+}
+function linkCard(r) {
+  const open = lkOpen === r.name;
+  return `<div class="lk" data-n="${esc(r.name)}"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">${esc(r.label)}</b>${plan(r.plan)}<small>${linkLine(r)}</small></button>${sw(r.on && !r.terms, "toggle")}</div>${open ? `<div class="lkd">${linkMore(r)}</div>` : ""}</div>`;
+}
+function gptCard(g) {
+  const open = lkOpen === "chatgpt", h = lk.here, w = g.login || {}, more = [];
+  if (open && !h) more.push(`<p>L'accesso si fa dal PC su cui gira V.A.B.S.</p>`);
+  else if (open && g.on) more.push(g.email ? `<p class="ct">${esc(g.email)}</p>` : "", `<label><span>Modello</span>${chooser(g.models, g.model, "chatgpt_model")}</label>`, `<div class="bts"><button data-a="chatgpt_logout">Scollega</button>${ext(g.usage, "Consumi e tetto")}</div>`);
+  else if (open) { more.push(`<pre>${esc(g.info)}</pre>`);
+    if (w.state === "attesa") more.push(w.url ? `<p>${ext(w.url, "Apri il sito di OpenAI e accedi")}</p>` : "", `<p>aspetto che tu finisca l'accesso…</p>`);
+    else more.push(w.text ? `<p class="err">${esc(w.text)}</p>` : "", `<div class="bts"><button class="pri" data-a="chatgpt_login">Collega il mio abbonamento</button></div>`); }
+  return `<div class="lk" data-n="chatgpt"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">ChatGPT</b>${plan("paid")}<small>${g.on ? "collegato col tuo abbonamento" : "col tuo abbonamento: non collegato"}</small></button></div>${open ? `<div class="lkd">${more.join("")}</div>` : ""}</div>`;
+}
+function linksPaint() {
+  const have = lk.links.filter(r => r.key), miss = lk.links.filter(r => !r.key), box = $("#lkBox"), typed = $("#lkKey") ? $("#lkKey").value : "";
+  const c = lk.claude, claude = c.mode === "account" && (c.on || c.plan) ? `<div class="lk"><div class="lkh"><div class="lkn"><b class="ct">Claude</b>${plan("paid")}<small>${c.plan ? T("col tuo abbonamento {p}").replace("{p}", c.plan) : "col tuo abbonamento"}</small></div></div></div>` : "";
+  box.innerHTML = (lk.here ? `<div class="lkrow"><input id="lkKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="incolla qui una chiave" aria-label="incolla qui una chiave"><button class="pri" id="lkGo">Aggiungi</button></div><div id="lkAsk" class="lkrow" hidden></div>
+    <p class="sys">V.A.B.S riconosce di chi è la chiave, la prova e ti dice se è gratis o a pagamento. Ciò che costa resta spento finché non lo permetti tu.</p>`
+    : `<p class="sys">Qui vedi i collegamenti e li accendi o li spegni. Le chiavi si aggiungono solo dal PC su cui gira V.A.B.S: apri lì questa pagina, oppure ./vabs.sh --collegamenti aggiungi</p>`)
+    + have.map(linkCard).join("") + claude + gptCard(lk.chatgpt)
+    + (miss.length ? `<details${have.length ? "" : " open"}><summary>Dove prendere una chiave</summary><div>` + miss.map(r => `<div class="lk"><div class="lkh"><div class="lkn"><b class="ct">${esc(r.label)}</b><small>${r.free === "paid" ? "solo a pagamento" : r.free === "free" ? "ha un piano gratuito" : "guarda sul sito se il tuo conto è gratuito"}</small></div>${ext(r.page, "Apri il sito")}</div></div>`).join("") + `</div></details>` : "");
+  if ($("#lkKey")) { $("#lkKey").value = typed; $("#lkGo").onclick = () => linkAdd(); $("#lkKey").onkeydown = e => { if (e.key === "Enter") linkAdd(); }; }
+  clearTimeout(lkWait); if ((lk.chatgpt.login || {}).state === "attesa") lkWait = setTimeout(linksLoad, 3000);   // l'accesso finisce nell'altra scheda
+}
+async function linkAdd(name) {
+  const key = $("#lkKey").value.trim(); if (!key) return;
+  const d = await linkDo({act: "add", key, name: name || ""});
+  if (d.need) { const a = $("#lkAsk"); a.hidden = false; $("#lkKey").value = key;
+    a.innerHTML = `<select id="lkWho" aria-label="di chi è questa chiave?">${d.need.map(n => `<option class="ct" value="${esc(n)}">${esc(lk.links.find(r => r.name === n).label)}</option>`).join("")}</select><button id="lkYes">Sì, è sua</button>`;
+    oMsg("di chi è questa chiave? Non la provo presso un altro fornitore: sceglilo tu"); $("#lkYes").onclick = () => linkAdd($("#lkWho").value); return; }
+  if (!d.error && $("#lkKey")) $("#lkKey").value = "";
+}
+$("#lkBox").addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"), box = e.target.closest(".lk"); if (!b || !box || /^(SELECT|INPUT)$/.test(b.tagName)) return;
+  if (b.dataset.a === "reload") return linksLoad();
+  const name = box.dataset.n, a = b.dataset.a, r = lk.links.find(x => x.name === name) || {};
+  if (a === "open") { lkOpen = lkOpen === name ? "" : name; lkArm = ""; oMsg(""); return linksPaint(); }
+  if (a === "toggle") { if (r.terms || (!r.on && (!r.plan || (r.plan === "paid" && !r.spend)))) { lkOpen = name; return linksPaint(); } return linkDo({act: "toggle", name, value: !r.on}); }
+  if (a === "plan") return linkDo({act: "plan", name, value: b.dataset.v});
+  if (a === "spend") return linkDo({act: "spend", name, value: true});
+  if (a === "terms") { const q = [...box.querySelectorAll(".tq")]; return q.every(x => x.checked) ? linkDo({act: "terms", name, yes: true}) : oMsg("servono entrambe le conferme", true); }
+  if (a === "remove" && lkArm !== name) { lkArm = name; return linksPaint(); }
+  lkArm = ""; linkDo({act: a, name});
+});
+$("#lkBox").addEventListener("change", e => {
+  const b = e.target, box = b.closest(".lk"), a = b.dataset.a; if (!box || !a) return;
+  linkDo({act: a, name: box.dataset.n, value: a === "limit" ? Math.max(0, parseInt(b.value, 10) || 0) : a === "first" ? b.checked : b.value});
+});
+// FINE COLLEGAMENTI
+const more = {};   // elenchi lunghi: i primi, poi «Mostra tutte»; resta aperto se si è già aperto
+const few = (rows, k, n = 6) => rows.length <= n + 2 ? rows.join("") : rows.slice(0, n).join("") + `<details data-m="${k}"${more[k] ? " open" : ""}><summary>${T("Mostra le altre {n}").replace("{n}", rows.length - n)}</summary><div>${rows.slice(n).join("")}</div></details>`;
+$("#opts").addEventListener("toggle", e => { if (e.target.dataset.m) more[e.target.dataset.m] = e.target.open; }, true);
+async function skillsLoad(body) {
+  let d; try { d = await api("/api/skills", body); } catch (e) { d = {error: "il PC non risponde"}; }
+  if (d.status === 404) d.error = OLD_SRV;
+  if (d.error) { if (body) return oMsg(d.error, true); boxErr("#skBox", d.error); return oJump(); }
+  $("#skBox").innerHTML = `<p class="sys">Istruzioni pronte che V.A.B.S aggiunge da solo nei lavori di Code quando servono, con qualsiasi modello. Per chiamarne una scrivi «usa la skill» e il nome. Legge le sue, quelle di Claude (~/.claude/skills) e quelle di ChatGPT e Codex (~/.agents/skills). I connettori di Claude e di ChatGPT restano nei loro programmi.</p>`
+    + few(d.skills.map(k => `<div class="lk"><div class="lkh"><div class="lkn"><b class="ct">${esc(k.name)}</b><i class="plan">${esc(k.from)}</i><small class="ct">${esc(k.desc)}</small></div><button class="sw" role="switch" aria-checked="${k.on}" data-n="${esc(k.name)}" aria-label="acceso"><i class="tog"></i></button></div></div>`), "sk"); oJump();
+}
+$("#skBox").addEventListener("click", e => { if (e.target.closest("[data-a=reload]")) return skillsLoad(); const b = e.target.closest(".sw"); if (b) skillsLoad({name: b.dataset.n, on: b.getAttribute("aria-checked") !== "true"}); });
+// INIZIO STRUMENTI
+// i comandi diventati pulsanti (/maintain, /tune, /quota riprova, /cervello, /jobs, /diagnostica, /ripara, /schermo off)
+const TBOX = ["#mdBox", "#jbBox", "#cuBox", "#meBox", "#arBox"];
+let tl = null, tlErr = "", tlOpen = "", tlArm = "", tlWait = 0, scArm = false;
+const TI = {search: `<circle cx="11" cy="11" r="7"/><path d="M16.500 16.500L21 21"/>`, order: `<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>`, retry: `<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>`, health: `<path d="M3 12h4l3-7 4 14 3-7h4"/>`, see: `<path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3"/>`, forget: `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>`, repair: `<path d="M14.500 6a4 4 0 0 0-5 5L4 16.500V20h3.500l5.500-5.500a4 4 0 0 0 5-5l-2.500 2.500-3-.500-.500-3z"/>`};
+const SV_BIN = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>`;
+const STATE = {ok: ["free", "Pronto"], wait: ["paid", "In pausa"], off: ["q", "Spento"]};
+const waiting = a => tl.done.state === "attesa" && (!a || tl.done.act === a);
+const tool = (a, name, small) => `<button class="orow${waiting(a) ? " run" : ""}" data-a="${a}"${waiting() ? " disabled" : ""}><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${waiting(a) ? TI.retry : TI[a]}</svg><span><b>${name}</b><small>${small}</small></span></button>`;
+async function toolsLoad() {
+  if (!tl) for (const q of TBOX) $(q).textContent = "carico…";
+  let d; try { d = await api("/api/tools"); } catch (e) { d = {error: "il PC non risponde"}; }
+  if (d.status === 404) d.error = OLD_SRV;
+  tlErr = d.error || "";
+  if (tlErr) { tl = null; for (const q of TBOX) boxErr(q, tlErr); return oJump(); }
+  toolsTake(d); oJump();
+}
+function toolsTake(d) {
+  const was = tl && waiting() ? tl.done.act : ""; tl = d; toolsPaint(); clearTimeout(tlWait);
+  if (waiting()) { if (oFull()) tlWait = setTimeout(toolsLoad, 2500); }   // si chiede a che punto è solo mentre lavora e la pagina è aperta
+  else if (was) { oMsg(d.done.state === "errore" ? "non ci sono riuscito: guarda i dettagli" : "finito", d.done.state === "errore"); if (was === "search") linksLoad(); }
+}
+async function toolDo(body) {
+  oMsg("un momento…"); let d;
+  try { d = await api("/api/tools", body, 60000); } catch (e) { d = {error: "il PC non risponde"}; }
+  if (d.error) return oMsg(d.error, true);
+  oMsg(d.text || ""); toolsTake(d);
+}
+function toolDone(...acts) {   // com'è andata: prima in parole semplici, poi le righe intere
+  const d = tl.done, li = (t, a) => a && a.length ? `<p>${t}</p><ul class="ct">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "", num = (t, n) => `<p>${T(t).replace("{n}", n)}</p>`;
+  if (!acts.includes(d.act) || waiting()) return "";
+  let h = "";
+  if (d.state === "errore") h = `<p>Non ci sono riuscito.</p>`;
+  else if (d.act === "search") h = (li("Aggiunti", d.added) + li("Tolti: il fornitore non li offre più", d.gone) || `<p>Niente di nuovo da aggiungere.</p>`) + li("Non rispondono adesso: li lascio dove sono", d.mute) + li("Da guardare", d.warn);
+  else if (d.act === "order") h = `<p>${d.ok ? "Ordine aggiornato." : "L'ordine va già bene, o i dati sono ancora pochi."}</p>`;
+  else if (d.act === "health") h = d.bad.length ? num("{n} controlli a posto", d.ok) + li("Da guardare", d.bad) : num("Tutto a posto: {n} controlli", d.ok);
+  else h = (d.ok ? num("Riparati: {n}", d.ok) : "") + (li("Da sistemare", d.bad) || (d.ok ? "" : `<p>Niente da riparare.</p>`)) + (d.ask ? `<div class="lkd" style="padding:0 0 8px"><div class="bts"><button class="pri" data-a="ask">Falli correggere a V.A.B.S</button></div></div>` : "");
+  return `<div class="lk res">${h}${(d.lines || []).length ? `<details data-m="d${d.act}"${more["d" + d.act] ? " open" : ""}><summary>Dettagli</summary><pre class="ct">${esc(d.lines.join("\n"))}</pre></details>` : ""}</div>`;
+}
+function jobCard(j) {
+  const open = tlOpen === j.name;
+  return `<div class="lk" data-n="${esc(j.name)}"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">${esc(j.name)}</b><small class="ct">${esc(j.when)}</small></button>${sw(j.on, "job")}</div>${open ? `<div class="lkd">${j.what ? `<p class="ct">${esc(j.what)}</p>` : ""}${j.next ? `<p><span>Prossima volta</span>: <span class="ct">${esc(j.next)}</span></p>` : ""}<div class="bts"><button data-a="job_run">Esegui adesso</button><button data-a="job_remove">${tlArm === j.name ? "tocca ancora per eliminare" : "Elimina"}</button></div></div>` : ""}</div>`;
+}
+function toolsPaint() {
+  const last = tl.last ? new Date(tl.last * 1000).toLocaleDateString(PAGE || LANG, {day: "numeric", month: "long"}) : "";
+  $("#mdBox").innerHTML = tool("search", "Cerca modelli nuovi", waiting("search") ? "li provo uno per uno: da 30 secondi a qualche minuto. Puoi chiudere la pagina" : T("trova quelli gratuiti, aggiunge i buoni, toglie i ritirati e aggiorna i collegamenti") + (last ? " · " + T("ultima ricerca: {n}").replace("{n}", last) : ""))
+    + toolDone("search") + tool("order", "Metti in ordine", "prima chi finora ha risposto meglio") + toolDone("order") + (tl.waiting ? tool("retry", "Riprova quelli in pausa", T("{n} aspettano che si ricarichi la quota gratuita").replace("{n}", tl.waiting)) : "")
+    + (tl.claude === null ? "" : `<button class="orow" data-a="claude" role="switch" aria-checked="${tl.claude}"><span><b class="ct">Claude</b><small>acceso risponde lui e passa agli altri ciò che può; spento rispondono solo gli altri modelli</small></span><i class="tog"></i></button>`)
+    + few(tl.team.map(m => `<div class="lk"><div class="lkh"><div class="lkn"><b class="ct">${esc(m.name)}</b><i class="plan ${STATE[m.state][0]}">${STATE[m.state][1]}</i><small>${m.local ? `<span>modelli su questo PC</span>: ` : ""}<span class="ct">${esc(m.models.join(", "))}</span></small></div></div></div>`), "md");
+  $("#jbBox").innerHTML = tl.jobs.map(jobCard).join("") || `<p class="sys">Nessun lavoro programmato. Chiedilo in chat, per esempio: «ogni giorno alle 9 controlla gli aggiornamenti».</p>`;
+  $("#cuBox").innerHTML = tool("health", "Controllo di salute", waiting("health") ? "un momento…" : "chiavi, modelli, strumenti, voce, memoria: non spende e non cambia niente") + toolDone("health")
+    + tool("repair", "Ripara", waiting("repair") ? "un momento…" : "sistema da solo ciò che è sicuro sistemare e dice cosa resta") + toolDone("repair");
+  $("#cScreen").setAttribute("aria-checked", tl.screen); savedPaint();
+}
+// memoria delle chat e chat salvate. Ogni eliminazione chiede conferma lì dov'è, col numero
+const wipeAsk = (a, text) => tlArm !== a ? "" : `<div class="lk res"><p>${esc(text)}</p><div class="lkd" style="padding:0"><div class="bts"><button class="bad" data-a="${a}">Elimina</button><button data-a="no">Annulla</button></div></div></div>`;
+function savedPaint() {
+  if (!tl.chats) { for (const q of ["#meBox", "#arBox"]) $(q).textContent = "non disponibile qui"; return; }
+  const n = {chat: tl.chats.chat, code: tl.chats.code, all: tl.chats.chat + tl.chats.code}, off = n => n ? "" : " disabled";
+  $("#meBox").innerHTML = `<button class="orow" data-a="memory" role="switch" aria-checked="${tl.memory}"><span><b>Ricorda le chat precedenti</b><small>riassume le chat finite e, quando serve, cerca in quelle salvate. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella</small></span><i class="tog"></i></button>`
+    + tool("see", "Vedi cosa ricorda", "note e riassunti: si possono correggere, aggiungere ed eliminare")
+    + tool("forget", "Dimentica i riassunti", tl.memos ? T(tl.memos === 1 ? "1 riassunto di chat" : "{n} riassunti di chat").replace("{n}", tl.memos) : "nessun riassunto, per ora").replace('data-a="forget"', `data-a="forget"${off(tl.memos)}`)
+    + wipeAsk("forget", T("Cancellare i riassunti delle chat? Le chat salvate e ciò che hai chiesto di ricordare restano."))
+    + `<p class="sys">I riassunti li scrivono i modelli gratuiti e restano su questo PC. Ciò che chiedi di ricordare («ricorda che…») vale anche con la memoria spenta.</p>`;
+  $("#arBox").innerHTML = [["chat", "Elimina le Chat"], ["code", "Elimina le chat di Code"], ["all", "Elimina tutte le chat"]].map(([k, t]) =>
+    `<button class="orow" data-a="wipe_${k}"${off(n[k])}>${SV_BIN}<span><b>${t}</b><small>${T(n[k] === 1 ? "1 salvata" : "{n} salvate").replace("{n}", n[k])}</small></span></button>`
+    + wipeAsk("wipe_" + k, T("Eliminare per sempre {n} chat? File creati, allegati, note e riassunti restano. Le ultime 7 copie di sicurezza le contengono ancora.").replace("{n}", n[k]))).join("")
+    + `<p class="sys">Quelle fatte a voce stanno insieme alle altre, in Chat o in Code. Per eliminarne una sola: i tre puntini accanto al nome, nell'elenco delle chat.</p>`;
+}
+async function wipeChats(kind) {
+  oMsg("un momento…"); let d;
+  try { d = await api("/api/chats/clear", {kind}, 60000); } catch (e) { d = {error: "il PC non risponde"}; }
+  if (d.error) return oMsg(d.error, true);
+  await toolsLoad(); sideLoad();
+  oMsg(T(d.gone === 1 ? "1 chat eliminata" : "{n} chat eliminate").replace("{n}", d.gone) + (d.kept ? ". " + T("In uso altrove, non eliminate: {n}").replace("{n}", d.kept) : ""));
+}
+$("#cScreen").onclick = () => !tl ? oMsg(tlErr || "un momento…", !!tlErr) : tl.screen ? toolDo({act: "screen_off"}) : !tl.screen_can ? oMsg("si accende dall'app aperta sul PC, se è un dispositivo principale ★, oppure da un terminale: ./vabs.sh --schermo on", true)
+  : scArm ? (scArm = false, toolDo({act: "screen_on"})) : (scArm = true, oMsg("V.A.B.S potrà vedere lo schermo e usare mouse e tastiera, sempre col tuo Sì. Tocca ancora per accendere"), setTimeout(() => { scArm = false; }, 6000));   // due tocchi, solo dal PC e da un principale (lo decide il server)
+for (const q of TBOX) $(q).addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"), box = e.target.closest("[data-n]"); if (!b) return;
+  const a = b.dataset.a, name = box ? box.dataset.n : "";
+  if (a === "reload") return toolsLoad();
+  if (a === "open") { tlOpen = tlOpen === name ? "" : name; tlArm = ""; return toolsPaint(); }
+  if (a === "ask") { toChat(); return send("/ripara"); }
+  if (a === "job") return toolDo({act: b.getAttribute("aria-checked") === "true" ? "job_off" : "job_on", name});
+  if (a === "no") { tlArm = ""; return toolsPaint(); }
+  if (a === "see") return openNotes();
+  if (a === "memory") return toolDo({act: tl.memory ? "memory_off" : "memory_on"});
+  if (a === "forget" || a.startsWith("wipe_")) {
+    if (tlArm !== a) { tlArm = a; toolsPaint(); const y = b.isConnected ? b : $(`#opts [data-a=${a}].bad`); if (y) y.scrollIntoView({block: "nearest"}); return; }
+    if (!b.classList.contains("bad")) { tlArm = ""; return toolsPaint(); }   // toccare di nuovo la riga richiude: elimina solo il pulsante rosso
+    tlArm = ""; return a === "forget" ? toolDo({act: "memory_forget"}) : wipeChats(a.slice(5));
+  }
+  if (a === "job_remove" && tlArm !== name) { tlArm = name; return toolsPaint(); }
+  tlArm = ""; toolDo(a === "claude" ? {act: a, on: !tl.claude} : {act: a, name});
+});
+// FINE STRUMENTI
 let exitArm = 0;   // due tocchi per uscire (niente confirm(): nella WebView dell'app non è affidabile)
 
 $("#cExit").onclick = async () => { const bt = $("#cExit b");
@@ -1379,7 +1709,7 @@ function handle(e) {
       break;
     }
     case "user": aiEl = null; chg.ask = e.text; $("#sub").dataset.s = $("#sub").dataset.p = ""; paintSub(); add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
-    case "old_reply": aiEl = null; add("msg ai", md(e.text)); break;   // risposta di una chat ripresa (non si legge ad alta voce)
+    case "old_reply": aiEl = null; copyRow(add("msg ai", md(e.text)), e.text); break;   // risposta di una chat ripresa (non si legge ad alta voce)
     case "cleared": wipe(); chg.key = chg.row = null; chg.ask = ""; if (!replay) sideLoad(); break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
     case "rejected": if (aiEl) { aiEl.classList.add("ko"); aiEl.dataset.t = T("risposta scartata"); aiEl = null; aiBuf = ""; } break;   // quella giusta va in una nuvoletta sua, e la voce legge solo lei
@@ -1427,7 +1757,7 @@ function handle(e) {
     case "device_done": for (const k of ["#d-", "#n-"]) { const c = $(k + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } } break;
     case "role": chooseMode(); break;
     case "confirm_done": { if (vc && vc.id === e.id) vcClear(); const c = $("#c-" + e.id); if (c) { c.classList.add("closed"); c.querySelectorAll("button").forEach(x => x.disabled = true); } break; }
-    case "turn_end": if (aiEl) lastAi = aiBuf; aiEl = null; thinkEl = null; break;
+    case "turn_end": if (aiEl) { lastAi = aiBuf; if (aiEl.isConnected && aiBuf.trim()) copyRow(aiEl, aiBuf); } aiEl = null; thinkEl = null; break;
     case "idle": setBusy(false); if (!replay) { sideMsg(""); sideLoad(); changes(); } $("#sub").dataset.s = ""; paintSub(); if (lastAi) { say(lastAi); lastAi = ""; } if (fresh) homeLoad(); break;
   }
   if (s) log.scrollTop = log.scrollHeight;
@@ -1452,6 +1782,7 @@ function paintSub() { const d = $("#sub").dataset; $("#sub").textContent = d.s |
 function show(id) { ["login", "offline"].forEach(x => $("#" + x).classList.toggle("show", x === id)); }
 let failures = 0, loopOn = false, online = false, roleChecked = false, cmdsLoaded = false, primed = false;
 function wipe() { log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; }
+const held = () => !!(tray.length || rec || hudOn || $("#in").value.trim() || ($("#lkKey") && $("#lkKey").value));   // qualcosa a metà: né riavvio né pagina ricaricata adesso
 let life = "";   // accensione del servizio a cui si riferisce seq
 async function loop() {
   if (loopOn) return; loopOn = true;
@@ -1459,9 +1790,9 @@ async function loop() {
     if (document.hidden) { loopOn = false; return; }   // in background non si interroga: riparte con wake()
     try {
       poll = new AbortController();
-      const d = await api(`/api/events?since=${seq}&wait=${primed && !failures ? 25 : 0}&life=${life}`, undefined, 40000, poll);
+      const d = await api(`/api/events?since=${seq}&wait=${primed && !failures ? 25 : 0}&life=${life}${held() ? "&hold=1" : ""}`, undefined, 40000, poll);
       poll = null;
-      if (d.ver && d.ver !== VER && VER.indexOf("V.A.B.S") < 0 && sessionStorage.reloadedFor !== d.ver) {
+      if (d.ver && d.ver !== VER && VER.indexOf("V.A.B.S") < 0 && sessionStorage.reloadedFor !== d.ver && !held()) {
         sessionStorage.reloadedFor = d.ver; location.reload(); return;   // nuova versione dell'app sul PC
       }
       if (d.status === 401) { loopOn = false; roleChecked = false; exitHud(); $("#gate").classList.remove("show"); show("login"); return; }
@@ -1526,7 +1857,7 @@ $("#tok").onkeydown = e => { if (e.key === "Enter") $("#dologin").click(); };
 
 const DESKTOP_APP = /VabsDesktop/.test(navigator.userAgent);   // app PC: finestra nativa/Chromium senza Web Push (le notifiche arrivano sul telefono)
 const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente Web Push, niente download file
-if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#tiles #cPush{display:none}#tiles button{flex-basis:22%}"; document.head.appendChild(st); }   // nove riquadri nel browser (3 per riga), otto nelle app (4 per riga): mai una riga a metà
+if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#oNav [data-s=notifiche]{display:none}" + "#opts [data-o=notifiche]{display:none!important}"; document.head.appendChild(st); }   // le app non hanno le notifiche del browser
 const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
   const box = text == null;   // un pulsante (pannello, notifica) manda solo il suo comando: la bozza e gli allegati restano
@@ -1541,7 +1872,8 @@ async function send(text, viaVoice = false) {
   const am = text.match(/^\/(telefono|dispositivi|notifiche|consumi|esci-admin)\s*$/i);   // comandi che aprono un pannello dell'app (come i pulsanti)
   if (am) { $("#in").value = ""; grow(); paintSug(); const b = $("#" + APPCMD[am[1].toLowerCase()]); if (DESKTOP_APP && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 nell'app PC non ci sono le notifiche push (la finestra non le supporta): le notifiche arrivano sul telefono, dalla versione web installata come app (PWA) 🔔 notifiche", true);
   if (NATIVE && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 le notifiche push non funzionano nell'app Android (la WebView non le supporta): aprile dal browser Chrome del telefono con la versione installata come app (PWA)", true);
-  if (b && b.id === "cExit") openOpts("telefono");   // il secondo tocco che conferma si deve vedere
+  if (b && b.id === "cExit") openOpts("telefono", true);   // il secondo tocco che conferma si deve vedere
+  if (b && b.id === "cPush") openOpts("notifiche", true);
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
   if (pm) { $("#in").value = ""; grow(); paintSug(); return pair(pm[1] ? pm[1].replace(",", ".") : ""); }
@@ -1570,6 +1902,7 @@ function renderTray() {
     if (it.url) { th = document.createElement("img"); th.src = it.url; } else { th = document.createElement("div"); th.textContent = /\.(png|jpe?g|gif|webp|bmp)$/i.test(it.name) ? "🖼" : "📄"; }
     th.className = "th";
     const nm = document.createElement("div"); nm.className = "nm";
+    if (it.text) { nm.classList.add("open"); nm.tabIndex = 0; nm.setAttribute("role", "button"); nm.title = T("rileggi il testo incollato"); nm.onclick = () => pasteShow(it); nm.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pasteShow(it); } }; }
     const b = document.createElement("b"); b.textContent = it.name; const sp = document.createElement("span"); sp.textContent = fmtSize(it.size);
     nm.append(b, sp);
     const x = document.createElement("button"); x.className = "x"; x.textContent = "✕"; x.setAttribute("aria-label", "togli");
@@ -1602,7 +1935,34 @@ async function uploadTray(to) {   // → righe «[allegato: …]» da mettere ne
 for (const id of ["attf", "atti", "attc"]) $("#" + id).onchange = () => { for (const f of $("#" + id).files) attach(f); $("#" + id).value = ""; };
 document.addEventListener("dragover", e => { if (e.dataTransfer && e.dataTransfer.types.includes("Files")) e.preventDefault(); });
 document.addEventListener("drop", e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { e.preventDefault(); attach(f); } });
-$("#in").addEventListener("paste", e => { const f = e.clipboardData && e.clipboardData.files[0]; if (f) { e.preventDefault(); attach(f); } });
+// il testo lungo incollato diventa un allegato (come nelle app di IA più usate): si rilegge, si toglie, si rimette nella casella
+const PASTE_MAX = 4000;
+const pasteOn = () => { try { return localStorage.pasteFile !== "0"; } catch (e) { return true; } };
+const pasteFits = t => t.length > PASTE_MAX && role.admin && !hudOn && pasteOn() && !/^\s*\/\w/.test($("#in").value);   // gli ospiti non hanno allegati; un comando / resta testo
+function attachText(t) {
+  const n = tray.filter(it => it.text).length, name = T("Testo incollato") + (n ? " " + (n + 1) : "") + ".txt", f = new File([t], name, {type: "text/plain"});
+  if (f.size > 10 * 1024 * 1024) return add("sys err", "file troppo grande (massimo 10 MB)", true);
+  tray.push({file: f, name, size: f.size, url: "", text: t}); renderTray();
+}
+let inWas = "";   // com'era la casella: certe tastiere del telefono incollano senza mandare l'evento «paste»
+function pasteShow(it) {
+  $("#pBody").textContent = it.text; $("#ptx").style.display = "flex"; $("#ptx").scrollTop = 0; $("#pClose").focus();
+  $("#pBack").onclick = () => { const i = tray.indexOf(it); if (i >= 0) { tray.splice(i, 1); renderTray(); }
+    const b = $("#in"); b.value = b.value ? b.value.replace(/\s*$/, "\n") + it.text : it.text; inWas = b.value; grow(); paintGo(); $("#ptx").style.display = "none"; b.focus(); };
+}
+$("#pClose").onclick = () => { $("#ptx").style.display = "none"; };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#ptx").style.display === "flex") { e.stopImmediatePropagation(); $("#pClose").click(); } }, true);
+$("#in").addEventListener("focus", () => { inWas = $("#in").value; });
+$("#in").addEventListener("input", () => {
+  const b = $("#in"), v = b.value, was = inWas; inWas = v;
+  if (v.length - was.length <= PASTE_MAX) return;
+  let a = 0, z = 0; while (a < was.length && was[a] === v[a]) a++;
+  while (z < was.length - a && was[was.length - 1 - z] === v[v.length - 1 - z]) z++;
+  const t = v.slice(a, v.length - z); if (!pasteFits(t)) return;
+  b.value = inWas = v.slice(0, a) + v.slice(v.length - z); b.setSelectionRange(a, a); grow(); attachText(t);
+});
+$("#in").addEventListener("paste", e => { const c = e.clipboardData, f = c && c.files[0]; if (f) { e.preventDefault(); attach(f); return; }
+  const t = c && c.getData("text/plain"); if (t && pasteFits(t)) { e.preventDefault(); attachText(t); } });
 async function pcOpen(rel) {
   $("#pcb").classList.add("show"); $("#pcp").textContent = rel || "cartelle del PC";
   const r = await fetch("/api/pcfiles?p=" + encodeURIComponent(rel), {credentials: "same-origin"}); const d = await r.json();
@@ -1645,6 +2005,7 @@ inp.onkeydown = e => {
 document.querySelectorAll("[data-cmd]").forEach(b => { b.onclick = () => { toChat(); send(b.dataset.cmd); }; });
 // «indietro» dell'app Android: chiude quello che sta sopra (foglio, pannello delle chat, Parla). true = fatto, false = l'app esce.
 window.vabsBack = () => {
+  if ($("#dlg").open) { $("#dlg").close("no"); return true; }
   if ($("#pcb").classList.contains("show")) { $("#pcb").classList.remove("show"); return true; }
   for (const id of ["diffs", "notes", "devs", "usage", "opts"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
   if (window.sideBack && window.sideBack()) return true;   // barra delle chat aperta sopra
@@ -1819,7 +2180,7 @@ $("#cPhone").onclick = async () => {
   toChat();
   if (!role.admin) { add("sys err", "/telefono: solo l'admin dal telefono fidato", true); return; }
   const d = await api("/api/telefono"); 
-  const apk = d.apk && NATIVE ? `<p>${T("Il download dell'APK non funziona dentro l'app: aprilo dal browser del telefono (stesso indirizzo → Telefono → App telefono).")}</p>` : d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
+  const apk = d.apk && NATIVE ? `<p>${T("Il download dell'APK non funziona dentro l'app: aprilo dal browser del telefono (stesso indirizzo → Impostazioni → Telefono → App telefono).")}</p>` : d.apk ? `<p><a href="/api/telefono/apk" download>⬇ vabs.apk</a> (${d.size >= 1048576 ? Math.round(d.size / 1048576) + " MB" : Math.max(1, Math.round((d.size || 0) / 1024)) + " KB"})<br><small>SHA-256 ${esc(d.sha256 || "")}</small></p>`
     : `<p>${T("App Android (facoltativa): la compili tu sul PC con ./android/build.sh; poi qui compare il download.")}</p>`;
   add("card", `<h3>📲 App telefono</h3><p>${T("Qualsiasi telefono: apri questa pagina nel browser e installala come app (Android: Installa; iPhone: Condividi → Aggiungi a Home).")}</p>${apk}
     <p>${T("Indirizzo da scrivere nell'app Android alla prima apertura:")}<br><b id="phUrl">${esc(location.origin + "/")}</b> <button id="phCopy">${T("copia")}</button></p>

@@ -8,13 +8,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Aggiunto
+- Impostazioni → Collegamenti (o `./vabs.sh --collegamenti`): incolli la chiave di un'altra IA e V.A.B.S dice di chi è e se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa, con un tetto di richieste al giorno; gli ospiti non lo usano mai. Chiavi, spesa e condizioni si decidono solo dal PC. Provato con fornitori finti, non con chiavi a pagamento vere
+- App: memoria delle chat precedenti, che si accende e si spegne in Impostazioni → Memoria. V.A.B.S riassume le chat finite con i modelli gratuiti e, quando parli di una precedente, cerca in quelle salvate sul PC. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella. Puoi guardare che cosa ricorda, correggerlo, eliminare una nota o cancellare tutti i riassunti. `VABS_MEMORY=off` la tiene spenta.
+- App: scegli quanto pensa il modello, col pulsante sopra la casella: Automatico, Basso, Medio, Alto o Massimo. Vale per ciò che scrivi, con Claude, Gemini, Groq e OpenRouter; gli altri modelli rispondono come sempre.
+- App: Impostazioni → Chat salvate elimina tutte le chat, solo le Chat o solo quelle di Code, dopo averlo chiesto. Quelle a voce stanno insieme alle altre. Va via anche la copia che Claude Code tiene di quelle chat.
+- App: «Copia» sotto ogni risposta.
+- App: una scheda Impostazioni in fondo al pannello delle chat, una pagina sola che scorre con i pulsanti sempre di lato: Aspetto, Lingua, Notifiche, Voce, Testo incollato, Modelli, Collegamenti, Skill, Lavori programmati, Telefono, Memoria, Chat salvate, Privacy e Manutenzione
+- Le skill ora valgono per ogni modello, non solo per Claude: ChatGPT, i gratuiti e quelli del PC (accorciate per i modelli piccoli). V.A.B.S legge anche le skill di ChatGPT e Codex da `~/.agents/skills` e `~/.codex/skills`, e ogni skill si può spegnere
+- Un testo più lungo di 4.000 caratteri incollato nell'app o nel pannello del terminale diventa un allegato: si rilegge, si toglie o si rimette nella casella
 - Il tuo abbonamento ChatGPT insieme agli altri modelli: `./vabs.sh --chatgpt login` (accesso sul sito di OpenAI, la strada che OpenAI prevede per i programmi open source). Consuma il tuo piano, gli ospiti non lo usano mai e al limite continuano gli altri modelli. Provato solo con un finto server, non ancora con un abbonamento vero
 - Lingue nuove su richiesta: scrivi «aggiungi il polacco» (o `/lingua aggiungi polacco`). Dopo il tuo Sì, V.A.B.S traduce i testi dell'app con i modelli gratuiti, scarica una voce se ce n'è una libera, e la lingua compare nell'app. Le lingue possibili sono 70: 27 hanno una voce propria, le altre usano quella del telefono o del browser. Le traduzioni sono automatiche, non di un madrelingua. Si toglie con «togli il polacco».
 - Frase di avvio in spagnolo («agente despiértate»), francese («agent réveille-toi»), tedesco («agent wach auf») e portoghese («assistente acorda»), provate con voci sintetiche. `/lingua` accetta anche queste lingue e cambia sul PC frase, voce, dettatura e risposte; i testi del terminale lì restano in inglese.
 
 ### Cambiato
+- App su Linux: dopo un aggiornamento il servizio si riavvia da solo quando non sta lavorando, e la chat continua. Prima prova il codice nuovo accendendolo davvero: se non parte, resta acceso quello di prima.
+- Il controllo dello schermo si accende anche in Impostazioni → Privacy, solo dall'app aperta sul PC e da un dispositivo principale. Dal telefono e da internet si può solo spegnere.
+- Cerca modelli: il pulsante in Impostazioni → Modelli e il comando `/maintain` ora aggiornano davvero i modelli (aggiungono i buoni, tolgono i ritirati); `/maintain prova` guarda soltanto.
+- App: scrivendo «/» compaiono solo i comandi che non hanno un pulsante. Gli altri funzionano ancora, e `/help` dice dove sono.
+- Una chiave API di Claude ha ora un tetto di 5 $ al giorno, anche se era già nel `.env` (si cambia in Impostazioni → Collegamenti o con `VABS_BUDGET_CLAUDE_USD_DAY`).
+- Un fornitore che non risulta gratuito non ferma più tutto: viene messo da parte solo lui finché non decidi, e gli altri continuano.
 - App: una pagina sola, più semplice. In alto scegli sempre fra Chat, Code e Parla; la schermata iniziale è la chat ancora vuota, con stato e quota usata; un pulsante solo ascolta, invia e ferma. In Parla un tocco e ti ascolta subito.
-- App: il menu ⋯ non c'è più. Le sue voci sono nove riquadri in fondo al pannello delle chat (Note, Voce, Telefono, Notifiche, Stato, Aspetto, Lingua, Aiuto, Spegni PC); «Nuova chat» è la matita in alto a destra.
+- App: il menu ⋯ non c'è più. Note, Stato, Aiuto e Spegni PC sono in fondo al pannello delle chat, tutto il resto è nelle Impostazioni; «Nuova chat» è la matita in alto a destra.
 - App: sotto la risposta c'è scritto quanti file ha cambiato, con «Vedi» e «Annulla» (che chiede Sì/No).
 - App: l'elenco delle chat è uno solo, e sotto ogni titolo dice se era in Chat o in quale cartella di Code. Aprendo l'app trovi la chat in corso.
 - App: la voce lavora dov'eri, in Chat o in Code, e non scrive più sempre nella chat aperta in Code. A voce, per i comandi e il lavoro sui progetti serve Code.
@@ -23,6 +37,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- App: le domande che il browser mostrava in una finestra sua ora fanno parte dell'app.
+- App: un download lasciato a metà non impedisce più al servizio di chiudersi. Prima l'app poteva restare irraggiungibile finché il download non finiva.
+- App: un lavoro programmato che il sistema rifiuta di accendere non risulta più acceso.
+- Memoria di progetto: se `VABS.md` era lungo si tagliavano proprio i riassunti più recenti. Una chat ripresa e continuata ora si riassume di nuovo.
+- `/maintain`: un guasto di un attimo non fa più sostituire un modello buono; un fornitore con le condizioni non confermate viene saltato e basta.
+- Consumi di Claude: la cifra di Claude Code è il totale del programma aperto e veniva sommata a ogni messaggio. I consumi mostrati prima erano più alti del vero.
+- Filtro dei segreti: le chiavi nuove di Google (`AQ.…`) e quelle di Cerebras, xAI e NVIDIA incollate in chat per sbaglio non venivano riconosciute e potevano arrivare al modello. Ora si tolgono come le altre.
 - Dopo la revisione di altre IA sulla difesa dalle istruzioni nascoste: «sì, ma non toccare nulla» o «ok» con un allegato nuovo non prolungano più un via libera dato prima; «riassumi e metti in evidenza i punti chiave» non vale più come ordine di scrivere; anche con la sola pagina web nella chat chiedono i comandi che non sono di sola lettura; un indirizzo `http://` su un sito visto come `https://` chiede. Ordini comuni come «ottimizza la funzione» o «rendi il pulsante rosso» ora si riconoscono e non chiedono. Anche un «grazie» da solo non prolunga il via libera.
 - Documenti: piattaforme provate, lingue e nomi dei comandi aggiornati in ogni pagina (Windows è stato provato su un PC vero, macOS e Linux ARM solo dai test automatici sulle macchine di GitHub). Il README ora dice chiaramente che in questa versione Claude lavora con la tua chiave API e che il limite è un tetto al giorno in dollari, non il tuo piano.
 - Frase di avvio italiana: «agente svegliati» poteva partire da sola sentendo frasi simili, come «la gente si sveglia presto». Ora, quando scatta, V.A.B.S riascolta e annulla se la frase era un'altra. Con voci sintetiche: scatti sbagliati da 399 a 33 su 624, frase giusta sentita 724 volte su 732 (prima 726). Il servizio di ascolto va riavviato una volta.

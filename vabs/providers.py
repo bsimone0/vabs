@@ -48,6 +48,11 @@ class ProviderSpec:
     builtin: bool = True
     max_output_tokens: int = 0         # tetto ai token di risposta richiesti (0 = nessuno). Groq conta i max_tokens richiesti nel TPM
     free_signal: str = ""              # regex: testo che il provider scrive SOLO agli account gratuiti (rinnova da sola la conferma)
+    # li imposta solo collegamenti.py (mai providers.json):
+    paid: bool = False                 # l'utente ha permesso la spesa con questa chiave
+    max_tokens_field: str = "max_tokens"
+    min_output_tokens: int = 0         # i modelli che ragionano finirebbero i token prima di scrivere
+    extra: tuple[tuple[str, Any], ...] = ()   # parametri fissi della richiesta
 
 
 BUILTIN: dict[str, ProviderSpec] = {

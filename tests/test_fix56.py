@@ -323,7 +323,7 @@ def test_e_discover_tries_new_models_and_keeps_only_good_free_ones():
                           "gemini-old": "404", "gemini-embedding-1": "ok"})
         lines = run(selfimprove.discover(r, None, Path(d)))
         txt = "\n".join(lines)
-        assert "✓ gemini-ok" in txt and "/maintain apply" in txt, txt
+        assert "✓ gemini-ok" in txt and "Impostazioni → Modelli" in txt, txt
         assert "gemini-zero (quota gratuita 0" in txt and "gemini-quota (gratuito ma quota finita" in txt
         assert "gemini-wrong (risposta sbagliata" in txt and "gemini-old (errore 404)" in txt
         assert "embedding" not in txt                                   # modelli inutilizzabili per la chat: mai provati

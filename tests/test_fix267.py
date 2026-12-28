@@ -267,7 +267,7 @@ def test_pagina_ferma_aspetta():
         await loop(); return calls.map(p => p.replace("/api/events?", "")); };
       const nulla = {status: 200, events: [], seq: 0}, uno = {status: 200, events: [], seq: 7};
       out.vuoto = await giro(nulla, nulla, nulla, uno, uno); seq = 0; out.torna = await giro(nulla, "rete", nulla, nulla);""", r"""
-      let failures = 0, loopOn = false, online = false, roleChecked = true, primed = false, poll = null, seq = 0, replay = false, firstLoad = true, lastAi = "", life = ""; const VER = ""; cmdsLoaded = true; log.querySelector = () => null;
+      const held = () => false; let failures = 0, loopOn = false, online = false, roleChecked = true, primed = false, poll = null, seq = 0, replay = false, firstLoad = true, lastAi = "", life = ""; const VER = ""; cmdsLoaded = true; log.querySelector = () => null;
       function show() {} function wakeStart() {} function chooseMode() {} function handle() {} function offline() { said.push(["offline"]); } const setTimeout = f => { f(); return 0; };
       """ + _cut("async function loop() {", "let offTimer = null;"))
     if not o:
@@ -312,7 +312,7 @@ def test_pagina_dopo_un_riavvio():
       out.riavvio = await giro(r(2, "b", true, {type: "user"}, {type: "text"}), r(3, "b", false, {type: "text"}));
       seq = 9; pieno = false; out.vuota = await giro(r(1, "c", true, {type: "user"})); seq = 9; pieno = true; role = {admin: false}; out.voce = await giro(r(1, "d", true));
       seq = 9; role = {admin: true}; out.coda = await giro(r(4000, "d", true, {type: "text"}));""", r"""
-      let failures = 0, loopOn = false, online = false, roleChecked = true, primed = false, poll = null, seq = 0, replay = false, firstLoad = true, lastAi = "", aiEl = null, aiBuf = "", thinkEl = null, vc = null, lista = 0, pieno = true; const VER = "", visti = []; cmdsLoaded = true;
+      const tray = [], rec = null; let failures = 0, loopOn = false, online = false, roleChecked = true, primed = false, poll = null, seq = 0, replay = false, firstLoad = true, lastAi = "", aiEl = null, aiBuf = "", thinkEl = null, vc = null, lista = 0, pieno = true; const VER = "", visti = []; cmdsLoaded = true;
       log.querySelector = () => pieno ? {} : null; sideLoad = () => { lista++; }; function show() {} function wakeStart() {} function chooseMode() {} function vcClear() {} function handle(e) { visti.push([e.type, replay]); } function offline() {} const setTimeout = f => { f(); return 0; };
       """ + _cut("function wipe() {", "let offTimer = null;"))
     if not o:

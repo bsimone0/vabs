@@ -69,7 +69,7 @@ def test_help_and_formatted_commands_from_web():
             await ahandle(srv, "POST", "/api/send", {"text": line}, cookie=cookie)
             await srv.task
         outs = [e["text"] for e in srv.hub.events if e["type"] == "command"]
-        assert outs[0].startswith("**Comandi**") and "`/quota [riprova]`" in outs[0] and "/voice" not in outs[0] and "/copy" not in outs[0]
+        assert outs[0].startswith("**Comandi da scrivere**") and "`/annulla [lista]`" in outs[0] and "`/quota`" in outs[0] and "/voice" not in outs[0] and "/copy" not in outs[0]
         assert outs[1] == "**a/b**\n  stato: pronto · oggi: 1 ric · min: 0"
         assert outs[2] == "comando sconosciuto — /help"
     run(go())
@@ -93,7 +93,7 @@ def test_web_commands_api():
         assert st.startswith("401")
         st, _, d = await ahandle(srv, "GET", "/api/commands", cookie=f"{webui.COOKIE}={srv.new_session()}")
         names = [x["c"].split()[0] for x in d["commands"]]
-        assert "/help" in names and "/quota" in names and "/voice" not in names and "/quit" not in names
+        assert "/help" in names and "/annulla" in names and "/quota" not in names and "/voice" not in names and "/quit" not in names
     run(go())
     js = (STATIC / "index.html").read_text()
     for needle in ('id="sug"', "function paintSug", '"/api/commands"', 'e.key === "Tab"'):

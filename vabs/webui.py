@@ -119,8 +119,29 @@ def web_rows() -> list[tuple[str, str]]:
     return core + bg + [r for r in HELP_ROWS if r[0].split()[0] not in WEB_SKIP]
 
 
+# comandi che nell'app hanno un pulsante. Funzionano ancora se si scrivono, ma non riempiono più l'elenco di «/» (chiesto dall'utente)
+WEB_BUTTONS = {
+    "Impostazioni → Modelli": ("/maintain", "/tune", "/quota", "/cervello", "/providers"),
+    "Impostazioni → Collegamenti": ("/collegamenti", "/chiave", "/free"),
+    "Impostazioni → Lavori programmati": ("/jobs",),
+    "Impostazioni → Manutenzione": ("/diagnostica", "/ripara"),
+    "Impostazioni → Telefono": ("/telefono", "/dispositivi", "/collega", "/esci-admin"),
+    "Impostazioni → Notifiche": ("/notifiche",),
+    "il pannello delle chat": ("/new", "/clear", "/history", "/resume", "/note", "/status", "/consumi", "/spegni"),
+    "sotto la casella, in Code": ("/cartella", "/mode"),
+}
+
+
+def web_typed() -> list[tuple[str, str]]:
+    """I comandi che nell'app si possono solo scrivere: quelli senza pulsante."""
+    done = {c for cs in WEB_BUTTONS.values() for c in cs}
+    return [r for r in web_rows() if r[0].split()[0] not in done]
+
+
 def help_text() -> str:
-    return "**Comandi**\n" + "\n".join(f"`{c}` — {d}" for c, d in web_rows())
+    return "\n".join(["**Comandi da scrivere**", *(f"`{i18n.cmd_label(c)}` — {i18n.tr(d)}" for c, d in web_typed()), "",
+                      i18n.tr("**Il resto è nei pulsanti** (scritti funzionano ancora)"),
+                      *(f"{i18n.tr(where)}: " + " ".join(f"`{i18n.cmd_label(c)}`" for c in cs) for where, cs in WEB_BUTTONS.items())])
 
 
 def _cols(header: str) -> list[tuple[int, str]]:
@@ -278,6 +299,7 @@ class Hub:
         self.life = secrets.token_hex(4)   # cambia a ogni accensione: una pagina rimasta aperta capisce che i numeri sono ripartiti da zero
         self.cap = cap
         self._wake: asyncio.Event | None = None
+        self.closing = False
 
     def _event(self) -> asyncio.Event:
         if self._wake is None:
@@ -298,6 +320,12 @@ class Hub:
         ev, self._wake = self._event(), asyncio.Event()
         ev.set()
 
+    def close(self) -> None:
+        """il servizio sta per riavviarsi: chi aspetta riceve subito risposta e la richiesta dopo la prende quello nuovo."""
+        self.closing = True
+        ev, self._wake = self._event(), asyncio.Event()
+        ev.set()
+
     def forget(self, pred: Any) -> None:
         """P1: toglie dalla coda gli eventi che rispondono a pred (la chat azzerata non deve tornare riaprendo l'app)."""
         self.events = [e for e in self.events if not pred(e)]
@@ -315,7 +343,7 @@ class Hub:
             if out := [e for e in self.since(seq) if see(e)]:
                 break
             left = end - time.monotonic()
-            if left <= 0:
+            if left <= 0 or self.closing:
                 break
             ev = self._event()
             try:
@@ -635,6 +663,7 @@ class Request:
 
 class WebServer:
     """Server HTTP minimale nello stesso event loop dell'agente (niente thread, niente dipendenze)."""
+    sending = 0   # download in corso
 
     def __init__(self, token: str, ui: WebUI, hub: Hub, agent: Any = None, commands: Any = None,
                  toolbox: Any = None, router: Any = None, redact: Any = None, data: Path | None = None) -> None:
@@ -649,6 +678,8 @@ class WebServer:
         self.task: asyncio.Task[None] | None = None
         self.server: asyncio.AbstractServer | None = None
         self.last = time.monotonic()      # ultima richiesta (per lo spegnimento dopo inattività)
+        self.acted = self.last            # ultima cosa fatta davvero (non la pagina che chiede se ci sono novità)
+        self.held = 0.0                   # fino a quando non riavviarsi (bozza, allegati o voce in corso nella pagina)
         self.wake_phrase = ""                # frase di avvio vocale (la stessa del PC): l'app la ascolta finché è aperta
         self.version = static_version()   # cambia quando cambiano i file dell'app → l'app installata si ricarica
         self.base: Path | None = None      # cartella del servizio (/cartella parte da qui)
@@ -689,10 +720,12 @@ class WebServer:
             self.server = await asyncio.start_server(self._client, host, port)
         return self.server.sockets[0].getsockname()[1]
 
+    def working(self) -> bool:
+        from . import web_tools
+        return bool(self.busy() or self.ui.pending or self.sending or web_tools.running(self) or (self.bg is not None and self.bg.running()))
+
     def idle_for(self) -> float:
-        if self.busy() or self.ui.pending or (self.bg is not None and self.bg.running()):
-            return 0.0                    # mai spegnersi con un lavoro (anche in background) a metà
-        return time.monotonic() - self.last
+        return 0.0 if self.working() else time.monotonic() - self.last   # mai spegnersi con un lavoro (anche in background) a metà
 
     async def serve_forever(self) -> None:
         assert self.server is not None
@@ -714,11 +747,14 @@ class WebServer:
                 head += f"Set-Cookie: {c}\r\n"
             if isinstance(body, Streamed):   # a blocchi dal file, mai tutto in memoria
                 writer.write(head.encode() + b"\r\n")
+                self.sending += 1   # un download in corso è lavoro: niente spegnimento né riavvio a metà
                 try:
                     while chunk := await asyncio.to_thread(body.fh.read, 1 << 16):
                         writer.write(chunk)
                         await writer.drain()
                 finally:
+                    self.sending -= 1
+                    self.last = self.acted = time.monotonic()
                     body.fh.close()
             else:
                 writer.write(head.encode() + b"\r\n" + body)
@@ -1012,7 +1048,7 @@ class WebServer:
         now, here = self._kind(), str(getattr(self.agent, "cwd", "") or "")
         if was not in kinds.KINDS or (was == now and (not cwd or not isinstance(cwd, str) or cwd == here)):
             return None
-        at = {"kind": now, "cwd": here, "mode": getattr(self.toolbox, "mode", "")}   # come state(): la pagina si riallinea subito
+        at = {"kind": now, "cwd": here, "mode": getattr(self.toolbox, "mode", ""), "think": getattr(self.agent, "think", "")}   # come state(): la pagina si riallinea subito
         if was == now:
             return {"error": self.redact(tilde(f"questo messaggio era per la cartella {cwd}, ma ora V.A.B.S è in {here} (l'ha cambiata un altro dispositivo): premi ancora Invia per mandarlo qui")), **at}
         a, b = was.capitalize(), now.capitalize()
@@ -1023,7 +1059,7 @@ class WebServer:
         from . import web_folders
         here = Path(getattr(self.agent, "cwd", None) or Path.cwd())
         rows = web_folders.choices(self.base, self.data) if self.base is not None and self.data is not None else []
-        return {"kind": self._kind(), "mode": getattr(self.toolbox, "mode", ""), "folder": tilde(str(here)), "cwd": str(here),
+        return {"kind": self._kind(), "mode": getattr(self.toolbox, "mode", ""), "think": getattr(self.agent, "think", ""), "folder": tilde(str(here)), "cwd": str(here),
                 "folders": [{"name": p.name, "path": tilde(str(p)), "here": p == here} for p in rows]}
 
     def _switch(self, kind: str, folder: Path | None = None) -> str:
@@ -1052,9 +1088,19 @@ class WebServer:
             pass
         return ""
 
+    def set_think(self, level: str) -> None:
+        """quanto pensare prima di rispondere, scelto sopra la casella. Resta anche dopo un riavvio del servizio."""
+        self.agent.think = level
+        if self.data is not None:
+            (self.data / "web_think").write_text(level, encoding="utf-8")
+
     def back_to_kind(self) -> None:
         """Il servizio si spegne da fermo e riparte alla prima richiesta: una pagina rimasta aperta su una Chat non deve ritrovarsi in Code."""
         try:
+            f = self.data / "web_think" if self.data is not None else None
+            if f is not None and f.is_file() and self.agent is not None:
+                from .agent import THINK_ROOM
+                self.agent.think = lv if (lv := f.read_text(encoding="utf-8").strip()) in THINK_ROOM else ""
             was = (self.data / "web_kind").read_text(encoding="utf-8") if self.data is not None else ""
         except (OSError, ValueError):
             return
@@ -1152,6 +1198,35 @@ class WebServer:
         store.delete(meta.id)
         return {"ok": True}, "200 OK"
 
+    def _chats_clear(self, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        """elimina tutte le chat, o solo quelle di un tipo (Impostazioni → Chat salvate). Le chat a voce stanno nel tipo in cui sono nate.
+        Restano quelle in uso altrove (terminale, lavori in background): si dice quante. Nel ciclo principale, come _chat_edit."""
+        store, kind = getattr(self.commands, "store", None), body.get("kind")
+        if store is None or kind not in (*kinds.KINDS, "all"):
+            return {"error": "tipo di chat sconosciuto"}, "400 Bad Request"
+        if self.busy():
+            return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
+        metas = [m for m in store._metas() if kind in ("all", kinds.kind_of(m))]
+        if any(m.id == self._chat_id() for m in metas):   # quella aperta si chiude prima, o il prossimo salvataggio la ricrea
+            self.agent.clear()
+            self.hub.forget(lambda e: "guest" not in e)
+            self.hub.push("cleared")
+        gone = kept = 0
+        for m in metas:
+            seen = m.origin != "claude" and bool(m.messages)   # le deleghe di Claude e le vuote non si vedono: via anche loro, senza contarle
+            if store.live_pid(m.id):
+                kept += seen
+            elif store.delete(m.id):
+                gone += seen
+        if kind == "all":
+            store.drop_loose()
+        return {"ok": True, "gone": gone, "kept": kept, **self._chats_count()}, "200 OK"
+
+    def _chats_count(self) -> dict[str, int]:
+        store = getattr(self.commands, "store", None)
+        rows = [kinds.kind_of(m) for m in store._metas() if m.origin != "claude" and m.messages] if store is not None else []
+        return {k: rows.count(k) for k in kinds.KINDS}
+
     def _diff(self) -> dict[str, Any]:
         """modifiche dell'ultima richiesta. I file di .agentignore non si mostrano; i segreti passano dal filtro."""
         from . import undo
@@ -1188,9 +1263,12 @@ class WebServer:
         if req.method == "POST":
             body = req.json()
             text = " ".join(str(body.get("text", "")).split()) if not body.get("id") else str(body.get("text", ""))
-            if not text.strip() or len(text) > notes.MAX_NOTE:
+            if body.get("id") and body.get("delete") is True:
+                if not notes.delete_note(str(body["id"])):
+                    return {"error": "nota non trovata"}
+            elif not text.strip() or len(text) > notes.MAX_NOTE:
                 return {"error": f"testo vuoto o oltre {notes.MAX_NOTE} caratteri"}
-            if body.get("id"):
+            elif body.get("id"):
                 if not notes.update_note(str(body["id"]), text):
                     return {"error": "nota non trovata"}
             elif notes.write_note(cwd, text, "nota") is None:
@@ -1275,6 +1353,10 @@ class WebServer:
     async def _handle(self, req: Request) -> tuple[str, dict[str, str], bytes | Streamed]:
         p = req.path
         self.last = time.monotonic()
+        if p not in ("/api/events", "/api/ping"):
+            self.acted = self.last
+        if self.hub.closing and req.method == "POST":   # accettarla ora vorrebbe dire perderla: la pagina tiene il testo e si riprova
+            return self._json({"error": "V.A.B.S si sta aggiornando: riprova fra qualche secondo"}, "503 Service Unavailable")
         i18n.use(req.cookie("vabs_lang") or i18n.from_accept(req.headers.get("accept-language", "")))   # scelta nella home; senza: lingua del telefono/browser; poi quella del PC
         if self.data is not None and funnel.from_internet(req.headers) and not funnel.is_on(self.data):
             return "403 Forbidden", {"Content-Type": "text/plain; charset=utf-8"}, \
@@ -1383,6 +1465,8 @@ class WebServer:
         if p == "/api/events" and req.method == "GET":
             since = int((req.query.get("since") or ["0"])[0] or 0)
             wait = min(float((req.query.get("wait") or ["25"])[0] or 25), 50)
+            if admin and req.query.get("hold"):
+                self.held = time.monotonic() + wait + 30
             life = (req.query.get("life") or [""])[0]
             if again := since > 0 and (since > self.hub.seq or bool(life) and life != self.hub.life):   # il servizio è ripartito: tutto da capo, subito
                 since, wait = 0, 0
@@ -1397,6 +1481,16 @@ class WebServer:
             return r
         if p.startswith("/api/devices"):
             return await self._devices(req, p, admin)
+        if p == "/api/tools":   # i comandi diventati pulsanti nelle Impostazioni (solo admin)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            from . import web_tools
+            return self._json(*await web_tools.tools(self, req))
+        if p in ("/api/links", "/api/skills"):   # Impostazioni → Collegamenti e Skill (solo admin; le chiavi solo dal PC)
+            if not admin:
+                return self._json({"error": "solo admin"}, "403 Forbidden")
+            from . import web_links
+            return self._json(*await (web_links.links if p == "/api/links" else web_links.skills)(self, req))
         if p == "/api/usage":
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
@@ -1430,11 +1524,13 @@ class WebServer:
             if req.method != "POST":
                 return self._json({"error": "serve una POST"}, "405 Method Not Allowed")
             return self._json(*self._set_kind(req.json()))
-        if p in ("/api/chats/rename", "/api/chats/delete"):   # solo admin
+        if p in ("/api/chats/rename", "/api/chats/delete", "/api/chats/clear"):   # solo admin
             if not admin:
                 return self._json({"error": "solo admin"}, "403 Forbidden")
             if req.method != "POST":
                 return self._json({"error": "serve una POST"}, "405 Method Not Allowed")
+            if p.endswith("clear"):
+                return self._json(*self._chats_clear(req.json()))
             return self._json(*self._chat_edit(p.rsplit("/", 1)[1], req.json()))   # nel ciclo principale: nessun messaggio può partire nel mezzo
         if p.startswith("/api/push/"):
             return await self._push(req, p, admin)
@@ -1465,7 +1561,7 @@ class WebServer:
         if p == "/api/commands":
             if not admin:
                 return self._json({"commands": [], "wake": self._wake(), "langs": languages.page_list()})
-            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self._wake(), "langs": languages.page_list()})
+            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_typed()], "wake": self._wake(), "langs": languages.page_list()})
         guest = self.is_guest(req)
         if p == "/api/guest/ack" and req.method == "POST":
             if not (guest and self.data and req.device and req.json().get("ok") is True):
@@ -1664,7 +1760,7 @@ class WebServer:
         a = self.agent
         return {"busy": self.busy(), "host": socket.gethostname(),
                 "cwd": str(getattr(a, "cwd", "")) if a else "", "kind": self._kind(),
-                "mode": getattr(self.toolbox, "mode", ""), "task": getattr(a, "task_label", "") if a else "",
+                "mode": getattr(self.toolbox, "mode", ""), "think": getattr(a, "think", "") if a else "", "task": getattr(a, "task_label", "") if a else "",
                 "confirm": [{"id": k} for k in self.ui.pending]}
 
     def guest_state(self, did: str) -> dict[str, Any]:
@@ -1785,7 +1881,10 @@ class WebServer:
         cmd, _, rest = line.partition(" ")
         rest = rest.strip()
         a = self.agent
-        if cmd in ("/help", "/?", "/aiuto"):
+        from . import web_tools
+        if cmd in ("/maintain", "/tune", "/ripara") and web_tools.running(self):   # due insieme scrivevano lo stesso elenco
+            out = "sto già facendo un controllo: aspetta che finisca"
+        elif cmd in ("/help", "/?", "/aiuto"):
             out = help_text()
         elif cmd in ("/clear", "/new") and a is not None:
             a.clear()
@@ -1801,8 +1900,8 @@ class WebServer:
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
         elif cmd == "/schermo":   # lo schermo del PC si accende solo dal PC
             from . import oscompat, screen
-            off = rest.lower() in screen.OFF_WORDS   # spegnere e vedere lo stato sì, accendere no (nemmeno dall'app sul PC)
-            how = oscompat.hint(i18n.tr("Si accende solo da un terminale del PC, non dall'app: {0}").format(screen.HOW_ON))
+            off = rest.lower() in screen.OFF_WORDS   # spegnere e vedere lo stato sì, accendere no: per quello c'è il pulsante
+            how = oscompat.hint(i18n.tr("Si accende in Impostazioni → Privacy dall'app aperta sul PC, se è un dispositivo principale ★, oppure da un terminale: {0}").format(screen.HOW_ON))
             out = "\n".join(screen.switch(self.commands.data, rest if off else "") + ([] if off else [how]))
         elif cmd == "/cartella":   # solo cartelle autorizzate (mai la home)
             out = await self._folder(rest)
@@ -1910,12 +2009,15 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
 
     srv.guests.make_agent = make_guest_agent
     srv.guests.guest_root = data / "guest"
-    from vabs import wakeword
+    from vabs import renew, wakeword
+    await renew.back(srv)   # dopo un riavvio da sé, di nuovo nella chat di prima
     srv.wake_phrase = wakeword.phrase_for(wakeword.load_conf(data))   # predefinita della lingua attiva
     from vabs import tts
     tts.ensure_background(i18n.web_lang())   # voci della lingua attiva mancanti: si scaricano in sottofondo (impronte verificate)
+    sock = systemd_socket()
+    fresh = renew.Renewer() if sock is not None and idle_min > 0 else None   # solo dove systemd lo riaccende
     try:
-        real = await srv.start(host, port, systemd_socket())
+        real = await srv.start(host, port, sock)
     except OSError as e:
         out(f"✗ porta {port} non disponibile ({e}): c'è già un V.A.B.S web acceso? (systemctl --user status vabs-web)")
         return 2
@@ -1925,10 +2027,19 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     try:
         while not forever.done():
             await asyncio.wait([forever], timeout=30)
+            if fresh is not None and await fresh.ready(srv):
+                out("il codice è cambiato: mi riavvio con quello nuovo (si riaccende alla prossima connessione)")
+                renew.leave(srv)
+                srv.server.close()   # prima si smette di ascoltare, poi si risponde a chi aspetta: la sua prossima richiesta è già per quello nuovo
+                hub.close()
+                await asyncio.wait([forever], timeout=8)
+                forever.cancel()
+                await asyncio.wait([forever], timeout=2)   # mai aspettare senza limite: chiude solo quando se ne vanno tutti, e un client fermo lasciava l'app spenta
+                break
             if idle_min > 0 and srv.idle_for() > idle_min * 60:
                 out(f"nessuna attività da {idle_min:g} minuti: mi spengo (si riaccende alla prossima connessione)")
                 forever.cancel()
-                await asyncio.gather(forever, return_exceptions=True)
+                await asyncio.wait([forever], timeout=2)
                 break
     finally:
         store.release(agent.session.id)

@@ -3,7 +3,7 @@
 
 ## Checks / Controlli
 
-- [ ] Free only: no paid API, library or service. / Solo gratuito: nessuna API, libreria o servizio a pagamento.
+- [ ] It works for free: nothing paid is required. / Funziona gratis: niente di obbligatorio è a pagamento.
 - [ ] A test in `tests/` that fails without this change. / Un test in `tests/` che fallisce senza questa modifica.
 - [ ] All tests pass. / Tutti i test passano.
 - [ ] No keys, tokens or personal data in code, tests or logs. / Nessuna chiave, token o dato personale.

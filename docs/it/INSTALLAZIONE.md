@@ -120,6 +120,9 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update   # Windows
 
 Entrambi si fermano senza cambiare niente se hai modifiche locali o se l'aggiornamento non è un semplice avanzamento.
 
+Su Linux il servizio dell'app si riavvia poi da solo, entro un paio di minuti, quando non sta lavorando; prima prova il codice nuovo, e se non parte resta acceso quello di prima. La finestra dell'app sul
+PC e l'avvio vocale (`vabs-wake`) vanno chiusi e riaperti a mano.
+
 ## Impostazioni utili (in `.env`)
 
 | Variabile | Effetto |
@@ -130,7 +133,8 @@ Entrambi si fermano senza cambiare niente se hai modifiche locali o se l'aggiorn
 | `VABS_SANDBOX_ENV_ALLOW="NOME:ALTRO"` | lascia entrare altre variabili d'ambiente (mai quelle con nomi da segreto) |
 | `VABS_TRUST_DAYS` | giorni di validità della fiducia admin di un dispositivo (di serie 7) |
 | `VABS_LOCAL_MAX_GB` | memoria massima per un modello locale (di serie: calcolata dall'hardware) |
-| `VABS_BUDGET_CLAUDE_USD_DAY` | tetto giornaliero (ultime 24 ore) sul costo che Claude Code riporta; raggiunto = Claude si ferma, rispondono i modelli gratuiti |
+| `VABS_BUDGET_CLAUDE_USD_DAY` | tetto giornaliero (ultime 24 ore, 5 $ se non lo cambi) sul costo che Claude Code riporta; raggiunto = Claude si ferma, rispondono i modelli gratuiti |
+| `VABS_MEMORY=off` | niente riassunti delle chat e niente ricerca in quelle precedenti (come Impostazioni → Memoria, ma vince lei) |
 | `VABS_BUDGET_FREE_TOKENS_DAY` / `VABS_BUDGET_TOKENS_DAY_GROQ` | tetto giornaliero sui token dei modelli gratuiti, tutti insieme o di un solo provider; raggiunto = nessuna nuova richiesta |
 
 ## Disinstallare

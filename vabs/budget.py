@@ -84,10 +84,11 @@ def _epoch(r: dict[str, Any]) -> float:
         return 0.0
 
 
-def claude_spent(log_path: Path | str, now: float | None = None) -> float:
+def claude_spent(log_path: Path | str, now: float | None = None, key_only: bool = False) -> float:
+    """key_only: solo ciò che si è speso con la chiave API (con l'abbonamento la cifra è un equivalente, non una spesa)."""
     total = 0.0
     for r in _rows(Path(log_path), now or time.time()):
-        if r.get("event") in ("CORE_TURN", "TRIAGE"):
+        if r.get("event") in ("CORE_TURN", "TRIAGE") and (not key_only or r.get("auth") == "api_key"):
             total += float(r.get("cost_usd") or 0)
     return total
 
@@ -104,6 +105,11 @@ def free_used(log_path: Path | str, provider: str | None = None, now: float | No
 
 
 def claude_over(log_path: Path | str, now: float | None = None) -> str:
+    from . import claude_access, collegamenti   # il tetto messo in Collegamenti vale solo per la chiave API
+    cap = collegamenti.claude_cap() if claude_access.mode() == "api_key" else 0
+    if cap and (spent := claude_spent(log_path, now, key_only=True)) >= cap:
+        return (f"tetto al giorno della chiave di Claude raggiunto: {spent:.2f} $ su {cap} nelle ultime 24 ore, cifra riportata da Claude Code "
+                "(si cambia in Impostazioni → Collegamenti); rispondono gli altri modelli")
     lim = claude_usd_limit()
     if not lim:
         return ""

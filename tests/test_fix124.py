@@ -309,7 +309,7 @@ def test_everything_has_english() -> None:
     assert "i18n.install_streams()" in src.split('if __name__ == "__main__":')[1], "anche il servizio traduce"
     assert "di' «{phrase_for(conf)}» e si apre" in src, "frase mostrata = quella della lingua attiva"
     html = (ROOT / "vabs" / "web_static" / "index.html").read_text(encoding="utf-8")
-    assert 'replace(/^\\/shutdown\\b/i, "/spegni")' in html and "confirm(T(`Spegnere il PC" in html
+    assert 'replace(/^\\/shutdown\\b/i, "/spegni")' in html and "await ask(T(`Spegnere il PC" in html
     assert "cosa" not in EN and "nel" not in EN, "niente parole singole o pezzi interni nel catalogo"
 
 

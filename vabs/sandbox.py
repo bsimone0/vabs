@@ -86,7 +86,7 @@ HOME_TOOLS = (".local/bin", ".local/lib", ".cargo", ".rustup", ".nvm", ".npm-glo
               # di ~/.config/git solo i file di configurazione (mai la cartella: dentro c'è `credentials`)
               ".config/git/config", ".config/git/ignore", ".config/git/attributes")
 # file del progetto che vengono USATI o ESEGUITI fuori dalla gabbia (git, editor, direnv, Claude Code, regole di V.A.B.S)
-PROTECTED = (".agentignore", ".git/config", ".git/commondir", ".git/config.worktree", ".git/hooks", ".git/info", ".git/modules", ".claude", ".vscode", ".idea",
+PROTECTED = (".agentignore", ".git/config", ".git/commondir", ".git/config.worktree", ".git/hooks", ".git/info", ".git/modules", ".claude", ".agents", ".codex", ".vscode", ".idea",
              ".envrc", ".direnv", ".pre-commit-config.yaml", ".husky", ".gitmodules", ".devcontainer", ".mcp.json")
 # variabili che portano a socket del desktop o a credenziali di sessione
 DESKTOP_ENV = ("DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "GPG_AGENT_INFO",

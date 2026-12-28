@@ -156,9 +156,10 @@ def _terms(text: str) -> list[str]:
     return [w[:5] for w in _WORD.findall(text) if w not in _STOP]
 
 
-def search(query: str, cwd: Path | str | None = None, k: int = 5, others: str = "") -> list[tuple[Path, float, str]]:
+def search(query: str, cwd: Path | str | None = None, k: int = 5, others: str = "", auto: bool = True) -> list[tuple[Path, float, str]]:
     """[(file, punteggio, testo)] dal più vicino. cwd = solo quel progetto (+ note libere dell'utente nella radice).
-    others = tipo delle note da prendere anche dagli altri progetti: «nota» = ricordate su richiesta, senza i riassunti del lavoro."""
+    others = tipo delle note da prendere anche dagli altri progetti: «nota» = ricordate su richiesta, senza i riassunti del lavoro.
+    auto=False = senza i riassunti automatici delle chat: la memoria è spenta."""
     v = vault_dir()
     if v is None or not v.is_dir():
         return []
@@ -180,7 +181,7 @@ def search(query: str, cwd: Path | str | None = None, k: int = 5, others: str = 
             text = p.read_text(encoding="utf-8-sig", errors="replace")[:20_000]
         except OSError:
             continue
-        if away and _kind(text) != others:
+        if (away and _kind(text) != others) or (not auto and _kind(text) == "chat"):
             continue
         body = _body(text)
         docs.append((p, body, _terms(p.stem + " " + body)))
@@ -253,6 +254,43 @@ def recent(cwd: Path | str | None = None, n: int = 30) -> list[tuple[Path, str]]
         except OSError:
             pass
     return out
+
+
+def auto() -> list[Path]:
+    """le note scritte da V.A.B.S riassumendo le chat (tipo: chat). Quelle dell'utente non ci sono mai."""
+    v = vault_dir()
+    out = []
+    for p in _visible(v) if v is not None and v.is_dir() else ():
+        try:
+            if p.parent != v and _kind(p.read_text(encoding="utf-8-sig", errors="replace")[:2000]) == "chat":
+                out.append(p)
+        except OSError:
+            continue
+    return out
+
+
+def delete_note(nid: str) -> bool:
+    """elimina una nota (e la sua riga nell'indice del progetto)."""
+    p = resolve(nid)
+    if p is None:
+        return False
+    idx = p.parent.parent / f"{p.parent.name}.md"
+    try:
+        p.unlink()
+        if p.parent != vault_dir() and idx.is_file():
+            rows = idx.read_text(encoding="utf-8").splitlines(keepends=True)
+            kept = [r for r in rows if not r.startswith(f"- [[{p.stem}]]")]
+            if len(kept) != len(rows):
+                idx.write_text("".join(kept), encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return not p.exists()
+    return True
+
+
+def drop_auto(path: Path | str | None) -> bool:
+    """Elimina una nota solo se è un riassunto automatico: mai una scritta o tenuta dall'utente."""
+    p = Path(str(path)) if path else None
+    return p is not None and p in auto() and delete_note(note_id(p))
 
 
 def update_note(nid: str, text: str) -> bool:

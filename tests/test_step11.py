@@ -183,7 +183,8 @@ def test_free_guard_paid_host_and_model_rules():
         assert e.free.violations == []
 
 
-def test_free_guard_402_locks_until_model_removed():
+def test_free_guard_402_puts_aside_only_that_model():
+    """fix278: prima un 402 fermava tutto V.A.B.S; ora resta fuori solo il modello che ha chiesto un pagamento."""
     with env() as e:
         e.free.attest("groq")
         os.environ["GROQ_MODELS"] = "m-one,m-two"
@@ -193,13 +194,11 @@ def test_free_guard_402_locks_until_model_removed():
         async def go():
             ok = [ev["type"] async for ev in e.router.stream([{"role": "user", "content": "x"}])]
             assert "text" in ok                                    # il fallback su m-two ha risposto...
-            assert any(v.code == "PAID_RESPONSE" for v in e.free.violations)   # ...ma ora tutto è bloccato
-            try:
-                async for _ in e.router.stream([{"role": "user", "content": "x"}]):
-                    pass
-                raise AssertionError("non bloccato dopo 402")
-            except FreeGuardLocked:
-                pass
+            assert any(v.code == "PAID_RESPONSE" for v in e.free.violations) and "groq/m-one" in e.free.aside and not e.free.locked
+            e.router.reload()                                       # anche dopo un riavvio: solo m-two
+            n = len(ST.calls)
+            assert "text" in [ev["type"] async for ev in e.router.stream([{"role": "user", "content": "x"}])]
+            assert set(ST.calls[n:]) == {"m-two"}, ST.calls[n:]
             os.environ["GROQ_MODELS"] = "m-two"                     # l'utente toglie il modello a pagamento
             e.router.reload()
             assert e.free.refresh() == []
@@ -473,7 +472,7 @@ def test_free_command_confirm_flow():
         ag, fr, store = _agent(e, [])
         cmds = Commands(ag, e.router, ag.tools, e.free, store, e.data, e.work)
         out = run(cmds.run("/free", "")).text
-        assert "BLOCCATO" in out and "/free confirm groq" in out
+        assert "Messo da parte" in out and "/free confirm groq" in out and not e.free.locked and e.free.stuck
         assert "sconosciuti" in run(cmds.run("/free", "confirm pippo")).text
         out = run(cmds.run("/free", "confirm all")).text
         assert "confermato" in out and "Tutto gratuito" in out and not e.free.locked
@@ -768,7 +767,10 @@ def test_web_fetch_keeps_page_title():
 
 
 def test_voice_command_refuses_when_locked():
+    """fix278: un collegamento in dubbio non spegne più il microfono; una trascrizione non nota sì."""
     with env() as e:
+        e.free.stt_violation = lambda argv: freeguard.Violation("STT_UNKNOWN", "x", "non noto", "scegline uno locale")
+        os.environ["VABS_STT_CMD"] = "x"
         ag, fr, store = _agent(e, [])
         cmds = Commands(ag, e.router, ag.tools, e.free, store, e.data, e.work)
         res = run(cmds.run("/voice", ""))

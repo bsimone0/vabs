@@ -11,6 +11,7 @@ Uso:
   ./vabs.sh --resume [ID]         riprende una chat salvata (--history per l'elenco)
   ./vabs.sh --free                stato "solo gratuito" (--free-confirm P.. per confermare un account)
   ./vabs.sh --chatgpt [login|logout|modello NOME]   usa il tuo abbonamento ChatGPT insieme agli altri modelli
+  ./vabs.sh --collegamenti [aggiungi|stato]   le chiavi delle altre IA: gratis o a pagamento, accese o spente
   ./vabs.sh --autostart on|off    apre V.A.B.S in un terminale ad ogni accesso al desktop
   ./vabs.sh --vault-create FILE   cifra le chiavi del .env in un vault locale protetto da password
   ./vabs.sh --vault-check FILE    apre il vault (password) e dice quali chiavi contiene, senza stampare valori
@@ -52,6 +53,8 @@ from rich.text import Text
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+if "--web" in sys.argv:
+    from vabs import renew  # noqa: E402,F401 — prima di tutto il resto, segna il codice con cui il servizio parte
 from vabs.agent import Agent, UI  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
 from vabs import aimark, i18n, kinds, languages, safety  # noqa: E402
@@ -488,7 +491,7 @@ async def amain(args: argparse.Namespace) -> int:
                     tb.add_row(r["slot"], r["key"], r["state"], str(r["fails"]))
                 console.print(tb)
                 console.print(Text(f"contesto ~{agent.ctx.total_tokens()} tk (budget {router.context_budget(agent.turn_task)}) · {ram_text()} · modalità {toolbox.mode} · task {agent.task_label}", style="dim"))
-                console.print(Text("solo gratuito: " + ("BLOCCATO — vedi /free" if free.locked else "OK"), style="red" if free.locked else "green"))
+                console.print(Text("spesa: " + free.headline(), style="red" if free.locked else "yellow" if free.aside else "green"))
             elif cmd == "/mode" and rest in ("strict", "normal", "auto"):
                 toolbox.mode = rest
                 console.print(f"[green]modalità: {rest}")
@@ -555,7 +558,7 @@ def main() -> None:
     from vabs import osservice
     osservice.ensure_streams("background")   # pythonw.exe su Windows (lavori, app web) non ha stdout/stderr
     i18n.install_streams()   # in inglese i print() dei comandi da riga di comando vengono tradotti
-    ap = argparse.ArgumentParser(prog="vabs", description="Agente AI per il tuo PC, su modelli gratuiti o quelli che colleghi")
+    ap = argparse.ArgumentParser(prog="vabs", allow_abbrev=False, description="Agente AI per il tuo PC, su modelli gratuiti o quelli che colleghi")
     ap.add_argument("prompt", nargs="*", help="(opzionale) prompt singolo, equivale a -p")
     ap.add_argument("-p", "--print", dest="oneshot", metavar="TESTO", help="esegue un solo prompt ed esce")
     ap.add_argument("--dir", default=".", help="cartella di lavoro (default: corrente)")
@@ -593,6 +596,8 @@ def main() -> None:
                     help="link dell'app usabile da qualsiasi telefono senza Tailscale (Funnel) per ORE ore (default 3)")
     ap.add_argument("--chatgpt", nargs="*", metavar="ARG", default=None,
                     help="usa il tuo abbonamento ChatGPT insieme agli altri modelli: login, logout, modello NOME o stato")
+    ap.add_argument("--collegamenti", "--links", nargs="*", metavar="ARG", default=None,
+                    help="le chiavi delle altre IA: stato, aggiungi, togli NOME, gratis NOME, pagamento NOME, accendi NOME, spegni NOME")
     ap.add_argument("--gemini-terms", nargs="?", const="", metavar="revoke", help="mostra le condizioni di Gemini e registra (o revoca) la tua conferma")
     ap.add_argument("--groq-terms", nargs="?", const="", metavar="revoke",
                     help="mostra le condizioni di Groq (non per uso consumer) e registra (o revoca) la conferma")
@@ -652,6 +657,11 @@ def main() -> None:
     if args.chatgpt is not None:
         from vabs import chatgpt
         sys.exit(chatgpt.cli(args.chatgpt))
+    if args.collegamenti is not None:
+        from dotenv import load_dotenv
+        from vabs import collegamenti
+        load_dotenv(HERE / ".env", override=False)
+        sys.exit(collegamenti.cli(args.collegamenti, HERE / ".env"))
     if args.gemini_terms is not None:
         from vabs import provider_terms
         sys.exit(provider_terms.cli(args.gemini_terms))

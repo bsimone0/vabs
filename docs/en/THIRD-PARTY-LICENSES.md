@@ -445,7 +445,8 @@ Common rules: one key per provider, sent only to that provider's address; the SD
 is capped (20 s per pause, 90 s per request), then V.A.B.S stops with an error instead of retrying forever; `/quota` shows requests and tokens per provider
 (input/output, and whether the numbers come from the API or are estimates); optional daily caps
 `VABS_BUDGET_FREE_TOKENS_DAY` and `VABS_BUDGET_TOKENS_DAY_<PROVIDER>`. V.A.B.S never uses several accounts or keys to
-get around a provider's limits. The FreeGuard blocks a provider whose free tier cannot be confirmed.
+get around a provider's limits. A provider whose free tier cannot be confirmed is set aside until you decide in Settings → Connections. Keys of other AIs that you
+connect yourself (for example OpenAI, Mistral, Cerebras, xAI, DeepSeek) are used under your account and their terms; what costs money stays off until you allow it.
 
 What V.A.B.S does with respect to these rules (technical behavior verified in the code and tests, `tests/test_fix127.py`):
 - **Claude**: always the official, unmodified `claude` program; V.A.B.S does not read, store or copy Claude

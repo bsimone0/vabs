@@ -61,6 +61,12 @@ negligence.
 
 ## Known limitations
 
+- **Paid keys** (Settings → Connections): off until you allow spending, never used by guests, capped at 30 requests a day by default,
+  counted before they are sent; a Claude key is capped at $5 a day instead, using the figure Claude Code reports (work in progress finishes, and
+  a job you stop halfway is estimated from its tokens). The cap also applies to a key you put in `.env` by hand, unless you set `VABS_BUDGET_CLAUDE_USD_DAY`.
+  V.A.B.S counts requests, not money: a single long request can cost more than many short ones, so also set a cap on the provider's site.
+  Delegated work, translations and scheduled jobs use them too. Adding keys, allowing spending and confirming terms work only from the PC's own browser (address
+  `127.0.0.1`, no proxy) or a real terminal; whoever can use your PC session, or an SSH tunnel to it, counts as you.
 - The ChatGPT permission (`chatgpt.json`, only if you connect your subscription) is protected by file permissions, not encrypted: whoever
   can read your user's files can use your plan until you run `./vabs.sh --chatgpt logout`. The agent and sandboxed commands cannot read it.
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
@@ -69,7 +75,7 @@ negligence.
   `sandbox-exec` only if a real self-test at startup passes. macOS has not been tried on a personal Mac yet (GitHub machines only), Windows only in part. Processes left in the background are closed, but on macOS one that detaches with `setsid` can survive. On Windows the rule files (`.agentignore`, git hooks, `.claude/`) are not read-only: a command you approve can change them.
 - `view_image` sends the whole image to a free provider: an image cannot be redacted like text, so do not show it
   screenshots with keys or personal data. `.agentignore` applies, and offline only local Ollama models are used.
-- `screen_control` (off by default, turned on only from a terminal on the PC with `./vabs.sh --screen on`; used by the free models and by Claude) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
+- `screen_control` (off by default; turned on from a terminal on the PC with `./vabs.sh --screen on`, or in Settings → Privacy from the app open on that same PC, only if it is a main device and with two taps, never from a phone or from the internet: whoever can use your unlocked PC with the app open can turn it on; used by the free models and by Claude) can click and type anywhere on your screen, so it is the riskiest tool: a web page or
   window can contain text that tries to steer the model (prompt injection). Every action asks Yes/No (even in auto mode) and the
   voice entrance and guests are denied, but the Yes/No is your protection: read what is typed. On X11 it never types or clicks in the V.A.B.S window (it cannot answer its own prompts) nor clicks on password windows, even inactive ones. A screenshot is a whole-screen image that cannot be
   redacted and goes to a vision model. Keep it off when passwords, banking or private chats are visible. macOS/Windows/Wayland: not yet tested.
@@ -84,7 +90,7 @@ negligence.
   - in `auto` writes do not ask; scheduled jobs and the free team work without these questions; a notification can be sent without a question;
   - the reply can always contain sentences suggested by the attachment, such as a recommendation or a website.
 - **Chat is not a second sandbox**: it removes tools, it does not make the model trustworthy. A Chat has no commands and no access to your projects (checked in the code, for Claude and for the free models), but the model can
-  still search the web and open pages without Yes/No (in `normal` and `auto`), read and write in `~/progetti/Chat`, read the memory notes (from other projects only what you asked it to remember, not the summaries of the work; notes are grouped by folder name, so a project called “Chat” shares them with your Chats), and ask you to confirm a scheduled job, a screen action or the copy of a file to
+  still search the web and open pages without Yes/No (in `normal` and `auto`), read and write in `~/progetti/Chat`, read the memory notes (from other projects only what you asked it to remember, not the summaries of the work; notes are grouped by folder name, so a project called “Chat” shares them with your Chats), read your earlier Chats while Settings → Memory is on (never the Code ones, and never by voice without the password; if web pages or attachments were in them, the same checks as for a page apply), and ask you to confirm a scheduled job, a screen action or the copy of a file to
   Documents (in `auto` the copy does not ask). A hidden instruction in a page can therefore make it answer wrongly, or put a piece of the conversation in the address it opens: keys are filtered, personal text is not.
   A scheduled job created from a Chat stays within the limits of Chat. Two things remain possible: “/” commands are typed by you and also work in a Chat (for example `/watch` and `/jobs run`), and with screen control on the model can, after your Yes, type in any window, including an open terminal.
 - **Chat and Code have the same administrator**: whoever holds your unlocked phone can switch from one to the other and search both lists.

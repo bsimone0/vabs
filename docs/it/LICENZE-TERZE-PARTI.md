@@ -441,7 +441,8 @@ Regole comuni: una chiave per provider, mandata solo all'indirizzo di quel provi
 l'attesa ha un tetto (20 s per pausa, 90 s per richiesta), poi V.A.B.S si ferma con un errore invece di riprovare all'infinito; `/quota` mostra richieste e token
 per provider (entrata/uscita, e se i numeri vengono dall'API o sono stime); tetti giornalieri facoltativi
 `VABS_BUDGET_FREE_TOKENS_DAY` e `VABS_BUDGET_TOKENS_DAY_<PROVIDER>`. V.A.B.S non usa mai più account o chiavi per
-aggirare i limiti di un provider. Il FreeGuard blocca un provider di cui non si può confermare la gratuità.
+aggirare i limiti di un provider. Un provider di cui non si può confermare la gratuità è messo da parte finché non decidi in Impostazioni → Collegamenti. Le chiavi di altre
+IA che colleghi tu (per esempio OpenAI, Mistral, Cerebras, xAI, DeepSeek) si usano col tuo account e le loro condizioni; ciò che costa resta spento finché non lo permetti.
 
 Cosa fa V.A.B.S rispetto a queste regole (comportamento tecnico verificato nel codice e nei test, `tests/test_fix127.py`):
 - **Claude**: sempre il programma `claude` ufficiale e non modificato; V.A.B.S non legge, non conserva e non copia

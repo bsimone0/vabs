@@ -374,6 +374,9 @@ def suggest_text(value: str) -> Text | None:
     return t
 
 
+PASTE_MAX = 4000   # caratteri: come PASTE_MAX in web_static/index.html
+
+
 class PromptInput(Input):
     """Campo di input a riga singola che NON perde le righe incollate.
     Textual, di serie, di un incolla su più righe tiene solo la PRIMA: un prompt con un elenco numerato arrivava al modello troncato.
@@ -393,7 +396,14 @@ class PromptInput(Input):
     def _on_paste(self, event: events.Paste) -> None:
         event.prevent_default()   # niente gestore di serie (quello che taglia alla prima riga)
         event.stop()
-        text = " ".join(ln.strip() for ln in (event.text or "").splitlines() if ln.strip())
+        raw = event.text or ""
+        if len(raw) > PASTE_MAX and not self.value.startswith("/"):   # come nell'app, il testo lungo diventa un allegato
+            put = getattr(self.app, "attach_text", None)
+            rel = put(raw) if put is not None else ""
+            if rel:
+                self.insert_text_at_cursor(f"[allegato: {rel}] ")
+                return
+        text = " ".join(ln.strip() for ln in raw.splitlines() if ln.strip())
         if text:
             self.insert_text_at_cursor(text)
 
@@ -401,6 +411,15 @@ class PromptInput(Input):
 class VabsApp(App[None]):
     def notify(self, message: Any, *a: Any, **k: Any) -> None:   # type: ignore[override]
         super().notify(i18n.tr(message), *a, **k)
+
+    def attach_text(self, text: str) -> str:
+        """Salva il testo incollato fra gli allegati della chat e ritorna il percorso ("" = non riuscito: si incolla come prima)."""
+        from . import attachments
+        sess = getattr(self.agent, "session", None)
+        ok, res = attachments.save(Path(self.agent.cwd), i18n.tr("Testo incollato") + ".txt", text.encode("utf-8", "replace"), getattr(sess, "id", "") or "")
+        if ok:
+            self.notify(i18n.tr("{0} caratteri incollati come allegato: scrivi la domanda e premi Invio").format(len(text)))
+        return res if ok else ""
 
     TITLE = "V.A.B.S."
     CSS = """
@@ -519,8 +538,8 @@ class VabsApp(App[None]):
         t.append(f"{bar(used, budget)} {used}/{budget}\n", style="yellow" if used > budget * 0.8 else "green")
         t.append("RAM     ", style="dim")
         t.append(f"libera {avail} MB · vabs {rss} MB\n")
-        t.append("GRATIS  ", style="dim")
-        t.append("⛔ BLOCCATO (/free)\n\n" if self.free.locked else "✓ tutto gratuito\n\n", style="bold red" if self.free.locked else "green")
+        t.append("SPESA   ", style="dim")
+        t.append(self.free.headline() + "\n\n", style="bold red" if self.free.locked else "yellow" if self.free.aside else "green")
         t.append("SLOT LLM\n", style="bold cyan")
         for row in r.status()[:14]:
             st = row["state"]

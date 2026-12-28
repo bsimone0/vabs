@@ -422,13 +422,16 @@ def test_testo_lungo_senza_spazi_non_blocca():
             lambda n: "://a:b@" * n, lambda n: "://a:" + "b@" * (4 * n) + " ", lambda n: "password=" + "a#" * (4 * n),
             lambda n: "password=" + "a." * (4 * n) + "#", lambda n: "password=#" * n, lambda n: " " * (10 * n) + "#")
     for i, caso in enumerate(casi):
-        tempi = []
-        for n in (8000, 16000):
-            testo = caso(n)
-            t0 = time.monotonic()
-            san.redact(testo)
-            tempi.append(time.monotonic() - t0)
-        assert tempi[1] < 30 and tempi[1] < 3.5 * tempi[0] + 0.3, (i, tempi)
+        for _ in range(3):   # una macchina che rallenta per un attimo (Mac di GitHub, 28/12) non è un difetto: uno vero cresce sempre
+            tempi = []
+            for n in (8000, 16000):
+                testo = caso(n)
+                t0 = time.monotonic()
+                san.redact(testo)
+                tempi.append(time.monotonic() - t0)
+            if ok := tempi[1] < 30 and tempi[1] < 3.5 * tempi[0] + 0.3:
+                break
+        assert ok, (i, tempi)
     for nome in ("password", "x" * 300 + "_password", "db_" + "y" * 90 + "_secret_key"):
         out = san.redact(nome + " = Zq8rT2vLm9Kp4w")
         assert "Zq8rT2vLm9Kp4w" not in out, nome[-30:]

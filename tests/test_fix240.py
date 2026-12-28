@@ -62,6 +62,11 @@ def test_schema_lists_only_usable_tools():
 
 
 class Free:
+    locked, stop, aside = False, [], {}
+
+    def assert_ok(self):
+        pass
+
     def refresh(self, force=False):
         return []
 

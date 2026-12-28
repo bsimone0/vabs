@@ -30,7 +30,7 @@ check("metadati comprimibili con ⓘ, chiusi di serie", "function addMeta(" in h
 check("avvisi veri non nascosti", "isMeta(e.text)" in h and "⚠|⊘|🔔" in h)
 sez = {k: h[(a := h.index(f'<section data-o="{k}" hidden>')):h.index("</section>", a)] for k in ("aspetto", "lingua")}
 check("Colori e Lingua: due riquadri separati, chiusi di serie (fix273, chiesto dall'utente)", 'id="themes" aria-label="Tavolozza"' in sez["aspetto"] and 'id="langs"' not in sez["aspetto"]
-      and 'id="langs"' in sez["lingua"] and 'id="themes"' not in sez["lingua"] and h.count('data-opts="aspetto"') == h.count('data-opts="lingua"') == 3)
+      and 'id="langs"' in sez["lingua"] and 'id="themes"' not in sez["lingua"] and h.count('data-opts="aspetto"') == h.count('data-opts="lingua"') == 2)
 check("selettori JS intatti", 'querySelectorAll("#langs button")' in h and 'const thBox = $("#themes")' in h and "localStorage.vabsTheme = k" in h)
 for k in ("Elaboro", "Non ho sentito", "Microfono negato", "Microfono non disponibile", "Consentilo nelle impostazioni, poi tocca di nuovo", "Controlla il microfono e tocca di nuovo", "dettagli del turno", "Aspetto", "Lingua", "Colori"):
     check("EN: " + k, k in i18n_en.WEB)

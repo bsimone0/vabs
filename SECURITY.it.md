@@ -62,6 +62,13 @@ dell'autore non copre la colpa grave.
 
 ## Limiti noti
 
+- **Chiavi a pagamento** (Impostazioni → Collegamenti): spente finché non permetti la spesa, mai usate dagli ospiti, al massimo 30
+  richieste al giorno di serie, contate prima di mandarle; una chiave di Claude ha invece un tetto di 5 $ al giorno, secondo la cifra che
+  riporta Claude Code (il lavoro in corso finisce, e uno fermato a metà si stima dai token). Vale anche per una chiave messa a mano nel `.env`, se non hai scelto
+  `VABS_BUDGET_CLAUDE_USD_DAY`. V.A.B.S conta le richieste, non il denaro: una sola richiesta lunga può costare più di tante corte, quindi
+  metti un tetto anche sul sito del fornitore. Le usano anche le deleghe, le traduzioni e i lavori programmati. Aggiungere chiavi, permettere la spesa e confermare
+  le condizioni si fa solo dal browser del PC (indirizzo `127.0.0.1`, senza proxy) o da un terminale vero; chi può usare la tua sessione
+  sul PC, o un tunnel SSH verso il PC, conta come te.
 - Il permesso di ChatGPT (`chatgpt.json`, solo se colleghi il tuo abbonamento) è protetto dai permessi del file, non cifrato: chi può
   leggere i file del tuo utente può usare il tuo piano finché non lanci `./vabs.sh --chatgpt logout`. L'agente e i comandi nella gabbia non possono leggerlo.
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
@@ -70,7 +77,7 @@ dell'autore non copre la colpa grave.
   `sandbox-exec` solo se una prova vera all'avvio riesce. macOS non è ancora provato su un Mac dell'utente (solo macchine di GitHub), Windows in parte. I processi lasciati in sottofondo vengono chiusi, ma su macOS uno che si stacca con `setsid` può sopravvivere. Su Windows i file delle regole (`.agentignore`, hook di git, `.claude/`) non sono in sola lettura: un comando che approvi può modificarli.
 - `view_image` manda l'immagine intera a un provider gratuito: un'immagine non si può oscurare come il testo, quindi
   non mostrargli screenshot con chiavi o dati personali. Vale `.agentignore`; senza internet usa solo i modelli locali.
-- `screen_control` (spento di serie, si accende solo da un terminale del PC con `./vabs.sh --schermo on`; lo usano i modelli gratuiti e Claude) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o
+- `screen_control` (spento di serie; si accende da un terminale del PC con `./vabs.sh --schermo on`, oppure in Impostazioni → Privacy dall'app aperta su quello stesso PC, solo se è un dispositivo principale e con due tocchi, mai dal telefono né da internet: chi può usare il tuo PC sbloccato con l'app aperta può accenderlo; lo usano i modelli gratuiti e Claude) può cliccare e scrivere ovunque sul tuo schermo, quindi è lo strumento più rischioso: una pagina web o
   una finestra può contenere testo che cerca di guidare il modello (prompt injection). Ogni azione chiede Sì/No (anche in auto) e l'ingresso
   voce e gli ospiti sono negati, ma il Sì/No è la tua protezione: leggi cosa viene scritto. Su X11 non scrive né clicca nella finestra di V.A.B.S (non può rispondersi da solo) né clicca su finestre di password anche se non sono quella attiva. Lo screenshot è un'immagine dell'intero schermo, non
   oscurabile, e va a un modello con visione. Tienilo spento se sono visibili password, home banking o chat private. macOS/Windows/Wayland: non ancora provati.
@@ -85,7 +92,7 @@ dell'autore non copre la colpa grave.
   - in `auto` le scritture non chiedono; i lavori programmati e la squadra gratuita lavorano senza queste domande; una notifica può partire senza domanda;
   - la risposta può sempre contenere frasi suggerite dall'allegato, come un consiglio o un sito.
 - **Chat non è una seconda gabbia**: toglie strumenti, non rende affidabile il modello. In una Chat non ci sono comandi né accesso ai tuoi progetti (lo controlla il codice, per Claude e per i modelli gratuiti), ma il modello può
-  ancora cercare sul web e aprire pagine senza Sì/No (in `normal` e `auto`), leggere e scrivere in `~/progetti/Chat`, leggere le note di memoria (degli altri progetti solo ciò che hai chiesto di ricordare, non i riassunti del lavoro; le note si dividono per nome della cartella, quindi un progetto che si chiama «Chat» le ha in comune con le Chat) e chiederti conferma per un lavoro programmato, un'azione sullo
+  ancora cercare sul web e aprire pagine senza Sì/No (in `normal` e `auto`), leggere e scrivere in `~/progetti/Chat`, leggere le note di memoria (degli altri progetti solo ciò che hai chiesto di ricordare, non i riassunti del lavoro; le note si dividono per nome della cartella, quindi un progetto che si chiama «Chat» le ha in comune con le Chat), leggere le tue Chat precedenti finché Impostazioni → Memoria è accesa (mai quelle di Code, e mai a voce senza password; se c'erano pagine web o allegati valgono le stesse cautele di una pagina) e chiederti conferma per un lavoro programmato, un'azione sullo
   schermo o la copia di un file in Documenti (in `auto` la copia non chiede). Un'istruzione nascosta in una pagina può quindi fargli dare una risposta sbagliata, o mettere un pezzo della conversazione nell'indirizzo che
   apre: le chiavi sono filtrate, il testo personale no. Un lavoro programmato da una Chat resta nei limiti di Chat.
   Due cose restano possibili: i comandi «/» li scrivi tu e valgono anche in Chat (per esempio `/watch` e `/jobs run`), e col controllo dello schermo acceso il modello può, dopo il tuo Sì, scrivere in qualsiasi finestra, anche in un terminale aperto.

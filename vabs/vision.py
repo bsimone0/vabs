@@ -20,6 +20,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import collegamenti
+
 MAX_BYTES = 8 * 2**20
 MAGIC = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF87a", "image/gif"),
          (b"GIF89a", "image/gif"))
@@ -78,6 +80,7 @@ def candidates(router: Any) -> list[tuple[str, Any, str, bool]]:
             add(prov, model)
     order = list(router._order("smart")) if hasattr(router, "_order") else list(by_prov)
     order += [p for p in by_prov if p not in order]   # anche i provider fuori dall'ordine (es. ollama locale)
+    order.sort(key=lambda p: bool(by_prov.get(p)) and getattr(by_prov[p][0].provider, "paid", False))   # quelli a pagamento per ultimi
     for prov in order:
         if prov in NO_IMAGES:   # solo se l'utente lo scrive in VABS_VISION_MODELS (sopra)
             continue
@@ -108,10 +111,16 @@ async def describe(router: Any, p: Path, question: str = "", offline: bool | Non
         except Exception:  # noqa: BLE001 - nel dubbio si prova anche in rete
             offline = False
     errors: list[str] = []
+    by_prov = getattr(router, "_by_provider", {})
     for prov, client, model, local in candidates(router):
         if offline and not local:
             continue
         if hasattr(router, "_terms_ok") and not router._terms_ok(prov):
+            continue
+        if getattr(router, "guard", None) is not None and not router.guard.allows(prov, model):
+            continue
+        slot = (by_prov.get(prov) or [None])[0]
+        if getattr(getattr(slot, "provider", None), "paid", False) and not collegamenti.claim(prov):   # conta nel tetto di richieste al giorno
             continue
         try:
             r = await client.chat.completions.create(

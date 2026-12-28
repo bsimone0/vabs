@@ -22,10 +22,12 @@ class _Vault:
         self.t = tempfile.TemporaryDirectory()
         self.old = os.environ.get("VABS_NOTES")
         os.environ["VABS_NOTES"] = str(Path(self.t.name) / "vault")
+        self.mem, os.environ["VABS_MEMORY"] = os.environ.get("VABS_MEMORY", ""), "on"   # fix281: spenta nasconde i riassunti delle chat
         return Path(self.t.name)
 
     def __exit__(self, *a: object) -> None:
         os.environ["VABS_NOTES"] = self.old if self.old is not None else "off"
+        os.environ["VABS_MEMORY"] = self.mem
         self.t.cleanup()
 
 

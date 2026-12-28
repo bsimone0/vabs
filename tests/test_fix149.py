@@ -58,7 +58,10 @@ def test_non_admin_non_raggiunge_funzioni_di_amministrazione():
                   ("GET", "/api/telefono/token", None), ("POST", "/api/upload", {}), ("GET", "/api/pcfiles", None), ("GET", "/api/download?p=Documenti/x", None),   # fix151, fix154
                   ("GET", "/api/chats", None), ("GET", "/api/diff", None),   # fix253
                   ("POST", "/api/chats/rename", {"id": "x", "title": "y"}), ("POST", "/api/chats/delete", {"id": "x"}),   # fix263
-                  ("POST", "/api/kind", {"kind": "chat"}), ("GET", "/api/kind", None)]   # fix264
+                  ("POST", "/api/kind", {"kind": "chat"}), ("GET", "/api/kind", None),   # fix264
+                  ("POST", "/api/chats/clear", {"kind": "all"}), ("GET", "/api/tools", None), ("POST", "/api/tools", {"act": "search"}), ("POST", "/api/tools", {"act": "job_run", "name": "x"}),   # fix279
+                  ("GET", "/api/links", None), ("POST", "/api/links", {"act": "toggle", "name": "groq", "value": False}),   # fix278
+                  ("GET", "/api/skills", None), ("POST", "/api/skills", {"name": "x", "on": False})]
 
     async def go():
         with tempfile.TemporaryDirectory() as d:

@@ -98,10 +98,10 @@ async def run_job(name: str, router: Any, free: FreeGuard, san: Any, home: Path,
     log = _LogUI(logdir / f"{name}.log")
     workdir = Path(job.directory).expanduser().resolve()
     try:
-        bad = free.refresh(force=True)
-        if bad:   # SOLO GRATUITO: il lavoro non parte
+        bad = free.halted(force=True)
+        if bad:   # nessun modello che si possa usare: il lavoro non parte
             log.text("BLOCCATO dal FreeGuard:\n" + free.format(bad) + "\n")
-            notify(f"V.A.B.S · {name}: BLOCCATO", "Qualcosa non risulta gratuito. Apri V.A.B.S e usa /free.")
+            notify(f"V.A.B.S · {name}: BLOCCATO", "Nessun modello si può usare finché non decidi. Apri V.A.B.S e usa /free.")
             return EXIT_LOCKED
         if job.action == "watch":
             rep = await watcher.acheck(watcher.WatchConfig(data), commit=True)
@@ -149,7 +149,7 @@ async def run_job(name: str, router: Any, free: FreeGuard, san: Any, home: Path,
         return 0
     except FreeGuardLocked as e:
         log.text(str(e) + "\n")
-        notify(f"V.A.B.S · {name}: BLOCCATO", "Qualcosa non risulta gratuito. Apri V.A.B.S e usa /free.")
+        notify(f"V.A.B.S · {name}: BLOCCATO", "Nessun modello si può usare finché non decidi. Apri V.A.B.S e usa /free.")
         return EXIT_LOCKED
     except Exception as e:  # noqa: BLE001
         from .llm_router import AllProvidersFailed
@@ -198,7 +198,7 @@ async def run_admin(args: argparse.Namespace, router: Any, free: FreeGuard, san:
             job = scheduler.Job(args.job_add, args.schedule or "", args.job_prompt or "", args.dir if args.dir != "." else os.getcwd(),
                                 args.action, args.policy, args.fresh)
             jobs.add(job)
-            bad = free.refresh()
+            bad = free.halted()
             if bad:
                 jobs.remove(job.name)
                 print("✗ FreeGuard:\n" + free.format(bad))

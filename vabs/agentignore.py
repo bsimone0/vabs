@@ -135,6 +135,7 @@ class AgentIgnore:
         self.home = Path.home().resolve()
         self.ignore_path = self.root / ignore_file
         self.allow_outside_read = allow_outside_read
+        self.read_roots: tuple[Path, ...] = ()   # cartelle delle skill in uso in questo turno, solo lettura
         self.sealed = False   # True in una Chat (lo decide ToolBox.kind): mai fuori dalla cartella, nemmeno con --allow-outside
         self.write_roots = [self.root] + [Path(p).expanduser().resolve() for p in allow_write_roots]
         self._mtime: float | None = -1.0
@@ -238,7 +239,7 @@ class AgentIgnore:
         if op == "write":
             if not any(real == r or r in real.parents for r in self.write_roots):
                 return Decision(False, real, f"scrittura fuori dalla cartella di lavoro ({self.root})")
-        elif not inside and not self.allow_outside_read:
+        elif not inside and not self.allow_outside_read and not any(r in real.parents for r in self.read_roots):
             return Decision(False, real, f"lettura fuori dalla cartella di lavoro ({self.root}); usa /allow-outside per abilitarla")
         return Decision(True, real)
 

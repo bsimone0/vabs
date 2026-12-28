@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import i18n, kinds, languages, scheduler, selfimprove, voice, watcher
+from . import collegamenti, i18n, kinds, languages, scheduler, selfimprove, voice, watcher
 from .freeguard import FreeGuard, FreeGuardLocked
 from .orchestrator import Learner
 from .sessions import SessionStore
@@ -62,8 +62,9 @@ HELP_ROWS = [
     ("/history [attive|chiuse|programmate]", "cronologia delle chat"), ("/resume [id|ultima]", "riprende una chat salvata"),
     ("/new", "nuova chat (la precedente resta in cronologia)"), ("/cartella [percorso]", "cambia la cartella di lavoro senza riavviare (chat nuova)"), ("/allega [N|percorso]", "allega un file (copiato in allegati/): senza argomenti elenca i file recenti"), ("/voice [lingua]", "detta il prompt con il microfono"),
     ("/free [confirm X|all|recheck]", "stato 'solo gratuito' e conferme di gratuità"), ("/providers", "provider, modelli, stato"),
+    ("/collegamenti", "le chiavi delle altre IA: gratis o a pagamento, accese o spente (si cambiano da Impostazioni o dal terminale)"),
     ("/chiave [openrouter|gemini|groq|nvidia] [togli|come]", "aggiunge (o toglie) la chiave di un provider gratuito: la digiti solo tu, finisce in .env"),
-    ("/tune [apply]", "riordina i provider in base ai risultati reali"), ("/maintain [apply]", "controlla i modelli e propone sostituti"),
+    ("/tune [apply]", "riordina i provider in base ai risultati reali"), ("/maintain [prova]", "cerca i modelli gratuiti nuovi, cambia quelli ritirati e aggiorna le impostazioni (prova = guarda soltanto)"),
     ("/watch add|remove|list|check|summary", "cambiamenti di file e salute del sistema (senza token)"),
     ("/jobs [on|off|remove|run NOME]", "lavori programmati"), ("/memory", "mostra VABS.md (memoria di progetto)"),
     ("/note [parole]", "memoria lunga (vault ~/vabs-vault, apribile con Obsidian): senza parole dice dov'è e quante note ha"),
@@ -466,6 +467,9 @@ class Commands:
                 return CmdResult([f"sconosciuti: {', '.join(bad)} (provider attivi: {', '.join(sorted(known - {'stt'}))})"])
             for t in targets:
                 self.free.attest(t)
+                if collegamenti.record(t):   # la stessa dichiarazione vale nella pagina Collegamenti
+                    collegamenti.update(t, guard=self.free, plan=collegamenti.FREE)
+            self.router.reload()
             self.free.refresh()
             return CmdResult([f"✓ confermato (valido {self.free.attest_days} giorni): {', '.join(targets)}. "
                               "Hai dichiarato che quegli account non hanno fatturazione/piani a pagamento.", self.free.report()])
@@ -475,6 +479,11 @@ class Commands:
             return CmdResult([self.free.report()])
         self.free.refresh(force=True)
         return CmdResult([self.free.report(), "Comandi: /free confirm <provider|all|stt> · /free recheck (verifica prezzi online)"])
+
+    async def _c_collegamenti(self, *_: Any) -> CmdResult:
+        """solo lo stato; si cambia dalla pagina o dal terminale del PC, mai da una chat."""
+        return CmdResult(collegamenti.status_lines(log_path=self.router.log_path, guard=self.free, active=self.router.providers)
+                         + ["Si cambiano da Impostazioni → Collegamenti (sul PC) o con ./vabs.sh --collegamenti"])
 
     async def _c_chiave(self, rest: str, *_: Any) -> CmdResult:
         """chiavi dei provider gratuiti inclusi (OpenRouter, NVIDIA, …) senza aprire .env.
@@ -505,7 +514,8 @@ class Commands:
                 return CmdResult([f"✓ chiave di {name} tolta.", why])
             return CmdResult([why])
         if spec is None:
-            return CmdResult([f"provider sconosciuto: {name} (inclusi: {', '.join(BUILTIN)})"])
+            more = f". {collegamenti.CATALOG[name].label}: Impostazioni → Collegamenti, oppure ./vabs.sh --collegamenti aggiungi" if name in collegamenti.CATALOG else ""
+            return CmdResult([f"provider sconosciuto: {name} (inclusi: {', '.join(BUILTIN)})" + more])
         if len(parts) > 1 and parts[1] in ("come", "aiuto", "help", "istruzioni"):
             return CmdResult([f"Come attivare la chiave gratuita di {name}:"] + key_howto(name))
         tb = self.toolbox
@@ -514,10 +524,8 @@ class Commands:
         if len(parts) > 1 and parts[1] in ("togli", "rimuovi", "elimina"):
             if not await tb.confirm(f"Togliere la chiave di {name}?", f"Viene cancellata la riga {spec.key_env} da .env."):
                 return CmdResult(["annullato"])
-            remove_env_var(env_path, spec.key_env)
-            os.environ.pop(spec.key_env, None)
+            collegamenti.remove(name, env_path, guard=self.free)
             self.router.reload()
-            self.free.revoke(name)
             self.free.refresh()
             return CmdResult([f"✓ chiave di {name} tolta: il provider non viene più usato."])
         if getattr(tb, "ask_secret", None) is None or getattr(tb, "unattended", False) \
@@ -542,6 +550,7 @@ class Commands:
         try:
             set_env_var(env_path, spec.key_env, key)
             os.environ[spec.key_env] = key
+            collegamenti.forget(name)
             self.router.reload()
             if spec.needs_attestation:
                 self.free.attest(name, how="utente (/chiave)")
@@ -569,7 +578,7 @@ class Commands:
             self.router.reload()
             self.free.refresh()
             return CmdResult([f"✗ chiave NON salvata, tutto come prima: {self.router.san.redact(str(e))[:300]}"])
-        bad = self.free.refresh()
+        bad = self.free.problems(name)
         return CmdResult([*notes, f"✓ {name}: chiave salvata in .env (chmod 600), modelli attivi: {', '.join(good)}",
                           *([self.free.report()] if bad else [])])
 
@@ -595,7 +604,9 @@ class Commands:
         return CmdResult(lines)
 
     async def _c_maintain(self, rest: str, *_: Any) -> CmdResult:
-        return CmdResult(await selfimprove.maintain(self.router, self.free, apply=(rest == "apply"), data=self.data))
+        """cerca e aggiorna le impostazioni (chiesto dall'utente); «prova» = solo guardare. «apply» si può ancora scrivere."""
+        look = rest.strip().lower().lstrip("-") in ("prova", "guarda", "check", "dry-run")
+        return CmdResult(await selfimprove.maintain(self.router, self.free, apply=not look, data=self.data))
 
     # ------------------------------------------------------------------ controllo del dispositivo
     async def _c_watch(self, rest: str, *_: Any) -> CmdResult:

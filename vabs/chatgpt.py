@@ -481,6 +481,31 @@ class Client:
             await stream.close()
 
 
+def refresh_models(data: Path | None = None) -> list[str]:
+    """rilegge i modelli del piano collegato (solo l'elenco, nessuna domanda). Il modello scelto resta dell'utente."""
+    if not connected(data):
+        return []
+    try:
+        models = list_models(access_token(data))
+    except (ChatGPTError, httpx.HTTPError, OSError, ValueError):
+        return ["ChatGPT: elenco dei modelli non disponibile adesso"]
+    with _locked(data):
+        d = load(data)
+        old = d.get("models") or []
+        if not models or not d.get("model") or set(models) == set(old):
+            return []
+        _save({**d, "models": models}, data)
+    out = [f"ChatGPT: elenco dei modelli aggiornato, {len(set(models) - set(old))} nuovi"]
+    return out if d["model"] in models else out + [f"! ChatGPT: il modello che hai scelto ({d['model']}) non c'è più, scegline un altro in Collegamenti"]
+
+
+def set_model(name: str, data: Path | None = None) -> None:
+    if name not in (load(data).get("models") or []):
+        raise ValueError("questo modello non è nell'elenco del tuo piano ChatGPT")
+    with _locked(data):
+        _save({**load(data), "model": name}, data)
+
+
 # ------------------------------------------------------------------ comando
 def status_line(data: Path | None = None) -> str:
     d = load(data)
@@ -511,8 +536,7 @@ def cli(args: list[str], ask: Any = None, data: Path | None = None) -> int:
         if len(args) < 2 or args[1] not in (d.get("models") or []):
             print("scegli uno di questi modelli: " + ", ".join(d.get("models") or []))
             return 1
-        with _locked(data):
-            _save({**load(data), "model": args[1]}, data)
+        set_model(args[1], data)
         print(f"✓ modello di ChatGPT: {args[1]} (vale dal prossimo avvio di V.A.B.S)")
         return 0
     if cmd == "account":

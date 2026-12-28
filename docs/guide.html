@@ -136,7 +136,7 @@ footer{color:var(--soft);font-size:14px}
  <div>
   <h3>When Claude is not available</h3>
   <ul>
-   <li><b>Daily cap reached</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> in <code>.env</code>, in dollars) or Claude's limit reached: only the free models continue, then Claude resumes with a summary of what happened in the meantime.</li>
+   <li><b>Daily cap reached</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> in <code>.env</code>, in dollars: 5 unless you change it) or Claude's limit reached: only the free models continue, then Claude resumes with a summary of what happened in the meantime.</li>
    <li><b>Without internet</b>: the local model answers (Ollama, qwen2.5:1.5b), slower and simpler.</li>
    <li><code>/cervello off</code> (brain off): free models only, by choice.</li>
   </ul>
@@ -162,14 +162,14 @@ footer{color:var(--soft);font-size:14px}
    <p>It runs the tests related to the changed files, inside the sandbox, with no network or keys and with memory and time limits (where there is no sandbox, as on Windows, they do not start on their own and V.A.B.S says so); if the security code changes it tries 27 known dangerous commands, which must never pass without confirmation; if sensitive files change Haiku re-reads the diff. If something fails, Sonnet fixes it once and the verification is repeated.</p>
   </div>
   <div>
-   <h3>Secrets and free only</h3>
+   <h3>Secrets and spending</h3>
    <ul>
     <li>Keys are only in <code>.env</code> or in an encrypted vault; the sanitizer removes them from everything that goes to the models.</li>
-    <li>The FreeGuard stops V.A.B.S if a provider turns out to be paid (configuration checks, your confirmation that the account has no billing, a &quot;payment required&quot; reply); it cannot control how a provider bills your account. The only intended exception: Claude, with your own Anthropic API key (paid by you; the subscription login is off in the public version). Gemini is used only after <code>./vabs.sh --gemini-terms</code>.</li>
+    <li>A provider that turns out to be paid is set aside until you decide in Settings → Connections (configuration checks, your confirmation that the account has no billing, a &quot;payment required&quot; reply); it cannot control how a provider bills your account. What costs money works only if you connect it and allow spending: a paid key, your ChatGPT plan, or Claude with your own Anthropic API key (the Claude subscription login is off in the public version). Gemini is used only after <code>./vabs.sh --gemini-terms</code>.</li>
     <li>Reads outside the folder only with <code>/allow-outside</code>.</li>
    </ul>
    <h3>Devices</h3>
-   <p>The first phone with the admin password is the main one. The others are guests: app only, a folder of their own, no files of the PC until you approve them. In the 📱 panel devices are split into "Android app" and "Web": there is one main device per channel.</p>
+   <p>The first phone with the admin password is the main one. The others are guests: app only, a folder of their own, no files of the PC until you approve them. In Settings → Phone devices are split into "Android app" and "Web": there is one main device per channel.</p>
   </div>
  </div>
 </div></section>
@@ -185,14 +185,18 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Code</b> (admin): it works in the folder shown above the message box: it reads, changes and tests the files. One tap on the folder or on the mode changes them. Under the answer it says how many files it changed, with <b>View</b> and <b>Undo</b>.</li>
    <li>In Chat and Code it answers by voice only if you spoke; if you type, it answers in writing.</li>
    <li>«… e avvisami» ("… and let me know") or <code>/bg</code>: the job runs in the background (at most 2) and you get a notification that opens the result.</li>
-   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); change it with <b>Language</b>, in the chat sidebar (Italian, English, Spanish, French, German, Portuguese). The models answer in the chosen language.</li>
+   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); change it in <b>Settings → Language</b> (Italian, English, Spanish, French, German, Portuguese). The models answer in the chosen language.</li>
    <li><b>More languages</b> (admin): just ask, "add Polish", in Chat or in Code, or type /language add Polish (Italian name <code>/lingua aggiungi polacco</code>). V.A.B.S asks Yes/No, translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears under <b>Language</b>. If it stops halfway, ask again and it goes on from there. There are 70: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic and a sentence may sound odd; a spoken "yes" does not count in these languages, tap the button. To remove it: "remove Polish".</li>
    <li><b>Saved chats</b>: the <b>sidebar on the left</b> has a single list, grouped by date; under each title it says where you talked (Chat, or Code with its folder). One tap reopens a chat, search also looks inside the text (<code>Ctrl+K</code>), the three dots next to a title rename or delete it. On the phone it opens with the button at the top left; the pencil at the top right opens a <b>new chat</b>. Chats made before 0.8.0 are all in Code.</li>
-   <li><b>Tools</b>: at the bottom of the sidebar there are nine tiles: Notes, Voice, Phone, Alerts, Status (with usage), Look (the colours), Language, Help, PC off.</li>
+   <li><b>Tools</b>: at the bottom of the sidebar there are Notes, Status (with usage), Help and PC off. Below them is <b>Settings</b>: Look (the colours), Language, Alerts, Voice, Pasted text, Models, Connections, Skills, Scheduled jobs, Phone, Memory, Saved chats, Privacy and Maintenance.</li>
+    <li><b>Thinking</b>: the button above the box chooses how much the model thinks before answering (Automatic, Low, Medium, High, Maximum). More thinking is slower and uses more quota; it does not apply to voice.</li>
+    <li><b>Memory</b>: V.A.B.S sums up finished chats and, when you mention an earlier one, searches those saved on the PC. Chats only see Chats, Code only the chats of the same folder. Turn it on and off in Settings → Memory. In <b>Saved chats</b> you delete all of them, only the Chats or only the Code ones.</li>
+   <li><b>Connections</b> (Settings, on the PC): paste another AI's key and V.A.B.S tells you whether it is free or paid. What costs money stays off until you allow spending; the cap is 30 requests a day and you can change it.</li>
+   <li><b>Pasted text</b>: over 4,000 characters it becomes an attachment you can reread, remove or put back in the box. You can turn this off in Settings.</li>
    <li><b>Changes and folders</b> (Code): <b>View</b>, under the answer, shows file by file what the last request changed; the folder is changed with the button above the message box or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
    <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. "Sign out of admin", in Phone, needs two taps, so you do not leave by accident.</li>
-   <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app and the PC app do not support them, so the Alerts tile is not there.</li>
-   <li><b>Android app</b> (optional): in the chat sidebar, <b>Phone → Phone app</b> shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language. There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
+   <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app and the PC app do not support them, so Alerts is not there.</li>
+   <li><b>Android app</b> (optional): in the chat sidebar, <b>Settings → Phone → Phone app</b> shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language. There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
   </ul>
  </div>
  <div>
@@ -209,8 +213,8 @@ footer{color:var(--soft);font-size:14px}
    <li>Asks for the admin password again: you tapped "Sign out of admin" (two taps) or the browser session expired (168 hours).</li>
    <li>Voice does not answer: the VOICE entry is switched on by the admin. Yes/No stuck: the buttons re-enable after 25 seconds.</li>
    <li>Slow answers: usually the free model (20-30 seconds); Groq and Gemini stay off until you enable them with <code>--groq-terms</code> or <code>--gemini-terms</code>.</li>
-   <li>Notifications: they come only from the web app (PWA) installed from Chrome, not from the Android app; tap Alerts once.</li>
-   <li>Language: it follows the phone or browser; change it with Language, in the chat sidebar.</li>
+   <li>Notifications: they come only from the web app (PWA) installed from Chrome, not from the Android app; turn on Alerts in Settings once.</li>
+   <li>Language: it follows the phone or browser; change it in Settings → Language.</li>
   </ul>
   <h3>Scheduled jobs</h3>
   <p>«Ogni lunedì alle 9 controlla i test e avvisami» ("Every Monday at 9 check the tests and let me know"): V.A.B.S prepares the job, asks Yes/No and on which devices to notify you. From the command line: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
@@ -270,7 +274,7 @@ footer{color:var(--soft);font-size:14px}
   <h2>Maintenance: mostly by itself</h2>
   <ul>
    <li><b>Watchdog</b>: every now and then it runs the diagnostics again and repairs what it can without models (cooldowns, free substitutes, services); it passes the rest to Claude.</li>
-   <li><b>New free models</b>: once a day it looks for new free models; <code>/maintain</code> suggests substitutes, <code>/tune</code> reorders the providers from real results.</li>
+   <li><b>New free models</b>: once a day it looks for new free models; <b>Settings → Models → Look for new models</b> (or <code>/maintain</code>) adds the good ones, removes the retired ones and updates the lists in Connections; <code>/maintain prova</code> only looks. “Put in order” (<code>/tune apply</code>) puts first the ones that answered best.</li>
    <li><b>Data backup</b>: one a day at start, the last 7 in <code>~/.local/share/vabs/backups</code>, notes included (without <code>.env</code>). It is on the same disk: now and then take one off the PC. Right now: <code>--backup</code>.</li>
    <li><b>Claude Code updates</b>: at every new version V.A.B.S checks that the options it uses are still there (diagnostics «claude-cli»).</li>
   </ul>
@@ -281,7 +285,7 @@ footer{color:var(--soft);font-size:14px}
    <li><code>./vabs.sh --diagnostica</code> (add <code>--live</code> to test the providers) and <code>--controlli</code>.</li>
    <li><code>/ripara</code> (repair): safe repairs, then Claude with the tests.</li>
    <li><code>/quota</code>: tokens used and when they recharge; <code>/quota riprova</code> (retry) resets the waits.</li>
-   <li><code>/chiave groq</code> (or gemini, openrouter, nvidia): adds a key; only you type it.</li>
+   <li><code>/chiave groq</code> (or gemini, openrouter, nvidia), or Settings → Connections for any AI: adds a key; only you type it.</li>
   </ul>
  </div>
 </div></section>
@@ -292,7 +296,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 171 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 175 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, autostart, other PCs: they need your hands</li>
   </ul>
@@ -324,8 +328,8 @@ const cmds = [
  ["/autocollaudo [rapido|ripristina]", "(development environment only) runs all the checks by itself (rapido = quick), fixes itself in auto mode, goes back to the backup (ripristina = restore) if things get worse"],
  ["/annulla [lista]", "undoes the last change to the files (Yes/No) or shows the snapshots (lista = list)"], ["/voice [lingua]", "dictate the request with the microphone (lingua = language); it starts by itself when you stop speaking"],
  ["/cervello [on|off]", "Claude (the brain) on or off, usage"], ["/quota [riprova]", "tokens used and recharge of the models (riprova = retry)"], ["/memory", "shows VABS.md"],
- ["/free [confirm X|all|recheck]", "\"free only\" status and confirmations"], ["/providers", "providers and models"], ["/chiave NOME [togli|come]", "adds or removes the key of a free provider (NOME = name, togli = remove, come = how)"],
- ["/tune [apply]", "reorders the providers from real results"], ["/maintain [apply]", "checks the models and suggests substitutes"],
+ ["/free [confirm X|all|recheck]", "what is free and what is set aside"], ["/providers", "providers and models"], ["/collegamenti", "(English: /links) the other AIs' keys: free or paid, on or off"], ["/chiave NOME [togli|come]", "adds or removes the key of a free provider (NOME = name, togli = remove, come = how)"],
+ ["/tune [apply]", "reorders the providers from real results"], ["/maintain [prova]", "looks for new free models, replaces the retired ones and updates the settings (prova = only look)"],
  ["/watch add|remove|list|check|summary", "watches files and system health without tokens"], ["/jobs [on|off|remove|run NOME]", "scheduled jobs"],
  ["/bg [N]", "background jobs (web app)"], ["/diagnostica [live]", "health check"], ["/ripara [solo]", "self-repair"],
  ["/allow-outside", "allows reads outside the folder"], ["/quit", "exits"]
@@ -337,7 +341,7 @@ const opts = [
  ["--admin-password", "password of Chat and Code in the app"], ["--wake on|off|status|prova", "voice wake phrase (prova = test)"],  ["--autostart on|off|status", "opens V.A.B.S at every desktop login"], ["--desktop", "desktop shortcut"], ["--ollama-permesso", "rule to start the Ollama system service without a password (only needed if ~/.ollama/models is empty)"],
  ["--vault-create FILE", "encrypts the keys of .env in a local vault (--dpapi on Windows)"], ["--vault-check FILE", "lists the keys of the vault"], ["--vault-forget-token FILE", "deletes an old Claude token"], ["--gemini-terms", "Google's terms for Gemini: confirm or revoke"], ["--vault FILE", "uses the keys of a vault"],
  ["--jobs · --job-add · --job-remove", "scheduled jobs (with --schedule and --job-prompt)"], ["--maintain · --tune [--apply]", "maintenance of the free models"],
- ["--watch …", "watching a folder"], ["--free", "\"free only\" status"]
+ ["--watch …", "watching a folder"], ["--free", "what is free and what is set aside"]
 ];
 document.getElementById("cmds").innerHTML = cmds.map(row).join("");
 document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Command"', 'data-l="Option"')).join("");

@@ -38,8 +38,8 @@ italiano (`/lingua it`); di base è in inglese.*
 
 - **Prima i modelli gratuiti, tanti provider**: alterna più provider e modelli e passa al successivo quando una quota
   finisce. Una guardia accetta solo provider documentati come gratuiti e modelli che rispettano la regola di gratuità
-  del provider (es. OpenRouter `:free`), ti chiede di confermare che ogni account non ha fatturazione e ferma V.A.B.S se
-  un provider risponde «pagamento richiesto». Non può controllare come un provider addebita il tuo account: usa account
+  del provider (es. OpenRouter `:free`), ti chiede di confermare che ogni account non ha fatturazione e mette da parte
+  un provider che risponde «pagamento richiesto» finché non decidi in Impostazioni → Collegamenti. Non può controllare come un provider addebita il tuo account: usa account
   senza metodo di pagamento.
 - **Claude Code solo quando serve (facoltativo)**: domande, ricerche e lettura di file vanno ai modelli gratuiti; a
   Claude arriva ciò che serve davvero, col modello più piccolo adatto (dettagli sotto).
@@ -56,7 +56,7 @@ italiano (`/lingua it`); di base è in inglese.*
 - Chi usa Claude Code e vuole che il lavoro semplice vada ai modelli gratuiti.
 - Chi è interessato ai modelli AI locali e all'automazione del PC.
 
-Ha un'app, ma **non** è fatto per principianti: si installa dal terminale, le chiavi API vanno in un file e le conferme che
+Ha un'app, ma **non** è fatto per principianti: si installa dal terminale, le chiavi API vanno in un file (o in Impostazioni → Collegamenti) e le conferme che
 chiede vanno lette.
 
 > **Lingua dell'interfaccia:** inglese di base, oppure italiano: `/lingua it` (si torna con `/language en`)
@@ -73,7 +73,7 @@ controlla le risposte, facendogli consumare **molto meno**:
 - **Smistamento automatico**: domande, ricerche, lettura e riassunto di file vanno ai modelli gratuiti; a Claude arriva
   solo ciò che serve davvero, col modello più piccolo adatto (Haiku → Sonnet → Opus).
 - **Deleghe**: Claude non legge file interi né log lunghi; chiede alla «squadra» gratuita e riceve solo il riassunto.
-- **Spesa sotto controllo**: scegli un tetto al giorno in dollari (`VABS_BUDGET_CLAUDE_USD_DAY`); quando è raggiunto V.A.B.S continua da solo con i modelli gratuiti.
+- **Spesa sotto controllo**: scegli un tetto al giorno in dollari (`VABS_BUDGET_CLAUDE_USD_DAY`, 5 $ se non lo cambi); quando è raggiunto V.A.B.S continua da solo con i modelli gratuiti.
 
 Misurato su 8 compiti di programmazione (test nascosti, stessi prompt e stesso modello per ogni configurazione; Claude
 Code «reale» = `claude -p` con plugin, skill, MCP e CLAUDE.md veri del proprietario; costi stimati ai prezzi API, non un
@@ -94,9 +94,8 @@ V.A.B.S funziona lo stesso, solo con i modelli gratuiti.
 V.A.B.S avvia sempre il programma `claude` **ufficiale e non modificato** e non legge, non conserva e non copia mai
 le credenziali di Claude. Come Claude ottiene l'accesso:
 
-- **La tua chiave API Anthropic** (`ANTHROPIC_API_KEY` nel `.env`): disponibile in questa versione. L'uso è **a
-  pagamento** per chi possiede la chiave, secondo le condizioni commerciali di Anthropic; il FreeGuard di V.A.B.S non lo
-  copre.
+- **La tua chiave API Anthropic** (`ANTHROPIC_API_KEY` nel `.env`, o Impostazioni → Collegamenti): disponibile in questa versione. L'uso è **a
+  pagamento** per chi possiede la chiave, secondo le condizioni commerciali di Anthropic.
 - **Il tuo abbonamento Claude** (il login che fai dentro `claude`): **spento in questa versione pubblica**. La pagina
   [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) di Anthropic (letta il 2026-12-14) pone
   condizioni per eseguire Claude Code dentro prodotti di terzi che non sono ancora state risolte; riattivarlo è una
@@ -175,7 +174,7 @@ Guida completa, voce, aggiornamenti, disinstallazione e impostazioni: **[docs/it
 | OpenRouter (modelli `:free`) | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY` |
 | NVIDIA (facoltativo, dopo `./vabs.sh --nvidia-terms`) | https://build.nvidia.com/ | `NVIDIA_API_KEY` |
 
-Puoi aggiungere le chiavi anche dalla chat con `/chiave`. I livelli gratuiti hanno limiti al minuto e al giorno e ogni
+Puoi aggiungere le chiavi anche dalla chat con `/chiave` o in Impostazioni → Collegamenti. I livelli gratuiti hanno limiti al minuto e al giorno e ogni
 provider ha le sue condizioni (età, uso dei dati). **Gemini** si usa solo dopo `./vabs.sh --gemini-terms`: le condizioni
 di Google dicono che l'API è per sviluppatori con finalità professionali o aziendali, non per uso consumer, e che nel
 SEE, in Svizzera e nel Regno Unito le app offerte ad altri utenti devono usare i servizi a pagamento, quindi gli ospiti
@@ -206,13 +205,31 @@ piano, e anche i crediti se li hai attivati. Il tetto per questa app si mette ne
 [pagina dei consumi](https://chatgpt.com/settings/usage). Gli ospiti dell'app web non lo usano mai. **Provato finora solo
 con un finto server di OpenAI, non con un abbonamento vero.**
 
-Altri abbonamenti, che oggi V.A.B.S **non supporta** (pagine ufficiali lette il 2026-12-28):
+## Le tue chiavi: gratis o a pagamento
+
+In **Impostazioni → Collegamenti** (dall'app aperta sul PC) o con `./vabs.sh --collegamenti aggiungi` incolli una chiave.
+V.A.B.S capisce di chi è, la prova e dice **Gratis**, **A pagamento** o **Non si sa** (allora lo dici tu). Conosce Gemini, Groq,
+OpenRouter, NVIDIA, Cerebras, Mistral, OpenAI, xAI, DeepSeek e Claude.
+
+- Le chiavi gratuite si accendono subito. Gemini, Groq e NVIDIA chiedono anche di confermare le loro condizioni.
+- Ciò che costa **resta spento finché non permetti la spesa**. Poi si usa solo quando i modelli gratuiti online non possono
+  rispondere, o per primo nei lavori difficili se lo dici tu, fino a 30 richieste al giorno (si cambia). La chat ti avvisa quando comincia a rispondere un modello a pagamento.
+- V.A.B.S conta le richieste, **non il denaro**: il tetto in denaro si mette sul sito del fornitore. Per una chiave di Claude il
+  tetto è in dollari (5 $ al giorno, si cambia), secondo la cifra che riporta Claude Code: il lavoro in corso finisce e può superarla.
+- Le chiavi si aggiungono solo dal PC. Dal telefono vedi i collegamenti e li accendi o li spegni. Gli ospiti non usano mai una
+  chiave a pagamento.
+
+**Provato solo con fornitori finti, non con chiavi a pagamento vere.** Senza chiavi a pagamento V.A.B.S funziona come prima, gratis.
+
+## Altri abbonamenti
+
+Abbonamenti che oggi V.A.B.S **non supporta** (pagine ufficiali lette il 2026-12-28):
 
 - **Google**: AI Pro non si può usare in altri programmi; AI Ultra solo nelle
   [app che elenca](https://aistudio.google.com/docs/google-ai-plan-in-other-apps) (una prova fino al 2027-01-09) e V.A.B.S
   non c'è. La chiave API qui sopra è un'altra cosa, con le sue condizioni.
 - **Mistral**: i piani a pagamento [comprendono un po' di uso API](https://docs.mistral.ai/admin/billing-usage/subscriptions),
-  anche da altri programmi. Possibile, non ancora fatto.
+  anche da altri programmi: la sua chiave si aggiunge come sopra.
 - **GitHub Copilot**: possibile con [il suo SDK](https://github.com/github/copilot-sdk), non fatto.
 - **Grok**: alcuni programmi offrono l'accesso, ma non abbiamo trovato una regola ufficiale aperta a ogni programma.
 - **Claude**: vedi [sopra](#claude-code-con-molti-meno-token).
@@ -234,6 +251,9 @@ lettura; una domanda sola e poi esce; riprende l'ultima chat; i controlli d'inte
 Nella chat: `/help` elenca i comandi, `/annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova,
 `/cartella` o `/folder` seguito da un percorso passa a un'altra cartella di progetto senza riavviare. Per mostrare a V.A.B.S uno screenshot o una
 foto basta il nome del file: lo guarda un modello gratuito che vede le immagini (`VABS_VISION_MODELS` sceglie quale).
+
+**Impostazioni** (in fondo al pannello delle chat) sostituisce quasi tutti i comandi con pulsanti: modelli, collegamenti, skill, lavori programmati, memoria, chat salvate,
+privacy e manutenzione. `/help` dice dove si trova ogni comando.
 
 ### Modelli locali (facoltativo)
 
@@ -272,6 +292,14 @@ non lo approvi dal dispositivo principale o dal PC.
 **Chat e Code.** In alto scegli sempre fra Chat, Code e Parla. **Chat** è per domande, testi, ricerche sul web, foto e file: non lancia comandi, non vede i tuoi progetti e usa solo la
 sua cartella (`~/progetti/Chat`). **Code** lavora nella cartella che scegli, come nel terminale. L'elenco delle chat è uno solo e dice dove hai parlato; se a una Chat serve
 di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla** ascolta con un tocco e lavora dov'eri, in Chat o in Code.
+
+**Pensiero.** Il pulsante sopra la casella sceglie quanto il modello pensa prima di rispondere: Automatico, Basso, Medio, Alto o Massimo. Più pensiero vuol dire più lento e più quota. Vale per ciò
+che scrivi, non a voce, e per Claude, Gemini, Groq e OpenRouter; gli altri modelli rispondono come sempre.
+
+**Memoria.** V.A.B.S riassume le chat finite con i modelli gratuiti e, quando parli di una chat precedente, cerca in quelle salvate sul tuo PC. Le Chat vedono solo le Chat; Code vede solo le chat della
+stessa cartella. Si spegne, si guarda che cosa ricorda e si cancellano i riassunti in Impostazioni → Memoria. In Impostazioni → Chat salvate si eliminano tutte le chat, solo le Chat o solo quelle di Code.
+
+**Chiavi di altre IA.** In Impostazioni → Collegamenti incolli una chiave e V.A.B.S dice di chi è e se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa, con un tetto al giorno.
 
 **Android e iPhone.** Il lavoro lo fa il PC; il telefono è la finestra, via Tailscale.
 - **Android**: apri il link in Chrome e installa l'app web (PWA, anche l'unico posto con le notifiche Web Push), oppure
@@ -324,7 +352,7 @@ provider AI che usi**, e a Claude Code se lo attivi; le ricerche web passano da 
 
 ## Configurazione
 
-Chiavi in `.env` (sezione sopra o `/chiave` in chat). Altre impostazioni (limiti della gabbia, fiducia dei dispositivi,
+Chiavi in `.env` (sezione sopra, `/chiave` in chat o Impostazioni → Collegamenti). Altre impostazioni (limiti della gabbia, fiducia dei dispositivi,
 memoria dei modelli locali): tabella «Impostazioni utili» in [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md).
 Le regole che dai a Claude in `CLAUDE.md` (globale e del progetto) valgono anche per V.A.B.S.
 
@@ -399,7 +427,7 @@ installa o lo usa lo fa **a proprio rischio e sotto la propria esclusiva respons
 decidono di fare. Nei limiti consentiti dalla legge, gli autori non rispondono di danni, perdita di dati, costi, violazioni dei termini dei provider o usi
 illeciti. Usalo solo su computer e account tuoi o per cui hai il permesso, rivedi sempre le richieste di conferma e tieni
 copie di sicurezza dei tuoi dati. Il progetto non è affiliato né approvato da Google, Groq, OpenRouter, Anthropic,
-Ollama o Tailscale; i loro servizi sono soggetti ai rispettivi termini e limiti gratuiti. Nulla qui limita le responsabilità che la legge non
+OpenAI, NVIDIA, Mistral, Cerebras, xAI, DeepSeek, Ollama o Tailscale; i loro servizi sono soggetti ai rispettivi termini e limiti gratuiti. Nulla qui limita le responsabilità che la legge non
 permette di escludere (per esempio per dolo o colpa grave, art. 1229 c.c.) né i diritti dei consumatori.
 
 Usando V.A.B.S accetti i termini d'uso di ogni provider che configuri (anche su età minima e usi consentiti). Con i livelli
@@ -426,5 +454,5 @@ sezioni 15-16). Chi lo usa è responsabile di rispettare le condizioni d'uso dei
 licenze dei modelli che scarica.
 Le skill in `vabs/claude_plugin/` sono adattate dal progetto caveman (Apache-2.0, © 2026 Julius Brussee, vedi
 `vabs/claude_plugin/NOTICE-caveman` e `vabs/claude_plugin/LICENSE-caveman-Apache-2.0`). Licenze delle dipendenze: [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md).
-I nomi Google, Gemini, Groq, OpenRouter, Anthropic, Claude, Ollama e Tailscale sono marchi dei rispettivi proprietari e
+I nomi Google, Gemini, Groq, OpenRouter, Anthropic, Claude, OpenAI, ChatGPT, NVIDIA, Mistral, Cerebras, xAI, DeepSeek, Ollama e Tailscale sono marchi dei rispettivi proprietari e
 sono citati solo per indicare con quali servizi funziona.

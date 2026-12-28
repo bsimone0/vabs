@@ -124,6 +124,9 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update   # Windows
 
 Both stop without changing anything if you have local changes or the update is not a plain fast-forward.
 
+On Linux the app's service then restarts by itself, within a couple of minutes, when it is not working; first it tries the new code, and if it does not start the previous one keeps running. The PC app
+window and the voice startup (`vabs-wake`) must be closed and reopened by hand.
+
 ## Useful settings (in `.env`)
 
 | Variable | Effect |
@@ -134,7 +137,8 @@ Both stop without changing anything if you have local changes or the update is n
 | `VABS_SANDBOX_ENV_ALLOW="NOME:ALTRO"` | lets other environment variables in (never those with secret-like names) |
 | `VABS_TRUST_DAYS` | days of validity of a device's admin trust (default 7) |
 | `VABS_LOCAL_MAX_GB` | maximum memory for a local model (default: computed from the hardware) |
-| `VABS_BUDGET_CLAUDE_USD_DAY` | daily cap (last 24 hours) on what Claude Code reports as cost; reached = Claude stops, the free models answer |
+| `VABS_BUDGET_CLAUDE_USD_DAY` | daily cap (last 24 hours, $5 unless you change it) on what Claude Code reports as cost; reached = Claude stops, the free models answer |
+| `VABS_MEMORY=off` | no summaries of the chats and no search in earlier ones (same as Settings → Memory, but it wins) |
 | `VABS_BUDGET_FREE_TOKENS_DAY` / `VABS_BUDGET_TOKENS_DAY_GROQ` | daily cap on the tokens of the free models, all together or for one provider; reached = no new requests |
 
 ## Uninstalling

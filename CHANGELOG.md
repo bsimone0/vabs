@@ -8,13 +8,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- Settings → Connections (or `./vabs.sh --links`): paste another AI's key and V.A.B.S says whose it is and whether it is free or paid. What costs money stays off until you allow spending, with a daily cap on requests; guests never use it. Keys, spending and terms are decided only from the PC. Tested against simulated providers, not with real paid keys
+- App: memory of earlier chats, which you can turn on and off in Settings → Memory. V.A.B.S sums up finished chats with the free models and, when you mention an earlier one, searches those saved on your PC. Chats only see Chats, Code only the chats of the same folder. You can look at what it remembers, correct it, delete one note or erase all the summaries. `VABS_MEMORY=off` keeps it off.
+- App: choose how much the model thinks, with the button above the box: Automatic, Low, Medium, High or Maximum. It applies to what you type, with Claude, Gemini, Groq and OpenRouter; the other models answer as usual.
+- App: Settings → Saved chats deletes all chats, only the Chats or only the Code ones, after asking. Voice chats are kept with the others. The copy that Claude Code keeps of those chats goes too.
+- App: “Copy” under every answer.
+- App: a Settings page at the bottom of the chat sidebar, one page that scrolls with the buttons always at the side: Look, Language, Alerts, Voice, Pasted text, Models, Connections, Skills, Scheduled jobs, Phone, Memory, Saved chats, Privacy and Maintenance
+- Skills now work with every model, not only Claude: ChatGPT, the free models and the local ones (shortened for small models). V.A.B.S also reads ChatGPT's and Codex's skills from `~/.agents/skills` and `~/.codex/skills`, and each skill can be turned off
+- Text longer than 4,000 characters pasted in the app or in the terminal panel becomes an attachment: you can reread it, remove it or put it back in the box
 - Your ChatGPT subscription together with the other models: `./vabs.sh --chatgpt login` (sign-in on OpenAI's site, the way OpenAI provides for open-source programs). It uses up your plan, it is never used by guests, and at the limit the other models take over. Tested only against a simulated server, not yet with a real subscription
 - New languages on request: write “add Polish” (or `/lingua aggiungi polacco`, in English /language add Polish). After your Yes, V.A.B.S translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears in the app. There are 70 possible languages: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic, not by a native speaker. To remove it: “remove Polish”.
 - Wake phrase in Spanish (“agente despiértate”), French (“agent réveille-toi”), German (“agent wach auf”) and Portuguese (“assistente acorda”), tested with synthetic voices. `/lingua` (/language) accepts these languages too and changes phrase, voice, dictation and answers on the PC; the terminal's own texts stay in English there.
 
 ### Changed
+- App on Linux: after an update the service restarts by itself when it is not working, and the chat continues. First it tries the new code by really starting it: if it does not start, the previous one keeps running.
+- Screen control can also be turned on in Settings → Privacy, only from the app open on the PC and from a main device. From a phone or the internet it can only be turned off.
+- Model search: the button in Settings → Models and the `/maintain` command now really update the models (they add the good ones and remove the retired ones); `/maintain prova` only looks.
+- App: typing “/” lists only the commands that have no button. The others still work, and `/help` says where they are.
+- A Claude API key now has a cap of $5 a day, even if it was already in `.env` (change it in Settings → Connections or with `VABS_BUDGET_CLAUDE_USD_DAY`).
+- A provider that turns out not to be free no longer stops everything: only that one is set aside until you decide, and the others go on.
 - App: a single, simpler page. At the top you always choose between Chat, Code and Talk; the home screen is the chat while it is still empty, with the status and the quota used; one button listens, sends and stops. In Talk, one tap and it listens at once.
-- App: the ⋯ menu is gone. Its entries are nine tiles at the bottom of the chat sidebar (Notes, Voice, Phone, Alerts, Status, Look, Language, Help, PC off); “New chat” is the pencil at the top right.
+- App: the ⋯ menu is gone. Notes, Status, Help and PC off are at the bottom of the chat sidebar, everything else is in Settings; “New chat” is the pencil at the top right.
 - App: under the answer it says how many files it changed, with “View” and “Undo” (which asks Yes/No).
 - App: there is a single list of chats, and under each title it says whether it was in Chat or in which Code folder. Opening the app, you find the chat in progress.
 - App: voice now works where you were, in Chat or in Code, instead of always writing into the chat open in Code. By voice, commands and work on your projects need Code.
@@ -23,6 +37,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- App: the questions that the browser showed in its own window are now part of the app.
+- App: a download left halfway no longer keeps the service from closing. Before, the app could stay unreachable until the download ended.
+- App: scheduled jobs that the system refuses to turn on are no longer shown as on.
+- Project memory: when `VABS.md` was long, the most recent summaries were the ones cut. A chat resumed and continued is now summed up again.
+- `/maintain`: a momentary fault no longer gets a good model replaced; a provider whose terms are not confirmed is simply skipped.
+- Claude usage: the figure from Claude Code is the total for the open program and was added again at every message. Usage shown before was higher than the real one.
+- Secrets filter: new Google keys (`AQ.…`) and Cerebras, xAI and NVIDIA keys pasted into the chat by mistake were not recognized and could reach the model. Now they are removed like the others.
 - After the first review by other AIs of the defence against hidden instructions: “yes, but do not touch anything” or “ok” with a new attachment no longer extend an earlier go-ahead; “summarise and highlight the key points” no longer counts as an order to write; with only a web page in the chat, commands that are not read-only ask too; an `http://` address on a site seen as `https://` asks. Common orders such as “optimise the function” or “make the button red” are now recognised and do not ask. A “thanks” alone does not extend a go-ahead either.
 - Documents: tested platforms, languages and command names brought up to date in every page (Windows was tried on one real PC, macOS and Linux ARM only by the automatic tests on GitHub's machines). The README now says plainly that in this version Claude works with your own API key and that the limit is a daily cap in dollars, not your plan.
 - Italian wake phrase: “agente svegliati” could start by itself on similar sentences, such as “la gente si sveglia presto”. Now, when it fires, V.A.B.S listens again and cancels if the sentence was another one. With synthetic voices: false starts from 399 to 33 out of 624, right phrase heard 724 times out of 732 (726 before). The listening service must be restarted once.
