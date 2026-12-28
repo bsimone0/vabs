@@ -103,8 +103,8 @@ def test_sempre_cerca_prima():
         assert msgs[-1]["role"] == "tool" and "lista B" in msgs[-1]["content"] and webtools.UNTRUSTED.strip() in msgs[-1]["content"]   # stesse cautele di una ricerca chiesta dal modello
         run(ag.run_turn("e domani?")); assert rete.chiesto[-1] == LUNGA + " e domani?"   # un seguito breve porta con sé la domanda
         run(ag.run_turn("meteo Roma")); assert rete.chiesto[-1] == "meteo Roma"   # breve ma nuova: la domanda di prima non esce, e non sporca la ricerca
-        for x in ("perché?", "e a Milano", "what about Rome?", "y mañana?", "et demain ?", "wann?", "E quando?"): assert FOLLOWS.match(x), x
-        for x in ("meteo Roma", "prezzo oro oggi", "elezioni Portogallo", "Euro 2028", "news today", "quanto costa iPhone"): assert not FOLLOWS.match(x), x
+        for x in ("perché?", "e a Milano", "what about Rome?", "y mañana?", "et demain ?", "wann?", "E quando?", "E?", "¿Cómo?", "Combien ?", "Por quê?", "wie viel?", "ed ora?"): assert FOLLOWS.match(x), x
+        for x in ("meteo Roma", "prezzo oro oggi", "elezioni Portogallo", "Euro 2028", "news today", "quanto costa iPhone", "Ed Sheeran concerti"): assert not FOLLOWS.match(x), x
         n = len(rete.chiesto); run(ag.run_turn("ciao")); assert len(rete.chiesto) == n and not ag._web_first("continua")
         assert not ag.is_chat("meteo Roma") and ag.is_chat("ciao")   # breve ma da cercare: servono gli strumenti
         assert ag._web_first(LUNGA) and not ag._web_first(LUNGA + kinds.VOICE_NOTE)   # a voce conta la velocità

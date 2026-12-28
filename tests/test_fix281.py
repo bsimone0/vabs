@@ -110,6 +110,10 @@ def test_con_la_chat_va_via_il_riassunto():
             assert "nota mia" in f.read_text() and len(notes.recent(None)) == 1 and not memory._load_done(e.data)   # ciò che ha chiesto di ricordare resta
             D = _chat(w.st, d, "code", "2026-12-28 menu", ("user", "x")); notes.write_note(d, "titolo con la data", "chat", title=D.title, when=D.updated)
             assert (await w.req("POST", "/api/chats/delete", {"id": D.id}))[0] == 200 and restano() == ([], []), restano()
+            for resta, via in (("A:B", "A/B"), ("Meteo", "2026-12-28 Meteo")):   # titoli diversi, stesso nome di file: la nota della chat rimasta non si tocca
+                R = _chat(w.st, d, "code", resta, ("user", "x")); X = _chat(w.st, d, "code", via, ("user", "x")); notes.write_note(d, "della rimasta", "chat", title=resta, when=R.updated)
+                assert (await w.req("POST", "/api/chats/delete", {"id": X.id}))[0] == 200 and restano()[0] == ["della rimasta"], restano()
+                assert (await w.req("POST", "/api/chats/delete", {"id": R.id}))[0] == 200 and restano()[0] == [], restano()
             P = _chat(w.st, d, "code", "persa", ("user", "x")); notes.write_note(d, "registro perso", "chat", title=P.title, when=P.updated); memory.add_entry(f, f"{giorno} «persa»: registro perso")
             memory._done_path(e.data).write_text("{rotto"); assert restano() == (["registro perso"], ["registro perso"])
             assert (await w.req("POST", "/api/chats/delete", {"id": P.id}))[0] == 200 and restano() == ([], []), restano()   # valgono data e titolo

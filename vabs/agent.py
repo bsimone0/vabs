@@ -153,11 +153,11 @@ def user_words(text: str) -> str:
     return text.replace(kinds.VOICE_NOTE, "")
 
 
-OUTSIDE = frozenset({"search_notes", "web_search"})   # riusciti: la risposta viene da note, chat e pagine, che chi ricontrolla non vede
+OUTSIDE = frozenset({"search_notes", "web_search", "web_fetch"})   # riusciti: la risposta viene da note, chat e pagine, che chi ricontrolla non vede
 # breve seguito della domanda di prima («e domani?», «perché?», «what about Rome?»): da solo non dice niente a un motore di ricerca
-FOLLOWS = re.compile(r"^\W*(?:(?:e|ed|ma|però|invece|anche|allora|and|but|or|what about|how about|y|e?t|pero|mais|und|aber|mas)\s"
-                     r"|(?:perch[eé]|quando|dove|chi|come|come mai|quant[oaie]|qual[ei]|why|when|where|who|how|how much|por qu[eé]|cu[aá]ndo|d[oó]nde|qui[eé]n|pourquoi|quand|o[uù]|qui"
-                     r"|warum|wann|wo|wer|wie|porqu[eê]|quem|onde)\W*$)", re.I)
+FOLLOWS = re.compile(r"^\W*(?:(?:e|ma|però|invece|anche|allora|and|but|what about|how about|y|et|pero|mais|und|aber|mas)(?:\s|\W*$)|ed\s+[aeiou]"
+                     r"|(?:perch[eé]|quando|dove|chi|come|come mai|quant[oaie]|qual[ei]|why|when|where|who|how|how much|por qu[eéê]|c[oó]mo|cu[aá]ndo|cu[aá]nt[oa]s?|cu[aá]l|d[oó]nde|qui[eé]n|pourquoi|comment|combien|quand|o[uù]|qui"
+                     r"|warum|wann|was|wo|wer|wie|wie viel|porqu[eê]|quem|onde)\W*$)", re.I)
 
 # la richiesta parla di una chat precedente. I modelli piccoli non chiedono da soli di cercare: lo fa V.A.B.S prima di farli rispondere
 RECALL = re.compile(r"\b(?:altr[ae] (?:chat|conversazion\w+)|(?:chat|conversazion\w+) (?:precedent\w+|passat\w+|scors\w+|di (?:ieri|prima))|altra volta|(?:volta|settimana) scorsa"

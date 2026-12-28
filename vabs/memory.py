@@ -387,10 +387,12 @@ def drop_chats(data: Path | str, store: Any, gone: list[Any]) -> int:
         if any(r is not None for _, r in recs):
             _save_done(data, done)
         others = {str(r["line"]) for r in done.values() if isinstance(r, dict) and r.get("line")}
-        heads = {_head(m) for m in store._metas()}
+        left = store._metas()
+        heads, names = {_head(m) for m in left}, {notes.chat_name(m.title or "chat", m.updated) for m in left}
+        kept = {str(r["note"]) for r in done.values() if isinstance(r, dict) and r.get("note")}
         for m, rec in recs:
-            rec = {} if rec is None else rec   # registro perso o rovinato: valgono data e titolo
-            if not isinstance(rec, dict) or rec.get("state") == "niente":
+            rec = rec if isinstance(rec, dict) else {}   # registro perso o rovinato: valgono data e titolo
+            if rec.get("state") == "niente":
                 continue
             ok, head = _drop(rec), _head(m)
             if head not in heads:
@@ -398,8 +400,8 @@ def drop_chats(data: Path | str, store: Any, gone: list[Any]) -> int:
                 for ln in _entries(path.parent):
                     if ln[2:].startswith(head) and ln[2:] not in others:
                         ok = drop_entry(path, ln[2:]) or ok
-                if not rec.get("note"):
-                    ok = any([notes.drop_auto(p) for p in notes.of_chat(m.cwd, m.title or "chat", m.updated)]) or ok
+                if not rec.get("note") and notes.chat_name(m.title or "chat", m.updated) not in names:   # la nota può essere di una chat rimasta
+                    ok = any([notes.drop_auto(p) for p in notes.of_chat(m.cwd, m.title or "chat", m.updated) if str(p) not in kept]) or ok
             n += ok
     except Exception:  # noqa: BLE001
         pass

@@ -293,11 +293,16 @@ def drop_auto(path: Path | str | None) -> bool:
     return p is not None and p in auto() and delete_note(note_id(p))
 
 
-def of_chat(cwd: Path | str, title: str, when: float) -> list[Path]:
-    """le note automatiche di una chat senza legame salvato: stessa cartella, stesso giorno e stesso titolo (il nome che dà write_note)."""
+def chat_name(title: str, when: float) -> str:
+    """Il nome che write_note dà alla nota di una chat. Titoli diversi possono dare lo stesso nome («A/B» e «A:B»)."""
     from .memory import _clip
     head = re.sub(r"^\d{4}-\d{2}-\d{2}\s+", "", _clip(" ".join(title.split()), 50))
-    d, base = project_dir(cwd), f"{time.strftime('%Y-%m-%d', time.localtime(when))} {_clean(head[:50])}"
+    return f"{time.strftime('%Y-%m-%d', time.localtime(when))} {_clean(head[:50])}"
+
+
+def of_chat(cwd: Path | str, title: str, when: float) -> list[Path]:
+    """le note automatiche di una chat senza legame salvato: stessa cartella, stesso giorno e stesso titolo (il nome che dà write_note)."""
+    d, base = project_dir(cwd), chat_name(title, when)
     return [p for p in auto() if p.parent == d and re.fullmatch(re.escape(base) + r"(?: \(\d+\))?", p.stem)]
 
 
