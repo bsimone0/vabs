@@ -88,7 +88,7 @@ def test_microfono_errore_11():
              r"""let ascolti = 0, stati = 0, hudTurn = 0, vc = null, followUp = false, dictated = false; const fine = [], coda = [], attese = [], inviati = [], fallito = [];
       globalThis.setTimeout = (f, t) => { attese.push(t); coda.push(f); return f; }; globalThis.clearTimeout = f => { const i = coda.indexOf(f); if (i >= 0) coda.splice(i, 1); };
       window.webkitSpeechRecognition = class {}; window.VabsNative = {listen() { ascolti++; }, stop() {}};
-      function hudFail(t) { fallito.push(t); } function hudState() { stati++; } function wakeStop() {} function wakeStart() {} function vcEnd(t) { fine.push(t); }
+      const readBtn = null; function hudFail(t) { fallito.push(t); } function hudState() { stati++; } function wakeStop() {} function wakeStart() {} function vcEnd(t) { fine.push(t); }
       async function send(t) { inviati.push(t ?? inp.value); if (t == null) inp.value = ""; }
       """ + _cut("const SR = window.VabsNative", '$("#mic").onclick'))
     if not o:
@@ -133,7 +133,7 @@ def test_frase_spezzata_nel_browser():
       via(() => { vc = {id: "x"}; busy = true; }); out.sino_bene = evento("", "sì"); via(); out.fermato = evento("aborted", "ciao");""",
              r"""let vc = null, hudTurn = 0, followUp = false, dictated = false; const inviati = [], fallito = [], fine = [];
       window.webkitSpeechRecognition = class { start() {} stop() {} }; window.isSecureContext = true;
-      function hudFail(t) { fallito.push(t); } function hudState() {} function wakeStop() {} function wakeStart() {} function vcEnd(t) { fine.push(t); }
+      const readBtn = null; function hudFail(t) { fallito.push(t); } function hudState() {} function wakeStop() {} function wakeStart() {} function vcEnd(t) { fine.push(t); }
       async function send(t) { inviati.push(t ?? inp.value); if (t == null) inp.value = ""; }
       """ + _cut("const SR = window.VabsNative", "// Ascolto della frase di avvio"))
     if o:
@@ -175,7 +175,7 @@ def test_nell_app_il_microfono_si_apre_una_volta_sola():
 def test_il_guasto_si_legge_nello_schermo_della_voce():
     """fix271: l'avviso arrivava col microfono ancora «acceso» e hudState lo cancellava subito: restava «In attesa», anche col microfono negato."""
     from tests.test_fix265 import _cut, _run
-    finte = r"""let vc = null, hudTurn = 0, followUp = false, dictated = false; const wakeOn = false, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {}; window.isSecureContext = true;
+    finte = r"""let vc = null, hudTurn = 0, followUp = false, dictated = false; const readBtn = null, wakeOn = false, FLAT = false, wakePhrase = "x"; globalThis.scrollTo = () => {}; window.isSecureContext = true;
       function wakeStop() {} function wakeStart() {} function vcEnd() {} async function send() {}
       """ + _cut("let hudErr = null;", "function enterHud() {")
     casi = r"""const caso = (err, f) => { reset(CHAT); hudOn = true; hudErr = rec = vc = null; followUp = false; nativeTries = 3; f && f(); parla(); const s = $("#hst").textContent; finisce(err); return [s, $("#hst").textContent]; };

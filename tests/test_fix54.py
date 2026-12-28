@@ -83,7 +83,7 @@ def test_app_asks_mic_and_uses_server_voice():
     import re as _re
     tts_call = _re.search(r"const ttsFetch = .*?;\n", h, _re.S).group(0)
     assert '"X-Vabs": "1"' in tts_call                               # fix54b: senza, il server rifiuta e la voce di Piper non parte
-    assert "if (played) { sayDone(); return; }" in h                   # se Piper fallisce: voce del browser, mai silenzio
+    assert "if (played) { sayDone(); return played === parts.length; }" in h                   # se Piper fallisce: voce del browser, mai silenzio
     assert 'case "notice": case "error": hudMsg' not in h               # VOCE: solo conversazione
     assert "min-height:0" in h and "footer{flex:none" in h          # chat lunga: la barra per scrivere resta visibile
 

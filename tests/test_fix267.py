@@ -314,7 +314,7 @@ def test_pagina_dopo_un_riavvio():
       seq = 9; role = {admin: true}; out.coda = await giro(r(4000, "d", true, {type: "text"}));""", r"""
       const tray = [], rec = null; let failures = 0, loopOn = false, online = false, roleChecked = true, primed = false, poll = null, seq = 0, replay = false, firstLoad = true, lastAi = "", aiEl = null, aiBuf = "", thinkEl = null, vc = null, lista = 0, pieno = true; const VER = "", visti = []; cmdsLoaded = true;
       log.querySelector = () => pieno ? {} : null; sideLoad = () => { lista++; }; function show() {} function wakeStart() {} function chooseMode() {} function vcClear() {} function handle(e) { visti.push([e.type, replay]); } function offline() {} const setTimeout = f => { f(); return 0; };
-      """ + _cut("function wipe() {", "let offTimer = null;"))
+      const readBtn = null;""" + _cut("function wipe() {", "let offTimer = null;"))
     if not o:
         return
     nuova, elenco = "V.A.B.S si è riavviato: qui comincia una chat nuova", "Quella di prima è nell'elenco"

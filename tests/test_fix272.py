@@ -143,7 +143,7 @@ def test_codice_saltato_nella_lingua_della_voce():
     o = _run("const CAT = " + json.dumps(cat) + ", v = {};\n for (const l in CAT) { const T = s => CAT[l][s] ?? s, alpc = [], dette = [];" + r"""
         let ttsLocal = true, sayId = 0, ttsAudio = null, replay = false; const voiceReply = () => true, ttsFetch = async t => { alpc.push(t); return {ok: false, status: 404}; };
         const speechSynthesis = window.speechSynthesis = {cancel() {}, speak(u) { dette.push(u.text); }}; class SpeechSynthesisUtterance { constructor(t) { this.text = t; } }
-        """ + _cut("function chunks(t) {", "const ttsFetch = ") + _cut("async function say(text) {", "// ── Sì/No a voce") + r"""
+        """ + _cut("function chunks(t) {", "const ttsFetch = ") + "const readOff = () => {}, sayDone = readOff;" + _cut("async function sayHere(parts) {", "// ── Sì/No a voce") + r"""
         await say("Ecco. ```x = 1``` Fine."); v[l] = [alpc.join("|"), dette.join("|")].map(s => s.replace(/\s+/g, " ")); }
       out.v = v;""")
     if o:

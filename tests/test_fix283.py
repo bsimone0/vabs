@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -192,6 +193,94 @@ def test_pagina():
     assert o[0] == ["Controllo di schermo e mouse", "Privacy"] == o[1], o   # prima il nome, poi la sezione; ciò che qui non c'è non si propone
     assert o[2] == ["Aspetto"] and o[3] == ["Dimentica i riassunti"] and o[4][0] == "Dimentica i riassunti", o
     assert o[5] == o[6] == o[7] == [] and o[8] == ["Controllo di schermo e mouse"], o   # accenti e maiuscole non contano
+
+
+# ---------------------------------------------------------------- fix286: «Ascolta» e «Dai un parere» sotto ogni risposta, uscita da admin accanto a Impostazioni
+def _taglia(a: str, b: str) -> str:
+    return JS[JS.index(a):JS.index(b, JS.index(a))]
+
+
+def _nodo(codice: str) -> dict | None:
+    node = shutil.which("node")
+    if not node:
+        return None
+    r = subprocess.run([node, "-"], input=codice, capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+VOCE = """
+const T = s => s, esc = s => s, LOC = "it-IT", PAGE = "it", CP = "copia", OK = "ok", detto = [], avvisi = [], DESKTOP_APP = true, NATIVE = false;
+let hudOn = false, replay = true, ttsLocal = true, sayId = 0, ttsAudio = null, stato = 200, muta = false, lento = false;
+const voiceReply = () => false, $ = () => ({classList: {contains: () => true}}), sayDone = () => {}, tell = t => avvisi.push(t), stick = () => false, window = {speechSynthesis: 1}, URL = {createObjectURL: b => "blob:" + b, revokeObjectURL() {}};
+const ttsFetch = async t => stato === 200 ? {ok: true, status: 200, blob: async () => t} : {ok: false, status: stato};
+class Audio { constructor(s) { this.src = s || ""; } pause() { this.onpause && this.onpause(); } async play() { if (this.src.startsWith("blob:")) { detto.push(this.src.slice(5)); if (!lento) setTimeout(() => this.onended(), 0); } } }
+class SpeechSynthesisUtterance { constructor(t) { this.text = t; } }
+const speechSynthesis = {cancel() {}, speak(u) { if (muta) return u.onerror(); detto.push("qui:" + u.text); u.onstart(); setTimeout(u.onend, 0); }};
+const bottone = () => ({innerHTML: "", title: "", attr: {}, setAttribute(k, v) { this.attr[k] = v; }}), attesa = (n = 5) => new Promise(ok => setTimeout(ok, n));
+"""
+
+
+def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
+    lunga = " ".join(f"Questa è la frase numero {i} di una risposta davvero molto lunga, che va letta tutta quanta fino in fondo senza saltare niente per strada e senza fermarsi a metà, qualunque cosa succeda." for i in range(20))
+    o = _nodo(VOCE + _taglia("// ASCOLTA E PARERE", "// FINE ASCOLTA E PARERE") + _taglia("function chunks(t) {", "const ttsFetch = ") + _taglia("function stopTalk() {", "let lastVoice")
+              + _taglia("async function sayHere(parts) {", "// ── Sì/No a voce") + "(async () => { const o = {}, lunga = " + json.dumps(lunga) + r""";
+      const a = bottone(), b = bottone();
+      await readAloud(a, lunga); o.tutta = [detto.length, detto.join(" ") === lunga, a.title, avvisi.length];
+      detto.length = 0; lento = true; readAloud(a, lunga); await attesa(); o.legge = [a.title, a.innerHTML === HALT, detto.length];
+      readAloud(b, "Altra risposta."); await attesa(); o.cambia = [a.title, b.title, detto.at(-1)];
+      readAloud(b, "Altra risposta."); await attesa(); o.ferma = [b.title, readBtn, detto.length, avvisi.length];
+      lento = false; detto.length = 0; await readAloud(a, "Ecco.\n|---|---|\n```x = 1```"); o.segni = detto.slice();
+      o.indirizzi = chunks("Vale 3.5 euro, vedi [il sito](https://www.esempio.org/a.b?c=1). " + "Parole. ".repeat(24) + "Fonte: https://www.esempio.org/notizie/uno.html fine.");
+      detto.length = 0; await readAloud(a, "|---|"); o.niente = [detto.length, avvisi.length, a.title];
+      detto.length = 0; stato = 503; await readAloud(a, "Prima. Seconda."); o.ripiego = [detto.slice(), ttsLocal];
+      stato = 404; await readAloud(a, "Prima."); o.manca = ttsLocal; detto.length = 0; muta = true; await readAloud(a, "Prima."); o.muta = [detto.length, avvisi.length, a.title];
+      detto.length = 0; await say("non richiesta"); o.zitta = detto.length;
+      console.log(JSON.stringify(o)); })();""")
+    if o is None:
+        return
+    assert o["tutta"] == [20, True, "Ascolta", 0], o   # oltre i dodici pezzi delle risposte a voce, anche con la voce spenta e la chat ricaricata
+    assert o["legge"] == ["Ferma", True, 1] and o["cambia"] == ["Ascolta", "Ferma", "Altra risposta."], o   # una alla volta
+    assert o["ferma"] == ["Ascolta", None, 2, 0], o   # il secondo tocco ferma, e non è un errore
+    assert o["segni"] == ["Ecco.\n|---|---|\n codice omesso."] and o["niente"] == [0, 0, "Ascolta"], o
+    assert o["indirizzi"][0].startswith("Vale 3.5 euro, vedi il sito. Parole.") and " esempio.org  fine." in o["indirizzi"][-1] and "http" not in str(o["indirizzi"]), o   # un indirizzo si sente col nome del sito, mai a pezzi
+    assert o["ripiego"] == [["qui:Prima. Seconda."], True] and o["manca"] is False, o   # senza la voce del PC c'è quella del browser
+    assert o["muta"] == [0, 1, "Ascolta"] and o["zitta"] == 0, o   # nessuna voce: lo dice; il resto parla solo quando deve
+
+
+def test_ascolto_si_ferma_da_solo():
+    assert "function stopTalk() { sayId++; readOff();" in JS and "function wipe() { if (readBtn) stopTalk();" in JS
+    assert "if (readBtn) stopTalk();" in _taglia('$("#mic").onclick = () => {', "if (window.VabsNative)")   # il microfono non sente la lettura
+
+
+def test_parere_apre_github_senza_la_chat():
+    """Il parere lo scrive e lo invia la persona: nell'indirizzo ci sono solo giudizio, app, Chat o Code e lingua."""
+    from urllib.parse import parse_qs, urlsplit
+    corpo = _taglia("function feedback() {", "// FINE ASCOLTA E PARERE")
+    assert "f.onclick = feedback;" in JS and "text" not in corpo.replace("textContent", "") and "api(" not in corpo and "fetch" not in corpo and "window.open" not in corpo
+    o = _nodo(VOCE.replace('$ = () => ({classList: {contains: () => true}})', "$ = () => d") + r"""
+      const el = () => ({focus() {}}), d = {open: false, close() {}, showModal() { this.vista = true; }, querySelector: el, querySelectorAll: () => []}, document = {body: {dataset: {kind: "chat"}}};
+      """ + _taglia("const icon = p", "let readBtn") + _taglia("const ISSUE = ", "// FINE ASCOLTA E PARERE") + "feedback(); console.log(JSON.stringify({html: d.innerHTML, vista: d.vista}));")
+    if o is None:
+        return
+    link = re.findall(r'<a [^>]*href="([^"]+)"', o["html"])
+    assert o["vista"] and len(link) == 2 and o["html"].count('rel="noopener noreferrer"') == 2 and "Annulla" in o["html"], o
+    for x, v in zip(link, ("👍 Good / Buona", "👎 To improve / Da migliorare")):
+        u = urlsplit(x); q = parse_qs(u.query)
+        assert (u.scheme, u.netloc, u.path) == ("https", "github.com", "/bsimone0/vabs/issues/new"), x
+        assert q == {"template": ["feedback.yml"], "title": ["[Feedback] " + v], "rating": [v], "where": ["PC app · Chat · it"]}, q
+    modulo = next((p for p in (ROOT / "pubblico/.github/ISSUE_TEMPLATE/feedback.yml", ROOT / ".github/ISSUE_TEMPLATE/feedback.yml") if p.exists()), None)
+    assert modulo, "manca il modulo"
+    m = modulo.read_text(encoding="utf-8"); campi = {b: a for a, b in re.findall(r"- type: (\w+)\n    id: (\w+)", m)}
+    assert campi == {"rating": "input", "why": "textarea", "where": "input", "model": "input", "checks": "checkboxes"}   # i nomi che l'app riempie
+    assert "This page is public" in m and "Questa pagina è pubblica" in m and "personal data" in m
+
+
+def test_riquadri_uscita_e_spegni():
+    css = HTML[:HTML.index("<body")]   # due fogli: quello di serie e quello dei temi piatti
+    assert "#cOff{color" not in css and "#tiles #cExit{color:#ffb4ab}" in css and "#tiles #cExit{color:var(--err)}" in css   # «Spegni PC» bianco come gli altri, «Esci» rosso com'era lui (scelta dell'utente)
+    r = HTML[HTML.index('<div id="tiles"'):HTML.index("</aside>")]
+    assert r.index('id="cSet"') < r.index('id="cExit"') and 'title="Esci da admin" aria-label="Esci da admin"' in r and "<span>Esci</span>" in r
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]

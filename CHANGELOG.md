@@ -14,7 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - App: choose whether to search the web, with the “Web” button next to Thinking: Automatic, Always (searches before every typed answer) or Never (no searches and no pages, by voice too; commands in Code still use the network).
 - App: a Search box in Settings.
 - App: Settings → Saved chats deletes all chats, only the Chats or only the Code ones, after asking. Voice chats are kept with the others. The copy that Claude Code keeps of those chats goes too, and so do their summaries, also when you delete a single chat.
-- App: “Copy” under every answer.
+- App: under every answer, “Copy”, “Listen” (reads all of it aloud, tap again to stop) and a thumb to give feedback. Feedback opens a public form on GitHub that you fill in and send with your own account; the question and the answer are not copied.
+- App: “Leave”, next to Settings, signs that device out of admin after asking.
 - App: a Settings page at the bottom of the chat sidebar, one page that scrolls with the buttons always at the side: Look, Language, Alerts, Voice, Pasted text, Models, Connections, Skills, Scheduled jobs, Phone, Memory, Saved chats, Privacy and Maintenance
 - Skills now work with every model, not only Claude: ChatGPT, the free models and the local ones (shortened for small models). V.A.B.S also reads ChatGPT's and Codex's skills from `~/.agents/skills` and `~/.codex/skills`, and each skill can be turned off
 - Text longer than 4,000 characters pasted in the app or in the terminal panel becomes an attachment: you can reread it, remove it or put it back in the box

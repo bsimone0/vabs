@@ -14,7 +14,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - App: scegli se cercare sul web, col pulsante «Web» accanto a Pensiero: Automatico, Sempre (cerca prima di ogni risposta scritta) o Mai (niente ricerche né pagine, anche a voce; i comandi di Code usano ancora la rete).
 - App: casella «Cerca» nelle Impostazioni.
 - App: Impostazioni → Chat salvate elimina tutte le chat, solo le Chat o solo quelle di Code, dopo averlo chiesto. Quelle a voce stanno insieme alle altre. Vanno via anche la copia che Claude Code tiene di quelle chat e i loro riassunti, pure quando elimini una chat sola.
-- App: «Copia» sotto ogni risposta.
+- App: sotto ogni risposta «Copia», «Ascolta» (la legge tutta ad alta voce, un altro tocco la ferma) e un pollice per dare un parere. Il parere apre un modulo pubblico su GitHub, che compili e invii tu col tuo account; domanda e risposta non vengono copiate.
+- App: «Esci», accanto a Impostazioni, toglie l'admin a quel dispositivo dopo averlo chiesto.
 - App: una scheda Impostazioni in fondo al pannello delle chat, una pagina sola che scorre con i pulsanti sempre di lato: Aspetto, Lingua, Notifiche, Voce, Testo incollato, Modelli, Collegamenti, Skill, Lavori programmati, Telefono, Memoria, Chat salvate, Privacy e Manutenzione
 - Le skill ora valgono per ogni modello, non solo per Claude: ChatGPT, i gratuiti e quelli del PC (accorciate per i modelli piccoli). V.A.B.S legge anche le skill di ChatGPT e Codex da `~/.agents/skills` e `~/.codex/skills`, e ogni skill si può spegnere
 - Un testo più lungo di 4.000 caratteri incollato nell'app o nel pannello del terminale diventa un allegato: si rilegge, si toglie o si rimette nella casella

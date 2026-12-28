@@ -193,7 +193,8 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Collegamenti</b> (Impostazioni, dal PC): incolli la chiave di un'altra IA e V.A.B.S ti dice se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa; il tetto è di 30 richieste al giorno e si cambia.</li>
    <li><b>Testo incollato</b>: oltre 4.000 caratteri diventa un allegato, che puoi rileggere, togliere o rimettere nella casella. Si spegne dalle Impostazioni.</li>
    <li><b>Modifiche e cartelle</b> (Code): <b>Vedi</b>, sotto la risposta, mostra file per file cosa ha cambiato l'ultima richiesta; la cartella si cambia dal pulsante sopra la casella o con <code>/cartella</code>, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
-   <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. «Esci da admin», in Telefono, vuole due tocchi, per non farti uscire per sbaglio.</li>
+   <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. <b>Esci</b>, a destra di Impostazioni, toglie i poteri di admin a quel dispositivo: prima lo chiede, e per rientrare serve la password.</li>
+   <li><b>Sotto ogni risposta</b>: Copia, Ascolta (la legge tutta con la voce del PC o del browser; un altro tocco la ferma) e il pollice per dare un parere. Il parere si scrive su GitHub, che è pubblico, e lo invii tu col tuo account: domanda e risposta non vengono copiate.</li>
    <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android e quella del PC non le supportano, e lì la voce Notifiche non c'è.</li>
    <li><b>App Android</b> (facoltativa): nel pannello delle chat, <b>Impostazioni → Telefono → App telefono</b> dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia. Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
   </ul>
@@ -209,7 +210,7 @@ footer{color:var(--soft);font-size:14px}
   <h3>Se qualcosa non va, dal telefono</h3>
   <ul>
    <li>Pagina vuota nell'app: controlla che l'indirizzo del PC sia giusto e inizi con https; dopo 5 secondi l'app mostra l'ultimo errore.</li>
-   <li>Chiede ancora la password admin: hai toccato «Esci da admin» (due tocchi) o la sessione sul browser è scaduta (168 ore).</li>
+   <li>Chiede ancora la password admin: hai toccato «Esci» accanto a Impostazioni o la sessione sul browser è scaduta (168 ore).</li>
    <li>La voce non risponde: l'ingresso VOCE lo accende l'admin. Sì/No fermo: i pulsanti si riattivano dopo 25 secondi.</li>
    <li>Risposte lente: di solito è il modello gratuito (20-30 secondi); Groq e Gemini restano spenti finché non li abiliti tu con <code>--groq-terms</code> o <code>--gemini-terms</code>.</li>
    <li>Notifiche: arrivano solo dalla web app (PWA) installata da Chrome, non dall'app Android; accendi Notifiche una volta sola, da Impostazioni.</li>

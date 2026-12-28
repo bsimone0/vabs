@@ -125,9 +125,9 @@ WEB_BUTTONS = {
     "Impostazioni → Collegamenti": ("/collegamenti", "/chiave", "/free"),
     "Impostazioni → Lavori programmati": ("/jobs",),
     "Impostazioni → Manutenzione": ("/diagnostica", "/ripara"),
-    "Impostazioni → Telefono": ("/telefono", "/dispositivi", "/collega", "/esci-admin"),
+    "Impostazioni → Telefono": ("/telefono", "/dispositivi", "/collega"),
     "Impostazioni → Notifiche": ("/notifiche",),
-    "il pannello delle chat": ("/new", "/clear", "/history", "/resume", "/note", "/status", "/consumi", "/spegni"),
+    "il pannello delle chat": ("/new", "/clear", "/history", "/resume", "/note", "/status", "/consumi", "/spegni", "/esci-admin"),
     "sotto la casella, in Code": ("/cartella", "/mode"),
 }
 

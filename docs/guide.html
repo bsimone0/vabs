@@ -194,7 +194,8 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Connections</b> (Settings, on the PC): paste another AI's key and V.A.B.S tells you whether it is free or paid. What costs money stays off until you allow spending; the cap is 30 requests a day and you can change it.</li>
    <li><b>Pasted text</b>: over 4,000 characters it becomes an attachment you can reread, remove or put back in the box. You can turn this off in Settings.</li>
    <li><b>Changes and folders</b> (Code): <b>View</b>, under the answer, shows file by file what the last request changed; the folder is changed with the button above the message box or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
-   <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. "Sign out of admin", in Phone, needs two taps, so you do not leave by accident.</li>
+   <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. <b>Leave</b>, to the right of Settings, removes admin powers from that device: it asks first, and you need the password to get back in.</li>
+   <li><b>Under every answer</b>: Copy, Listen (reads all of it with the PC's or the browser's voice; tap again to stop) and the thumb to give feedback. You write the feedback on GitHub, which is public, and send it yourself with your own account: the question and the answer are not copied.</li>
    <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app and the PC app do not support them, so Alerts is not there.</li>
    <li><b>Android app</b> (optional): in the chat sidebar, <b>Settings → Phone → Phone app</b> shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language. There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
   </ul>
@@ -210,7 +211,7 @@ footer{color:var(--soft);font-size:14px}
   <h3>If something goes wrong, from the phone</h3>
   <ul>
    <li>Blank page in the app: check that the PC address is right and starts with https; after 5 seconds the app shows the last error.</li>
-   <li>Asks for the admin password again: you tapped "Sign out of admin" (two taps) or the browser session expired (168 hours).</li>
+   <li>Asks for the admin password again: you tapped "Leave" next to Settings or the browser session expired (168 hours).</li>
    <li>Voice does not answer: the VOICE entry is switched on by the admin. Yes/No stuck: the buttons re-enable after 25 seconds.</li>
    <li>Slow answers: usually the free model (20-30 seconds); Groq and Gemini stay off until you enable them with <code>--groq-terms</code> or <code>--gemini-terms</code>.</li>
    <li>Notifications: they come only from the web app (PWA) installed from Chrome, not from the Android app; turn on Alerts in Settings once.</li>

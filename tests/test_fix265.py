@@ -108,12 +108,12 @@ def test_cartella_e_modalita_solo_in_code():
 def test_ogni_voce_del_vecchio_menu_ha_un_posto():
     """fix272: il menu ⋯ non c'è più. Le sue diciotto voci stanno nella pagina, ognuna una volta sola."""
     tiles, opts = _cut('<div id="tiles"', "</aside>"), _cut('<div class="screen" id="opts"', '<div id="now">')
-    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "cUsage", "/help", "cOff", "cSet"]   # fix278: le impostazioni hanno la loro scheda
-    assert re.findall(r'id="(c\w+)"', opts) == ["cPush", "cVoice", "cVConf", "cPaste", "cDev", "cPhone", "cPair", "cExit", "cScreen", "cuBox"] and 'id="gWake"' in opts and 'id="themes"' in opts and 'id="langs"' in opts
+    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "cUsage", "/help", "cOff", "cSet", "cExit"]   # fix278: le impostazioni hanno la loro scheda; fix286: lì accanto si esce da admin
+    assert re.findall(r'id="(c\w+)"', opts) == ["cPush", "cVoice", "cVConf", "cPaste", "cDev", "cPhone", "cPair", "cScreen", "cuBox"] and 'id="gWake"' in opts and 'id="themes"' in opts and 'id="langs"' in opts
     assert 'data-cmd="/status"' in _cut('<div class="screen" id="usage">', '<div class="screen" id="devs"')
     for q in ("cNotes", "cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit", "cPush", "cPaste", "cUsage", "cOff", "cSet", "cSide", "cNew", "sNew"):
         assert HTML.count(f'id="{q}"') == 1 and re.search(r'\$\("#' + q + r'"\)(?: = \$\("#\w+"\))*\.onclick = |= \$\("#' + q + r'"\)\.onclick = ', HTML), q
-    assert all(re.search(r'class="orow aa" id="' + q + '"', opts) for q in ("cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit")) and "body:not(.adm) #opts .aa{display:none}" in HTML   # voci dell'admin: mai agli altri
+    assert all(re.search(r'class="orow aa" id="' + q + '"', opts) for q in ("cVoice", "cVConf", "cDev", "cPhone", "cPair")) and "body:not(.adm) #opts .aa{display:none}" in HTML   # voci dell'admin: mai agli altri
 
 
 def test_testi_in_cinque_lingue():

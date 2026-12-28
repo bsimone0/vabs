@@ -64,7 +64,7 @@ def test_senza_permesso_non_programma():
 def test_api_solo_admin_e_lista():
     assert any(c.startswith("/spegni") for c, _ in webui.web_rows())
     html = (Path(webui.__file__).parent / "web_static" / "index.html").read_text()
-    assert 'id="cOff"' in html and "/api/poweroff" in html and "confirm(" in html
+    assert 'id="cOff"' in html and "/api/poweroff" in html and "await ask(" in html[html.index("async function powerOff("):][:2500]   # lo spegnimento chiede sempre conferma
 
     async def go():
         with tempfile.TemporaryDirectory() as d:

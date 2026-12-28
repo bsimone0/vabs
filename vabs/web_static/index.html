@@ -208,7 +208,7 @@ body[data-kind=old] #kChat,body[data-kind=guest]:not(.locked) #kCode{display:non
 #gStat:disabled{cursor:default}#gStat .dot{width:8px;height:8px}#gStat .dot.on{background:var(--cy);box-shadow:none}
 #gQ{color:var(--violet)}#gQ:not(:empty)::before{content:"·";margin-right:8px;color:var(--soft)}#gQ.w{color:var(--warn)}#gQ.e{color:var(--err)}
 #log{gap:12px;padding:8px max(14px,calc((100% - var(--col))/2)) 16px}
-.msg{padding:10px 14px;border-radius:16px}.me{max-width:86%}.ract{align-self:flex-start;margin:-12px 0 -6px 2px}.ract .ico{width:40px;height:36px;border-radius:10px;opacity:.65}.ract .ico:hover,.ract .ico:focus-visible{opacity:1}.ract svg.ic{width:17px!important;height:17px!important}
+.msg{padding:10px 14px;border-radius:16px}.me{max-width:86%}.ract{align-self:flex-start;display:flex;gap:2px;margin:-12px 0 -6px 2px}.ract .ico{width:40px;height:36px;border-radius:10px;opacity:.65}.ract .ico:hover,.ract .ico:focus-visible{opacity:1}.ract svg.ic{width:17px!important;height:17px!important}
 .fresh #log{flex:0 1 auto;max-height:45%;padding-top:0;padding-bottom:12px}.fresh #log:empty{display:none}   /* gli avvisi stanno sotto il nome, senza mandare via la home */
 .wait footer,.wait #krow{visibility:hidden}   /* finché non si sa chi è: niente casella che poi diventa una password */
 .locked :is(#log,#now,#tray,#krow,footer){display:none!important}
@@ -291,10 +291,10 @@ body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex;flex:none;posi
 #sList .ct{min-height:50px;padding:5px 4px 5px 12px}#sList .ct b{font-size:15px}#sList .ct small{font-size:12px;color:var(--faint)}
 #tiles{flex:none;display:flex;flex-wrap:wrap;gap:5px}
 #tiles button{flex:1 1 30%;min-width:0;min-height:62px;padding:8px 1px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;border-radius:14px;border-color:rgba(255,255,255,.09);background:var(--fill);font-size:12px;font-weight:500;color:var(--tile,#c3cee0)}
-#tiles svg.ic{width:22px;height:22px}#tiles #cOff{color:#ffb4ab}#tiles #cPush[aria-pressed=true]{color:var(--cy);border-color:var(--cy)!important}
+#tiles svg.ic{width:22px;height:22px}#tiles #cExit{color:#ffb4ab}#tiles #cPush[aria-pressed=true]{color:var(--cy);border-color:var(--cy)!important}
 #tiles span{max-width:100%;padding-bottom:1px;overflow:hidden;text-overflow:ellipsis;line-height:1.2;text-wrap:balance}   /* un nome lungo va su due righe e le icone restano allineate */
 @media(max-width:340px){#tiles button{font-size:11px}}   /* telefoni molto stretti: «Téléphone» entra anche con quattro riquadri per riga */
-#tiles button{flex-basis:22%}#tiles #cSet{flex:1 1 100%;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:14.5px}#tiles #cSet span{padding:0}   /* quattro riquadri e, in fondo, le Impostazioni (come ChatGPT, Claude e Gemini) */
+#tiles button{flex-basis:22%}#tiles :is(#cSet,#cExit){flex:1 1 40%;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:14.5px}#tiles #cExit{flex:0 1 auto;max-width:45%;gap:8px;padding:0 12px}#tiles :is(#cSet,#cExit) span{padding:0}@media(max-width:340px){#tiles :is(#cSet,#cExit){gap:7px;padding:0 9px;font-size:13px}}   /* quattro riquadri e, in fondo, le Impostazioni (come ChatGPT, Claude e Gemini) */
 html.xl #tiles span{overflow-wrap:anywhere;hyphens:auto}   /* lingue aggiunte: nessuno ha misurato i nomi, una parola lunga va a capo invece di sparire */
 /* lingue che si scrivono da destra a sinistra: il pannello si apre dal lato del suo pulsante, i testi in altre lingue e il codice tengono il loro verso */
 [dir=rtl] #side{left:auto;right:0;transform:translateX(102%);border-right:0;border-left:1px solid var(--line)}[dir=rtl] body.side #side{transform:none}
@@ -343,7 +343,8 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 #ptx{justify-content:flex-start;align-items:stretch;text-align:left;gap:12px;z-index:7}#ptx>*{width:100%;max-width:760px;margin-inline:auto}#ptx #pBack{width:auto;align-self:flex-start;margin-inline:max(0px,calc((100% - 760px)/2));min-height:44px}#pBody{margin-block:0;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--fill);white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,monospace}
 .att .nm.open{cursor:pointer}
 #dlg{width:min(420px,calc(100vw - 32px));max-height:80dvh;padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--txt);box-shadow:0 18px 60px rgba(0,0,0,.5)}#dlg::backdrop{background:rgba(0,0,0,.55)}
-#dlg p{margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;text-align:start}#dlg :is(input,textarea){width:100%;margin:0 0 16px;padding:10px 12px;min-height:44px;border:1px solid var(--edge);border-radius:12px;background:var(--fill);color:var(--txt);font:inherit;font-size:16px}#dlg .bts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;padding:0 18px}
+#dlg p{margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;text-align:start}#dlg :is(input,textarea){width:100%;margin:0 0 16px;padding:10px 12px;min-height:44px;border:1px solid var(--edge);border-radius:12px;background:var(--fill);color:var(--txt);font:inherit;font-size:16px}#dlg .bts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;padding:0 18px}#dlg .due{display:grid;grid-template-columns:1fr 1fr;gap:8px}#dlg .due button{grid-column:1/-1;margin:0}#dlg a.pri svg{width:20px;height:20px;flex:none}#dlg a[data-no] svg{transform:rotate(180deg)}
+#dlg a.pri{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:4px 10px;border-radius:12px;background:var(--fill);border:1px solid var(--edge);color:var(--txt);text-decoration:none}#dlg a.pri:is(:hover,:focus-visible){border-color:var(--cy)}
 .orow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:var(--fill);text-align:left;color:var(--txt);cursor:pointer}
 .orow>svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}.orow>span{flex:1;min-width:0}.orow b{display:block;font-size:15px;font-weight:600}.orow small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--soft)}
 a.orow{text-decoration:none}.orow input{position:absolute;opacity:0;width:1px!important;height:1px;margin:0;padding:0}
@@ -410,7 +411,7 @@ textarea:focus{border-color:var(--acc)!important;box-shadow:none!important;outli
 #core::before{opacity:.1}#core .spin,#core .spinr,#core .spinf{opacity:.4}
 #hud.think{color:var(--warn)}#hud.err{color:var(--bad,#ff8a80)}html[data-theme=carta] #hud.err{color:var(--err)}
 #hmsg{color:var(--warn);border-color:var(--warn)}#hme::before{color:var(--acc)}
-#tiles #cOff{color:var(--err)}
+#tiles #cExit{color:var(--err)}
 #kinds button.soft,#sList .now small{color:var(--txt)}
 html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data-theme=carta] #hmsg{color:#7a5200}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important}}
@@ -426,7 +427,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <nav id="sList" aria-label="Chat salvate"></nav>
   <div id="tiles" role="group" aria-label="Strumenti e impostazioni">
     <button id="cNotes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/></svg><span>Note</span></button><button id="cUsage"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Stato</span></button><button data-cmd="/help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></svg><span>Aiuto</span></button><button id="cOff"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><span>Spegni PC</span></button>
-    <button id="cSet"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0-1.2-2.9h-.2a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 2.9-1.2v-.2a2 2 0 1 1 4 0V3a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg><span>Impostazioni</span></button>
+    <button id="cSet"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0-1.2-2.9h-.2a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 2.9-1.2v-.2a2 2 0 1 1 4 0V3a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg><span>Impostazioni</span></button><button id="cExit" title="Esci da admin" aria-label="Esci da admin"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/></svg><span>Esci</span></button>
   </div>
 </aside>
 <header>
@@ -526,7 +527,6 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
     <button class="orow aa" id="cDev"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span><b>Dispositivi</b><small>chi può entrare: approva, togli, rinomina</small></span></button>
     <button class="orow aa" id="cPhone"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>App telefono</b><small>come installarla, indirizzo e codice per entrare</small></span></button>
     <button class="orow aa" id="cPair"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700L12 17"/></svg><span><b>Collega un telefono</b><small>un link a tempo, con il codice QR da inquadrare</small></span></button>
-    <button class="orow aa" id="cExit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/></svg><span><b>Esci da admin</b><small>su questo dispositivo servirà di nuovo la password</small></span></button>
   </section>
   <section data-o="memoria" hidden><h2 class="oh">Memoria</h2><div id="meBox"></div></section>
   <section data-o="archivio" hidden><h2 class="oh">Chat salvate</h2><div id="arBox"></div></section>
@@ -697,12 +697,39 @@ function add(cls, html, raw) {
   el.className = cls; if (raw) el.textContent = html; else el.innerHTML = html;
   log.appendChild(el); if (s) log.scrollTop = log.scrollHeight; return el;
 }
-function copyRow(el, text) {   // «Copia» sotto ogni risposta, come nelle app delle IA. Copia il testo com'è scritto, senza i dettagli del turno
+function copyRow(el, text) {   // sotto ogni risposta, come nelle app delle IA: «Copia» (il testo com'è scritto, senza i dettagli del turno), «Ascolta» e «Dai un parere»
   if (el.nextElementSibling && el.nextElementSibling.classList.contains("ract")) return;
   const s = stick(), d = document.createElement("div"); d.className = "ract";
-  d.innerHTML = `<button class="bare ico" title="Copia" aria-label="Copia">${CP}</button>`; el.after(d); if (s) toEnd();
-  d.firstChild.onclick = async e => { const b = e.currentTarget, ok = await copyText(text.trim()); b.innerHTML = ok ? OK : CP; b.title = T(ok ? "Copiato" : "non riuscito: riprova"); setTimeout(() => { b.innerHTML = CP; b.title = T("Copia"); }, 1800); };
+  d.innerHTML = [["Copia", CP], ["Ascolta", EAR], ["Dai un parere", FB]].map(([n, i]) => `<button class="bare ico" title="${esc(T(n))}" aria-label="${esc(T(n))}">${i}</button>`).join(""); el.after(d); if (s) toEnd();
+  const [c, a, f] = d.children;
+  c.onclick = async e => { const b = e.currentTarget, ok = await copyText(text.trim()); b.innerHTML = ok ? OK : CP; b.title = T(ok ? "Copiato" : "non riuscito: riprova"); setTimeout(() => { b.innerHTML = CP; b.title = T("Copia"); }, 1800); };
+  a.onclick = () => readAloud(a, text); f.onclick = feedback;
 }
+// ASCOLTA E PARERE
+const icon = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const EAR = icon(`<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>`), HALT = icon(`<rect x="6" y="6" width="12" height="12" rx="2"/>`), FB = icon(`<path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2.500 2.300L13 10h5.500a2 2 0 0 1 2 2.400l-1.200 6a2 2 0 0 1-2 1.600H7"/>`);
+const MUTE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+let readBtn = null;   // il pulsante che sta leggendo: uno solo alla volta
+function readOff() { if (!readBtn) return; const b = readBtn; readBtn = null; b.innerHTML = EAR; b.title = T("Ascolta"); b.setAttribute("aria-label", b.title); }
+async function readAloud(b, text) {
+  const mine = b === readBtn; stopTalk(); if (mine) return;   // secondo tocco: si ferma
+  readBtn = b; b.innerHTML = HALT; b.title = T("Ferma"); b.setAttribute("aria-label", b.title);
+  if (!ttsAudio) { ttsAudio = new Audio(MUTE); ttsAudio.play().catch(() => {}); }   // telefoni: l'audio si sblocca nel tocco, la voce arriva dopo
+  const ok = await say(text, true);
+  if (readBtn === b) { readOff(); if (!ok) tell("Lettura non riuscita: qui la voce non c'è o non risponde"); }
+}
+// Il parere lo scrive e lo invia la persona, su GitHub e col suo account: lì è tutto pubblico, quindi domanda e risposta non partono mai da qui
+const ISSUE = "https://github.com/bsimone0/vabs/issues/new?template=feedback.yml";
+function feedback() {
+  const d = $("#dlg"), where = [DESKTOP_APP ? "PC app" : NATIVE ? "Android app" : "browser", document.body.dataset.kind === "code" ? "Code" : "Chat", PAGE].join(" · ");
+  const go = (v, t) => `<a class="pri" target="_blank" rel="noopener noreferrer"${v.startsWith("👎") ? ' data-no' : ""} href="${esc(ISSUE + "&title=" + encodeURIComponent("[Feedback] " + v) + "&rating=" + encodeURIComponent(v) + "&where=" + encodeURIComponent(where))}">${FB}${esc(T(t))}</a>`;
+  if (d.open) d.close();
+  d.innerHTML = `<p>${esc(T("Com'era questa risposta?\nSi apre GitHub, dove tutto è pubblico: il parere lo scrivi e lo invii tu, col tuo account. Domanda e risposta non vengono copiate."))}</p><div class="bts due">${go("👍 Good / Buona", "Buona")}${go("👎 To improve / Da migliorare", "Da migliorare")}<button>${esc(T("Annulla"))}</button></div>`;
+  d.onclose = null; d.querySelector("button").onclick = () => d.close();
+  d.querySelectorAll("a").forEach(a => { a.onclick = () => { setTimeout(() => d.close(), 50); }; });
+  d.showModal(); d.querySelector("button").focus();
+}
+// FINE ASCOLTA E PARERE
 const CP = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>`, OK = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
@@ -750,29 +777,44 @@ function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si
 }
 function chunks(t) {   // a frasi (max ~220 caratteri): la prima parte subito, le altre si preparano mentre parla
   const out = []; let cur = "";
-  for (const s of t.replace(/```[\s\S]*?```/g, " " + T("codice omesso.") + " ").match(/[^.!?;:\n]+[.!?;:\n]*/g) || []) {
+  t = t.replace(/```[\s\S]*?```/g, " " + T("codice omesso.") + " ").replace(/\[([^\]]+)\]\((?:https?:\/\/)?[^)\s]+\)/g, "$1").replace(/https?:\/\/(?:www\.)?([^/\s)]+)\S*/g, " $1 ");   // i collegamenti prima di dividere, se no un indirizzo si spezza e si sente a pezzi
+  for (const s of t.match(/(?:[^.!?;:\n]|[.!?;:](?=[\p{L}\p{N}]))+[.!?;:\n]*/gu) || []) {
     if ((cur + s).length > 220 && cur) { out.push(cur); cur = ""; }
     cur += s;
   }
   if (cur.trim()) out.push(cur);
-  return out.map(x => x.trim()).filter(Boolean).slice(0, 12);
+  return out.map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x));   // solo segni (righe di una tabella) = niente da dire: il PC risponderebbe «voce non disponibile»
 }
 const ttsFetch = text => fetch("/api/tts", {method: "POST", credentials: "same-origin", cache: "no-store",
   headers: {"Content-Type": "application/json", "X-Vabs": "1"}, body: JSON.stringify({text, voice: localStorage.ttsVoice || ""})});   // senza X-Vabs il server rifiutava
-function stopTalk() { sayId++; if (ttsAudio) ttsAudio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
+function stopTalk() { sayId++; readOff(); if (ttsAudio) ttsAudio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
 let lastVoice = false, dictated = false;   // l'ultima richiesta è arrivata a voce? (dictated = testo dal microfono)
 const voiceReply = () => hudOn || (ttsOn && lastVoice);   // scritto → risposta scritta; detto → risposta a voce
-async function say(text) {   // prima la voce umana del PC (Piper), se manca la voce del browser
-  if (!voiceReply() || !text || replay || $("#gate").classList.contains("show")) return;   // mai la cronologia ricaricata
+async function sayHere(parts) {   // voce del browser, una frase alla volta (i testi lunghi si fermavano a metà). false = non c'è o è muta
+  if (!("speechSynthesis" in window)) return false;
+  const id = ++sayId; speechSynthesis.cancel();
+  for (const p of parts) {
+    const ok = await new Promise(ok => {
+      const u = new SpeechSynthesisUtterance(p.replace(/[*`#|]/g, " ")), g = setTimeout(() => ok(false), 4000);
+      u.lang = LOC; u.onstart = () => clearTimeout(g); u.onend = () => ok(true); u.onerror = () => ok(false); speechSynthesis.speak(u); });
+    if (id !== sayId) return true;
+    if (!ok) { speechSynthesis.cancel(); return false; }
+  }
+  return true;
+}
+async function say(text, all) {   // prima la voce umana del PC (Piper), se manca la voce del browser. all = «Ascolta»: qualunque risposta, tutta; ritorna se l'ha letta
+  if (!all) { if (!voiceReply() || !text || replay || $("#gate").classList.contains("show")) return; readOff(); }   // mai la cronologia ricaricata
+  const parts = chunks(text); if (!all) parts.splice(12);
+  if (!parts.length) { sayDone(); return true; }
   if (ttsLocal) {
-    const id = ++sayId, parts = chunks(text);
+    const id = ++sayId;
     let played = 0;
     try {
       let next = ttsFetch(parts[0]);
       for (let i = 0; i < parts.length; i++) {
         const r = await next;
         if (id !== sayId) return;
-        if (!r.ok) { if (r.status === 404) ttsLocal = false; break; }
+        if (!r.ok) { if (r.status === 404 && !i) ttsLocal = false; break; }
         next = i + 1 < parts.length ? ttsFetch(parts[i + 1]) : null;
         const blob = await r.blob(); ttsAudio = ttsAudio || new Audio();   // stesso elemento sbloccato al tocco (telefoni)
         if (ttsAudio.src.startsWith("blob:")) URL.revokeObjectURL(ttsAudio.src);
@@ -784,8 +826,10 @@ async function say(text) {   // prima la voce umana del PC (Piper), se manca la 
         if (id !== sayId) return;
       }
     } catch (e) { /* rete o audio bloccato */ }
-    if (played) { sayDone(); return; }   // nulla riprodotto: voce del browser (mai silenzio)
+    if (id !== sayId) return true;   // fermata o superata intanto
+    if (played) { sayDone(); return played === parts.length; }   // nulla riprodotto: voce del browser (mai silenzio)
   }
+  if (all) return sayHere(parts);
   if (!("speechSynthesis" in window)) { if (hudOn) sayDone(); return; }   // nessuna voce: la risposta resta scritta, l'HUD va avanti
   const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " " + T("codice omesso") + " ").replace(/[*`#|]/g, " ").slice(0, 1200));
   u.lang = LOC; speechSynthesis.cancel();
@@ -998,7 +1042,7 @@ async function voicePerms() {   // permesso microfono + sblocco audio al tocco (
   // nell'app no: il permesso lo chiede Android, e aprire il microfono anche da qui metteva l'audio in modalità «chiamata» per 0,6 s prima di ogni conversazione
   try { if (!window.VabsNative) { const st = await navigator.mediaDevices.getUserMedia({audio: true}); st.getTracks().forEach(t => t.stop()); } }
   catch (e) { hudMsg("Microfono negato: consentilo nelle impostazioni del browser per parlare con V.A.B.S."); hudFail("Microfono negato", "Consentilo nelle impostazioni, poi tocca di nuovo"); }
-  try { ttsAudio = ttsAudio || new Audio(); ttsAudio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA="; await ttsAudio.play(); } catch (e) {}
+  try { ttsAudio = ttsAudio || new Audio(); ttsAudio.src = MUTE; await ttsAudio.play(); } catch (e) {}
   try { const c = new (window.AudioContext || window.webkitAudioContext)(); await c.resume(); const o = c.createBufferSource(); o.buffer = c.createBuffer(1, 1, 22050); o.connect(c.destination); o.start(); } catch (e) {}
   try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
 }
@@ -1704,11 +1748,9 @@ for (const q of TBOX) $(q).addEventListener("click", e => {
   tlArm = ""; toolDo(a === "claude" ? {act: a, on: !tl.claude} : {act: a, name});
 });
 // FINE STRUMENTI
-let exitArm = 0;   // due tocchi per uscire (niente confirm(): nella WebView dell'app non è affidabile)
-
-$("#cExit").onclick = async () => { const bt = $("#cExit b");
-  if (!exitArm) { bt.textContent = T("tocca ancora per uscire"); exitArm = setTimeout(() => { exitArm = 0; bt.textContent = T("Esci da admin"); }, 4000); return; }
-  clearTimeout(exitArm); exitArm = 0; bt.textContent = T("Esci da admin"); await api("/api/admin/logout", {}); role.admin = false; cmds = []; toChat(); localStorage.vabsMode = ""; sideOff(); gate(); homeLoad(); };
+$("#cExit").onclick = async () => {   // accanto a Impostazioni, con la domanda dentro l'app
+  if (!await ask("Uscire da admin su questo dispositivo? Per rientrare servirà la password admin.", {yes: "Esci"})) return;
+  await api("/api/admin/logout", {}); role.admin = false; cmds = []; toChat(); localStorage.vabsMode = ""; sideOff(); gate(); homeLoad(); };
 function handle(e) {
   const s = stick();
   if (hudOn) switch (e.type) {
@@ -1831,7 +1873,7 @@ function paintSub() { const d = $("#sub").dataset; $("#sub").textContent = d.s |
 
 function show(id) { ["login", "offline"].forEach(x => $("#" + x).classList.toggle("show", x === id)); }
 let failures = 0, loopOn = false, online = false, roleChecked = false, cmdsLoaded = false, primed = false;
-function wipe() { log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; }
+function wipe() { if (readBtn) stopTalk(); log.innerHTML = ""; aiEl = null; aiBuf = ""; thinkEl = null; lastAi = ""; }
 const held = () => !!(tray.length || rec || hudOn || $("#in").value.trim() || ($("#lkKey") && $("#lkKey").value));   // qualcosa a metà: né riavvio né pagina ricaricata adesso
 let life = "";   // accensione del servizio a cui si riferisce seq
 async function loop() {
@@ -1922,7 +1964,6 @@ async function send(text, viaVoice = false) {
   const am = text.match(/^\/(telefono|dispositivi|notifiche|consumi|esci-admin)\s*$/i);   // comandi che aprono un pannello dell'app (come i pulsanti)
   if (am) { $("#in").value = ""; grow(); paintSug(); const b = $("#" + APPCMD[am[1].toLowerCase()]); if (DESKTOP_APP && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 nell'app PC non ci sono le notifiche push (la finestra non le supporta): le notifiche arrivano sul telefono, dalla versione web installata come app (PWA) 🔔 notifiche", true);
   if (NATIVE && am[1].toLowerCase() === "notifiche") return add("sys", "🔔 le notifiche push non funzionano nell'app Android (la WebView non le supporta): aprile dal browser Chrome del telefono con la versione installata come app (PWA)", true);
-  if (b && b.id === "cExit") openOpts("telefono", true);   // il secondo tocco che conferma si deve vedere
   if (b && b.id === "cPush") openOpts("notifiche", true);
   return b ? b.click() : add("sys err", "serve l'accesso admin", true); }
   const pm = text.match(/^\/collega(?:\s+(\d+(?:[.,]\d+)?|off|chiudi|spegni|stato))?\s*$/i);
@@ -2111,6 +2152,7 @@ function nativeMic() {   // app Android: il riconoscimento lo fa il sistema, il 
   wakeStop(); $("#mic").classList.add("rec"); paintGo(); window.VabsNative.listen(LOC); if (hudOn) hudState("listen");
 }
 $("#mic").onclick = () => {
+  if (readBtn) stopTalk();   // il microfono non deve sentire la lettura
   if (window.VabsNative) { nativeMic(); return; }
   if (!SR || !window.isSecureContext) {
     add("sys", !window.isSecureContext ? "🎤 Il microfono del browser funziona solo in HTTPS: sul PC esegui ./vabs.sh --web-setup (tailscale serve). Intanto usa il microfono della tastiera."

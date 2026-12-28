@@ -1,0 +1,39 @@
+name: Feedback on an answer / Parere su una risposta
+description: Tell us if an answer was good or could be better. / Dicci se una risposta era buona o da migliorare.
+title: "[Feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not paste private questions or answers, names, paths, keys, tokens or passwords: describe them in your own words.
+        **Questa pagina è pubblica.** Non incollare domande o risposte private, nomi, percorsi, chiavi, token o password: descrivile con parole tue.
+  - type: input
+    id: rating
+    attributes:
+      label: Rating / Giudizio
+      placeholder: "👍 Good / Buona · 👎 To improve / Da migliorare"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What was good, or what should change? / Cosa andava bene, o cosa cambieresti?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where / Dove
+      description: Filled in by the app; you can change or delete it. / Lo scrive l'app; puoi cambiarlo o toglierlo.
+      placeholder: "browser · Chat · en"
+  - type: input
+    id: model
+    attributes:
+      label: Model, if you know it / Modello, se lo sai
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Controlli
+      options:
+        - label: I did not include keys, tokens or personal data. / Non ho messo chiavi, token o dati personali.
+          required: true
