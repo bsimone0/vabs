@@ -777,8 +777,8 @@ function voiceCommand(t) {   // «cambia voce», «voce maschile/femminile»: si
 }
 function chunks(t) {   // a frasi (max ~220 caratteri): la prima parte subito, le altre si preparano mentre parla
   const out = []; let cur = "";
-  t = t.replace(/```[\s\S]*?```/g, " " + T("codice omesso.") + " ").replace(/\[([^\]]+)\]\((?:https?:\/\/)?[^)\s]+\)/g, "$1").replace(/https?:\/\/(?:www\.)?([^/\s)]+)\S*/g, " $1 ");   // i collegamenti prima di dividere, se no un indirizzo si spezza e si sente a pezzi
-  for (const s of t.match(/(?:[^.!?;:\n]|[.!?;:](?=[\p{L}\p{N}]))+[.!?;:\n]*/gu) || []) {
+  t = t.replace(/```[\s\S]*?```/g, " " + T("codice omesso.") + " ").replace(/\[([^\]\n]{1,300})\]\((?:https?:\/\/)?[^)\s]+\)/g, "$1").replace(/https?:\/\/(?:www\.)?([^/\s)]+)[^\s)]*?(?=[.,;:!?]{0,3}(?:[\s)]|$))/g, " $1");   // i collegamenti prima di dividere, se no un indirizzo si spezza e si sente a pezzi
+  for (const s of (t.match(/(?:[^.!?;:\n]|[.!?;:](?=[\p{L}\p{N}]))+[.!?;:\n]*/gu) || []).flatMap(f => f.length > 400 ? f.match(/[^]{1,400}(?:\s|$)|[^]{1,400}/g) : [f])) {   // senza punti si divide fra due parole: oltre 1200 caratteri il PC taglia
     if ((cur + s).length > 220 && cur) { out.push(cur); cur = ""; }
     cur += s;
   }
@@ -795,7 +795,7 @@ async function sayHere(parts) {   // voce del browser, una frase alla volta (i t
   const id = ++sayId; speechSynthesis.cancel();
   for (const p of parts) {
     const ok = await new Promise(ok => {
-      const u = new SpeechSynthesisUtterance(p.replace(/[*`#|]/g, " ")), g = setTimeout(() => ok(false), 4000);
+      const u = new SpeechSynthesisUtterance(p.replace(/[*`#|]/g, " ")), g = setTimeout(() => ok(false), 8000);
       u.lang = LOC; u.onstart = () => clearTimeout(g); u.onend = () => ok(true); u.onerror = () => ok(false); speechSynthesis.speak(u); });
     if (id !== sayId) return true;
     if (!ok) { speechSynthesis.cancel(); return false; }
@@ -803,7 +803,7 @@ async function sayHere(parts) {   // voce del browser, una frase alla volta (i t
   return true;
 }
 async function say(text, all) {   // prima la voce umana del PC (Piper), se manca la voce del browser. all = «Ascolta»: qualunque risposta, tutta; ritorna se l'ha letta
-  if (!all) { if (!voiceReply() || !text || replay || $("#gate").classList.contains("show")) return; readOff(); }   // mai la cronologia ricaricata
+  if (!all) { if (!voiceReply() || !text || replay || $("#gate").classList.contains("show")) return; if (readBtn) stopTalk(); }   // mai la cronologia ricaricata
   const parts = chunks(text); if (!all) parts.splice(12);
   if (!parts.length) { sayDone(); return true; }
   if (ttsLocal) {
@@ -816,7 +816,8 @@ async function say(text, all) {   // prima la voce umana del PC (Piper), se manc
         if (id !== sayId) return;
         if (!r.ok) { if (r.status === 404 && !i) ttsLocal = false; break; }
         next = i + 1 < parts.length ? ttsFetch(parts[i + 1]) : null;
-        const blob = await r.blob(); ttsAudio = ttsAudio || new Audio();   // stesso elemento sbloccato al tocco (telefoni)
+        const blob = await r.blob(); if (id !== sayId) return true;   // fermata mentre il pezzo arrivava
+        ttsAudio = ttsAudio || new Audio();   // stesso elemento sbloccato al tocco (telefoni)
         if (ttsAudio.src.startsWith("blob:")) URL.revokeObjectURL(ttsAudio.src);
         if (window.speechSynthesis) speechSynthesis.cancel();
         ttsAudio.src = URL.createObjectURL(blob);
@@ -827,7 +828,8 @@ async function say(text, all) {   // prima la voce umana del PC (Piper), se manc
       }
     } catch (e) { /* rete o audio bloccato */ }
     if (id !== sayId) return true;   // fermata o superata intanto
-    if (played) { sayDone(); return played === parts.length; }   // nulla riprodotto: voce del browser (mai silenzio)
+    if (all && played && played < parts.length) return sayHere(parts.slice(played));   // il PC ha smesso a metà: il resto lo legge il browser
+    if (played) { sayDone(); return true; }   // nulla riprodotto: voce del browser (mai silenzio)
   }
   if (all) return sayHere(parts);
   if (!("speechSynthesis" in window)) { if (hudOn) sayDone(); return; }   // nessuna voce: la risposta resta scritta, l'HUD va avanti
@@ -961,6 +963,7 @@ Object.entries(THEMES).forEach(([k, [nm, t]]) => {
 });
 
 function gate() {   // dispositivo non ancora admin: la stessa pagina, con la password al posto della casella
+  if (readBtn) stopTalk();   // da qui serve la password: la risposta non si deve più sentire
   document.body.classList.add("locked"); sideOff(); $("#pcb").classList.remove("show");
   for (const id of ["opts", "usage", "devs", "notes", "diffs"]) $("#" + id).style.display = "none";   // anche tolto dal PC a pagina aperta: titoli delle chat e schede spariscono subito
   $("#gerr").textContent = role.admin_set ? "" : "Password admin non impostata: sul PC  ./vabs.sh --admin-password";
@@ -1749,8 +1752,10 @@ for (const q of TBOX) $(q).addEventListener("click", e => {
 });
 // FINE STRUMENTI
 $("#cExit").onclick = async () => {   // accanto a Impostazioni, con la domanda dentro l'app
-  if (!await ask("Uscire da admin su questo dispositivo? Per rientrare servirà la password admin.", {yes: "Esci"})) return;
-  await api("/api/admin/logout", {}); role.admin = false; cmds = []; toChat(); localStorage.vabsMode = ""; sideOff(); gate(); homeLoad(); };
+  if (!await ask("Uscire da admin su questo dispositivo? Per rientrare servirà la password admin.", {yes: "Esci", bad: true})) return;
+  let d; try { d = await api("/api/admin/logout", {}); } catch (e) { d = {}; }
+  if (!d.ok) return tell("il PC non risponde");   // non è uscito: non farlo credere
+  role.admin = false; cmds = []; toChat(); localStorage.vabsMode = ""; sideOff(); gate(); homeLoad(); };
 function handle(e) {
   const s = stick();
   if (hudOn) switch (e.type) {

@@ -83,7 +83,7 @@ def test_ingresso():
       out.admin = await entra({admin: true, voice: true, admin_set: true}); out.password = await entra({admin_set: true, voice: true}); out.mai_messa = await entra({});
       out.parla = await entra({voice: true, admin_set: true}, () => { hudOn = true; }); out.voce_tolta = await entra({voice: false, admin_set: true}, () => { hudOn = true; });
       out.ospite = await entra({guest: true, logged: true, voice: true}); out.nuovo = await entra({guest: true, voice: true, admin_set: true});""",
-             r"""let vero = {}; async function loadRole() { return role = {status: 200, ...vero}; }
+             r"""let vero = {}; const readBtn = null; async function loadRole() { return role = {status: 200, ...vero}; }
       function exitHud() { hudOn = false; } function hudState() {} document.createElement = t => new El(t); El.prototype.append = function () {}; document.body.append = () => {};
       """ + _cut("function gate() {", "function showAck() {") + _cut("async function guestAckCheck() {", "\nfunction freshStart() {") + _cut("async function chooseMode() {", "function openBg() {") + "\nfunction showAck() {}")
     if not o:
@@ -143,7 +143,7 @@ def test_codice_saltato_nella_lingua_della_voce():
     o = _run("const CAT = " + json.dumps(cat) + ", v = {};\n for (const l in CAT) { const T = s => CAT[l][s] ?? s, alpc = [], dette = [];" + r"""
         let ttsLocal = true, sayId = 0, ttsAudio = null, replay = false; const voiceReply = () => true, ttsFetch = async t => { alpc.push(t); return {ok: false, status: 404}; };
         const speechSynthesis = window.speechSynthesis = {cancel() {}, speak(u) { dette.push(u.text); }}; class SpeechSynthesisUtterance { constructor(t) { this.text = t; } }
-        """ + _cut("function chunks(t) {", "const ttsFetch = ") + "const readOff = () => {}, sayDone = readOff;" + _cut("async function sayHere(parts) {", "// ── Sì/No a voce") + r"""
+        """ + _cut("function chunks(t) {", "const ttsFetch = ") + "const readBtn = null, sayDone = () => {};" + _cut("async function sayHere(parts) {", "// ── Sì/No a voce") + r"""
         await say("Ecco. ```x = 1``` Fine."); v[l] = [alpc.join("|"), dette.join("|")].map(s => s.replace(/\s+/g, " ")); }
       out.v = v;""")
     if o:

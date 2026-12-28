@@ -252,7 +252,7 @@ def test_pagina():
     assert "clearTray" not in block and '$("#in").value' not in block  # cambiare chat non butta la bozza né gli allegati
     assert 'e.type === "cleared")) { log.scrollTo({top: log.scrollHeight, behavior: "instant"});' in HTML   # chat lunga ripresa: si vede la fine
     assert "if (c.open) {" in block                                    # in uso altrove: non si riapre
-    logout = re.search(r"api\(\"/api/admin/logout\".*?\n", HTML)
+    logout = re.search(r"api\(\"/api/admin/logout\"[\s\S]*?homeLoad\(\); \};\n", HTML)
     assert logout and "sideOff()" in logout.group(0)                   # uscendo da admin i titoli spariscono dalla pagina
 
 

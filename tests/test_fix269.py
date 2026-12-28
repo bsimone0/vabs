@@ -144,7 +144,7 @@ def test_pagina_un_comando_del_menu_non_tocca_la_bozza():
 def test_pagina_senza_poteri_si_chiude_tutto():
     """fix272: la password non copre più la pagina. Uscendo da admin, o tolti dal PC a pagina aperta, titoli delle chat e schede aperte spariscono subito."""
     o = _run(r"""
-      reset(CODE); sideSet(true, false); reply["/api/chats"] = {total: 1, chats: [{id: "a", kind: "code", title: "SEGRETO", updated: 1, messages: 2, folder: "sito"}]}; side.key = ""; await sideLoad(); out.prima = $("#sList").innerHTML.includes("SEGRETO");
+      globalThis.readBtn = null; reset(CODE); sideSet(true, false); reply["/api/chats"] = {total: 1, chats: [{id: "a", kind: "code", title: "SEGRETO", updated: 1, messages: 2, folder: "sito"}]}; side.key = ""; await sideLoad(); out.prima = $("#sList").innerHTML.includes("SEGRETO");
       const schede = ["diffs", "notes", "devs", "usage", "opts"]; for (const id of schede) $("#" + id).style.display = "flex"; $("#pcb").c.add("show"); document.body.c.add("adm");
       role = {admin: false, admin_set: true}; gate();
       out.dopo = [$("#sList").textContent, side.d, document.body.c.has("adm"), document.body.c.has("side"), document.body.c.has("locked"), $("#pcb").c.has("show"), schede.filter(id => $("#" + id).style.display !== "none")];""", _cut("function gate() {", "function openPage() {"))

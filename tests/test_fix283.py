@@ -212,11 +212,11 @@ def _nodo(codice: str) -> dict | None:
 VOCE = """
 const T = s => s, esc = s => s, LOC = "it-IT", PAGE = "it", CP = "copia", OK = "ok", detto = [], avvisi = [], DESKTOP_APP = true, NATIVE = false;
 let hudOn = false, replay = true, ttsLocal = true, sayId = 0, ttsAudio = null, stato = 200, muta = false, lento = false;
-const voiceReply = () => false, $ = () => ({classList: {contains: () => true}}), sayDone = () => {}, tell = t => avvisi.push(t), stick = () => false, window = {speechSynthesis: 1}, URL = {createObjectURL: b => "blob:" + b, revokeObjectURL() {}};
-const ttsFetch = async t => stato === 200 ? {ok: true, status: 200, blob: async () => t} : {ok: false, status: stato};
+let aperta = true, parla = false, spenti = 0; const voiceReply = () => parla, $ = () => ({classList: {contains: () => aperta}}), sayDone = () => {}, tell = t => avvisi.push(t), stick = () => false, window = {speechSynthesis: 1}, URL = {createObjectURL: b => "blob:" + b, revokeObjectURL() {}};
+let ttsFetch = async t => stato === 200 ? {ok: true, status: 200, blob: async () => t} : {ok: false, status: stato};
 class Audio { constructor(s) { this.src = s || ""; } pause() { this.onpause && this.onpause(); } async play() { if (this.src.startsWith("blob:")) { detto.push(this.src.slice(5)); if (!lento) setTimeout(() => this.onended(), 0); } } }
 class SpeechSynthesisUtterance { constructor(t) { this.text = t; } }
-const speechSynthesis = {cancel() {}, speak(u) { if (muta) return u.onerror(); detto.push("qui:" + u.text); u.onstart(); setTimeout(u.onend, 0); }};
+let ora = null; const speechSynthesis = {cancel() { if (ora && ora.text === "Risposta a voce.") spenti++; const u = ora; ora = null; if (u && u.onerror) u.onerror(); }, speak(u) { if (muta) return u.onerror(); ora = u; detto.push("qui:" + u.text); if (u.onstart) u.onstart(); setTimeout(() => { if (ora === u) { ora = null; if (u.onend) u.onend(); } }, 3); }};
 const bottone = () => ({innerHTML: "", title: "", attr: {}, setAttribute(k, v) { this.attr[k] = v; }}), attesa = (n = 5) => new Promise(ok => setTimeout(ok, n));
 """
 
@@ -233,9 +233,15 @@ def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
       lento = false; detto.length = 0; await readAloud(a, "Ecco.\n|---|---|\n```x = 1```"); o.segni = detto.slice();
       o.indirizzi = chunks("Vale 3.5 euro, vedi [il sito](https://www.esempio.org/a.b?c=1). " + "Parole. ".repeat(24) + "Fonte: https://www.esempio.org/notizie/uno.html fine.");
       detto.length = 0; await readAloud(a, "|---|"); o.niente = [detto.length, avvisi.length, a.title];
+      o.pezzi = [chunks("parola ".repeat(600)), chunks("x".repeat(3000))].map(c => [Math.max(...c.map(x => x.length)), c.join(" ").replace(/\s+/g, " ").length]);
+      o.frasi = chunks("Vedi https://www.a.com/x. " + "Poi basta. ".repeat(20))[0].slice(0, 22); let t0 = Date.now(); chunks("[".repeat(60000) + " a"); o.svelto = Date.now() - t0 < 1000;
+      detto.length = 0; const vera = ttsFetch, blocco = {}; blocco.p = new Promise(ok => blocco.vai = ok); ttsFetch = async t => ({ok: true, status: 200, blob: async () => { await blocco.p; return t; }});
+      const giro = readAloud(a, "In arrivo."); await attesa(); readAloud(a, "In arrivo."); blocco.vai(); await giro; await attesa(); o.tardi = [detto.length, a.title];
+      let n = 0; ttsFetch = async t => n++ ? {ok: false, status: 500} : vera(t); await readAloud(a, lunga); o.meta = [detto[0].startsWith("qui:"), detto.slice(1).every(x => x.startsWith("qui:")), detto.map(x => x.replace("qui:", "")).join(" ") === lunga, avvisi.length]; ttsFetch = vera;
       detto.length = 0; stato = 503; await readAloud(a, "Prima. Seconda."); o.ripiego = [detto.slice(), ttsLocal];
       stato = 404; await readAloud(a, "Prima."); o.manca = ttsLocal; detto.length = 0; muta = true; await readAloud(a, "Prima."); o.muta = [detto.length, avvisi.length, a.title];
       detto.length = 0; await say("non richiesta"); o.zitta = detto.length;
+      muta = false; replay = false; aperta = false; parla = true; const lenta = readAloud(a, lunga); await attesa(1); await say("Risposta a voce."); await lenta; await attesa(20); o.voce = [detto.at(-1), detto.filter(x => x === "qui:Risposta a voce.").length, a.title, spenti];
       console.log(JSON.stringify(o)); })();""")
     if o is None:
         return
@@ -243,12 +249,20 @@ def test_ascolta_legge_tutta_la_risposta_e_si_ferma():
     assert o["legge"] == ["Ferma", True, 1] and o["cambia"] == ["Ascolta", "Ferma", "Altra risposta."], o   # una alla volta
     assert o["ferma"] == ["Ascolta", None, 2, 0], o   # il secondo tocco ferma, e non è un errore
     assert o["segni"] == ["Ecco.\n|---|---|\n codice omesso."] and o["niente"] == [0, 0, "Ascolta"], o
-    assert o["indirizzi"][0].startswith("Vale 3.5 euro, vedi il sito. Parole.") and " esempio.org  fine." in o["indirizzi"][-1] and "http" not in str(o["indirizzi"]), o   # un indirizzo si sente col nome del sito, mai a pezzi
+    assert o["indirizzi"][0].startswith("Vale 3.5 euro, vedi il sito. Parole.") and " esempio.org fine." in o["indirizzi"][-1] and "http" not in str(o["indirizzi"]), o   # un indirizzo si sente col nome del sito, mai a pezzi
+    assert [p[0] <= 401 for p in o["pezzi"]] == [True, True] and o["pezzi"][0][1] == 4199 and o["svelto"] and o["frasi"] == "Vedi  a.com. Poi basta", o   # senza punti si divide lo stesso, senza perdere niente
+    assert o["tardi"] == [0, "Ascolta"], o   # fermata mentre il pezzo arriva: non parte dopo
+    assert o["meta"] == [False, True, True, 0], o   # il PC smette a metà: il resto lo legge il browser
     assert o["ripiego"] == [["qui:Prima. Seconda."], True] and o["manca"] is False, o   # senza la voce del PC c'è quella del browser
+    assert o["voce"] == ["qui:Risposta a voce.", 1, "Ascolta", 0], o   # la risposta a voce ferma la lettura, e la lettura fermata non la interrompe
     assert o["muta"] == [0, 1, "Ascolta"] and o["zitta"] == 0, o   # nessuna voce: lo dice; il resto parla solo quando deve
 
 
 def test_ascolto_si_ferma_da_solo():
+    assert "if (readBtn) stopTalk();" in _taglia("function gate() {", 'classList.add("locked")')   # uscendo da admin non si sente più la risposta
+    esce = _taglia('$("#cExit").onclick', "homeLoad(); };")
+    assert "bad: true" in esce   # il tasto già pronto è «Annulla»
+    assert esce.index("if (!d.ok) return tell(") < esce.index("role.admin = false")   # il PC non risponde: non è uscito, e lo dice
     assert "function stopTalk() { sayId++; readOff();" in JS and "function wipe() { if (readBtn) stopTalk();" in JS
     assert "if (readBtn) stopTalk();" in _taglia('$("#mic").onclick = () => {', "if (window.VabsNative)")   # il microfono non sente la lettura
 
@@ -258,7 +272,7 @@ def test_parere_apre_github_senza_la_chat():
     from urllib.parse import parse_qs, urlsplit
     corpo = _taglia("function feedback() {", "// FINE ASCOLTA E PARERE")
     assert "f.onclick = feedback;" in JS and "text" not in corpo.replace("textContent", "") and "api(" not in corpo and "fetch" not in corpo and "window.open" not in corpo
-    o = _nodo(VOCE.replace('$ = () => ({classList: {contains: () => true}})', "$ = () => d") + r"""
+    o = _nodo(VOCE.replace('$ = () => ({classList: {contains: () => aperta}})', "$ = () => d") + r"""
       const el = () => ({focus() {}}), d = {open: false, close() {}, showModal() { this.vista = true; }, querySelector: el, querySelectorAll: () => []}, document = {body: {dataset: {kind: "chat"}}};
       """ + _taglia("const icon = p", "let readBtn") + _taglia("const ISSUE = ", "// FINE ASCOLTA E PARERE") + "feedback(); console.log(JSON.stringify({html: d.innerHTML, vista: d.vista}));")
     if o is None:
