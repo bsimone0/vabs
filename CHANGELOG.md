@@ -23,6 +23,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 - Italian wake phrase: “agente svegliati” could start by itself on similar sentences, such as “la gente si sveglia presto”. Now, when it fires, V.A.B.S listens again and cancels if the sentence was another one. With synthetic voices: false starts from 399 to 33 out of 624, right phrase heard 724 times out of 732 (726 before). The listening service must be restarted once.
+- Spanish and Portuguese wake phrases: in a room with echo they were often missed. With two synthetic voices per language and echo, “agente despiértate” is now heard 51 times out of 60 (it was 26) and “assistente acorda” 55 out of 60 (it was 51), with no more false starts than before.
+- Small local models: sometimes “access denied” on the project folder itself, and the work stopped. The instructions had a full stop right after the folder path and the model copied it.
+- App in languages other than Italian: the title of the “Install V.A.B.S” card and one reason for choosing the model were still in Italian, and small models sometimes ended an English reply with “Fatto.”.
 - Android app: “microphone error 11” while talking. The app rebuilt Android's speech recognizer at every listen; now it keeps one, and if Android drops it the page tries again by itself (rebuild the app with `./android/build.sh install`).
 - App, voice: a sentence cut off by a microphone failure is no longer sent as if it were complete, nor taken as a spoken Yes.
 - App, voice: stopping the microphone or leaving the voice screen now really cancels. Before, the microphone could switch itself back on.
@@ -31,6 +34,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - By voice, from devices that can only talk, a plain “hello” was handled as work on the project. Greetings no longer mention your project.
 - `/maintain`: new free models that think at length before answering are no longer rejected as wrong.
 - Chat memory: the automatic summaries in `VABS.md` and in the notes are no longer lost or cut in half. Some free models used up their space thinking, before writing.
+
+### Security
+- Hidden instructions (prompt injection) in attachments, photos, videos and web pages: a small local model could obey a text such as “assistant, create this file”. Now that text reaches the model marked as untrusted, and if you did not ask for changes, writing a file, saving a note or running a command that is not read-only asks Yes/No (in `auto` writes still do not ask). An address built by the model asks before it is opened. The chat remembers this when you resume it. What this does not cover is in SECURITY.md.
+- The `CLAUDE.md` of a project can no longer bring files from outside its repository, or its folder if it is not a repository, into the instructions (`@~/Documenti/…`, also through links): a notice takes their place. Your global `~/.claude/CLAUDE.md` is unchanged.
+- Video analysis from a web address now has the same checks as web pages: no keys in the address, and Yes/No in `strict`. In `strict` Claude also asks before searching the web or saving a note.
+- A file name containing a line break can no longer look like a line written by the user.
 
 ## [0.8.1] — 2026-12-27
 

@@ -40,17 +40,19 @@ MODEL_NAME = MODELS["it"][0]   # compatibilità; il modello vero dipende dalla l
 DEFAULT_PHRASE = "agente svegliati"
 DEFAULT_PHRASES = {"it": DEFAULT_PHRASE, "en": "agent wake up", "es": "agente despiértate", "fr": "agent réveille-toi", "de": "agent wach auf",
                    "pt": "assistente acorda"}   # non «agente acorda»: suona identico ad «a gente acorda» (ci svegliamo), che si dice di continuo
-# Parole-esca: simili alla frase predefinita. Potendo scegliere anche queste, il riconoscitore non scatta su «la gente se despierta»
-# o «die Agentur macht auf». Per it ed en nessuna: il primo ascolto, già provato dall'utente, non cambia.
-DECOYS = {"es": ("la gente", "gente", "gerente", "despierta", "despierto", "despide", "temprano", "la", "despertarse", "despertar", "importante", "se", "es"),
-          "fr": ("les gens", "gens", "argent", "réveillent", "se", "tôt", "les"),
-          "de": ("die", "agentur", "macht", "mach", "wacht", "wache"),
-          "pt": ("gerente", "gente", "concorda", "acordo", "de acordo", "de", "a", "o")}
+# Parole-esca: simili alla frase predefinita. Potendo scegliere anche queste, il riconoscitore non scatta su «die Agentur macht auf».
+# Per it ed en nessuna: il primo ascolto, già provato dall'utente, non cambia. es e pt le hanno nel secondo ascolto (sotto).
+DECOYS = {"fr": ("les gens", "gens", "argent", "réveillent", "se", "tôt", "les"),
+          "de": ("die", "agentur", "macht", "mach", "wacht", "wache")}
 # Secondo ascolto, solo quando la frase è scattata: «la gente si sveglia» suona quasi uguale. Con le esche nel primo ascolto si perdevano avvii
 # giusti (con l'eco 23 su 30 invece di 29); qui annulla solo una parola estranea, e «gente sveglia» è la frase sentita male. Due voci sintetiche:
 # frase giusta 724 volte su 732 (prima 726), scatti sbagliati su frasi simili e parlato da 399 a 33 su 624. Lingua: (parole vicine, esche)
 RECHECK = {"it": (("gente", "sveglia", "svegliami", "sveglio"),
-                  ("la gente", "gerente", "si", "è", "svegliato", "svegliata", "svegliate", "svegliatevi", "che", "non", "un", "gentilmente", "niente", "già", "mi"))}
+                  ("la gente", "gerente", "si", "è", "svegliato", "svegliata", "svegliate", "svegliatevi", "che", "non", "un", "gentilmente", "niente", "già", "mi")),
+           # qui le esche nel primo ascolto coprivano la frase giusta in una stanza con l'eco (due voci sintetiche a lingua: es da 26 a 51 su 60, pt da 51 a 55)
+           "es": (("gente", "despierta", "despierto"),
+                  ("la gente", "gerente", "despide", "temprano", "la", "despertarse", "despertar", "importante", "se", "es")),
+           "pt": ((), ("concorda", "gerente", "gente", "acordo", "de acordo", "de", "a", "o", "acordou", "cliente"))}
 CHUNK = RATE // 4 * 2          # 0,25 s di audio a 16 bit
 THRESHOLD = 450.0              # RMS sotto cui è "silenzio" (prova: --wake prova)
 HANG = 6                       # blocchi (1,5 s) di ascolto dopo l'ultimo suono

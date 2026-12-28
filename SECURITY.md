@@ -74,6 +74,14 @@ negligence.
   V.A.B.S recognises commands that try to turn it on, not scripts already written that do so: the sandbox stops those, because V.A.B.S's own data cannot be changed from inside it. Where there is no sandbox, every command asks Yes/No: read what you are approving.
 - **Hidden instructions (prompt injection)**: a file, a web page or the output of a command can contain text that
   misleads the model. Sandbox, filter and Yes/No limit the damage, they do not prevent it: do not use `auto` on other people's projects.
+  When the chat holds an attachment, a photo, a video or a web page and you did not ask for changes, in `normal` writing a file or saving a note asks Yes/No and says where it may come from (with attachments, photos and
+  videos, so does any command that is not read-only). A web address that you did not write, and that V.A.B.S did not find word for word in a search or a page, could carry out a piece of the chat: it asks before opening it (in `auto`
+  with the usual options). These limits remain:
+  - if you do ask to “create” or “fix”, in that turn V.A.B.S cannot tell your request from an order hidden in the attachment; what counts as an order is decided by a list of words, which can be wrong;
+  - with only a web page (no attachments) a short path on a site already seen opens without a question; a page can prepare several links and let something out through the choice of which one is opened; the text of a search goes to the search engine;
+  - project files are not treated as attachments: an instruction in someone else's source can make it write in that folder (go back with `annulla`);
+  - in `auto` writes do not ask; scheduled jobs and the free team work without these questions; a notification can be sent without a question;
+  - the reply can always contain sentences suggested by the attachment, such as a recommendation or a website.
 - **Chat is not a second sandbox**: it removes tools, it does not make the model trustworthy. A Chat has no commands and no access to your projects (checked in the code, for Claude and for the free models), but the model can
   still search the web and open pages without Yes/No (in `normal` and `auto`), read and write in `~/progetti/Chat`, read the memory notes (from other projects only what you asked it to remember, not the summaries of the work; notes are grouped by folder name, so a project called “Chat” shares them with your Chats), and ask you to confirm a scheduled job, a screen action or the copy of a file to
   Documents (in `auto` the copy does not ask). A hidden instruction in a page can therefore make it answer wrongly, or put a piece of the conversation in the address it opens: keys are filtered, personal text is not.

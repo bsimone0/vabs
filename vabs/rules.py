@@ -62,11 +62,13 @@ def _read(p: Path, tail: bool = False) -> str:
     return ""
 
 
-def _expand(p: Path, seen: set[Path], depth: int = 0, guard: AgentIgnore | None = None) -> list[tuple[Path, str]]:
-    """[(file, testo)] del file e dei suoi import @file, in ordine."""
+def _expand(p: Path, seen: set[Path], depth: int = 0, guard: AgentIgnore | None = None, within: Path | None = None) -> list[tuple[Path, str]]:
+    """[(file, testo)] del file e dei suoi import @file, in ordine. `within`: niente file fuori da quella cartella, link compresi (il CLAUDE.md di un progetto scaricato poteva mettere nel prompt «@~/Documenti/privato.txt», che read_file nega)."""
     rp = p.resolve()
     if rp in seen:
         return []
+    if within is not None and not rp.is_relative_to(within):
+        return [(rp, f"(import ignorato: {p.name} è fuori dal progetto; spostalo dentro o importalo dal CLAUDE.md globale)")] if rp.is_file() else []
     seen.add(rp)
     text = _read(rp, tail=depth > 0)
     if not text:
@@ -78,8 +80,19 @@ def _expand(p: Path, seen: set[Path], depth: int = 0, guard: AgentIgnore | None 
             ref = ref if ref.is_absolute() else rp.parent / ref
             if guard is not None and guard.is_ignored(ref):   # «@.env» non deve portare segreti nel prompt
                 continue
-            out += _expand(ref, seen, depth + 1, guard)
+            out += _expand(ref, seen, depth + 1, guard, within)
     return out
+
+
+def _project_root(pf: Path) -> Path:
+    """Fin dove arrivano gli import di un CLAUDE.md di progetto: la radice del suo repository git, altrimenti la sua cartella (mai la casa)."""
+    d, home = pf.parent.resolve(), Path.home().resolve()
+    for x in (d, *d.parents):
+        if x == home or x in home.parents:
+            break
+        if (x / ".git").exists():
+            return x
+    return d
 
 
 def sources(cwd: str | Path) -> list[tuple[str, Path, str]]:
@@ -91,7 +104,7 @@ def sources(cwd: str | Path) -> list[tuple[str, Path, str]]:
     if g is not None:
         out += [("globali" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(g, seen, guard=guard))]
     for pf in project_files(cwd):
-        out += [("progetto" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(pf, seen, guard=guard))]
+        out += [("progetto" if i == 0 else "importato", f, t) for i, (f, t) in enumerate(_expand(pf, seen, guard=guard, within=_project_root(pf)))]
     return out
 
 

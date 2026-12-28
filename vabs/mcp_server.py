@@ -258,7 +258,7 @@ class Team:
         self._log("cerca_web", bool(res), 0)
         if not res:
             return "nessun risultato"
-        return "\n".join(f"- {r.get('title', '')}\n  {r.get('url', '')}\n  {r.get('snippet', '')}" for r in res)
+        return webtools.UNTRUSTED + "\n".join(f"- {r.get('title', '')}\n  {r.get('url', '')}\n  {r.get('snippet', '')}" for r in res)
 
     async def cerca_note(self, query: str, tutti_i_progetti: bool = False) -> str:
         """memoria lunga (vault Obsidian), solo lettura locale."""

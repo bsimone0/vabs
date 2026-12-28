@@ -1,16 +1,18 @@
-# V.A.B.S — agente AI da terminale per Windows, macOS e Linux: risparmia la quota di Claude, privato per progetto, modelli gratuiti o quelli che colleghi
+# V.A.B.S — agente AI per il tuo PC, da app, telefono, voce o terminale: risparmia la quota di Claude, privato per progetto, modelli gratuiti o quelli che colleghi
 
 **Lingua / Language:** Italiano · [English](README.md)
 
-V.A.B.S è un assistente da terminale per programmare e gestire il PC. Manda il lavoro di tutti i giorni a **modelli AI
+V.A.B.S è un assistente per programmare e gestire il PC, su Linux, macOS e Windows. Si usa da un'**app con Chat, Code e
+Parla** (una finestra sul PC, o il telefono), a **voce** oppure nel **terminale**. Manda il lavoro di tutti i giorni a **modelli AI
 gratuiti** (Gemini, Groq, OpenRouter, o modelli locali con Ollama) e, se usi **Claude Code**, può passargli i compiti di
 programmazione più impegnativi, così il tuo piano Claude si spende dove serve. Legge e modifica file, esegue comandi con il
-tuo permesso (isolati in una gabbia su Linux) e si raggiunge anche dal telefono.
+tuo permesso (isolati in una gabbia su Linux).
 
-![V.A.B.S trova e corregge un bug con un modello gratuito (Gemini)](docs/demo.gif)
+![V.A.B.S corregge un errore dall'app con un modello locale, poi mostra le righe cambiate](docs/demo.gif)
 
-*Esecuzione vera (`vabs -p`, solo modelli gratuiti, Claude Code spento) con l'interfaccia italiana (`/lingua it`); di
-base l'interfaccia è in inglese.*
+*Esecuzione vera nell'app, in Code: un piccolo modello locale (`qwen3:4b-instruct` con Ollama), niente cloud, Claude
+Code spento; le pause oltre 1,5 s sono accorciate. Lo stesso lavoro si può fare nel terminale. Qui l'interfaccia è in
+italiano (`/lingua it`); di base è in inglese.*
 
 > **Piattaforma:** provato a fondo su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
 > supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), il primo **provato in parte**, il secondo **non ancora provato**: stesse
@@ -38,16 +40,17 @@ base l'interfaccia è in inglese.*
 - **Comandi controllati, poi isolati**: i comandi rischiosi chiedono Sì/No, le chiavi non vanno mai ai modelli, ogni
   modifica si annulla e su Linux ogni comando gira in una gabbia `bubblewrap`. Limiti e dettagli:
   [SECURITY.it.md](SECURITY.it.md).
-- **In locale e a distanza**: modelli locali facoltativi (Ollama; V.A.B.S propone solo quelli adatti a RAM/GPU), app web con Chat e Code separate,
-  per telefono o altri PC (via Tailscale), comandi vocali offline, lavori programmati, memoria del progetto e note.
+- **App, voce, terminale**: l'app ha Chat e Code separate, e Parla ascolta con un tocco; sta in una finestra sul PC
+  (`./setup_desktop.sh` su Linux) e sul telefono o su altri PC (via Tailscale).
+- **In locale e senza internet**: modelli locali facoltativi (Ollama; V.A.B.S propone solo quelli adatti a RAM/GPU), comandi vocali offline, lavori programmati, memoria del progetto e note.
 
 ## Per chi è
 
-- Sviluppatori che lavorano nel terminale e vogliono lì un agente AI di programmazione.
+- Sviluppatori che vogliono un agente AI di programmazione nel terminale, in un'app o sul telefono.
 - Chi usa Claude Code e vuole che il lavoro semplice non consumi il piano.
 - Chi è interessato ai modelli AI locali e all'automazione del PC.
 
-**Non** è un'app grafica per principianti: si installa dal terminale, le chiavi API vanno in un file e le conferme che
+Ha un'app, ma **non** è fatto per principianti: si installa dal terminale, le chiavi API vanno in un file e le conferme che
 chiede vanno lette.
 
 > **Lingua dell'interfaccia:** inglese di base, oppure italiano: `/lingua it` (si torna con `/language en`)
@@ -190,7 +193,7 @@ modelli `:free` di OpenRouter o con i modelli locali di Ollama. Cosa esce dal PC
 ./vabs.sh --checks
 ```
 
-Nell'ordine: chat nella cartella corrente; interfaccia a finestre; chiede conferma per ogni azione che non sia
+Nell'ordine: la finestra dell'app (o la chat nel terminale, se non c'è uno schermo o un browser; con `VABS_UI=cli` sempre il terminale); interfaccia a pannelli nel terminale; chiede conferma per ogni azione che non sia
 lettura; una domanda sola e poi esce; riprende l'ultima chat; i controlli d'integrità fatti a ogni avvio.
 
 Nella chat: `/help` elenca i comandi, `annulla` torna indietro dall'ultima modifica, `/clear` apre una chat nuova,

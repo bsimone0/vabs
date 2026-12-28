@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from . import esterni
 from .lean_tools import SMALL_LIMIT, compact, extra_from
 
 __all__ = ["estimate_tokens", "truncate_text", "view_file", "truncate_tool_output", "ContextManager"]
@@ -221,7 +222,7 @@ class ContextManager:
                 c = (c + " " if c else "") + f"[chiama: {calls}]"
             if role == "tool":
                 c = truncate_text(str(c), 150, head_ratio=0.5)
-            out.append(f"{role.upper()}: {c[:1200]}")
+            out.append(f"{role.upper()}: {c[:1200]}".replace("\n", "\n    "))   # «USER: …» dentro un file non sembra un turno
         return "\n".join(out)
 
     async def fit(self, router: _Router, task: str = "smart", tools: list[dict[str, Any]] | None = None,
@@ -257,7 +258,8 @@ class ContextManager:
                 text = res["text"].strip()
                 if not text:
                     raise ValueError("riassunto vuoto")
-                self.summary = text
+                kept = esterni.KEPT in self.summary or any(k in str(m.get("content") or "") for m in old for k in (esterni.MARK, "[allegato: "))
+                self.summary = text.replace(esterni.KEPT, "") + ("\n" + esterni.KEPT if kept else "")
                 report.summarized_messages += len(old)
             except Exception:
                 report.dropped_messages += len(old)  # PIVOT: il riassunto non funziona -> scarto i turni vecchi

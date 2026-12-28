@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import attachments, binanalysis, phone_actions, scheduler, screen, video, vision, watcher, webtools
+from . import esterni, attachments, binanalysis, phone_actions, scheduler, screen, video, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -150,7 +150,16 @@ class ExtTools:
         san = getattr(self.router, "san", None)
         return bool(san) and san.redact(text) != text
 
-    async def _web_gate(self, what: str) -> ToolResult | None:
+    async def _web_gate(self, what: str, url: str = "") -> ToolResult | None:
+        if self.mode != "strict" and url and self.watch.built_url(url):   # type: ignore[attr-defined]   # può portare fuori dati
+            title = self.watch.title("aprire un indirizzo che può contenere dati della chat")   # type: ignore[attr-defined]
+            if self.mode == "auto":   # niente Sì/No in auto: le opzioni di ciò che esce dalla cartella
+                from . import automode
+                ok = await automode.resolve(what, "indirizzo che può portare fuori dati della chat", self.choose, self.confirm) == automode.RUN   # type: ignore[attr-defined]
+            else:
+                ok = await self.confirm(title, url)   # type: ignore[attr-defined]
+            if not ok:
+                return ToolResult("L'utente ha RIFIUTATO di aprire questo indirizzo. Non riprovare con un altro simile.", False, refused=True, summary="rifiutato")
         if self.mode == "strict" and not getattr(self, "web_ok", False) \
                 and not await self.confirm(f"Accesso alla rete: {what}", what):  # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO l'accesso alla rete.", False, refused=True, summary="rifiutato")
@@ -168,17 +177,21 @@ class ExtTools:
         if not res:
             return ToolResult("Nessun risultato (o pagina di risposta non riconosciuta): riformula o usa web_fetch su un URL noto.", False, summary="0 risultati")
         body = "\n".join(f"{i}. {r['title']}\n   {r['url']}\n   {r['snippet']}" for i, r in enumerate(res, 1))
+        self.watch.saw("ricerca web", False)   # type: ignore[attr-defined]
+        self.watch.links("\n".join(str(r.get("url", "")) for r in res))   # type: ignore[attr-defined]
         return ToolResult(webtools.UNTRUSTED + body + "\n\n" + CITE_NOTE, summary=f"{len(res)} risultati")
 
     async def _t_web_fetch(self, url: str, max_tokens: Any = 3000) -> ToolResult:
         if self._leaks(url):
             return ToolResult("RIFIUTATO: l'URL contiene dati sensibili (possibile esfiltrazione).", False, summary="URL con dati sensibili")
-        if (r := await self._web_gate(f"scarica: {url}")):
+        if (r := await self._web_gate(f"scarica: {url}", url)):
             return r
         try:
             text = await asyncio.to_thread(webtools.fetch_text, url, max(500, min(int(max_tokens or 3000), 6000)))
         except webtools.WebError as e:
             return ToolResult(f"ERRORE: {e}", False, summary="download fallito")
+        self.watch.saw("pagina " + url[:50], False)   # type: ignore[attr-defined]
+        self.watch.links(text)   # type: ignore[attr-defined]
         return ToolResult(text + "\n\n" + CITE_NOTE, summary=url[:70])
 
     # ------------------------------------------------------------------ provider
@@ -491,7 +504,8 @@ class ExtTools:
             return ToolResult(f"ERRORE: {e}", False)
         if not ok:
             return ToolResult(f"ERRORE: {text}", False)
-        return ToolResult(truncate_text(f"[{p.name}, visto da {used}]\n{text}", 4000), summary=f"immagine {p.name} ({used})")
+        self.watch.saw("immagine " + p.name)   # type: ignore[attr-defined]
+        return ToolResult(f"[{p.name}, visto da {used}]\n" + esterni.wrap(truncate_text(text, 3700), "testo letto nell'immagine " + p.name), summary=f"immagine {p.name} ({used})")
 
     async def _t_analyze_video(self, source: str, question: str = "", frames: int = video.DEFAULT_FRAMES) -> ToolResult:
         """URL → solo titolo e sottotitoli; file → percorso risolto dal guard (.agentignore), fotogrammi a un modello gratuito."""
@@ -501,6 +515,11 @@ class ExtTools:
         except (TypeError, ValueError):
             frames = video.DEFAULT_FRAMES
         is_url = bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", source))
+        if is_url:   # stessi controlli di web_fetch (prima un indirizzo con una chiave passava, anche in strict)
+            if self._leaks(source):
+                return ToolResult("RIFIUTATO: l'URL contiene dati sensibili (possibile esfiltrazione).", False, summary="URL con dati sensibili")
+            if (r := await self._web_gate(f"scarica: {source}", source)):
+                return r
         p = None if is_url else self.guard.require(source, "read")   # type: ignore[attr-defined]
         try:
             ok, text = await video.analyze(self.router, source, p, question, frames)
@@ -509,7 +528,10 @@ class ExtTools:
         except Exception as e:  # noqa: BLE001 - ffmpeg/yt-dlp/rete: l'errore torna al modello, non abbatte l'agente
             return ToolResult(f"ERRORE: {type(e).__name__}: {e}", False)
         label = source if is_url else (p.name if p else source)
-        return ToolResult(truncate_text(text, 5000), ok, summary=f"video {label[:60]}")
+        if ok:
+            self.watch.saw("video " + label[:50])   # type: ignore[attr-defined]
+            text = esterni.wrap(truncate_text(text, 4700), "video " + label)
+        return ToolResult(truncate_text(text, 5200), ok, summary=f"video {label[:60]}")
 
     async def _t_add_language(self, language: str, remove: bool = False) -> ToolResult:
         """«aggiungi il polacco». Traduzione, controlli e scaricamenti stanno in languages.py; qui regole, Sì/No e resoconto. Il testo
@@ -575,7 +597,8 @@ class ExtTools:
         from . import notes
         if full and notes.vault_dir() is None:
             return ToolResult(f"ERRORE: {MEMORY_FILE} è troppo lungo (max {MEMORY_MAX} caratteri): chiedi all'utente di ripulirlo.", False)
-        if self.mode == "strict" and not await self.confirm(f"Aggiungere a {MEMORY_FILE}", "+ " + note):  # type: ignore[attr-defined]
+        if (self.mode == "strict" or (self.mode == "normal" and self.watch.unasked())) \
+                and not await self.confirm(self._title(f"Aggiungere a {MEMORY_FILE}"), "+ " + note):  # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO.", False, refused=True, summary="rifiutato")
         saved = notes.write_note(self.root, note, "nota")   # prima del VABS.md (l'import iniziale non la duplica)  # type: ignore[attr-defined]
         if full:

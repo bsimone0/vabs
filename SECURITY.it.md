@@ -75,6 +75,14 @@ dell'autore non copre la colpa grave.
   V.A.B.S riconosce i comandi che provano ad accenderlo, non gli script già scritti che lo fanno: quelli li ferma la gabbia, da dove i dati di V.A.B.S non si possono cambiare. Dove la gabbia non c'è, ogni comando chiede Sì/No: leggi cosa approvi.
 - **Istruzioni nascoste (prompt injection)**: un file, una pagina web o l'output di un comando può contenere testo che
   inganna il modello. Gabbia, filtro e Sì/No limitano i danni, non lo impediscono: con i progetti altrui non usare `auto`.
+  Quando nella chat c'è un allegato, una foto, un video o una pagina web e tu non hai chiesto di fare modifiche, in `normal` scrivere un file o salvare una nota chiede Sì/No, con scritto da dove può venire (con allegati, foto e
+  video anche un comando che non sia di sola lettura). Un indirizzo web che non hai scritto tu e che V.A.B.S non ha trovato alla lettera in una ricerca o in una pagina può portare fuori un pezzo della chat: prima di aprirlo chiede (in `auto`
+  con le opzioni di sempre). Restano questi limiti:
+  - se chiedi tu «crea» o «correggi», in quel turno V.A.B.S non distingue la tua richiesta da un ordine nascosto nell'allegato; che cosa è un ordine lo decide un elenco di parole, che può sbagliare;
+  - con la sola pagina web (senza allegati) un percorso corto su un sito già visto si apre senza domanda; una pagina può preparare più collegamenti e far uscire qualcosa dalla scelta di quale aprire; il testo di una ricerca va al motore di ricerca;
+  - i file del progetto non sono trattati come allegati: un'istruzione in un sorgente altrui può far scrivere in quella cartella (si torna indietro con `annulla`);
+  - in `auto` le scritture non chiedono; i lavori programmati e la squadra gratuita lavorano senza queste domande; una notifica può partire senza domanda;
+  - la risposta può sempre contenere frasi suggerite dall'allegato, come un consiglio o un sito.
 - **Chat non è una seconda gabbia**: toglie strumenti, non rende affidabile il modello. In una Chat non ci sono comandi né accesso ai tuoi progetti (lo controlla il codice, per Claude e per i modelli gratuiti), ma il modello può
   ancora cercare sul web e aprire pagine senza Sì/No (in `normal` e `auto`), leggere e scrivere in `~/progetti/Chat`, leggere le note di memoria (degli altri progetti solo ciò che hai chiesto di ricordare, non i riassunti del lavoro; le note si dividono per nome della cartella, quindi un progetto che si chiama «Chat» le ha in comune con le Chat) e chiederti conferma per un lavoro programmato, un'azione sullo
   schermo o la copia di un file in Documenti (in `auto` la copia non chiede). Un'istruzione nascosta in una pagina può quindi fargli dare una risposta sbagliata, o mettere un pezzo della conversazione nell'indirizzo che

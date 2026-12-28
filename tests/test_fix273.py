@@ -270,9 +270,24 @@ def test_comando_lingua():
         assert "Language removed" in dice("togli polacco")[0] and not languages.exists("pl")
 
 
+def test_percorso_senza_punto():
+    """fix274: «Cartella di lavoro: /percorso. Rispondi…»: il modello locale copiava anche il punto e list_dir veniva negato («/percorso.» è fuori)."""
+    from vabs import agent
+    for testo in (agent.SYSTEM_PROMPT, kinds.CHAT_SYSTEM):
+        assert re.findall(r"\{cwd\}(.)", testo, re.S) and set(re.findall(r"\{cwd\}(.)", testo, re.S)) == {"\n"}
+
+
+def test_scritte_rimaste_in_italiano():
+    """fix274: viste registrando la demo in inglese: il titolo della scheda «Installa» e il motivo della scelta del modello."""
+    pagina = (Path(webui.__file__).parent / "web_static" / "index.html").read_text(encoding="utf-8")
+    assert "Installa V.A.B.S" not in pagina and '📲 ${T("Installa")} V.A.B.S' in pagina
+    with casa():   # set_lang salva la scelta: mai nei dati veri
+        i18n.set_lang("en"); r = i18n.t("Claude Sonnet, ragionamento medium (regole: modifica di codice)"); assert r == "Claude Sonnet, reasoning medium (rules: code change)", r
+
+
 # ---------------------------------------------------------------- frase di avvio e voce
 def test_frase_di_avvio():
-    assert set(wakeword.MODELS) == set(wakeword.DEFAULT_PHRASES) == set(i18n.LANGS) | set(i18n.EXTRA) and set(wakeword.DECOYS) == set(i18n.EXTRA)
+    assert set(wakeword.MODELS) == set(wakeword.DEFAULT_PHRASES) == set(i18n.LANGS) | set(i18n.EXTRA) and set(wakeword.DECOYS) | set(wakeword.RECHECK) == {"it", *i18n.EXTRA} and not set(wakeword.DECOYS) & set(wakeword.RECHECK)   # fix274: le esche stanno in un ascolto solo
     with casa() as d:
         _pieno(); _pieno("ja")
         for code in (*wakeword.MODELS, "pl"):
@@ -313,6 +328,14 @@ def test_secondo_ascolto_italiano():
         assert len(prova("la gente", primo="la gente")[1]) == 1   # se non scatta non si riascolta nulla: niente lavoro in più
         wakeword.save_conf(d, {"phrase": "ehi vabs"}); n, giri = prova("la gente si", primo="ehi vabs"); assert n == 1 and len(giri) == 1   # frase scelta dall'utente
         wakeword.save_conf(d, {}); i18n.set_lang("en"); n, giri = prova("la gente si", primo="agent wake up"); assert n == 1 and len(giri) == 1   # le altre lingue non cambiano
+        # fix274: spagnolo e portoghese, primo ascolto con la frase sola (con l'eco le esche la coprivano), esche nel secondo
+        for code, frase, si, no in (("es", "agente despiértate", ("agente despierta", "gente despiértate", ""), ("la gente se despierta", "gerente despierto", "gente se despide")),
+                                    ("pt", "assistente acorda", ("assistente acorda [unk]", "assistente", ""), ("assistente concorda", "a gente acorda", "assistente acordou"))):
+            i18n.set_lang(code); near, decoy = wakeword.RECHECK[code]
+            assert wakeword.phrase_for({}) == frase and wakeword.decoys_for(frase) == () and not set(near) & set(decoy) and not {w for x in (*near, *decoy) for w in x.split()} & set(frase.split()), code
+            assert all(prova(x, primo=frase)[0] == 1 for x in (frase, *si)), code
+            for x in no:
+                n, giri = prova(x, primo=frase); assert n == 0 and giri[1][1] == near + decoy, (code, x)
 
 
 def test_voce():

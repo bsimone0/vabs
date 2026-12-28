@@ -1,16 +1,18 @@
-# V.A.B.S — terminal AI agent for Windows, macOS and Linux: spares your Claude quota, private by design, free models or any you connect
+# V.A.B.S — AI agent for your PC, from an app, your phone, your voice or the terminal: spares your Claude quota, private by design, free models or any you connect
 
 **Language:** English · [Italiano](README.it.md)
 
-V.A.B.S is a terminal-based assistant for coding and managing your PC. It sends everyday work to **free-tier AI
+V.A.B.S is an assistant for coding and managing your PC, on Linux, macOS and Windows. You use it from an **app with
+Chat, Code and Talk** (a window on the PC, or your phone), by **voice**, or in the **terminal**. It sends everyday work to **free-tier AI
 models** (Gemini, Groq, OpenRouter, or local models through Ollama) and, if you use **Claude Code**, it can hand it the
 harder coding tasks, so your Claude plan is spent where it matters. It reads and edits files, runs commands with your
-permission (isolated in a sandbox on Linux), and can be reached from your phone.
+permission (isolated in a sandbox on Linux).
 
-![V.A.B.S finds and fixes a bug with a free model (Gemini)](docs/demo-en.gif)
+![V.A.B.S fixes a bug from the app with a local model, then shows the changed lines](docs/demo-en.gif)
 
-*A real run (`vabs -p`, free models only, Claude Code off); pauses longer than 1.5 s are shortened. The interface is
-also available in Italian (`/language it`).*
+*A real run in the app, in Code: a small local model (`qwen3:4b-instruct` with Ollama), no cloud, Claude Code off;
+pauses longer than 1.5 s are shortened. The same work can be done in the terminal. The interface is also available in
+Italian (`/language it`).*
 
 > **Platform:** fully tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
 > supported natively (no WSL) and **macOS** (Apple Silicon) too; Windows is **partly tested**, macOS **not yet tested**: same features as Linux (table
@@ -37,16 +39,17 @@ also available in Italian (`/language it`).*
   what really needs it, with the smallest suitable model (details below).
 - **Commands checked, then isolated**: risky commands ask Yes/No, keys are never sent to the models, every change can be
   undone, and on Linux each command runs in a `bubblewrap` sandbox. Limits and details: [SECURITY.md](SECURITY.md).
-- **Local and remote**: optional local models (Ollama; V.A.B.S suggests only those that fit your RAM/GPU), a web app
-  for your phone or other PCs (via Tailscale) with separate Chat and Code, offline voice commands, scheduled jobs, project memory and notes.
+- **App, voice, terminal**: the app has separate Chat and Code, and Talk listens with one tap; it runs in a window on the
+  PC (`./setup_desktop.sh` on Linux) and on your phone or other PCs (via Tailscale).
+- **Local and offline**: optional local models (Ollama; V.A.B.S suggests only those that fit your RAM/GPU), offline voice commands, scheduled jobs, project memory and notes.
 
 ## Who it is for
 
-- Developers who work in the terminal and want an AI coding agent there.
+- Developers who want an AI coding agent in the terminal, in an app or on their phone.
 - Claude Code users who want simple work to stop consuming their plan.
 - People interested in local AI models and in automating their PC.
 
-It is **not** a graphical app for beginners: you install it from the terminal, put your API keys in a file and read
+It has an app, but it is **not** made for beginners: you install it from the terminal, put your API keys in a file and read
 the confirmations it asks for.
 
 > **Interface language:** English by default, or Italian: `/language it` (back with `/language en`; Italian name
@@ -185,7 +188,7 @@ local Ollama models. What leaves your PC and who decides about the data: [PRIVAC
 ./vabs.sh --checks
 ```
 
-In order: chat in the current folder; windowed interface; ask before every action that is not a read; a single
+In order: the app window (or the chat in the terminal, if there is no screen or browser; `VABS_UI=cli` always chooses the terminal); panel interface in the terminal; ask before every action that is not a read; a single
 question, then exit; resume the last chat; the integrity checks done at every start.
 
 In the chat: `/help` lists the commands, `annulla` ("undo") reverts the last change, `/clear` opens a new chat,

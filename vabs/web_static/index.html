@@ -1762,7 +1762,7 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platfo
 function installHint(force) {
   if (standalone() || (!force && localStorage.noInstall === "1")) return;
   if (!installEv && !isIOS && !force) return;
-  const c = add("card tip", `<h3>📲 Installa V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
+  const c = add("card tip", `<h3>📲 ${T("Installa")} V.A.B.S</h3><p>${isIOS ? T("Apri il menu Condividi di Safari e scegli «Aggiungi alla schermata Home»: serve anche per ricevere le notifiche.")
     : installEv ? T("Aggiungila alla schermata Home: si apre come un'app, a schermo intero.") : T("Dal menu ⋮ del browser scegli «Installa app» o «Aggiungi a schermata Home».")}</p>
     <div style="display:flex;gap:6px">${installEv ? `<button data-k="inst">⬇ ${T("Installa")}</button>` : ""}<button data-k="no">⏳ ${T("Non ora")}</button></div>`);
   c.querySelectorAll("button").forEach(b => b.onclick = async () => {

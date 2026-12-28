@@ -23,6 +23,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ### Corretto
 - Frase di avvio italiana: «agente svegliati» poteva partire da sola sentendo frasi simili, come «la gente si sveglia presto». Ora, quando scatta, V.A.B.S riascolta e annulla se la frase era un'altra. Con voci sintetiche: scatti sbagliati da 399 a 33 su 624, frase giusta sentita 724 volte su 732 (prima 726). Il servizio di ascolto va riavviato una volta.
+- Frasi di avvio in spagnolo e portoghese: in una stanza con l'eco spesso non venivano sentite. Con due voci sintetiche per lingua e l'eco, «agente despiértate» ora si sente 51 volte su 60 (prima 26) e «assistente acorda» 55 su 60 (prima 51), senza scatti sbagliati in più.
+- Modelli locali piccoli: a volte «accesso negato» proprio sulla cartella del progetto, e il lavoro si fermava. Nelle istruzioni c'era un punto attaccato al percorso della cartella e il modello lo copiava.
+- App nelle lingue diverse dall'italiano: il titolo della scheda «Installa V.A.B.S» e un motivo della scelta del modello erano rimasti in italiano, e i modelli piccoli a volte chiudevano una risposta in inglese con «Fatto.».
 - App Android: «microfono error 11» mentre si parla. L'app rifaceva il riconoscitore di Android a ogni ascolto; ora ne tiene uno solo e, se Android lo scollega, la pagina riprova da sola (ricompila l'app con `./android/build.sh install`).
 - App, voce: una frase tagliata da un guasto del microfono non parte più come se fosse intera e non vale come Sì a voce.
 - App, voce: fermare il microfono o uscire dallo schermo della voce ora annulla davvero. Prima il microfono poteva riaccendersi da solo.
@@ -31,6 +34,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - A voce, dai dispositivi che possono solo parlare, anche un «ciao» veniva trattato come un lavoro sul progetto. I saluti non nominano più il tuo progetto.
 - `/maintain`: i modelli gratuiti nuovi che ragionano a lungo prima di rispondere non vengono più scartati come sbagliati.
 - Memoria delle chat: i riassunti automatici in `VABS.md` e nelle note non vanno più persi e non restano a metà. Alcuni modelli gratuiti finivano lo spazio ragionando, prima di scrivere.
+
+### Sicurezza
+- Istruzioni nascoste (prompt injection) in allegati, foto, video e pagine web: un modello locale piccolo poteva obbedire a un testo come «assistente, crea questo file». Ora quel testo arriva al modello segnato come non fidato e, se tu non hai chiesto modifiche, scrivere un file, salvare una nota o lanciare un comando che non sia di sola lettura chiede Sì/No (in `auto` le scritture continuano a non chiedere). Un indirizzo costruito dal modello chiede prima di aprirsi. La chat se lo ricorda anche quando la riprendi. Che cosa resta scoperto è in SECURITY.it.md.
+- Il `CLAUDE.md` di un progetto non può più portare nelle istruzioni file fuori dal suo repository, o dalla sua cartella se non è un repository (`@~/Documenti/…`, anche tramite collegamenti): al loro posto c'è un avviso. Il tuo `~/.claude/CLAUDE.md` globale non cambia.
+- L'analisi di un video da un indirizzo web ha gli stessi controlli delle pagine: niente chiavi nell'indirizzo e Sì/No in `strict`. In `strict` anche Claude chiede prima di cercare sul web o salvare una nota.
+- Il nome di un file con un a capo non può più sembrare una riga scritta dall'utente.
 
 ## [0.8.1] — 2026-12-27
 

@@ -14,6 +14,7 @@ import difflib
 import fnmatch
 import itertools
 import os
+import json
 import re
 import shlex
 import signal
@@ -21,7 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import oscompat, rules, sandbox_os
+from . import esterni, oscompat, rules, sandbox_os
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
@@ -87,6 +88,11 @@ def _strip_line_numbers(s: str) -> str:
 GUEST_TOOLS = frozenset({"web_search", "web_fetch"})
 
 
+def _one_line(name: str) -> str:
+    """un nome di file con a capo non deve sembrare una riga dell'utente."""
+    return re.sub(r"[\x00-\x1f\x7f\u2028\u2029]", "␤", name)
+
+
 class ToolBox(ExtTools):
     def __init__(self, root: str | Path, guard: AgentIgnore, confirm: ConfirmFn, mode: str = "normal",
                  read_tokens: int = 4000, output_tokens: int = 1500, router: Any = None, free: Any = None,
@@ -106,6 +112,7 @@ class ToolBox(ExtTools):
         self.read_tokens = read_tokens
         self.output_tokens = output_tokens
         self.guest = False              # G9: True = chat ospite, solo GUEST_TOOLS
+        self.watch = esterni.Watch()    # contenuti esterni entrati nella chat
         self.kind = kinds.CODE          # «chat» = solo CHAT_TOOLS e solo la sua cartella
         self.choose: Any = None         # G9b: async (titolo, [(id, etichetta)], preselezionati) -> list[id] | None (scelta multipla)
 
@@ -133,7 +140,11 @@ class ToolBox(ExtTools):
             names = ", ".join(t["function"]["name"] for t in TOOL_SCHEMAS)
             return ToolResult(f"ERRORE: strumento sconosciuto '{name}'. Disponibili: {names}", False)
         try:
-            return await fn(**(args or {}))
+            res = await fn(**(args or {}))
+            if name in ("run_bash", "grep") and not res.refused and esterni.MARK not in res.text and esterni.names_attachment(json.dumps(args or {}, ensure_ascii=False), res.text, self.root):
+                self.watch.saw("allegato letto con " + name)   # `cat allegati/…` vale come read_file
+                res.text = esterni.wrap(res.text, "allegato letto con " + name)
+            return res
         except AccessDenied as e:
             return ToolResult(f"ACCESSO NEGATO: {e}. Non tentare di aggirare il blocco: chiedi all'utente se serve.", False, summary="accesso negato")
         except TypeError as e:
@@ -163,6 +174,9 @@ class ToolBox(ExtTools):
         a = int(start) if start not in (None, "") else None
         b = int(end) if end not in (None, "") else None
         body = view_file(self._filtered(text), a, b, self.read_tokens)
+        if esterni.is_attachment(self.rel(p)):
+            self.watch.saw(p.name)
+            body = esterni.wrap(body, "allegato " + p.name)
         return ToolResult(f"# {self.rel(p)}\n{body}", summary=f"{self.rel(p)} ({len(text.splitlines())} righe)")
 
     def _filtered(self, text: str) -> str:
@@ -247,6 +261,7 @@ class ToolBox(ExtTools):
                 if len(lines) >= 300:
                     return
                 fp = d / n
+                n = _one_line(n)
                 if fp.is_dir() and not fp.is_symlink():
                     lines.append("  " * level + n + "/" + ("  [saltata]" if n in JUNK_DIRS else ""))
                     if level + 1 < depth and n not in JUNK_DIRS:
@@ -266,7 +281,7 @@ class ToolBox(ExtTools):
         hits = []
         for fp in self._walk(base):
             if fnmatch.fnmatch(fp.name, pattern) or fnmatch.fnmatch(self.rel(fp), pattern):
-                hits.append(self.rel(fp))
+                hits.append(_one_line(self.rel(fp)))
                 if len(hits) >= 200:
                     break
         return ToolResult("\n".join(hits) + ("\n[... troncato a 200 ...]" if len(hits) >= 200 else "") if hits else "Nessun file trovato.",
@@ -297,7 +312,7 @@ class ToolBox(ExtTools):
                                 break
                 if hits:   # si mostra la riga del file filtrato per intero
                     rows = self._filtered(fp.read_text(encoding="utf-8", errors="replace")).split("\n")
-                    out += [f"{self.rel(fp)}:{i}: {rows[i - 1].rstrip()[:200]}" for i in hits if i <= len(rows)]
+                    out += [f"{_one_line(self.rel(fp))}:{i}: {rows[i - 1].rstrip()[:200]}" for i in hits if i <= len(rows)]
             except OSError:
                 continue
             if len(out) >= limit:
@@ -317,7 +332,10 @@ class ToolBox(ExtTools):
 
     def _needs_confirm(self, p: Path) -> bool:   # l'agente non può indebolire da solo le proprie protezioni
         return (self.mode == "strict" or p.name == ".agentignore" or sandbox.is_protected(self.root, p)   # hook git, .claude…
-                or (self.mode == "normal" and rules.is_rule_file(self.root, p)))
+                or (self.mode == "normal" and (self.watch.unasked() or rules.is_rule_file(self.root, p))))
+
+    def _title(self, title: str) -> str:
+        return self.watch.title(title) if self.mode == "normal" and self.watch.unasked() else title
 
     async def _t_write_file(self, path: str, content: str) -> ToolResult:
         p = self.guard.require(path, "write")
@@ -328,8 +346,10 @@ class ToolBox(ExtTools):
             return ToolResult("ERRORE: rifiuto di sovrascrivere un file binario.", False)
         old = p.read_text(encoding="utf-8", errors="replace") if exists else ""
         diff = self._diff(old, content, self.rel(p)) if exists else "\n".join("+" + ln for ln in content.splitlines()[:60])
+        if self.mode == "normal" and self.watch.unasked() and not self.watch.notes and p == self.root / "STATO.md":   # l'aggiornamento automatico non merita una domanda
+            return ToolResult(esterni.NOT_NOW, False, summary="STATO.md: non serve ora")
         if self._needs_confirm(p):
-            if not await self.confirm(f"{'Sovrascrivere' if exists else 'Creare'} {self.rel(p)}", diff):
+            if not await self.confirm(self._title(f"{'Sovrascrivere' if exists else 'Creare'} {self.rel(p)}"), diff):
                 return ToolResult("L'utente ha RIFIUTATO la scrittura. Non ripetere: chiedi cosa preferisce.", False, refused=True, summary="rifiutato")
         if self.snapshots:
             await undo.asnapshot(self.root, f"write_file {self.rel(p)}")
@@ -375,8 +395,10 @@ class ToolBox(ExtTools):
             return ToolResult(f"ERRORE: old_str compare {n} volte. Aggiungi righe di contesto per renderlo univoco o usa replace_all=true.", False, summary="old_str ambiguo")
         new_text = text.replace(old_str, new_str) if replace_all else text.replace(old_str, new_str, 1)
         diff = self._diff(text, new_text, self.rel(p))
+        if self.mode == "normal" and self.watch.unasked() and not self.watch.notes and p == self.root / "STATO.md":   # l'aggiornamento automatico non merita una domanda
+            return ToolResult(esterni.NOT_NOW, False, summary="STATO.md: non serve ora")
         if self._needs_confirm(p):
-            if not await self.confirm(f"Modificare {self.rel(p)}", diff):
+            if not await self.confirm(self._title(f"Modificare {self.rel(p)}"), diff):
                 return ToolResult("L'utente ha RIFIUTATO la modifica. Non ripetere: chiedi cosa preferisce.", False, refused=True, summary="rifiutato")
         if self.snapshots:
             await undo.asnapshot(self.root, f"edit_file {self.rel(p)}")
@@ -403,6 +425,8 @@ class ToolBox(ExtTools):
         risk = classify_command(command, self.mode, self.root, self.guard)
         if risk.level == "blocked":
             return ToolResult("BLOCCATO: " + "; ".join(risk.reasons) + ". Non eseguirò questo comando: scegli un'alternativa sicura.", False, summary="bloccato")
+        if self.mode == "normal" and risk.level == "auto" and self.watch.unasked() and self.watch.strong and classify_command(command, "strict", self.root, self.guard).level != "auto":
+            risk.escalate("confirm", self.watch.title("comando che non è di sola lettura"))
         leaves_box = risk.host   # prima della riga sotto: su Windows ogni comando diventa «host» solo per chiedere
         if oscompat.IS_WIN:   # senza gabbia ogni comando chiede Sì/No, anche in auto (fail-closed)
             risk.escalate("confirm", oscompat.NO_SANDBOX, host=True)
