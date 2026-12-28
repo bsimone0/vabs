@@ -8,6 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Aggiunto
+- Il tuo abbonamento ChatGPT insieme agli altri modelli: `./vabs.sh --chatgpt login` (accesso sul sito di OpenAI, la strada che OpenAI prevede per i programmi open source). Consuma il tuo piano, gli ospiti non lo usano mai e al limite continuano gli altri modelli. Provato solo con un finto server, non ancora con un abbonamento vero
 - Lingue nuove su richiesta: scrivi «aggiungi il polacco» (o `/lingua aggiungi polacco`). Dopo il tuo Sì, V.A.B.S traduce i testi dell'app con i modelli gratuiti, scarica una voce se ce n'è una libera, e la lingua compare nell'app. Le lingue possibili sono 70: 27 hanno una voce propria, le altre usano quella del telefono o del browser. Le traduzioni sono automatiche, non di un madrelingua. Si toglie con «togli il polacco».
 - Frase di avvio in spagnolo («agente despiértate»), francese («agent réveille-toi»), tedesco («agent wach auf») e portoghese («assistente acorda»), provate con voci sintetiche. `/lingua` accetta anche queste lingue e cambia sul PC frase, voce, dettatura e risposte; i testi del terminale lì restano in inglese.
 

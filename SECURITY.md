@@ -61,6 +61,8 @@ negligence.
 
 ## Known limitations
 
+- The ChatGPT permission (`chatgpt.json`, only if you connect your subscription) is protected by file permissions, not encrypted: whoever
+  can read your user's files can use your plan until you run `./vabs.sh --chatgpt logout`. The agent and sandboxed commands cannot read it.
 - The sandbox is not a virtual machine: it shares the PC's kernel. The seccomp filter is written for x86_64: on other
   architectures (ARM/aarch64) the sandbox runs **without** it (namespaces and filesystem rules only), and on ARM
   the test suite runs on GitHub machines only. Windows has no full sandbox: commands run at low integrity and each one asks Yes/No (see above). macOS uses

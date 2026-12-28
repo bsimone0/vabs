@@ -43,7 +43,7 @@ NV_TERMS_URL = "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%
 GROQ = "groq"
 GROQ_TERMS_URL = "https://console.groq.com/docs/legal/services-agreement"
 GUEST_ALLOWED = frozenset({"openrouter", "groq"})   # ALLOWLIST ospiti: solo provider cloud con condizioni verificate; ogni altro (anche personalizzato) è escluso
-GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "model:gemma", "model:nvidia", "model:nemotron", "model:gemini", "local"})   # anche per MODELLO (nvidia/… via OpenRouter)   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»; "local" = niente modelli Ollama (Qwen/Llama: licenze di ricerca/uso via servizio)
+GUEST_EXCLUDED = frozenset({GEMINI, NVIDIA, "chatgpt", "model:gemma", "model:nvidia", "model:nemotron", "model:gemini", "local"})   # anche per MODELLO (nvidia/… via OpenRouter)   # mai per gli ospiti dell'app web: condizioni dei due provider; Gemma = «Hosted Service»; "local" = niente modelli Ollama (Qwen/Llama: licenze di ricerca/uso via servizio)
 
 GUEST_MODELS = frozenset({"openai/gpt-oss-120b", "openai/gpt-oss-20b"})   # ALLOWLIST per ID esatto (Groq, Apache-2.0); altri: VABS_GUEST_MODELS
 
@@ -155,8 +155,8 @@ def cli_nvidia(arg: str = "") -> int:
         return 0
     print(NV_INFO)
     try:
-        a = input("Sei maggiorenne e usi NVIDIA solo per prova, non in produzione? [s/N] ")
-        b = input("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
+        a = _ask("Sei maggiorenne e usi NVIDIA solo per prova, non in produzione? [s/N] ")
+        b = _ask("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
     except (EOFError, KeyboardInterrupt):
         print("\nannullato: NVIDIA resta spento")
         return 2
@@ -201,8 +201,8 @@ def cli_groq(arg: str = "") -> int:
         return 0
     print(GROQ_INFO)
     try:
-        a = input("Hai almeno 18 anni e usi Groq come sviluppatore per finalità professionali, non da consumatore? [s/N] ")
-        b = input("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
+        a = _ask("Hai almeno 18 anni e usi Groq come sviluppatore per finalità professionali, non da consumatore? [s/N] ")
+        b = _ask("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
     except (EOFError, KeyboardInterrupt):
         print("\nannullato: Groq resta spento")
         return 2
@@ -228,8 +228,8 @@ def cli(arg: str = "") -> int:
         return 0
     print(INFO)
     try:
-        a = input("Hai almeno 18 anni e usi Gemini come sviluppatore per finalità professionali o aziendali? [s/N] ")
-        b = input("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
+        a = _ask("Hai almeno 18 anni e usi Gemini come sviluppatore per finalità professionali o aziendali? [s/N] ")
+        b = _ask("Hai letto le condizioni e non invierai dati personali di altre persone? [s/N] ") if _yes(a) else ""
     except (EOFError, KeyboardInterrupt):
         print("\nannullato: Gemini resta spento")
         return 2
@@ -239,6 +239,12 @@ def cli(arg: str = "") -> int:
     confirm_gemini()
     print(f"✓ conferma registrata sul PC ({_path()}); revoca: ./vabs.sh --gemini-terms revoke")
     return 0
+
+
+def _ask(prompt: str) -> str:
+    """input scrive la domanda senza passare dal traduttore."""
+    from .i18n import tr
+    return input(tr(prompt))
 
 
 def _yes(s: str) -> bool:

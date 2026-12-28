@@ -10,6 +10,7 @@ Uso:
   ./vabs.sh --tui                 interfaccia Textual a pannelli (Markdown renderizzato, stato, log live)
   ./vabs.sh --resume [ID]         riprende una chat salvata (--history per l'elenco)
   ./vabs.sh --free                stato "solo gratuito" (--free-confirm P.. per confermare un account)
+  ./vabs.sh --chatgpt [login|logout|modello NOME]   usa il tuo abbonamento ChatGPT insieme agli altri modelli
   ./vabs.sh --autostart on|off    apre V.A.B.S in un terminale ad ogni accesso al desktop
   ./vabs.sh --vault-create FILE   cifra le chiavi del .env in un vault locale protetto da password
   ./vabs.sh --vault-check FILE    apre il vault (password) e dice quali chiavi contiene, senza stampare valori
@@ -590,6 +591,8 @@ def main() -> None:
                     help="cambia il token dell'app web: ogni sessione aperta (anche copiata) smette di valere")
     ap.add_argument("--web-pubblico", "--web-public", nargs="?", const="", default=None, metavar="ORE|off|stato",
                     help="link dell'app usabile da qualsiasi telefono senza Tailscale (Funnel) per ORE ore (default 3)")
+    ap.add_argument("--chatgpt", nargs="*", metavar="ARG", default=None,
+                    help="usa il tuo abbonamento ChatGPT insieme agli altri modelli: login, logout, modello NOME o stato")
     ap.add_argument("--gemini-terms", nargs="?", const="", metavar="revoke", help="mostra le condizioni di Gemini e registra (o revoca) la tua conferma")
     ap.add_argument("--groq-terms", nargs="?", const="", metavar="revoke",
                     help="mostra le condizioni di Groq (non per uso consumer) e registra (o revoca) la conferma")
@@ -646,6 +649,9 @@ def main() -> None:
     if args.nvidia_terms is not None:
         from vabs import provider_terms
         sys.exit(provider_terms.cli_nvidia(args.nvidia_terms))
+    if args.chatgpt is not None:
+        from vabs import chatgpt
+        sys.exit(chatgpt.cli(args.chatgpt))
     if args.gemini_terms is not None:
         from vabs import provider_terms
         sys.exit(provider_terms.cli(args.gemini_terms))

@@ -20,6 +20,7 @@ un'informazione, non una consulenza legale; V.A.B.S non dichiara la conformità 
 | Dati | Dove vanno | Quando |
 |---|---|---|
 | Messaggi della chat e pezzi di file letti dall'agente | il provider AI scelto per quella richiesta | a ogni richiesta a un modello cloud |
+| Gli stessi messaggi e pezzi di file, se hai collegato il tuo abbonamento ChatGPT | OpenAI, con le condizioni e le impostazioni sui dati del tuo account ChatGPT | le richieste che V.A.B.S affida a ChatGPT |
 | Immagini che gli chiedi di guardare (`view_image`) | un provider gratuito con visione | solo quando lo chiedi |
 | Ricerche web e pagine pubbliche lette dall'agente | DuckDuckGo (o il SearXNG che imposti) e i siti aperti; vedono l'IP del PC e il testo della ricerca, che può contenere parti del tuo messaggio | solo per ricerche / letture di pagine (anche per gli ospiti) |
 | I testi dei pulsanti dell'app, da tradurre (nessun dato tuo) | un provider gratuito di testo | solo quando aggiungi una lingua |
@@ -31,7 +32,7 @@ condizioni (`./vabs.sh --groq-terms`, `--gemini-terms`, `--nvidia-terms`); la co
 
 ## Cosa resta sul PC
 
-- Chiavi: `.env` (permessi 600) o il vault cifrato.
+- Chiavi: `.env` (permessi 600) o il vault cifrato. Il permesso di ChatGPT, se l'hai collegato: `chatgpt.json` nella cartella dati di V.A.B.S (permessi 600, non cifrato, escluso dalle copie giornaliere); `./vabs.sh --chatgpt logout` lo revoca e lo cancella.
 - Chat, impostazioni, dispositivi dell'app web: `~/.local/share/vabs/` (Windows: `%LOCALAPPDATA%\vabs`).
 - Log: `logs/` nella cartella del progetto. Note: `~/vabs-vault`. Memoria del progetto: `VABS.md` nella cartella di lavoro.
 

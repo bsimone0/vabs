@@ -133,6 +133,8 @@ def validate_new_provider(d: dict[str, Any]) -> ProviderSpec:
     name = str(d.get("name", "")).strip().lower()
     if not NAME_RE.match(name):
         raise ValueError("name: 2-24 caratteri, minuscole e cifre, deve iniziare con una lettera")
+    if name == "chatgpt":   # si collega solo con l'accesso ufficiale (chatgpt.py)
+        raise ValueError("'chatgpt' non si aggiunge qui: ./vabs.sh --chatgpt login")
     if name in BUILTIN:
         raise ValueError(f"'{name}' è già un provider incluso: usa un override con solo 'models'")
     url = str(d.get("base_url", "")).strip()

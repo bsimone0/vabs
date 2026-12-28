@@ -8,7 +8,8 @@ agree that it is published under that license.
 ## Project rules
 
 1. **Free only.** No paid APIs, libraries or services. A new provider must have a documented free tier (link in the
-   `free_evidence` field of `vabs/providers.py`); `vabs/freeguard.py` blocks the rest.
+   `free_evidence` field of `vabs/providers.py`); `vabs/freeguard.py` blocks the rest. The only exceptions are the subscriptions the user already has and connects
+   (Claude Code, ChatGPT in `vabs/chatgpt.py`), never required and never used by guests.
 2. **Security first.** No secrets sent to the models (always go through the sanitizer), no new command that bypasses
    `vabs/safety.py` or the sandbox in `vabs/sandbox.py`, keys only in `.env`. If a change touches these files, explain
    in the request what changes for security.

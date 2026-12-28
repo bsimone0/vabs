@@ -1,5 +1,7 @@
 # V.A.B.S — agente AI per il tuo PC, da app, telefono, voce o terminale: risparmia i consumi di Claude, privato per progetto, modelli gratuiti o quelli che colleghi
 
+![V.A.B.S: l'agente IA per il tuo PC, da un'app, dal telefono o con la voce](docs/banner.png)
+
 **Lingua / Language:** Italiano · [English](README.md)
 
 V.A.B.S è un assistente per programmare e gestire il PC, su Linux, macOS e Windows. Si usa da un'**app con Chat, Code e
@@ -11,8 +13,12 @@ tuo permesso (isolati in una gabbia su Linux).
 ![V.A.B.S corregge un errore dall'app con un modello locale, poi mostra le righe cambiate](docs/demo.gif)
 
 *Esecuzione vera nell'app, in Code: un piccolo modello locale (`qwen3:4b-instruct` con Ollama), niente cloud, Claude
-Code spento; le pause oltre 1,5 s sono accorciate. Lo stesso lavoro si può fare nel terminale. Qui l'interfaccia è in
+Code spento; le pause oltre 1,5 s sono accorciate. [La stessa ripresa in video](docs/demo.mp4), con pausa e schermo intero. Lo stesso lavoro si può fare nel terminale. Qui l'interfaccia è in
 italiano (`/lingua it`); di base è in inglese.*
+
+![Chat risponde a una domanda, Code corregge ed esegue un file, Parla ascolta](docs/app.png)
+
+*Chat, Code e Parla in una finestra a misura di telefono (schermate dell'app vera in Chrome, stesso modello locale).*
 
 > **Piattaforma:** provato a fondo su hardware vero solo su **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** è
 > supportato in modo nativo (senza WSL) e anche **macOS** (Apple Silicon), il primo **provato in parte**, il secondo **mai provato a mano** (solo i test automatici, sui Mac di GitHub): stesse
@@ -181,6 +187,29 @@ solo dopo `./vabs.sh --groq-terms`: il Groq Services Agreement dice che i suoi s
 per uso consumer (sono per sviluppatori e aziende) e richiede 18 anni. Senza queste conferme V.A.B.S funziona con i
 modelli `:free` di OpenRouter o con i modelli locali di Ollama. Cosa esce dal PC e chi decide sui dati:
 [PRIVACY.it.md](PRIVACY.it.md).
+
+## Il tuo abbonamento ChatGPT (facoltativo)
+
+Se paghi ChatGPT, V.A.B.S può usarlo insieme agli altri modelli, con la
+[strada prevista da OpenAI](https://developers.openai.com/siwc/token-sharing-open-source) per i programmi open source che
+girano sul PC di chi li usa (è un'anteprima: può cambiare):
+
+```bash
+./vabs.sh --chatgpt login
+./vabs.sh --chatgpt status
+./vabs.sh --chatgpt logout
+```
+
+L'accesso si fa sul sito di OpenAI e V.A.B.S non vede mai la password. ChatGPT è il primo per i lavori difficili e l'ultimo
+per le domande veloci; quando arriva al limite continuano gli altri modelli. **Non è gratuito**: consuma i limiti del tuo
+piano, e anche i crediti se li hai attivati. Il tetto per questa app si mette nella
+[pagina dei consumi](https://chatgpt.com/settings/usage). Gli ospiti dell'app web non lo usano mai. **Provato finora solo
+con un finto server di OpenAI, non con un abbonamento vero.**
+
+Altri abbonamenti (letto il 2026-12-28): **Google AI Pro/Ultra** non si può collegare, perché Google
+[non permette](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/tos-privacy.md) quell'accesso in altri
+programmi (funziona la chiave API gratuita qui sopra); per **Claude** vedi [sopra](#claude-code-con-molti-meno-token). Gli
+abbonamenti GitHub Copilot, Mistral e Grok non sono supportati.
 
 ## Uso
 

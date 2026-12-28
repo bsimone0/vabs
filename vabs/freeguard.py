@@ -18,6 +18,9 @@ Cosa controlla (per i provider con una chiave configurata):
   STT_UNKNOWN       il programma di trascrizione vocale non è tra quelli locali/gratuiti noti e non è stato confermato
   CONFIG            providers.json non valido
 
+Eccezione scelta dall'utente: il suo abbonamento ChatGPT, collegato con `--chatgpt login` (chatgpt.py). Vale solo per quel
+provider, con l'indirizzo fisso e senza chiavi: una chiave API di OpenAI resta bloccata.
+
 LIMITI ONESTI: nessun programma può PROVARE che un account non verrà mai addebitato. Dove l'API non lo permette la garanzia è
 la conferma scritta dell'utente (con scadenza) più il blocco automatico alla prima risposta 402. Il controllo riguarda la
 configurazione e il codice di V.A.B.S, non i progetti dell'utente su cui lavora.
@@ -37,6 +40,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
+from .chatgpt import API as PLAN_API, NAME as PLAN
 from .config import atomic_write, data_dir, vabs_home
 from .providers import ProviderSpec, is_local_url
 
@@ -171,6 +175,8 @@ class FreeGuard:
     def _check_provider(self, spec: ProviderSpec, models: list[str]) -> list[Violation]:
         out: list[Violation] = []
         host = urlparse(spec.base_url).hostname or ""
+        if spec.name == PLAN and spec.base_url == PLAN_API and not spec.key_env:   # abbonamento collegato dall'utente (chatgpt.py), mai una chiave
+            return out
         if is_paid_host(host):
             out.append(Violation("PAID_HOST", spec.name, f"{host} è un servizio a pagamento", f"rimuovi '{spec.name}' da providers.json e la sua chiave da .env"))
             return out
@@ -226,7 +232,7 @@ class FreeGuard:
 
     def _check_sources(self) -> list[Violation]:
         files = [self.home / "main.py", self.home / "providers.json", self.data / "jobs.json"]
-        files += [p for p in sorted((self.home / "vabs").glob("*.py")) if p.name != "freeguard.py"]
+        files += [p for p in sorted((self.home / "vabs").glob("*.py")) if p.name not in ("freeguard.py", "chatgpt.py")]
         out: list[Violation] = []
         for f in files:
             try:
@@ -327,7 +333,9 @@ class FreeGuard:
         if not self.violations:
             extra = ("\n" + "\n".join("  ⚠ " + w for w in self.warnings)) if self.warnings else ""
             att = self.attestations()
-            return "✓ Tutto gratuito: nessuna violazione." + extra + (("\nConferme di gratuità:\n" + "\n".join(att)) if att else "")
+            plan = self.router and any(s.name == PLAN for s, _ in self.router.active_providers())
+            extra += "\n  • ChatGPT: collegato da te col tuo abbonamento. Non è gratuito: consuma il tuo piano" if plan else ""
+            return ("✓ Nessuna violazione." if plan else "✓ Tutto gratuito: nessuna violazione.") + extra + (("\nConferme di gratuità:\n" + "\n".join(att)) if att else "")
         return "✗ BLOCCATO — da sistemare:\n" + self.format(self.violations) + ("\n" + "\n".join("  ⚠ " + w for w in self.warnings) if self.warnings else "")
 
 

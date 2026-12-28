@@ -36,7 +36,7 @@ def latest(data: Path | str) -> Path | None:
 
 def _filter(ti: tarfile.TarInfo) -> tarfile.TarInfo | None:
     parts = Path(ti.name).parts
-    if any(p in SKIP_DIRS for p in parts) or ti.name.endswith(SKIP_SUFFIX) or Path(ti.name).name.lower() == ".env":
+    if any(p in SKIP_DIRS for p in parts) or ti.name.endswith(SKIP_SUFFIX) or Path(ti.name).name.lower() in (".env", "chatgpt.json"):
         return None
     if ti.isfile() and ti.size > MAX_FILE:
         return None

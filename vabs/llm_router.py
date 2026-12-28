@@ -55,7 +55,7 @@ from .lean_tools import ALTRI, SMALL_LIMIT, bare, compact, extra_from, hidden_ca
 from .config import vabs_home
 from .freeguard import FreeGuard
 from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
-from . import budget as tetti, netcheck, provider_terms
+from . import budget as tetti, chatgpt, netcheck, provider_terms
 from .sanitizer import Sanitizer
 
 ABANDON_AFTER = 4          # fallimenti consecutivi -> pivot
@@ -255,6 +255,15 @@ class LLMRouter:
                     slot = Slot(spec, f"{spec.name}#{i}", model, client, local=is_local_url(base))
                     self.slots.append(slot)
                     self._by_provider.setdefault(spec.name, []).append(slot)
+        if chatgpt.connected():   # il piano ChatGPT dell'utente: primo per il lavoro difficile, ultimo per il resto
+            plan = chatgpt.spec()
+            self.providers[plan.name] = plan
+            slot = Slot(plan, plan.name, plan.default_models[0], chatgpt.Client(self._timeout, on_token=lambda t: self.san.add_secret(t, "KEY")))
+            self.slots.append(slot)
+            self._by_provider[plan.name] = [slot]
+            for task, order in self.task_order.items():
+                if plan.name not in order:
+                    order.insert(0 if task == "smart" else len(order), plan.name)
 
     def _order(self, task: str) -> list[str]:
         override = _split(os.getenv("VABS_PROVIDER_ORDER", ""))
@@ -295,7 +304,7 @@ class LLMRouter:
         info = {p: self.perf(p) for p in order}
         good = [p for p in order if not info[p]["bad"]]
         if task == "fast":   # stabile: misurati più veloci avanti, i non misurati restano nella fascia «normale»
-            good.sort(key=lambda p: (info[p]["ms"] // PERF_BUCKET_MS) if info[p]["n"] >= PERF_MIN and info[p]["ms"] else 1)
+            good.sort(key=lambda p: 99 if p == chatgpt.NAME else (info[p]["ms"] // PERF_BUCKET_MS) if info[p]["n"] >= PERF_MIN and info[p]["ms"] else 1)
         return good + [p for p in order if info[p]["bad"]]
 
     def demoted(self) -> list[str]:

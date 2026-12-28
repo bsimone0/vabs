@@ -62,6 +62,8 @@ dell'autore non copre la colpa grave.
 
 ## Limiti noti
 
+- Il permesso di ChatGPT (`chatgpt.json`, solo se colleghi il tuo abbonamento) è protetto dai permessi del file, non cifrato: chi può
+  leggere i file del tuo utente può usare il tuo piano finché non lanci `./vabs.sh --chatgpt logout`. L'agente e i comandi nella gabbia non possono leggerlo.
 - La gabbia non è una macchina virtuale: condivide il kernel del PC. Il filtro seccomp è scritto per x86_64: su altre
   architetture (ARM/aarch64) la gabbia gira **senza** filtro (solo namespace e regole sui file); su ARM la suite gira
   solo sulle macchine di GitHub. Windows non ha una gabbia completa: i comandi girano a integrità bassa e ognuno chiede Sì/No (vedi sopra). macOS usa

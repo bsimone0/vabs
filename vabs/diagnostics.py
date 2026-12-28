@@ -209,6 +209,9 @@ def check_terms(data: Path) -> list[Check]:
     """Condizioni dei provider da confermare (provider_terms.py): Gemini non riceve nulla senza conferma."""
     from . import provider_terms
     out: list[Check] = []
+    from . import chatgpt
+    if chatgpt.connected(data):
+        out.append(Check("chatgpt", OK, chatgpt.status_line(data)))
     if os.getenv("GEMINI_API_KEY"):
         out.append(Check("gemini-termini", OK, provider_terms.status_line(data)) if provider_terms.gemini_ok(data)
                    else Check("gemini-termini", WARN, provider_terms.status_line(data), "./vabs.sh --gemini-terms"))

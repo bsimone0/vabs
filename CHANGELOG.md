@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- Your ChatGPT subscription together with the other models: `./vabs.sh --chatgpt login` (sign-in on OpenAI's site, the way OpenAI provides for open-source programs). It uses up your plan, it is never used by guests, and at the limit the other models take over. Tested only against a simulated server, not yet with a real subscription
 - New languages on request: write “add Polish” (or `/lingua aggiungi polacco`, in English /language add Polish). After your Yes, V.A.B.S translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears in the app. There are 70 possible languages: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic, not by a native speaker. To remove it: “remove Polish”.
 - Wake phrase in Spanish (“agente despiértate”), French (“agent réveille-toi”), German (“agent wach auf”) and Portuguese (“assistente acorda”), tested with synthetic voices. `/lingua` (/language) accepts these languages too and changes phrase, voice, dictation and answers on the PC; the terminal's own texts stay in English there.
 

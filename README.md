@@ -1,5 +1,7 @@
 # V.A.B.S — AI agent for your PC, from an app, your phone, your voice or the terminal: spares your Claude usage, private by design, free models or any you connect
 
+![V.A.B.S: the AI agent for your PC, from an app, your phone or your voice](docs/banner-en.png)
+
 **Language:** English · [Italiano](README.it.md)
 
 V.A.B.S is an assistant for coding and managing your PC, on Linux, macOS and Windows. You use it from an **app with
@@ -11,8 +13,12 @@ permission (isolated in a sandbox on Linux).
 ![V.A.B.S fixes a bug from the app with a local model, then shows the changed lines](docs/demo-en.gif)
 
 *A real run in the app, in Code: a small local model (`qwen3:4b-instruct` with Ollama), no cloud, Claude Code off;
-pauses longer than 1.5 s are shortened. The same work can be done in the terminal. The interface is also available in
+pauses longer than 1.5 s are shortened. [The same run as a video](docs/demo-en.mp4), with pause and full screen. The same work can be done in the terminal. The interface is also available in
 Italian (`/language it`).*
+
+![Chat answers a question, Code fixes and runs a file, Talk listens](docs/app-en.png)
+
+*Chat, Code and Talk in a phone-size window (screenshots of the real app in Chrome, same local model).*
 
 > **Platform:** fully tested on real hardware only on **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** is
 > supported natively (no WSL) and **macOS** (Apple Silicon) too; Windows is **partly tested**, macOS **never tried by hand** (only the automatic tests, on GitHub's Macs): same features as Linux (table
@@ -176,6 +182,28 @@ available to others, so web app guests never use NVIDIA either. **Groq** is used
 the Groq Services Agreement says its cloud and AI model services are not for consumer use (they are for developers and
 businesses) and require you to be 18. Without these confirmations V.A.B.S works with OpenRouter `:free` models or with
 local Ollama models. What leaves your PC and who decides about the data: [PRIVACY.md](PRIVACY.md).
+
+## Your ChatGPT subscription (optional)
+
+If you pay for ChatGPT, V.A.B.S can use it together with the other models, through the
+[way OpenAI provides](https://developers.openai.com/siwc/token-sharing-open-source) for open-source programs that run on
+the user's own PC (a preview: it may change):
+
+```bash
+./vabs.sh --chatgpt login
+./vabs.sh --chatgpt status
+./vabs.sh --chatgpt logout
+```
+
+You sign in on OpenAI's site and V.A.B.S never sees the password. ChatGPT goes first for hard work and last for quick
+questions; at its limit the other models take over. It is **not free**: it uses up your plan's limits, and credits too if
+you turned them on. You set a cap for this app on the [usage page](https://chatgpt.com/settings/usage). Web app guests
+never use it. **Tested so far only against a simulated OpenAI server, not with a real subscription.**
+
+Other subscriptions (read on 2026-12-28): **Google AI Pro/Ultra** cannot be connected, because Google
+[does not allow](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/tos-privacy.md) that sign-in in
+other programs (the free API key above works); for **Claude** see [above](#claude-code-with-far-fewer-tokens). GitHub
+Copilot, Mistral and Grok subscriptions are not supported.
 
 ## Usage
 
