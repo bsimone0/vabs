@@ -69,9 +69,20 @@ def speed() -> float:
     return min(max(v, 0.7), 2.0)
 
 
+def voices_for(lang: str) -> tuple[str, ...]:
+    """Voci locali di una lingua: le nostre o, per una lingua aggiunta, quella della tabella. = nessuna voce libera: parla il browser."""
+    from . import languages
+    return LANG_VOICES.get(lang) or languages.voices(lang)
+
+
+def _files(name: str) -> tuple[str, str, str] | None:
+    from . import languages
+    return FILES.get(name) or languages.voice_files(name)
+
+
 def default_voice() -> str:
     from . import i18n
-    return LANG_VOICES[i18n.web_lang()][0]
+    return (voices_for(i18n.web_lang()) or ("",))[0]
 
 
 def voice_name() -> str:
@@ -104,6 +115,11 @@ def _installed() -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+def installed() -> bool:
+    """Piper c'è e la voce non è spenta: solo allora ha senso scaricarne una."""
+    return os.getenv("VABS_TTS", "").lower() not in ("off", "0", "no") and _installed()
 
 
 def available(voice: str | None = None) -> bool:
@@ -140,9 +156,12 @@ def synth(text: str, voice: str | None = None) -> bytes | None:
     from . import i18n
     t = clean(text)
     lang = i18n.web_lang()
-    voice = voice if voice in LANG_VOICES[lang] and available(voice) else None
-    if voice is None and lang in i18n.EXTRA:
-        voice = LANG_VOICES[lang][0]   # mai una voce italiana o inglese (VABS_VOICE) per leggere un'altra lingua
+    mine = voices_for(lang)
+    voice = voice if voice in mine and available(voice) else None
+    if voice is None and lang in i18n.extras():
+        if not mine:
+            return None
+        voice = mine[0]   # mai una voce italiana o inglese (VABS_VOICE) per leggere un'altra lingua
     if not t or not available(voice):
         return None
     with _LOCK:
@@ -174,9 +193,10 @@ def _fetch(url: str, dest: Path, sha256: str) -> None:
 def download(name: str = DEFAULT) -> Path:
     """Scarica una voce (revisione fissa + impronte SHA-256). Una voce già presente e integra non si riscarica."""
     import hashlib
-    if name not in FILES:
+    found = _files(name)
+    if found is None:
         raise ValueError(f"voce sconosciuta: {name} (disponibili: {', '.join(FILES)})")
-    folder, sha_onnx, sha_json = FILES[name]
+    folder, sha_onnx, sha_json = found
     voices_dir().mkdir(parents=True, exist_ok=True)
     for suffix, sha in ((".onnx", sha_onnx), (".onnx.json", sha_json)):
         dest = voices_dir() / f"{name}{suffix}"
@@ -188,7 +208,7 @@ def download(name: str = DEFAULT) -> Path:
 
 
 def missing(lang: str) -> list[str]:
-    return [v for v in LANG_VOICES[lang] if not (_model(v).exists() and _model(v).with_suffix(".onnx.json").exists())]
+    return [v for v in voices_for(lang) if not (_model(v).exists() and _model(v).with_suffix(".onnx.json").exists())]
 
 
 def ensure_background(lang: str, log: Any = None) -> bool:

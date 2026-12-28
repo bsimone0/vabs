@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 LANGS = ("it", "en")
-# lingue AGGIUNTIVE: solo per la pagina web (catalogo i18n_web.py). Il resto (comandi, messaggi del server, voci Piper) resta
-# in inglese (la lingua «di base» del server è sempre it|en); ai modelli si chiede di rispondere nella lingua scelta.
+# lingue AGGIUNTIVE di serie: pagina web (catalogo i18n_web.py), voce che risponde, frase di avvio e risposte dei modelli. I comandi e
+# i messaggi del programma restano in inglese (la lingua «di base» è sempre it|en). Le altre le aggiunge V.A.B.S: extras().
 EXTRA = {"es": "Español", "fr": "Français", "de": "Deutsch", "pt": "Português"}
 EXTRA_NAME = {"es": "Spanish", "fr": "French", "de": "German", "pt": "Portuguese"}
 _override: str | None = None
@@ -30,13 +30,25 @@ _ctx: contextvars.ContextVar[str] = contextvars.ContextVar("vabs_lang", default=
 _xctx: contextvars.ContextVar[str] = contextvars.ContextVar("vabs_xlang", default="")
 
 
+def extras() -> dict[str, str]:
+    """Lingue aggiuntive col loro nome: le quattro di serie più quelle che V.A.B.S ha aggiunto su richiesta (languages.py)."""
+    from . import languages
+    return {**EXTRA, **languages.added_names()}
+
+
+def english_name(code: str) -> str:
+    """Nome inglese della lingua aggiuntiva, per le istruzioni ai modelli: sempre dalle tabelle del programma, mai da testo esterno."""
+    from . import languages
+    return EXTRA_NAME.get(code) or languages.english_name(code)
+
+
 def use(code: str) -> None:
     """Lingua SOLO per la richiesta/task corrente (web: cookie vabs_lang del browser). Codice non valido = ignorato."""
     code = (code or "").strip().lower()[:2]
     if code in LANGS:
         _ctx.set(code)
         _xctx.set("")
-    elif code in EXTRA:   # lingua solo-web: il server resta in inglese, la pagina e i modelli usano la lingua scelta
+    elif code in extras():   # il server resta in inglese, la pagina e i modelli usano la lingua scelta
         _ctx.set("en")
         _xctx.set(code)
 
@@ -73,42 +85,52 @@ def _windows_lang() -> str:
 def from_accept(header: str) -> str:
     """Lingua del browser/telefono (Accept-Language): la prima lingua nota; vuota se assente."""
     for part in (header or "").split(","):
-        code = part.split(";")[0].strip().lower()[:2]
-        if code in LANGS or code in EXTRA:
+        from .languages import from_tag
+        code = from_tag(part.split(";")[0])
+        if code in LANGS or code in extras():
             return code
         if code:
             return "en"
     return ""
 
 
+def _chosen() -> str:
+    """Lingua scelta sul PC con /lingua (questa sessione, poi quella salvata): it, en o una aggiuntiva; '' se non è mai stata scelta."""
+    if _override:
+        return _override
+    try:
+        return _saved_file().read_text(encoding="utf-8").strip().lower()[:2]
+    except OSError:
+        return ""
+
+
 def lang() -> str:
+    """Lingua di BASE dei testi del programma: it | en (una lingua aggiuntiva ha come base l'inglese)."""
     env = os.environ.get("VABS_LANG", "").strip().lower()[:2]
     if env in LANGS:
         return env
     if _ctx.get() in LANGS:
         return _ctx.get()
-    if _override in LANGS:
-        return _override  # type: ignore[return-value]
-    try:
-        saved = _saved_file().read_text(encoding="utf-8").strip().lower()[:2]
-        if saved in LANGS:
-            return saved
-    except OSError:
-        pass
-    return _from_locale()
+    code = _chosen()
+    if code in LANGS:
+        return code
+    return "en" if code and code in extras() else _from_locale()
 
 
 def web_lang() -> str:
-    """Lingua della PAGINA web: una delle EXTRA scelte dal browser, altrimenti lang() (it|en)."""
+    """Lingua VERA scelta: per la pagina, la voce, la frase di avvio e le risposte. Prima quella della richiesta (browser), poi quella del PC."""
     if os.environ.get("VABS_LANG", "").strip().lower()[:2] in LANGS:
         return lang()
-    return _xctx.get() or lang()
+    if _xctx.get() or _ctx.get() in LANGS:
+        return _xctx.get() or _ctx.get()
+    code = _chosen()
+    return code if code and code in extras() else lang()
 
 
 def web_t(text: str) -> str:
-    """Una frase del catalogo della PAGINA nella lingua scelta lì (tutte e sei): per ciò che il server fa dire alla voce."""
+    """Una frase del catalogo della PAGINA nella lingua scelta lì (tutte): per ciò che il server fa dire alla voce."""
     wl = web_lang()
-    if wl in EXTRA:
+    if wl in extras():
         from .i18n_web import catalog
         return catalog(wl).get(text, text)
     if wl == "en":
@@ -126,7 +148,7 @@ def set_lang(code: str, save: bool = True) -> str:
     """Cambia lingua adesso (e la ricorda per i prossimi avvii). Restituisce il codice valido, o '' se sconosciuto."""
     global _override
     code = code.strip().lower()[:2]
-    if code not in LANGS:
+    if code not in LANGS and code not in extras():
         return ""
     _override = code
     if save:
@@ -381,7 +403,7 @@ def norm_command(line: str) -> str:
     return cmd + (" " + rest if rest else "")
 
 
-_LABEL_WORDS = {"percorso": "path", "lingua": "language", "MINUTI": "MINUTES", "ORE": "HOURS", "annulla": "cancel", "stato": "status"}   # parole segnaposto dell'aiuto (non argomenti veri: non vanno in ARGS)
+_LABEL_WORDS = {"percorso": "path", "lingua": "language", "nome": "name", "aggiungi": "add", "MINUTI": "MINUTES", "ORE": "HOURS", "annulla": "cancel", "stato": "status"}   # parole segnaposto dell'aiuto (non argomenti veri: non vanno in ARGS)
 
 
 def cmd_label(label: str) -> str:
@@ -515,7 +537,7 @@ def web_catalog_json() -> str:
     """Catalogo per la pagina web (tradotta nel browser), sicuro dentro <script type="application/json">."""
     import json
     wl = web_lang()
-    if wl in EXTRA:
+    if wl in extras():
         from .i18n_en import WEB as EN_WEB
         from .i18n_web import catalog
         return json.dumps({**EN_WEB, **catalog(wl)}, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
@@ -535,9 +557,9 @@ def reply_rule() -> str:
 
 def prompt_suffix() -> str:
     """Da aggiungere alle istruzioni dei modelli che rispondono all'utente: con l'inglese, rispondere in inglese."""
-    x = _xctx.get()
-    if x in EXTRA and not os.environ.get("VABS_LANG"):
-        return (f"\nIMPORTANT: the user chose {EXTRA_NAME[x]} as the interface language. Always reply to the user in "
-                f"{EXTRA_NAME[x]}, even where these instructions say to reply in Italian or English.")
+    x = web_lang()
+    if x in extras():
+        return (f"\nIMPORTANT: the user chose {english_name(x)} as the interface language. Always reply to the user in "
+                f"{english_name(x)}, even where these instructions say to reply in Italian or English.")
     return ("\nIMPORTANT: the user interface is in English. Always reply to the user in English, "
             "even where these instructions say to reply in Italian.") if is_en() else ""

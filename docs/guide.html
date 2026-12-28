@@ -185,9 +185,10 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Code</b> (admin): it works in the folder shown above the message box: it reads, changes and tests the files. One tap on the folder or on the mode changes them. Under the answer it says how many files it changed, with <b>View</b> and <b>Undo</b>.</li>
    <li>In Chat and Code it answers by voice only if you spoke; if you type, it answers in writing.</li>
    <li>«… e avvisami» ("… and let me know") or <code>/bg</code>: the job runs in the background (at most 2) and you get a notification that opens the result.</li>
-   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); change it in <b>Look and language</b>, in the chat sidebar (Italian, English, Spanish, French, German, Portuguese). The models answer in the chosen language.</li>
+   <li><b>Language</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); change it with <b>Language</b>, in the chat sidebar (Italian, English, Spanish, French, German, Portuguese). The models answer in the chosen language.</li>
+   <li><b>More languages</b> (admin): just ask, "add Polish", in Chat or in Code, or type /language add Polish (Italian name <code>/lingua aggiungi polacco</code>). V.A.B.S asks Yes/No, translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears under <b>Language</b>. If it stops halfway, ask again and it goes on from there. There are 70: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic and a sentence may sound odd; a spoken "yes" does not count in these languages, tap the button. To remove it: "remove Polish".</li>
    <li><b>Saved chats</b>: the <b>sidebar on the left</b> has a single list, grouped by date; under each title it says where you talked (Chat, or Code with its folder). One tap reopens a chat, search also looks inside the text (<code>Ctrl+K</code>), the three dots next to a title rename or delete it. On the phone it opens with the button at the top left; the pencil at the top right opens a <b>new chat</b>. Chats made before 0.8.0 are all in Code.</li>
-   <li><b>Tools</b>: at the bottom of the sidebar there are eight tiles: Notes, Voice, Phone, Alerts, Status (with usage), Look and language, Help, PC off.</li>
+   <li><b>Tools</b>: at the bottom of the sidebar there are nine tiles: Notes, Voice, Phone, Alerts, Status (with usage), Look (the colours), Language, Help, PC off.</li>
    <li><b>Changes and folders</b> (Code): <b>View</b>, under the answer, shows file by file what the last request changed; the folder is changed with the button above the message box or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
    <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. "Sign out of admin", in Phone, needs two taps, so you do not leave by accident.</li>
    <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app and the PC app do not support them, so the Alerts tile is not there.</li>
@@ -199,6 +200,7 @@ footer{color:var(--soft);font-size:14px}
   <ul>
    <li><code>/voice</code> or the F4 key in the TUI: you speak, and when you stop the request starts by itself.</li>
    <li>Wake phrase "agent wake up" («agente svegliati» in Italian): <code>./vabs.sh --wake on</code>, try it with <code>--wake prova</code> (test).</li>
+   <li>The phrase follows the language chosen on the PC with /language (Italian name <code>/lingua</code>): Spanish «agente despiértate», French «agent réveille-toi», German «agent wach auf», Portuguese «assistente acorda»; among the added ones, Polish «agencie obudź się», Russian «агент проснись», Dutch «assistent word wakker», Czech «agent probuď se», Catalan «agent desperta». The others use the English one. A phrase you chose yourself stays yours.</li>
   </ul>
   <p class="note">Voice on the PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) requires <b>Python 3.11 or newer</b>. With Python 3.10 the rest of V.A.B.S works normally, but <code>setup_voice.sh</code>, <code>/voice</code> and <code>--wake on</code> stop and explain the reason: the voice packages for 3.10 would have known vulnerabilities. The voice of the phone app does not depend on this.</p>
   <h3>If something goes wrong, from the phone</h3>
@@ -208,7 +210,7 @@ footer{color:var(--soft);font-size:14px}
    <li>Voice does not answer: the VOICE entry is switched on by the admin. Yes/No stuck: the buttons re-enable after 25 seconds.</li>
    <li>Slow answers: usually the free model (20-30 seconds); Groq and Gemini stay off until you enable them with <code>--groq-terms</code> or <code>--gemini-terms</code>.</li>
    <li>Notifications: they come only from the web app (PWA) installed from Chrome, not from the Android app; tap Alerts once.</li>
-   <li>Language: it follows the phone or browser; change it in Look and language, in the chat sidebar.</li>
+   <li>Language: it follows the phone or browser; change it with Language, in the chat sidebar.</li>
   </ul>
   <h3>Scheduled jobs</h3>
   <p>«Ogni lunedì alle 9 controlla i test e avvisami» ("Every Monday at 9 check the tests and let me know"): V.A.B.S prepares the job, asks Yes/No and on which devices to notify you. From the command line: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
@@ -290,7 +292,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 168 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 169 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, autostart, other PCs: they need your hands</li>
   </ul>

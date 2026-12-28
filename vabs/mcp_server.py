@@ -116,6 +116,9 @@ TOOLS: list[dict[str, Any]] = [
            "models": {"type": "array", "items": {"type": "string"}}, "max_input_tokens": {"type": "integer"},
            "free_evidence": {"type": "string", "description": "URL della pagina che prova il piano gratuito"}},
           ["name", "base_url", "key_env", "models", "max_input_tokens", "free_evidence"]),
+    _tool("aggiungi_lingua", "Aggiunge (o toglie) una LINGUA a V.A.B.S: testi dell'app, voce che risponde, frase di avvio. Usalo quando l'utente vuole V.A.B.S in una lingua che "
+          "non c'è. Fa tutto con i modelli gratuiti (1-3 minuti, Sì/No all'utente): NON tradurre tu e NON modificare i file di V.A.B.S.",
+          {"language": {"type": "string", "description": "nome, es. polacco"}, "remove": {"type": "boolean", "description": "true = toglie una lingua aggiunta"}}, ["language"]),
     _tool("permesso", "USO INTERNO di Claude Code (richieste di permesso). Non chiamarlo.",
           {"tool_name": {"type": "string"}, "input": {"type": "object"}, "tool_use_id": {"type": "string"}}, ["tool_name"]),
 ]
@@ -358,6 +361,9 @@ class Team:
 
     async def aggiungi_provider(self, **args: Any) -> str:
         return await self._file_tool("aggiungi_provider", args)
+
+    async def aggiungi_lingua(self, **args: Any) -> str:
+        return await self._file_tool("aggiungi_lingua", args)
 
     async def offri_file(self, query: str = "", path: str = "", paths: list[str] | None = None, folder: str = "", newest: int = 0) -> str:
         return await self._file_tool("offri_file", {"query": query, "path": path, "paths": paths or [], "folder": folder, "newest": newest})

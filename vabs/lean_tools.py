@@ -30,11 +30,12 @@ ESSENTIAL = {
 }
 
 HINTS = {
-    "list_providers": "provider LLM",
+    "list_providers": "provider",
     "add_provider": "nuovo provider",
+    "add_language": "lingue",
     "check_changes": "stato e diff git",
     "analyze_binary": "binari",
-    "view_image": "guarda un'immagine",
+    "view_image": "immagini",
     "export_file": "salva fuori progetto",
     "offer_file": "invia file",
     "phone_action": "telefono",
@@ -42,6 +43,12 @@ HINTS = {
     "analyze_video": "video",
     "schedule_job": "lavori ricorrenti",
 }
+
+
+def _languages() -> str:
+    """Nomi italiani e inglesi delle lingue che si possono aggiungere («aggiungi il polacco» non contiene la parola «lingua»)."""
+    from .languages_table import LANGUAGES
+    return "|".join(sorted({re.escape(n.casefold()) for v in LANGUAGES.values() for n in v[1:3] if len(n) > 3}, key=len, reverse=True))
 
 
 # Parole che precaricano lo strumento: il 3B locale spesso non pensa a chiederlo (prova vera: 4 casi su 5 persi)
@@ -72,6 +79,9 @@ TRIGGERS = {   # IT, EN, ES, FR, DE, PT; l'ordine conta: se ne precarica uno sol
     "list_providers": r"provider|proveedor|fournisseur|\banbieter|provedor|fornecedor",
     "add_provider": r"(aggiungi|add)\b.*provider|(añade|agrega)\b.*proveedor|ajoute.*fournisseur|füge\b.*anbieter"
                     r"|adicion[ae]\b.*(provedor|fornecedor)|api key|clave (de )?api|clé api|api-schlüssel|chave (de |da )?api",
+    "add_language": r"\b(aggiung|mett|install|impar|togli|rimuov|add\b|learn|remove|añad|agreg|quit|ajout|apprend|lern|füge|entfern|adicion|remov)\w*\b[^.\n]{0,40}"
+                    r"\b(lingu[ae]|languages?|idiomas?|langues?|sprachen?|" + _languages() + r")\b"
+                    r"|\b(app|v\.?a\.?b\.?s|interfaccia|interface)\b\.?[^.\n]{0,20}\b(in|en|auf|em) (lingua )?(" + _languages() + r")\b",
 }
 MAX_PRELOAD = 1          # il contesto piccolo è stretto: gli altri si chiedono con altri_strumenti
 MAX_LOADED = 2           # strumenti già usati che restano allegati (un compito può usarne due)

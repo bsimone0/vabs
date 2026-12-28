@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import attachments, background, devices, funnel, i18n, kinds, power, push, roles, safety, usage, voiceconfirm, websession
+from vabs import attachments, background, devices, funnel, i18n, kinds, languages, power, push, roles, safety, usage, voiceconfirm, websession
 from vabs.agent import UI
 from vabs.kinds import VOICE_NOTE
 from vabs.results import ToolResult
@@ -47,7 +47,7 @@ CONFIRM_TIMEOUT = 300
 PUSH_AFTER = 8          # secondi: risposte più lente arrivano anche come notifica (il telefono può essere in tasca)
 PENDING_OK = {"/api/role", "/api/events", "/api/logout", "/api/admin/login", "/api/admin/logout"}   # in attesa
 FAIL_DELAY = 1.0          # attesa dopo un token sbagliato (rallenta i tentativi a caso)
-LANG_MARK, CAT_MARK = b"__VABS_LANG__", b"__VABS_I18N__"   # in index.html: lingua e catalogo inglese della pagina
+LANG_MARK, CAT_MARK, MORE_MARK = b"__VABS_LANG__", b"__VABS_I18N__", b"__VABS_LANGS__"   # in index.html: lingua, catalogo e lingue aggiunte
 TR_EVENTS = {"choose", "command", "confirm", "device_new", "device_ask", "error", "notice", "status", "tool_end"}
 IN_USE = "questa chat è in uso altrove (terminale o lavoro in background): chiudila prima lì"
 VER_MARK = b"__VABS_VER__"   # in index.html e sw.js: sostituito con la versione dei file (l'app installata si accorge degli aggiornamenti)
@@ -64,7 +64,7 @@ def _go_code() -> frozenset[str]:
     """«Continua in Code» in ogni lingua dell'app: il modello risponde in quella dell'interfaccia e può tradurre il nome del pulsante."""
     from .i18n_en import WEB
     from .i18n_web import catalog
-    return frozenset(x.casefold() for x in (kinds.GO_CODE, *(c.get(kinds.GO_CODE, kinds.GO_CODE) for c in (WEB, *map(catalog, i18n.EXTRA)))))
+    return frozenset(x.casefold() for x in (kinds.GO_CODE, *(c.get(kinds.GO_CODE, kinds.GO_CODE) for c in (WEB, *map(catalog, i18n.extras())))))
 
 
 def bounce_page(code: str) -> bytes:
@@ -1305,6 +1305,7 @@ class WebServer:
                 body = body.replace(b"<!--MODELLI-->", ids.encode())
             if name == "index.html":   # lingua: catalogo come DATI (non eseguibile: la CSP resta quella degli script)
                 body = body.replace(LANG_MARK, i18n.web_lang().encode()).replace(CAT_MARK, i18n.web_catalog_json().encode())
+                body = body.replace(MORE_MARK, json.dumps(languages.page_list(), ensure_ascii=False).encode())   # solo dati della tabella del programma
             hdr = {"Content-Type": STATIC_FILES[name], "Cache-Control": "no-cache"}
             if name == "index.html":
                 hdr["Content-Security-Policy"] = csp_for(body)
@@ -1445,7 +1446,7 @@ class WebServer:
             wav = await asyncio.to_thread(tts.synth, str(body.get("text", "")), str(body.get("voice") or "") or None) \
                 if tts.available() else None
             if not wav:
-                if i18n.web_lang() in i18n.EXTRA:   # voce della lingua scelta non ancora scaricata: parte ora, intanto parla il browser
+                if i18n.web_lang() in i18n.extras():   # voce della lingua scelta non ancora scaricata: parte ora, intanto parla il browser
                     tts.ensure_background(i18n.web_lang())
                 return self._json({"error": "voce locale non disponibile"}, "404 Not Found")
             return "200 OK", {"Content-Type": "audio/wav", "Cache-Control": "no-store"}, wav
@@ -1463,8 +1464,8 @@ class WebServer:
             return self._json({"name": name, "text": last[-12000:]})
         if p == "/api/commands":
             if not admin:
-                return self._json({"commands": [], "wake": self._wake()})
-            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self._wake()})
+                return self._json({"commands": [], "wake": self._wake(), "langs": languages.page_list()})
+            return self._json({"commands": [{"c": i18n.cmd_label(c), "d": i18n.tr(d)} for c, d in web_rows()], "wake": self._wake(), "langs": languages.page_list()})
         guest = self.is_guest(req)
         if p == "/api/guest/ack" and req.method == "POST":
             if not (guest and self.data and req.device and req.json().get("ok") is True):
@@ -1912,7 +1913,7 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     from vabs import wakeword
     srv.wake_phrase = wakeword.phrase_for(wakeword.load_conf(data))   # predefinita della lingua attiva
     from vabs import tts
-    tts.ensure_background(i18n.lang())   # voci della lingua attiva mancanti: si scaricano in sottofondo (impronte verificate)
+    tts.ensure_background(i18n.web_lang())   # voci della lingua attiva mancanti: si scaricano in sottofondo (impronte verificate)
     try:
         real = await srv.start(host, port, systemd_socket())
     except OSError as e:

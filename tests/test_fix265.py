@@ -107,7 +107,7 @@ def test_cartella_e_modalita_solo_in_code():
 def test_ogni_voce_del_vecchio_menu_ha_un_posto():
     """fix272: il menu ⋯ non c'è più. Le sue diciotto voci stanno nella pagina, ognuna una volta sola."""
     tiles, opts = _cut('<div id="tiles"', "</aside>"), _cut('<div class="screen" id="opts"', '<div id="now">')
-    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "voce", "telefono", "cPush", "cUsage", "aspetto", "/help", "cOff"]
+    assert re.findall(r'(?:id|data-opts|data-cmd)="([^"]+)"', tiles) == ["tiles", "cNotes", "voce", "telefono", "cPush", "cUsage", "aspetto", "lingua", "/help", "cOff"]
     assert re.findall(r'id="(c\w+)"', opts) == ["cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit"] and 'id="gWake"' in opts and 'id="themes"' in opts and 'id="langs"' in opts
     assert 'data-cmd="/status"' in _cut('<div class="screen" id="usage">', '<div class="screen" id="devs"')
     for q in ("cNotes", "cVoice", "cVConf", "cDev", "cPhone", "cPair", "cExit", "cPush", "cUsage", "cOff", "cSide", "cNew", "sNew"):

@@ -108,13 +108,13 @@ def test_ingresso_voce_non_admin_resta_bloccato():
 
 def test_parser_sì_no_nel_browser():
     html = (ROOT / "vabs" / "web_static" / "index.html").read_text()
-    for k in ('#cVConf', 'via: "voice"', "function vcParse", "function vcEnd(", "hudConfirm(e)", "role.voice_confirm && e.voice_ok"):
+    for k in ('#cVConf', 'via: "voice"', "function vcParse", "function vcEnd(", "hudConfirm(e)", "VC_OK && role.admin && role.voice_confirm && e.voice_ok"):
         assert k in html, k
     node = shutil.which("node")
     if not node:
         return
     i = html.index("const VC_NO"); j = html.index("function vcClear")
-    code = ('const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\\s+/).filter(Boolean).join(" ");\n'
+    code = ('const PAGE = "it";\n' + next(r for r in html.splitlines() if r.startswith("const normTxt = ")) + "\n"
             + html[i:j] + '\nconsole.log(JSON.stringify(process.argv.slice(1).map(vcParse)));')
     cases = ["sì", "Sì, procedi", "certo", "ok vai", "yes", "no", "no grazie", "annulla", "ferma tutto", "non lo so", "sì no",
              "sì però prima cancella tutto il resto", "", "forse", "il telegiornale dice che sì", "procedi pure grazie"]

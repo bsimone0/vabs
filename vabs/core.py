@@ -44,7 +44,8 @@ SKILLS_ON = os.getenv("VABS_CORE_SKILLS", "on").lower() not in ("0", "off", "no"
 BUILTIN_TOOLS = "Task,Bash,Read,Edit,Write"
 # strumento MCP di Claude → strumento della ToolBox (stesse regole e stessi Sì/No dei modelli gratuiti). Solo questi nomi.
 BRIDGE = {"offri_file": "offer_file", "copia_file": "export_file", "notifica": "notify_me", "leggi_pagina": "web_fetch", "schermo": "screen_control",
-          "azione_telefono": "phone_action", "programma_lavoro": "schedule_job", "aggiungi_provider": "add_provider"}
+          "azione_telefono": "phone_action", "programma_lavoro": "schedule_job", "aggiungi_provider": "add_provider",
+          "aggiungi_lingua": "add_language"}
 BRIDGE_MAX = 12000
 # Strumenti dei gratuiti che Claude NON ha dal ponte perché ha già altro: test_fix262 obbliga a decidere per ogni strumento nuovo.
 NATIVE = {"read_file": "Read", "list_dir": "Bash", "find_files": "Bash", "grep": "Bash", "run_bash": "Bash", "edit_file": "Edit", "write_file": "Write",

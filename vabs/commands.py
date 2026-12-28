@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import i18n, kinds, scheduler, selfimprove, voice, watcher
+from . import i18n, kinds, languages, scheduler, selfimprove, voice, watcher
 from .freeguard import FreeGuard, FreeGuardLocked
 from .orchestrator import Learner
 from .sessions import SessionStore
@@ -75,7 +75,7 @@ HELP_ROWS = [
     ("/autocollaudo [completo|rapido|parallelo|ripristina]", "V.A.B.S rifà da solo tutte le prove (backup prima, si corregge in modalità auto, torna al backup se peggiora); in sottofondo, avviso alla fine"),
     ("/annulla [lista]", "annulla l'ultima modifica ai file (istantanea automatica, chiede Sì/No) · lista = istantanee recenti"),
     ("/collega [ORE|stato|annulla]", "collega un telefono all'app web: link + QR usa-e-getta (24 h, come --web-setup) · stato = dispositivi e sessioni · annulla = invalida i link non ancora usati"),
-    ("/lingua [it|en]", "lingua dell'interfaccia (it = italiano, en = inglese), ricordata per i prossimi avvii"),
+    ("/lingua [nome | aggiungi nome | togli nome]", "lingua di V.A.B.S sul PC: risposte, voce e frase di avvio (it, en, es, fr, de, pt e quelle aggiunte) · aggiungi = una nuova, anche per l'app"),
     ("/schermo [on|off]", "controllo di schermo, mouse e tastiera per V.A.B.S (spento di serie, ogni azione chiede Sì/No; solo dal PC)"),
 ]
 
@@ -161,10 +161,10 @@ def switch_voice_language(code: str, data: Any = None, run: Any = None) -> list[
     import subprocess
     from . import tts, wakeword
     out: list[str] = []
-    voices = tts.LANG_VOICES[code]
+    voices = tts.voices_for(code)
     if tts.ensure_background(code):
-        out.append(i18n.tr("voce che risponde: scarico in sottofondo {0} (gratuite, ~130 MB, una volta sola)").format(", ".join(voices)))
-    elif tts.available(voices[0]):
+        out.append(i18n.tr("voce che risponde: scarico in sottofondo {0} (gratuita, ~{1} MB, una volta sola)").format(", ".join(voices), 65 * len(voices)))
+    elif voices and tts.available(voices[0]):
         out.append(i18n.tr("voce che risponde: {0}").format(voices[0]))
     run = run or subprocess.run
     from . import osservice
@@ -643,14 +643,26 @@ class Commands:
 
     # ------------------------------------------------------------------ memoria di progetto
     async def _c_lingua(self, rest: str = "", *_: Any) -> CmdResult:
-        """Lingua dell'interfaccia: it | en (ricordata per i prossimi avvii). Senza argomento dice quella attiva."""
-        word = rest.strip().lower()
-        code = {"italiano": "it", "italian": "it", "inglese": "en", "english": "en"}.get(word, word)
-        if not code:
-            return CmdResult([i18n.tr("Lingua dell'interfaccia: {0} (cambia con /lingua it oppure /lingua en)").format(i18n.lang())])
-        if not i18n.set_lang(code):
-            return CmdResult([i18n.tr("✗ Lingua sconosciuta: {0} (scegli it oppure en)").format(rest.strip())])
-        lines = [i18n.tr("✓ Lingua dell'interfaccia: {0}").format(code)]
+        """Lingua di V.A.B.S sul PC, ricordata per i prossimi avvii: it, en e le aggiuntive (con queste il terminale resta in inglese). Senza
+        argomento: quella attiva e le altre. «aggiungi»/«togli» passano dallo strumento add_language (stesse regole e stesso Sì/No)."""
+        verb, _, what = rest.strip().partition(" ")
+        if verb.lower() in ("aggiungi", "add", "togli", "remove"):
+            if not what.strip():
+                return CmdResult([i18n.tr("Scrivi anche quale, per esempio: /lingua aggiungi polacco")])
+            r = await self.toolbox.execute("add_language", {"language": what.strip(), "remove": verb.lower() in ("togli", "remove")})
+            return CmdResult(r.text.splitlines())
+        have = [*i18n.LANGS, *i18n.extras()]
+        if not verb:
+            return CmdResult([i18n.tr("Lingua: {0}. Per cambiarla: /lingua e il nome ({1})").format(languages.names(i18n.web_lang())[0], ", ".join(languages.names(c)[0] for c in have)),
+                              i18n.tr("Per averne un'altra: /lingua aggiungi polacco, oppure chiedila a parole")])
+        code = languages.find(rest)
+        if code and code not in have:
+            return CmdResult([i18n.tr("✗ {0} non c'è ancora: /lingua aggiungi {1}").format(languages.names(code)[0], languages.names(code)[1 if i18n.is_en() else 2])])
+        if not code or not i18n.set_lang(code):
+            return CmdResult([i18n.tr("✗ Lingua sconosciuta: {0} (ci sono: {1})").format(rest.strip()[:40], ", ".join(have))])
+        lines = [i18n.tr("✓ Lingua: {0}").format(languages.names(code)[0])]
+        if code not in i18n.LANGS:
+            lines.append(i18n.tr("risposte, voce e frase di avvio in questa lingua; i testi del terminale restano in inglese"))
         lines += await asyncio.to_thread(switch_voice_language, code, getattr(self, "data", None))
         return CmdResult(lines)
 
@@ -720,5 +732,5 @@ class Commands:
     async def _c_voice(self, rest: str, stop: asyncio.Event | None = None, on_level: Callable[[float, str], None] | None = None) -> CmdResult:
         self.free.refresh()
         self.free.assert_ok()                               # niente microfono se qualcosa non è gratuito
-        text = await voice.listen(rest or i18n.lang(), stop, on_level)
+        text = await voice.listen(rest or languages.whisper(i18n.web_lang()), stop, on_level)
         return CmdResult([f"🎤 {text}"], fill=text)

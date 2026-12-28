@@ -52,6 +52,8 @@ the confirmations it asks for.
 > **Interface language:** English by default, or Italian: `/language it` (back with `/language en`; Italian name
 > `/lingua it`) in the chat, or `VABS_LANG=it`. The switch changes texts, spoken voice, wake phrase, dictation and Claude's
 > replies. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…); the Italian ones keep working.
+> The app, the voice and the replies also work in Spanish, French, German and Portuguese, and V.A.B.S can add other
+> languages: ask "add Polish".
 
 ## Claude Code with far fewer tokens
 
@@ -315,7 +317,8 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/lingua it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
-  fingerprints checked. Claude and the free models are instructed to reply in the interface language: it is an
+  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; added languages
+  are translated by the free models, not by a native speaker. Claude and the free models are instructed to reply in the interface language: it is an
   instruction to the model, which a model can occasionally ignore.
 - Full command sandbox only on Linux (see the table above); voice on the PC requires Python 3.11+.
 - Security and privacy limits: [SECURITY.md](SECURITY.md#known-limitations).

@@ -57,7 +57,7 @@ def test_listen_launches_once_with_cooldown():
     with tempfile.TemporaryDirectory() as d:
         wakeword.save_conf(Path(d), {"phrase": "agente svegliati"})
         heard = iter(["agente svegliati", "agente svegliati", "altro"])
-        with mock.patch.object(wakeword, "recognize", side_effect=lambda m, p, c: next(heard)):
+        with mock.patch.object(wakeword, "recognize", side_effect=lambda m, p, c, esche=None: next(heard) if esche is None else p):   # fix273: il secondo ascolto (con le esche) conferma
             seq = ([frame(3000)] * 3 + [frame(10)] * wakeword.HANG) * 3
             wakeword.listen(Path(d), lambda: launched.append(1), frames=iter(seq), model=object(), out=lambda *_: None)
     assert launched == [1]                                   # seconda volta in cooldown, terza non corrisponde

@@ -59,7 +59,9 @@ def test_choice_of_language() -> None:
             assert i18n.lang() == "it", "la scelta deve restare per i prossimi avvii"
             saved = Path(d) / "vabs" / "lang"
             assert saved.read_text().strip() == "it" and posix_mode(saved, 0o600) == 0o600
-            assert i18n.set_lang("fr") == ""
+            assert i18n.set_lang("xx") == i18n.set_lang("pl") == ""   # sconosciuta o non ancora aggiunta
+            assert i18n.set_lang("fr") == "fr" and i18n.lang() == "en" and i18n.web_lang() == "fr" and saved.read_text().strip() == "fr"   # fix273: anche le aggiuntive, base inglese
+            assert i18n.set_lang("it") == "it"
             os.environ["VABS_LANG"] = "en"
             assert i18n.lang() == "en", "VABS_LANG vince su tutto"
         i18n._override = None
@@ -87,12 +89,12 @@ def test_translate_shown_text() -> None:
         assert i18n.tr("✓ Lingua dell'interfaccia: en") == "✓ Lingua dell'interfaccia: en"   # italiano: identico
     with Lang("en"):
         assert i18n.tr("Sì") == "Yes"
-        assert i18n.tr("✓ Lingua dell'interfaccia: en") == "✓ Interface language: en"         # segnaposto
+        assert i18n.tr("✓ Lingua: English") == "✓ Language: English"         # segnaposto
         assert i18n.tr("[bold yellow]Procedere? [y/N] [/]") == "[bold yellow]Proceed? [y/N] [/]"
         assert i18n.tr("  … ragiona  ") .strip() == "… thinking"                                  # spazi ai bordi
         assert i18n.tr("Sì\n\nPulisci") == "Yes\n\nClear"                                        # riga per riga
         assert i18n.tr("parola-che-non-esiste") == "parola-che-non-esiste"                       # mai un errore
-        assert i18n.t("✓ Lingua dell'interfaccia: {0}").format("it") == "✓ Interface language: it"
+        assert i18n.t("✓ Lingua: {0}").format("Italiano") == "✓ Language: Italiano"
         from rich.table import Table
         tb = Table(title="Router LLM")
         tb.add_column("chiave")
@@ -149,11 +151,11 @@ def test_lingua_command() -> None:
         sw.start()
         try:
             r = asyncio.run(c.run("/lingua", "english"))
-            assert i18n.lang() == "en" and r.lines == ["✓ Interface language: en"], r.lines
+            assert i18n.lang() == "en" and r.lines == ["✓ Language: English"], r.lines
             r = asyncio.run(c.run("/lingua", "xx"))
             assert r.lines[0].startswith("✗ Unknown language")
             r = asyncio.run(c.run("/lingua", "it"))
-            assert i18n.lang() == "it" and r.lines == ["✓ Lingua dell'interfaccia: it"]
+            assert i18n.lang() == "it" and r.lines == ["✓ Lingua: Italiano"]
         finally:
             sw.stop()
             i18n._override = None
@@ -288,7 +290,7 @@ def test_voices_follow_language() -> None:
     assert '"en_US-ljspeech-medium"' in html and "wrec.lang = LOC" in html and 'wrec.lang = "it-IT"' not in html
     core = (ROOT / "vabs" / "core.py").read_text(encoding="utf-8")
     assert "self._argv_lang = i18n.lang_key()" in core and '"_argv_lang", None) not in (None, i18n.lang_key())' in core
-    assert "voice.listen(rest or i18n.lang()" in (ROOT / "vabs" / "commands.py").read_text(encoding="utf-8")
+    assert "voice.listen(rest or languages.whisper(i18n.web_lang())" in (ROOT / "vabs" / "commands.py").read_text(encoding="utf-8")
 
 
 def test_everything_has_english() -> None:

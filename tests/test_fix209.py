@@ -28,9 +28,11 @@ check("download: pulsante dominante ciano, percorso, annulla discreto",
 check("download: handler invariato (data-k go/no)", 'data-k="go"' in h and 'b.dataset.k === "no"' in h)
 check("metadati comprimibili con ⓘ, chiusi di serie", "function addMeta(" in h and ".sys.meta.open .mdet{display:block}" in h and ".sys.meta .mdet{display:none" in h)
 check("avvisi veri non nascosti", "isMeta(e.text)" in h and "⚠|⊘|🔔" in h)
-check("Colori e Lingua: nello stesso riquadro, chiuso di serie", (o := h[h.index('<section data-o="aspetto" hidden>'):]) and 0 < o.index('id="themes" aria-label="Tavolozza"') < o.index('id="langs"') < o.index("</section>") and h.count('data-opts="aspetto"') == 3)
+sez = {k: h[(a := h.index(f'<section data-o="{k}" hidden>')):h.index("</section>", a)] for k in ("aspetto", "lingua")}
+check("Colori e Lingua: due riquadri separati, chiusi di serie (fix273, chiesto dall'utente)", 'id="themes" aria-label="Tavolozza"' in sez["aspetto"] and 'id="langs"' not in sez["aspetto"]
+      and 'id="langs"' in sez["lingua"] and 'id="themes"' not in sez["lingua"] and h.count('data-opts="aspetto"') == h.count('data-opts="lingua"') == 3)
 check("selettori JS intatti", 'querySelectorAll("#langs button")' in h and 'const thBox = $("#themes")' in h and "localStorage.vabsTheme = k" in h)
-for k in ("Elaboro", "Non ho sentito", "Microfono negato", "Microfono non disponibile", "Consentilo nelle impostazioni, poi tocca di nuovo", "Controlla il microfono e tocca di nuovo", "dettagli del turno", "Aspetto e lingua", "Lingua", "Colori"):
+for k in ("Elaboro", "Non ho sentito", "Microfono negato", "Microfono non disponibile", "Consentilo nelle impostazioni, poi tocca di nuovo", "Controlla il microfono e tocca di nuovo", "dettagli del turno", "Aspetto", "Lingua", "Colori"):
     check("EN: " + k, k in i18n_en.WEB)
 print(f"{ok}/{ok + fail}")
 sys.exit(1 if fail else 0)

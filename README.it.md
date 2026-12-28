@@ -53,6 +53,8 @@ chiede vanno lette.
 > **Lingua dell'interfaccia:** inglese di base, oppure italiano: `/lingua it` (si torna con `/language en`)
 > nella chat, oppure `VABS_LANG=it`. Il cambio vale per testi, voce che parla, frase di avvio,
 > dettatura e risposte di Claude. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
+> L'app, la voce e le risposte funzionano anche in spagnolo, francese, tedesco e portoghese, e V.A.B.S può aggiungere
+> altre lingue: chiedi «aggiungi il polacco».
 
 ## Claude Code con molti meno token
 
@@ -315,7 +317,8 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
-  controllate. A Claude e ai modelli gratuiti si chiede di rispondere nella lingua dell'interfaccia: è un'istruzione al
+  controllate. Le frasi di avvio delle altre lingue sono state provate solo con voci sintetiche; le lingue aggiunte sono
+  tradotte dai modelli gratuiti, non da un madrelingua. A Claude e ai modelli gratuiti si chiede di rispondere nella lingua dell'interfaccia: è un'istruzione al
   modello, che un modello può ogni tanto non rispettare.
 - Gabbia completa per i comandi solo su Linux (vedi la tabella sopra); la voce sul PC richiede Python 3.11+.
 - Limiti di sicurezza e privacy: [SECURITY.it.md](SECURITY.it.md#limiti-noti).

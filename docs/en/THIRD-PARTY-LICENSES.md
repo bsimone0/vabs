@@ -98,7 +98,10 @@ Packages in addition to the base program (the common ones are in the table above
   - faster-whisper speech-recognition model `small` (Systran/faster-whisper-small on Hugging Face): MIT;
   - Vosk models `vosk-model-small-it-0.22` and `vosk-model-small-en-us-0.15` (voice wake-up, one per interface
     language): Apache 2.0 according to the Vosk models page (English model checked on 2026-12-13); downloaded with a
-    pinned SHA-256 fingerprint;
+    pinned SHA-256 fingerprint; for the other languages, same page read on 2026-12-28:
+    `vosk-model-small-es-0.42`, `vosk-model-small-fr-0.22`, `vosk-model-small-de-0.15`, `vosk-model-small-pt-0.3`,
+    `vosk-model-small-ca-0.4`, `vosk-model-small-nl-0.22`, `vosk-model-small-pl-0.22`, `vosk-model-small-ru-0.22`
+    (Apache 2.0) and `vosk-model-small-cs-0.4-rhasspy` (MIT);
   - Piper voices and Ollama models: see the following sections.
 - **Font** Hanken Grotesk (SIL Open Font License, Google Fonts): loaded by the HTML guides from Google Fonts, not
   included in the repository.
@@ -293,6 +296,21 @@ downloads them on first use: V.A.B.S does not include them.
   - `de_DE-thorsten-medium`: Thorsten-Voice, CC0, rdh base CC0;
   - `pt_PT-tugão-medium`: CC0 dataset (OHF-Voice/voice-datasets), Hi-Fi TTS base CC BY 4.0;
   - checked against the MODEL_CARDs only: terms for derived models and produced audio were not determined.
+- **Voices of the languages added on request** (27), read on 2026-12-28; none is shipped with the project, only the one of
+  the language you add is downloaded, hash-checked. They are all in Piper 1.9.0's `COMMERCIAL_USE.md` list, that is, with
+  free recordings for the base voice too (dataset license in brackets):
+  - from the rdh base voice (CC0): `ar_JO-clartts-medium` (CC BY 4.0), `bg_BG-dimitar-medium`, `fi_FI-harri-medium`, `ne_NP-chitwan-medium`,
+    `nl_NL-pim-medium`, `no_NO-talesyntese-medium`, `ro_RO-mihai-medium`, `ru_RU-denis-medium` (CC0);
+  - from the Hi-Fi TTS base voice (CC BY 4.0, to be credited if you redistribute): `cs_CZ-jirka-medium`, `hu_HU-anna-medium`, `pl_PL-gosia-medium`, `sk_SK-lili-medium` (CC0);
+    `et_EE-news-medium`, `eu_ES-maider-medium`, `vi_VN-vais1000-medium` (CC BY); `uk_UA-lada-medium` (Apache 2.0);
+    `ca_ES-upc_ona-medium` (CC BY-SA 3.0 ES); `af_ZA-google-medium`, `bn_BD-google-medium`, `gu_IN-google-medium`,
+    `kn_IN-google-medium`, `mr_IN-google-medium`, `si_LK-google-medium`, `ta_IN-google-medium` (CC BY-SA 4.0, Bengali also CMU license);
+  - trained from scratch: `el_GR-rapunzelina-medium`, `sv_SE-nst-medium` (CC0), `kk_KZ-iseke-x_low` (CC BY 4.0);
+  - left out, although the card shows a free license: Danish, Welsh, Lithuanian and Albanian, which descend from voices
+    trained on research-only data (`en_US-lessac-medium`); Latvian, Slovenian, Telugu, Armenian, Urdu and Uzbek, whose base
+    voice is not documented; Persian, where it is unclear whether the speaker agreed. Left out for non-commercial data:
+    Japanese, Korean, Turkish, Serbian and Hindi. In these languages the phone's or the browser's voice reads;
+  - same limited check: Piper's cards and documents, not the terms for derived models.
 
 ### Project icon
 
@@ -382,7 +400,7 @@ All consulted on 2026-12-11.
 | https://github.com/espeak-ng/espeak-ng/tree/724808c5a83f9ef95fdd0db886ba7ba537ff224a | eSpeak NG | commit of 2026-04-03 | GPL-3.0-or-later and additional license files |
 | https://www.gnu.org/licenses/gpl-3.0.html | Free Software Foundation | GPL version 3 | §2, §5, §6 (same text as the LICENSE file) |
 | https://github.com/OHF-Voice/piper1-gpl/blob/v1.9.0/docs/LICENSING.md | OHF-Voice (Home Assistant) | v1.9.0 | no license of its own over voices; training chains |
-| https://github.com/OHF-Voice/piper1-gpl/blob/v1.9.0/docs/COMMERCIAL_USE.md | OHF-Voice (Home Assistant) | v1.9.0 | paola retrained (CC0); hifi_tts_92 base CC BY 4.0 |
+| https://github.com/OHF-Voice/piper1-gpl/blob/v1.9.0/docs/COMMERCIAL_USE.md | OHF-Voice (Home Assistant) | v1.9.0, read again on 2026-12-28 | paola retrained (CC0); hifi_tts_92 base CC BY 4.0; voices of the added languages |
 | https://huggingface.co/rhasspy/piper-voices | Rhasspy / OHF-Voice | MODEL_CARD paola 2026-11-13, riccardo 2023-06-26 | datasets, training and file fingerprints |
 | https://github.com/OHF-Voice/voice-datasets | Nabu Casa | current README | paola dataset CC0 |
 | https://www.openslr.org/109/ | OpenSLR (NVIDIA dataset) | current page | Hi-Fi TTS CC BY 4.0 |

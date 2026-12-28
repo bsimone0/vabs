@@ -129,6 +129,7 @@ button.ghost svg.ic{width:22px;height:22px}#mic svg.ic{width:22px;height:22px}
 .themes .sw{box-sizing:content-box;width:8px;height:8px;border-radius:50%;border:3px solid}
 .langs .fl{width:22px;height:15px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 .langs button.on{color:var(--txt);border-color:var(--cy)!important;background:var(--tint)}
+.langs .sig{display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;line-height:1}
 textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 #tray{display:none;gap:8px;overflow-x:auto;padding:8px 10px 0;background:var(--glass);scrollbar-width:none}#tray.show{display:flex}#tray::-webkit-scrollbar{display:none}
 .att{flex:none;display:flex;align-items:center;gap:8px;max-width:230px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:5px 6px 5px 5px}
@@ -186,8 +187,8 @@ body[data-mode=auto] #kMode b{color:var(--warn)}
 :is(header,#hero,#hud,#gate,#krow,footer,#opts) :focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 header{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:4px;padding:12px 8px}
 #wake,#tts{display:none}   /* i due pulsanti in alto (💤 ascolto, 🔇 voce) tolti dalla vista su richiesta; gli elementi restano per il codice */
-#cSide,#cNew,#cLook{visibility:hidden;grid-row:1}#cNew,#cLook{grid-column:3}
-body.adm #cSide,body.adm #cNew,body[data-kind=guest]:not(.locked) #cLook{visibility:visible}
+#cSide,#cNew,#cLook,#cLang{visibility:hidden;grid-row:1}#cSide,#cLang{grid-column:1}#cNew,#cLook{grid-column:3}
+body.adm #cSide,body.adm #cNew,body[data-kind=guest]:not(.locked) :is(#cLook,#cLang){visibility:visible}
 #kinds{grid-row:1;grid-column:2;justify-self:center;display:flex;align-items:center;gap:2px;padding:3px;border-radius:17px;border:1px solid var(--line);background:var(--pill)}
 #kinds button{min-height:44px;padding:0 16px;border-radius:13px;font-size:15px;font-weight:500;white-space:nowrap}
 #kinds button[aria-pressed=true]{background:var(--cy)!important;color:var(--acc-ink,#04222a);font-weight:700}
@@ -287,9 +288,15 @@ body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:8px;
 #sList h3{margin:10px 12px 2px;color:var(--faint)}#sList li{border-radius:12px}
 #sList .ct{min-height:50px;padding:5px 4px 5px 12px}#sList .ct b{font-size:15px}#sList .ct small{font-size:12px;color:var(--faint)}
 #tiles{flex:none;display:flex;flex-wrap:wrap;gap:5px}
-#tiles button{flex:1 1 22%;min-width:0;min-height:62px;padding:8px 1px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;border-radius:14px;border-color:rgba(255,255,255,.09);background:var(--fill);font-size:12px;font-weight:500;color:var(--tile,#c3cee0)}
+#tiles button{flex:1 1 30%;min-width:0;min-height:62px;padding:8px 1px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;border-radius:14px;border-color:rgba(255,255,255,.09);background:var(--fill);font-size:12px;font-weight:500;color:var(--tile,#c3cee0)}
 #tiles svg.ic{width:22px;height:22px}#tiles #cOff{color:#ffb4ab}#tiles #cPush[aria-pressed=true]{color:var(--cy);border-color:var(--cy)!important}
 #tiles span{max-width:100%;padding-bottom:1px;overflow:hidden;text-overflow:ellipsis;line-height:1.2;text-wrap:balance}   /* un nome lungo va su due righe e le icone restano allineate */
+@media(max-width:340px){#tiles button{font-size:11px}}   /* telefoni molto stretti: «Téléphone» entra anche con quattro riquadri per riga */
+html.xl #tiles span{overflow-wrap:anywhere;hyphens:auto}   /* lingue aggiunte: nessuno ha misurato i nomi, una parola lunga va a capo invece di sparire */
+/* lingue che si scrivono da destra a sinistra: il pannello si apre dal lato del suo pulsante, i testi in altre lingue e il codice tengono il loro verso */
+[dir=rtl] #side{left:auto;right:0;transform:translateX(102%);border-right:0;border-left:1px solid var(--line)}[dir=rtl] body.side #side{transform:none}
+[dir=rtl] #sList .ct{text-align:right}[dir=rtl] :is(.msg,#sList .ct b,#hme,#hans){unicode-bidi:plaintext;text-align:start}[dir=rtl] :is(pre,code){direction:ltr;text-align:left;unicode-bidi:isolate}
+html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}html.short #tiles svg.ic{display:none}   /* telefono in orizzontale: solo i nomi, l'elenco delle chat deve restare visibile */
 /* i fogli cominciano tutti dall'alto; #opts = le voci di Voce, Telefono e Aspetto */
 .screen>.top{margin-top:0}
 #opts{justify-content:flex-start;align-items:stretch;text-align:left;gap:14px;z-index:6}
@@ -307,7 +314,7 @@ body.adm[data-kind=code] #krow{display:flex;flex:none;position:relative;gap:8px;
 @media (min-width:900px){
 :root{--bar:80px;--mid:calc((var(--ah,100dvh) - var(--bar))*.309)}
 header{padding:14px 16px}#kinds button{padding:0 22px}
-body.side{padding-left:304px}body.adm.side #cSide,body.adm.side #cNew{visibility:hidden}   /* il pannello aperto ha già «Nuova chat» e il suo pulsante per chiudersi */
+body.side{padding-inline-start:304px}body.adm.side #cSide,body.adm.side #cNew{visibility:hidden}   /* il pannello aperto ha già «Nuova chat» e il suo pulsante per chiudersi */
 #sClose svg.ic:first-child{display:none}#sClose svg.ic:last-child{display:block}
 #hero::before{flex-basis:calc(var(--mid) - 88px)}
 .ring{width:128px;height:128px;box-shadow:0 0 0 11px rgba(34,211,238,.06),0 0 0 23px rgba(34,211,238,.035),0 0 40px rgba(34,211,238,.5),inset 0 0 28px rgba(99,102,241,.5)}
@@ -378,7 +385,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <nav id="sList" aria-label="Chat salvate"></nav>
   <div id="tiles" role="group" aria-label="Strumenti e impostazioni">
     <button id="cNotes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/></svg><span>Note</span></button><button data-opts="voce"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voce</span></button><button data-opts="telefono"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Telefono</span></button><button id="cPush" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Notifiche</span></button>
-    <button id="cUsage"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Stato</span></button><button data-opts="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto e lingua</span></button><button data-cmd="/help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></svg><span>Aiuto</span></button><button id="cOff"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><span>Spegni PC</span></button>
+    <button id="cUsage"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Stato</span></button><button data-opts="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto</span></button><button data-opts="lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.200 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.200-6.400 3.800-9z"/></svg><span>Lingua</span></button><button data-cmd="/help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8"/><path d="M12 17h.01"/></svg><span>Aiuto</span></button><button id="cOff"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><span>Spegni PC</span></button>
   </div>
 </aside>
 <header>
@@ -386,7 +393,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div id="kinds" role="group" aria-label="Chat, Code o Parla">
     <button class="bare" id="kChat" aria-pressed="false" title="scrivi: domande, testi, ricerche, foto e file">Chat</button><button class="bare" id="kCode" aria-pressed="false" title="lavora sui tuoi progetti e ne cambia i file">Code</button><i aria-hidden="true"></i><button class="bare" id="gVoice" aria-pressed="false" title="a voce: tocca e parla">Parla</button>
   </div>
-  <button class="bare ico" id="cNew" title="Nuova chat" aria-label="Nuova chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.6l-3.7.9.9-3.7z"/></svg></button><button class="bare ico" id="cLook" data-opts="aspetto" title="Aspetto e lingua" aria-label="Aspetto e lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+  <button class="bare ico" id="cNew" title="Nuova chat" aria-label="Nuova chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5a2 2 0 0 1 2.8 2.8L13 14.6l-3.7.9.9-3.7z"/></svg></button><button class="bare ico" id="cLang" data-opts="lingua" title="Lingua" aria-label="Lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.200 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.200-6.400 3.800-9z"/></svg></button><button class="bare ico" id="cLook" data-opts="aspetto" title="Aspetto" aria-label="Aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
   <button class="ghost" id="wake" title="ascolto della frase di avvio (solo con l'app aperta e collegata)">💤</button>
   <button class="ghost" id="tts" title="rispondi a voce quando parli col microfono">🔇</button>
 </header>
@@ -419,7 +426,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div id="gerr" class="err"></div>
   <div id="apw"><input id="apass" type="password" autocomplete="current-password" placeholder="password admin" aria-label="password admin">
     <button class="pri" id="doadmin">🛡 Entra come admin</button></div>
-  <div class="gmore"><button class="bare" data-opts="aspetto">Aspetto e lingua</button><button class="bare" data-opts="voce">Voce</button></div>
+  <div class="gmore"><button class="bare" data-opts="aspetto">Aspetto</button><button class="bare" data-opts="lingua">Lingua</button><button class="bare" data-opts="voce">Voce</button></div>
 </div>
 <div class="screen" id="usage"><div class="top"><h2>Stato e consumi</h2><button id="uRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="uClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="uBody">…</div>
   <button class="orow" data-cmd="/status"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span><b>Stato completo</b><small>modelli, limiti e chi è pronto: la risposta arriva in chat</small></span></button></div>
@@ -455,8 +462,9 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <section data-o="aspetto" hidden>
     <h3>Colori</h3>
     <div class="langs themes" id="themes" aria-label="Tavolozza"></div>
-    <h3>Lingua</h3>
-    <div class="langs" id="langs"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
+  </section>
+  <section data-o="lingua" hidden>
+    <div class="langs" id="langs" role="group" aria-label="Lingua"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
   </section>
 </div>
 <div id="now"><i class="reactor"></i><span id="sub"></span></div>
@@ -502,6 +510,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
 </div>
 
 <script type="application/json" id="i18n">__VABS_I18N__</script>
+<script type="application/json" id="altre">__VABS_LANGS__</script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s), log = $("#log");
@@ -544,9 +553,14 @@ const FLAT = THEME !== "classico";
   document.documentElement.dataset.theme = THEME;
 })();
 const LOCS = {it: "it-IT", en: "en-US", es: "es-ES", fr: "fr-FR", de: "de-DE", pt: "pt-PT"};
+// lingue aggiunte da V.A.B.S su richiesta: {c: sigla, n: nome, l: locale, f: bandiera, r: da destra a sinistra}, dalla tabella del server
+let MORE = (() => { try { return JSON.parse($("#altre").textContent); } catch (e) { return []; } })();
+MORE.forEach(x => { LOCS[x.c] = x.l; });
 const PAGE = LOCS[document.documentElement.lang] ? document.documentElement.lang : "it";
 const LANG = PAGE === "it" ? "it" : "en";   // base: «en» = pagina tradotta col catalogo #i18n (inglese o lingua aggiuntiva)
 const LOC = (navigator.language || "").toLowerCase().startsWith(PAGE + "-") ? navigator.language : LOCS[PAGE];
+if (MORE.some(x => x.c === PAGE)) document.documentElement.classList.add("xl");
+if (MORE.some(x => x.c === PAGE && x.r)) document.documentElement.dir = "rtl";
 const I18N = (() => { try { return LANG === "en" ? JSON.parse($("#i18n").textContent) : {}; } catch (e) { return {}; } })();
 const I18P = Object.keys(I18N).filter(k => /\{\d+\}/.test(k)).map(k => {
   const names = [], rx = k.split(/(\{\d+\})/).map(p => /^\{\d+\}$/.test(p) ? (names.push(p.slice(1, -1)), "(.+?)")
@@ -707,6 +721,7 @@ const VC_WORDS = {
   de: ["ja bestatige ok okay klar mach", "bitte danke es das gerne"],
   pt: ["sim confirmo avanca claro ok pode faz", "por favor obrigado obrigada isso"],
 };
+const VC_OK = PAGE === "en" || !!VC_WORDS[PAGE];   // in una lingua aggiunta nessuno ha controllato le parole del «sì»: si conferma a mano
 const VC_PAGE = typeof PAGE === "string" && VC_WORDS[PAGE] ? PAGE : "it";
 if (VC_PAGE === "fr") ["non", "pas"].forEach(x => VC_NO.add(x));   // solo in francese: in italiano «non lo so» è incerto, non un no
 const [VC_YES_CORE, VC_YES_EXTRA] = VC_WORDS[VC_PAGE === "en" ? "it" : VC_PAGE].map(x => new Set(x.split(" ")));   // it ed en: insieme di sempre
@@ -735,7 +750,7 @@ function vcEnd(t) {   // il microfono si è chiuso mentre aspettavo la risposta:
 }
 function hudConfirm(e) {
   if (!hudOn) return;
-  if (!(role.admin && role.voice_confirm && e.voice_ok)) {   // non idonea (o opzione spenta): serve la mano → esco dalla modalità voce per mostrare Sì/No
+  if (!(VC_OK && role.admin && role.voice_confirm && e.voice_ok)) {   // non idonea (o opzione spenta): serve la mano → esco dalla modalità voce per mostrare Sì/No
     hudMsg(T(role.admin ? "⚠ questa azione va confermata a mano" : "⚠ azione da autorizzare: serve l'admin"));
     if (role.admin) { say(T("Questa azione va confermata a mano: ti mostro i pulsanti.")); setTimeout(() => { if (hudOn) exitHud(); }, 1200); }
     return;
@@ -785,10 +800,26 @@ async function loadRole() { const d = await api("/api/role"); if (d.status === 2
 // altezza = area VISIBILE (visualViewport): in alcune WebView 100dvh include barre di sistema/tastiera e la chat finiva sotto
 function setAH() { const h = (window.visualViewport && visualViewport.height) || innerHeight, r = document.documentElement; r.style.setProperty("--ah", Math.round(h) + "px"); r.classList.toggle("short", h < 520); r.classList.toggle("tiny", h < 240); }   // short = telefono in orizzontale o tastiera aperta: cerchio piccolo
 setAH(); addEventListener("resize", setAH); if (window.visualViewport) visualViewport.addEventListener("resize", setAH);
-document.querySelectorAll("#langs button").forEach(b => {
-  if (b.dataset.l === PAGE) b.classList.add("on");
-  b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
-});
+function flag(f, code) {   // bandiera a strisce (h), bande (v), croce (x), disco (d) o triangolo (t); senza disegno, la sigla
+  if (!f) { const s = document.createElement("span"); s.className = "fl sig"; s.textContent = code.toUpperCase(); return s; }
+  const [kind, list] = f.split(":"), c = list.split(","), n = kind === "t" ? 2 : kind === "x" || kind === "d" ? 1 : c.length;
+  const el = (t, a) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = el("svg", {class: "fl", viewBox: "0 0 60 40", "aria-hidden": "true"});
+  for (let i = 0; i < n; i++) svg.append(el("rect", kind === "v" ? {x: 60 * i / n, width: 60 / n + .5, height: 40, fill: c[i]} : {y: 40 * i / n, width: 60, height: 40 / n + .5, fill: c[i]}));
+  if (kind === "x") c.slice(1).forEach((k, i) => svg.append(el("path", {d: "M0 20H60M22 0V40", stroke: k, "stroke-width": i ? 4 : 9})));
+  if (kind === "d") svg.append(el("circle", {cx: 30, cy: 20, r: 12, fill: c[1]}));
+  if (kind === "t") svg.append(el("path", {d: "M0 0L30 20L0 40Z", fill: c[2]}));
+  return svg;
+}
+function langs() {   // i pulsanti della finestra Lingua: le sei di serie (nella pagina) più quelle aggiunte
+  document.querySelectorAll("#langs [data-more]").forEach(b => b.remove());
+  for (const x of MORE) { const b = document.createElement("button"); b.dataset.l = x.c; b.dataset.more = ""; b.lang = x.c; b.append(flag(x.f, x.c), x.n); $("#langs").append(b); }
+  document.querySelectorAll("#langs button").forEach(b => {
+    b.classList.toggle("on", b.dataset.l === PAGE);
+    b.onclick = () => { document.cookie = "vabs_lang=" + b.dataset.l + "; path=/; max-age=31536000; SameSite=Lax"; location.reload(); };
+  });
+}
+langs();
 const thBox = $("#themes");
 Object.entries(THEMES).forEach(([k, [nm, t]]) => {
   const b = document.createElement("button"); b.dataset.t = k;
@@ -1287,8 +1318,9 @@ $("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) re
   const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) alert(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
 $("#cUsage").onclick = $("#gStat").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
 // Voce, Telefono e Aspetto: un foglio solo con le voci che stavano nel menu ⋯ e sulla vecchia home
-const OPTS = {voce: "Voce", telefono: "Telefono", aspetto: "Aspetto e lingua"};
-function openOpts(k) { $("#oT").textContent = T(OPTS[k]); document.querySelectorAll("#opts section").forEach(s => { s.hidden = s.dataset.o !== k; }); $("#opts").style.display = "flex"; $("#opts").scrollTop = 0; $("#oClose").focus(); }
+const OPTS = {voce: "Voce", telefono: "Telefono", aspetto: "Aspetto", lingua: "Lingua"};   // un pulsante = una finestra (chiesto dall'utente il 28/12)
+function openOpts(k) { if (k === "lingua" && online) loadCmds();   // una lingua appena aggiunta compare senza riaprire l'app
+  $("#oT").textContent = T(OPTS[k]); document.querySelectorAll("#opts section").forEach(s => { s.hidden = s.dataset.o !== k; }); $("#opts").style.display = "flex"; $("#opts").scrollTop = 0; $("#oClose").focus(); }
 document.querySelectorAll("[data-opts]").forEach(b => { b.onclick = () => openOpts(b.dataset.opts); });
 $("#oClose").onclick = () => { $("#opts").style.display = "none"; };
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#opts").style.display === "flex") { e.stopImmediatePropagation(); $("#oClose").click(); } }, true);
@@ -1494,7 +1526,7 @@ $("#tok").onkeydown = e => { if (e.key === "Enter") $("#dologin").click(); };
 
 const DESKTOP_APP = /VabsDesktop/.test(navigator.userAgent);   // app PC: finestra nativa/Chromium senza Web Push (le notifiche arrivano sul telefono)
 const NATIVE = !!window.VabsNative;   // dentro l'app Android (WebView): niente Web Push, niente download file
-if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#tiles #cPush{display:none}"; document.head.appendChild(st); }
+if (NATIVE || DESKTOP_APP) { const st = document.createElement("style"); st.textContent = "#tiles #cPush{display:none}#tiles button{flex-basis:22%}"; document.head.appendChild(st); }   // nove riquadri nel browser (3 per riga), otto nelle app (4 per riga): mai una riga a metà
 const APPCMD = {telefono: "cPhone", dispositivi: "cDev", notifiche: "cPush", consumi: "cUsage", "esci-admin": "cExit"};
 async function send(text, viaVoice = false) {
   const box = text == null;   // un pulsante (pannello, notifica) manda solo il suo comando: la bozza e gli allegati restano
@@ -1592,7 +1624,7 @@ if (window.ResizeObserver) { let w = 0; new ResizeObserver(() => { if (inp.clien
 // Anteprima dei comandi: scrivendo «/» compare l'elenco (comando + significato), che si accorcia lettera dopo lettera.
 let cmds = [];
 let wakePhrase = "agente svegliati";
-async function loadCmds() { try { const d = await api("/api/commands"); if (d.commands) cmds = d.commands; if (d.status === 200 && cmds.length) cmdsLoaded = true; if (d.wake) wakePhrase = d.wake; } catch (e) {} }
+async function loadCmds() { try { const d = await api("/api/commands"); if (d.commands) cmds = d.commands; if (d.status === 200 && cmds.length) cmdsLoaded = true; if (d.wake) wakePhrase = d.wake; if (Array.isArray(d.langs) && JSON.stringify(d.langs) !== JSON.stringify(MORE)) { MORE = d.langs; langs(); } } catch (e) {} }
 let cmdsRetry = 0;   // elenco vuoto (caricato in un momento sbagliato, es. riavvio del PC) → riprova scrivendo «/»
 function matches() {
   const v = inp.value;
@@ -1686,7 +1718,7 @@ $("#mic").onclick = () => {
 // Ascolto della frase di avvio (es. «agente svegliati»): solo con l'app aperta, in primo piano e collegata al PC.
 // Sentita la frase → vibra e apre il microfono per il comando. (Il telefono non permette l'ascolto ad app chiusa.)
 let wakeOn = localStorage.wake === "1", wrec = null;
-const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean).join(" ");
+const normTxt = t => t.toLowerCase().normalize("NFKD").replace(/\p{M}+/gu, "").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean).join(" ");
 function wakeStart() {
   if (!(wakeOn || hudOn) || !online || !role.voice || document.hidden || rec || wrec || !SR || !window.isSecureContext) return;
   if (hudOn && speaking()) return;
@@ -1764,7 +1796,7 @@ const GREETS = {it: ["Agli ordini.", "Dimmi pure.", "Sono qui, dimmi.", "Eccomi.
   es: ["A tus órdenes.", "Dime.", "Aquí estoy.", "Te escucho."], fr: ["À vos ordres.", "Je vous écoute.", "Je suis là.", "Dites-moi."],
   de: ["Zu Diensten.", "Ich höre.", "Ich bin da.", "Sag an."], pt: ["Às suas ordens.", "Diga.", "Estou aqui.", "Pode falar."]};
 async function greet() {
-  const g = (GREETS[PAGE] || GREETS.en); const t = g[Math.floor(Math.random() * g.length)];
+  const g = GREETS[PAGE] || [T("Ti ascolto…")]; const t = g[Math.floor(Math.random() * g.length)];
   try { await say(t); } catch (e) {}
   setTimeout(() => { if (hudOn && !rec && !busy) $("#core").click(); }, 1200);   // rete di sicurezza se sayDone non ha riaperto il microfono
 }

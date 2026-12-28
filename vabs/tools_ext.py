@@ -54,6 +54,9 @@ EXT_SCHEMAS: list[dict[str, Any]] = [
          "free_evidence": {**_S, "description": "URL https della pagina che documenta il piano gratuito"},
          "shared_quota": _B, "model_pattern": {**_S, "description": "regex che ogni modello gratuito deve soddisfare (es. ':free$')"}, "supports_tools": _B},
         ["name", "base_url", "key_env", "models", "max_input_tokens", "free_evidence"]),
+    _fn("add_language", "Aggiunge (o toglie) una LINGUA a V.A.B.S: testi dell'app, voce che risponde, frase di avvio. Usalo quando l'utente vuole l'app in una lingua "
+        "che non c'è. Fa tutto da solo: NON tradurre tu, NON modificare i file di V.A.B.S. Dura 1-3 minuti. Non serve per tradurre un testo.",
+        {"language": {**_S, "description": "nome della lingua, es. polacco"}, "remove": {**_B, "description": "true = toglie una lingua aggiunta"}}, ["language"]),
     _fn("check_changes", "File e cartelle cambiati dall'ultimo controllo + salute del sistema, calcolati in locale (nessun token). Senza path usa le cartelle sorvegliate.",
         {"path": _S, "commit": {**_B, "description": "true = aggiorna il riferimento dopo il controllo"}}, []),
     _fn("remember", "Aggiunge una riga di memoria di progetto a VABS.md (convenzioni, comandi di test, errori già risolti) e una nota nel vault della memoria lunga. Max 300 caratteri, niente segreti.",
@@ -507,6 +510,47 @@ class ExtTools:
             return ToolResult(f"ERRORE: {type(e).__name__}: {e}", False)
         label = source if is_url else (p.name if p else source)
         return ToolResult(truncate_text(text, 5000), ok, summary=f"video {label[:60]}")
+
+    async def _t_add_language(self, language: str, remove: bool = False) -> ToolResult:
+        """«aggiungi il polacco». Traduzione, controlli e scaricamenti stanno in languages.py; qui regole, Sì/No e resoconto. Il testo
+        va bene sia per il modello sia per /lingua aggiungi (commands._c_lingua)."""
+        from . import i18n, languages
+        tr = i18n.tr
+        code = languages.find(str(language))
+        if not code:
+            return ToolResult(tr("✗ Lingua sconosciuta: {0}. Si possono aggiungere: {1}").format(str(language)[:40], ", ".join(languages.addable())), False, summary="lingua sconosciuta")
+        own, english, name = languages.names(code)
+        mine = english if i18n.is_en() else name
+        label = own if own.casefold() == mine.casefold() else f"{own} ({mine})"
+        there = code in i18n.LANGS or code in i18n.extras()
+        if self.unattended:
+            return ToolResult("RIFIUTATO: in esecuzione non presidiata non si aggiungono né tolgono lingue.", False, refused=True, summary="non presidiato")
+        # in modalità auto niente Sì/No (regola dell'utente), ma l'ingresso voce resta negato, come per export_file
+        ask = self.mode != "auto" or bool(getattr(getattr(self.confirm, "__self__", None), "deny_confirms", False))   # type: ignore[attr-defined]
+        if remove:
+            if code in languages.BUILTIN:
+                return ToolResult(tr("✗ {0} è di serie: non si toglie.").format(label), False, summary="di serie")
+            if not languages.exists(code):
+                return ToolResult(tr("✗ {0} non è tra le lingue aggiunte.").format(label), False, summary="non c'è")
+            if ask and not await self.confirm(f"Togliere la lingua {label}?", tr("Si cancellano i testi tradotti e la voce scaricata. Si può riaggiungere quando si vuole.")):  # type: ignore[attr-defined]
+                return ToolResult("L'utente ha RIFIUTATO: la lingua resta. Non ripetere.", False, refused=True, summary="rifiutato")
+            languages.remove(code)
+            return ToolResult(tr("✓ Lingua tolta: {0}.").format(label), summary=f"{name} tolta")
+        if there:
+            return ToolResult(tr("{0} c'è già: si sceglie nell'app con il pulsante Lingua, sul PC con /lingua {1}.").format(label, code), summary="c'è già")
+        if self.router is None:
+            return ToolResult("ERRORE: modelli non disponibili in questo contesto.", False)
+        if ask and not await self.confirm(f"Aggiungere la lingua {label}?", languages.plan(code)):  # type: ignore[attr-defined]
+            return ToolResult("L'utente ha RIFIUTATO di aggiungere la lingua. Non ripetere.", False, refused=True, summary="rifiutato")
+        try:
+            r = await languages.add(self.router, code)
+        except languages.LanguageError as e:
+            return ToolResult(tr("✗ {0} non aggiunta: {1}").format(label, str(e)), False, summary="non aggiunta")
+        return ToolResult("\n".join([
+            tr("✓ Lingua aggiunta: {0}. Testi dell'app tradotti: {1} su {2} (traduzione automatica, non di un madrelingua).").format(label, r["texts"], r["total"]),
+            tr("Voce che risponde: {0}").format(r["voice"] or tr("quella del browser") + (f" ({r['voice_error']})" if r["voice_error"] else "")),
+            tr("Frase di avvio: «{0}»").format(r["wake"] or "agent wake up"),
+            tr("Si sceglie nell'app con il pulsante Lingua; sul PC con /lingua {0}.").format(code)]), summary=f"{name} aggiunta")
 
     async def _t_check_changes(self, path: str | None = None, commit: bool = False) -> ToolResult:
         cfg = watcher.WatchConfig(self.data)

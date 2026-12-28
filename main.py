@@ -53,7 +53,7 @@ sys.path.insert(0, str(HERE))
 
 from vabs.agent import Agent, UI  # noqa: E402
 from vabs.agentignore import AgentIgnore  # noqa: E402
-from vabs import aimark, i18n, kinds, safety  # noqa: E402
+from vabs import aimark, i18n, kinds, languages, safety  # noqa: E402
 from vabs.cli_admin import run_admin  # noqa: E402
 from vabs.commands import HELP_ROWS, Commands  # noqa: E402
 from vabs.config import data_dir  # noqa: E402
@@ -468,7 +468,7 @@ async def amain(args: argparse.Namespace) -> int:
         if not line:
             continue
         if line.split()[0] == "/voice":
-            text = await do_voice(line.partition(" ")[2].strip() or i18n.lang())
+            text = await do_voice(line.partition(" ")[2].strip() or languages.whisper(i18n.web_lang()))
             if not text:
                 continue
             line = text

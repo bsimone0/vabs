@@ -3,9 +3,10 @@ wakeword.py — avvio vocale di V.A.B.S: ascolta in sottofondo UNA frase (defaul
 
   ./vabs.sh --wake on | off | status | prova | frase "ehi agente"
 
-Gratuito e offline: Vosk (Apache 2.0) con il modello piccolo della lingua dell'interfaccia (italiano ~48 MB, inglese ~40 MB,
-scaricati una volta con impronta SHA-256 verificata), nessun servizio esterno. Frase predefinita: «agente svegliati» in
-italiano, «agent wake up» in inglese; una frase scelta dall'utente resta quella (con il modello della lingua attiva).
+Gratuito e offline: Vosk (Apache 2.0) con il modello piccolo della lingua scelta con /lingua (30-50 MB, scaricato una volta con
+impronta SHA-256 verificata), nessun servizio esterno. Ogni lingua ha la sua frase (DEFAULT_PHRASES; quelle aggiunte da
+V.A.B.S in languages_table.py; senza un modello libero si usa quella inglese); una frase scelta dall'utente resta quella (con il
+modello della lingua attiva).
 Leggero per costruzione:
 - filtro di energia: finché c'è silenzio l'audio NON viene analizzato (solo una media sui campioni);
 - il riconoscitore conosce solo le parole della frase (grammatica ristretta), non fa dettatura;
@@ -16,7 +17,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import time
 import unicodedata
@@ -28,13 +28,29 @@ from typing import Any, Callable, Iterable
 from vabs import oscompat
 from vabs.voice import RATE, recorder_cmd, rms
 
-MODELS = {   # lingua -> (nome, SHA-256 dello zip, MB) — impronte registrate il 2026-12-13 da alphacephei.com
+MODELS = {   # lingua -> (nome, SHA-256 dello zip, MB) — impronte registrate da alphacephei.com il 2026-12-13 (it, en) e il 2026-12-28 (le altre)
     "it": ("vosk-model-small-it-0.22", "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267", 48),
     "en": ("vosk-model-small-en-us-0.15", "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498", 40),
+    "es": ("vosk-model-small-es-0.42", "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f", 38),
+    "fr": ("vosk-model-small-fr-0.22", "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad", 40),
+    "de": ("vosk-model-small-de-0.15", "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43", 44),
+    "pt": ("vosk-model-small-pt-0.3", "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7", 31),
 }
 MODEL_NAME = MODELS["it"][0]   # compatibilità; il modello vero dipende dalla lingua (model_name)
 DEFAULT_PHRASE = "agente svegliati"
-DEFAULT_PHRASES = {"it": DEFAULT_PHRASE, "en": "agent wake up"}
+DEFAULT_PHRASES = {"it": DEFAULT_PHRASE, "en": "agent wake up", "es": "agente despiértate", "fr": "agent réveille-toi", "de": "agent wach auf",
+                   "pt": "assistente acorda"}   # non «agente acorda»: suona identico ad «a gente acorda» (ci svegliamo), che si dice di continuo
+# Parole-esca: simili alla frase predefinita. Potendo scegliere anche queste, il riconoscitore non scatta su «la gente se despierta»
+# o «die Agentur macht auf». Per it ed en nessuna: il primo ascolto, già provato dall'utente, non cambia.
+DECOYS = {"es": ("la gente", "gente", "gerente", "despierta", "despierto", "despide", "temprano", "la", "despertarse", "despertar", "importante", "se", "es"),
+          "fr": ("les gens", "gens", "argent", "réveillent", "se", "tôt", "les"),
+          "de": ("die", "agentur", "macht", "mach", "wacht", "wache"),
+          "pt": ("gerente", "gente", "concorda", "acordo", "de acordo", "de", "a", "o")}
+# Secondo ascolto, solo quando la frase è scattata: «la gente si sveglia» suona quasi uguale. Con le esche nel primo ascolto si perdevano avvii
+# giusti (con l'eco 23 su 30 invece di 29); qui no: annulla solo una parola estranea, e «gente sveglia» è la frase sentita male. Voci sintetiche, due voci:
+# frase giusta sentita quanto prima (393 su 396), scatti sbagliati su frasi simili da 201 a 16 su 312. Lingua: (parole vicine, esche)
+RECHECK = {"it": (("gente", "sveglia", "svegliami", "sveglio"),
+                  ("la gente", "gerente", "si", "è", "svegliato", "svegliata", "svegliate", "svegliatevi", "che", "non", "un", "gentilmente", "niente", "già", "mi"))}
 CHUNK = RATE // 4 * 2          # 0,25 s di audio a 16 bit
 THRESHOLD = 450.0              # RMS sotto cui è "silenzio" (prova: --wake prova)
 HANG = 6                       # blocchi (1,5 s) di ascolto dopo l'ultimo suono
@@ -60,10 +76,19 @@ def save_conf(data: Path, conf: dict[str, Any]) -> None:
     conf_path(data).write_text(json.dumps(conf, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _letters(text: str, keep: str = "") -> str:
+    """Solo lettere (di ogni alfabeto, coi loro segni) e cifre, più i caratteri in `keep`; il resto diventa spazio."""
+    return " ".join("".join(c if c in keep or unicodedata.category(c)[0] in "LMN" else " " for c in text).split())
+
+
 def normalize(text: str) -> str:
-    t = unicodedata.normalize("NFKD", text.lower())
-    t = "".join(c for c in t if not unicodedata.combining(c))
-    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", t).split())
+    """Per i confronti: minuscole e senza accenti. vale in ogni alfabeto (prima restavano solo a-z e una frase in russo spariva)."""
+    return _letters("".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c)))
+
+
+def spoken(phrase: str) -> str:
+    """La frase come sta nel vocabolario di Vosk: minuscole, con gli accenti e gli apostrofi («Réveille-toi!» → «réveille toi»)."""
+    return _letters(unicodedata.normalize("NFC", phrase.lower()), keep="'")
 
 
 def matches(heard: str, phrase: str) -> bool:
@@ -71,26 +96,49 @@ def matches(heard: str, phrase: str) -> bool:
     return len(p.strip()) > 0 and p in h
 
 
-def grammar(phrase: str) -> str:
-    """Solo le parole della frase (+ [unk]): Vosk non può «sentire» altro, quindi pochi falsi avvii e poca CPU."""
-    words = normalize(phrase).split()
-    return json.dumps([" ".join(words)] + words + ["[unk]"], ensure_ascii=False)
+def grammar(phrase: str, decoy: Iterable[str] = ()) -> str:
+    """Solo le parole della frase, le esche e [unk]: Vosk non può «sentire» altro, quindi pochi falsi avvii e poca CPU."""
+    words = spoken(phrase).split()
+    return json.dumps([" ".join(words)] + words + list(decoy) + ["[unk]"], ensure_ascii=False)
+
+
+def _wake(code: str) -> tuple[tuple[str, str, int], str, tuple[str, ...]] | None:
+    """(modello, frase predefinita, esche) di una lingua: di serie, o dalla tabella delle lingue aggiunte; None = nessun modello libero."""
+    from vabs import languages
+    if code in MODELS:
+        return MODELS[code], DEFAULT_PHRASES[code], DECOYS.get(code, ())
+    return languages.wake(code)
 
 
 def _lang() -> str:
+    """Lingua della frase: quella scelta (sul PC con /lingua, nell'app dal browser) se ha un modello di ascolto, altrimenti inglese."""
     from vabs import i18n
-    return i18n.lang()
+    code = i18n.web_lang()
+    return code if _wake(code) else "en"
+
+
+def _mine() -> tuple[tuple[str, str, int], str, tuple[str, ...]]:
+    found = _wake(_lang())
+    assert found is not None   # l'inglese c'è sempre
+    return found
 
 
 def model_name() -> str:
-    return MODELS[_lang()][0]
+    return _mine()[0][0]
 
 
 def phrase_for(conf: dict[str, Any]) -> str:
     """La frase da ascoltare: quella scelta dall'utente, oppure la predefinita della lingua attiva (anche se nel file è
-    rimasta salvata la predefinita dell'altra lingua)."""
+    rimasta salvata la predefinita di un'altra lingua)."""
+    from vabs import languages
     p = (conf.get("phrase") or "").strip()
-    return DEFAULT_PHRASES[_lang()] if not p or p in DEFAULT_PHRASES.values() else p
+    return _mine()[1] if not p or p in DEFAULT_PHRASES.values() or p in languages.wake_phrases() else p
+
+
+def decoys_for(phrase: str) -> tuple[str, ...]:
+    """Le esche valgono solo per la frase predefinita: per una scelta dall'utente non si sa che cosa le somiglia."""
+    _, mine, decoy = _mine()
+    return decoy if phrase == mine else ()
 
 
 def model_dir(data: Path) -> Path:
@@ -100,9 +148,9 @@ def model_dir(data: Path) -> Path:
 def ensure_model(data: Path, out: Callable[[str], None] = print) -> Path:
     import hashlib
     d = model_dir(data)
-    if (d / "conf").is_dir() or (d / "am").is_dir():
+    if (d / "conf").is_dir() or (d / "am").is_dir() or (d / "final.mdl").is_file():   # portoghese e turco: file sciolti, senza cartelle
         return d
-    name, sha, mb = MODELS[_lang()]
+    name, sha, mb = _mine()[0]
     d.parent.mkdir(parents=True, exist_ok=True)
     tmp = d.parent / (name + ".zip.part")
     out(f"scarico il modello vocale gratuito ({name}, ~{mb} MB, una volta sola)…")  # nosec B310 - https, URL fisso
@@ -161,9 +209,18 @@ def utterances(frames: Iterable[bytes], threshold: float = THRESHOLD) -> Iterabl
         yield cur
 
 
-def recognize(model: Any, phrase: str, chunks: list[bytes]) -> str:
+def confirmed(model: Any, phrase: str, chunks: list[bytes]) -> bool:
+    """La frase è scattata: era quella? No solo se, potendo scegliere anche le esche di RECHECK, la frase non c'è più e compare una parola estranea."""
+    near, decoy = RECHECK.get(_lang(), ((), ())) if normalize(phrase) == normalize(_mine()[1]) else ((), ())
+    if not decoy:
+        return True
+    again = recognize(model, phrase, chunks[:1 - HANG] if len(chunks) > 2 * HANG else chunks, near + decoy)   # senza il silenzio finale: metà del tempo
+    return matches(again, phrase) or not set(again.split()) - set(spoken(phrase).split()) - set(near) - {"[unk]"}
+
+
+def recognize(model: Any, phrase: str, chunks: list[bytes], decoy: tuple[str, ...] | None = None) -> str:
     import vosk
-    rec = vosk.KaldiRecognizer(model, RATE, grammar(phrase))
+    rec = vosk.KaldiRecognizer(model, RATE, grammar(phrase, decoys_for(phrase) if decoy is None else decoy))
     for c in chunks:
         rec.AcceptWaveform(c)
     return json.loads(rec.FinalResult()).get("text", "")
@@ -197,7 +254,7 @@ def listen(data: Path, launch: Callable[[], None], frames: Iterable[bytes] | Non
         heard = recognize(model, phrase, utt)
         if verbose:
             out(f"  sentito: «{heard or '…'}»")
-        if matches(heard, phrase) and time.monotonic() - last > COOLDOWN:
+        if matches(heard, phrase) and time.monotonic() - last > COOLDOWN and confirmed(model, phrase, utt):
             last = time.monotonic()
             out("✓ frase riconosciuta: avvio V.A.B.S")
             launch()
@@ -268,7 +325,7 @@ def cli(action: list[str], home: Path, data: Path, workdir: Path, run: Callable[
             out(f"✗ manca vosk (gratuito, offline): esegui {home / 'setup_voice.sh'} (versioni con hash verificati)")
             return 2
         ensure_model(data, out)
-        conf.setdefault("phrase", DEFAULT_PHRASES[_lang()])
+        conf.setdefault("phrase", _mine()[1])
         conf["workdir"] = str(workdir)   # al riavvio del servizio (cambio lingua/frase) si riusa la STESSA cartella di lavoro
         save_conf(data, conf)
         if other:

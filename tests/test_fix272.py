@@ -160,21 +160,24 @@ def test_codice_saltato_nella_lingua_della_voce():
 # ---------------------------------------------------------------- riquadri, batteria, testi
 def test_riquadri():
     o = _run(r"""
-      const sez = ["voce", "telefono", "aspetto"].map(o => ({dataset: {o}, hidden: true})), bt = sez.map(s => ({dataset: {opts: s.dataset.o}})); let tasti = []; document.addEventListener = (t, f) => { if (t === "keydown") tasti.push(f); };
+      let chiesti = 0; const online = true, loadCmds = () => { chiesti++; }; const sez = ["voce", "telefono", "aspetto", "lingua"].map(o => ({dataset: {o}, hidden: true})), bt = sez.map(s => ({dataset: {opts: s.dataset.o}})); let tasti = []; document.addEventListener = (t, f) => { if (t === "keydown") tasti.push(f); };
       document.querySelectorAll = q => q === "#opts section" ? sez : q === "[data-opts]" ? bt : [];""" + _cut("const OPTS = {", "let exitArm = 0;") + r"""
       out.v = bt.map(b => { b.onclick(); return [$("#oT").textContent, sez.filter(s => !s.hidden).map(s => s.dataset.o).join(), $("#opts").style.display, focused]; });
-      let fermato = 0; tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); out.esc = [$("#opts").style.display, fermato];""")
+      let fermato = 0; tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); out.esc = [$("#opts").style.display, fermato, chiesti];""")
     if o:
-        assert o["v"] == [["Voce", "voce", "flex", "#oClose"], ["Telefono", "telefono", "flex", "#oClose"], ["Aspetto e lingua", "aspetto", "flex", "#oClose"]], o
-        assert o["esc"] == ["none", 1], o   # Esc chiude il riquadro e basta: il secondo va a ciò che sta sotto
+        assert o["v"] == [["Voce", "voce", "flex", "#oClose"], ["Telefono", "telefono", "flex", "#oClose"], ["Aspetto", "aspetto", "flex", "#oClose"], ["Lingua", "lingua", "flex", "#oClose"]], o
+        assert o["esc"] == ["none", 1, 1], o   # fix273: solo «Lingua» richiede l'elenco, una lingua appena aggiunta compare subito
+         # Esc chiude il riquadro e basta: il secondo va a ciò che sta sotto
     voce = HTML[HTML.index('<section data-o="voce"'):HTML.index('<section data-o="telefono"')]
     assert "Vale anche il «sì» di chi ti sta vicino" in voce and "senza password" in voce   # i due interruttori dicono il loro rischio
-    nomi = re.findall(r'<button[^>]*data-opts="aspetto">(?:<svg.*?</svg><span>)?([^<]+)<', HTML)
-    assert nomi == ["Aspetto e lingua"] * 2 and not re.search(r'[">]Aspetto["<]', HTML), nomi   # la lingua si trova dal nome, anche prima della password e per gli ospiti (chiesto dall'utente)
+    for k, t in (("aspetto", "Aspetto"), ("lingua", "Lingua")):   # fix273: due pulsanti, ognuno col suo riquadro, anche prima della password e per gli ospiti (chiesto dall'utente)
+        nomi = re.findall(r'<button[^>]*data-opts="' + k + r'">(?:<svg.*?</svg><span>)?([^<]+)<', HTML)
+        assert nomi == [t] * 2 and HTML.count(f'data-opts="{k}"') == 3, nomi
+    assert "Aspetto e lingua" not in HTML
     riquadro, nome = (re.search(r"^#tiles " + q + r"\{([^}]*)\}", HTML, re.M).group(1) for q in ("button", "span"))
     assert "justify-content:flex-start" in riquadro and "nowrap" not in nome and "text-wrap:balance" in nome   # nel riquadro stretto del telefono un nome lungo va su due righe, intero, e le icone restano allineate
     for lang, cat in LANGS:
-        assert cat["Lingua"].lower() in cat["Aspetto e lingua"].lower(), lang
+        assert cat["Lingua"] != cat["Aspetto"] and "Aspetto e lingua" not in cat, lang
 
 
 def test_batteria_e_servizio():
@@ -201,7 +204,7 @@ def test_nomi_usati_da_app_e_finestra_pc():
     """L'app Android già installata e la finestra del PC chiamano la pagina con questi nomi: cambiarli le romperebbe senza un errore visibile."""
     for x in ("window.vabsBack = ", "window.vabsAutoParla = ", "window.vabsGreet = ", 'id="gVoice"', 'id="core"', 'id="mic"', 'id="hud"', 'id="gate"', 'classList.add("hudon")', "#ascolta"):
         assert x in HTML, x
-    assert re.search(r'if \(NATIVE \|\| DESKTOP_APP\) \{[^\n]*"#tiles #cPush\{display:none\}"', HTML)   # lì le notifiche non funzionano: niente riquadro (con «#cPush» soltanto vinceva la regola dei riquadri e si vedeva)
+    assert re.search(r'if \(NATIVE \|\| DESKTOP_APP\) \{[^\n]*"#tiles #cPush\{display:none\}#tiles button\{flex-basis:22%\}"', HTML)   # lì le notifiche non funzionano: niente riquadro (con «#cPush» soltanto vinceva la regola dei riquadri e si vedeva)
     desktop = (ROOT / "vabs/desktop.py").read_text(encoding="utf-8")
     for q in set(re.findall(r"""querySelector\(['"]#(\w+)|getElementById\(['"](\w+)""", desktop)):
         assert f'id="{q[0] or q[1]}"' in HTML, q

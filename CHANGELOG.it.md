@@ -7,9 +7,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Non ancora pubblicato]
 
+### Aggiunto
+- Lingue nuove su richiesta: scrivi «aggiungi il polacco» (o `/lingua aggiungi polacco`). Dopo il tuo Sì, V.A.B.S traduce i testi dell'app con i modelli gratuiti, scarica una voce se ce n'è una libera, e la lingua compare nell'app. Le lingue possibili sono 70: 27 hanno una voce propria, le altre usano quella del telefono o del browser. Le traduzioni sono automatiche, non di un madrelingua. Si toglie con «togli il polacco».
+- Frase di avvio in spagnolo («agente despiértate»), francese («agent réveille-toi»), tedesco («agent wach auf») e portoghese («assistente acorda»), provate con voci sintetiche. `/lingua` accetta anche queste lingue e cambia sul PC frase, voce, dettatura e risposte; i testi del terminale lì restano in inglese.
+
 ### Cambiato
 - App: una pagina sola, più semplice. In alto scegli sempre fra Chat, Code e Parla; la schermata iniziale è la chat ancora vuota, con stato e quota usata; un pulsante solo ascolta, invia e ferma. In Parla un tocco e ti ascolta subito.
-- App: il menu ⋯ non c'è più. Le sue voci sono otto riquadri in fondo al pannello delle chat (Note, Voce, Telefono, Notifiche, Stato, Aspetto e lingua, Aiuto, Spegni PC); «Nuova chat» è la matita in alto a destra.
+- App: il menu ⋯ non c'è più. Le sue voci sono nove riquadri in fondo al pannello delle chat (Note, Voce, Telefono, Notifiche, Stato, Aspetto, Lingua, Aiuto, Spegni PC); «Nuova chat» è la matita in alto a destra.
 - App: sotto la risposta c'è scritto quanti file ha cambiato, con «Vedi» e «Annulla» (che chiede Sì/No).
 - App: l'elenco delle chat è uno solo, e sotto ogni titolo dice se era in Chat o in quale cartella di Code. Aprendo l'app trovi la chat in corso.
 - App: la voce lavora dov'eri, in Chat o in Code, e non scrive più sempre nella chat aperta in Code. A voce, per i comandi e il lavoro sui progetti serve Code.
@@ -18,6 +22,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- Frase di avvio italiana: «agente svegliati» poteva partire da sola sentendo frasi simili, come «la gente si sveglia presto». Ora, quando scatta, V.A.B.S riascolta e annulla se la frase era un'altra; quella giusta si sente come prima. Il servizio di ascolto va riavviato una volta.
 - App Android: «microfono error 11» mentre si parla. L'app rifaceva il riconoscitore di Android a ogni ascolto; ora ne tiene uno solo e, se Android lo scollega, la pagina riprova da sola (ricompila l'app con `./android/build.sh install`).
 - App, voce: una frase tagliata da un guasto del microfono non parte più come se fosse intera e non vale come Sì a voce.
 - App, voce: fermare il microfono o uscire dallo schermo della voce ora annulla davvero. Prima il microfono poteva riaccendersi da solo.

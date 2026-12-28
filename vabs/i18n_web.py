@@ -276,7 +276,7 @@ ES = {
     'Telefono': 'Teléfono',
     'Notifiche': 'Avisos',
     'Stato': 'Estado',
-    'Aspetto e lingua': 'Aspecto e idioma',
+    'Aspetto': 'Aspecto',
     'Aiuto': 'Ayuda',
     'Spegni PC': 'Apagar PC',
     'Modifiche': 'Cambios',
@@ -580,7 +580,7 @@ FR = {
     'Telefono': 'Téléphone',
     'Notifiche': 'Alertes',
     'Stato': 'État',
-    'Aspetto e lingua': 'Thème et langue',
+    'Aspetto': 'Thème',
     'Aiuto': 'Aide',
     'Spegni PC': 'Arrêt PC',
     'Modifiche': 'Modifications',
@@ -883,7 +883,7 @@ DE = {
     'Telefono': 'Telefon',
     'Notifiche': 'Hinweise',
     'Stato': 'Status',
-    'Aspetto e lingua': 'Design & Sprache',
+    'Aspetto': 'Design',
     'Aiuto': 'Hilfe',
     'Spegni PC': 'PC aus',
     'Modifiche': 'Änderungen',
@@ -1186,7 +1186,7 @@ PT = {
     'Telefono': 'Telemóvel',
     'Notifiche': 'Avisos',
     'Stato': 'Estado',
-    'Aspetto e lingua': 'Aspeto e idioma',
+    'Aspetto': 'Aspeto',
     'Aiuto': 'Ajuda',
     'Spegni PC': 'Desligar',
     'Modifiche': 'Alterações',
@@ -1216,4 +1216,5 @@ PT = {
 
 
 def catalog(code: str) -> dict[str, str]:
-    return {"es": ES, "fr": FR, "de": DE, "pt": PT}.get(code, {})
+    from . import languages
+    return {"es": ES, "fr": FR, "de": DE, "pt": PT}.get(code) or languages.catalog(code)   # quelle aggiunte su richiesta

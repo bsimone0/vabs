@@ -657,7 +657,11 @@ _VOSK_MODELS: dict[str, Any] = {}
 
 
 def _vosk_model(data: Path, lang: str) -> Any:
-    """Modello Vosk piccolo (lo stesso della parola di sveglia), caricato UNA volta per processo; None se non c'è/vosk manca."""
+    """Modello Vosk piccolo (lo stesso della parola di sveglia), caricato UNA volta per processo; None se non c'è/vosk manca.
+    Solo it|en: nelle altre lingue detta Whisper, più preciso di quei modelli (la frase di avvio li usa lo stesso)."""
+    from . import i18n
+    if lang not in i18n.LANGS:
+        return None
     if lang in _VOSK_MODELS:
         return _VOSK_MODELS[lang]
     m = None
@@ -698,8 +702,8 @@ class VoiceApi:
             loop.call_soon_threadsafe(ev.set)
 
     def listen(self, lang: str = "it") -> None:
-        code = str(lang).lower()[:2]
-        lang = code if code in ("it", "en", "es", "fr", "de", "pt") else "en"   # es/fr/de/pt: niente Vosk, trascrive Whisper (multilingue)
+        from . import languages
+        lang = languages.whisper(languages.from_tag(lang))   # fuori da it/en: niente Vosk, trascrive Whisper (multilingue)
         self._log(f"richiesta di ascolto ({lang})")
         if not self._busy.acquire(blocking=False):
             self._log("già in ascolto")

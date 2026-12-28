@@ -7,9 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- New languages on request: write “add Polish” (or `/lingua aggiungi polacco`, in English /language add Polish). After your Yes, V.A.B.S translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears in the app. There are 70 possible languages: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic, not by a native speaker. To remove it: “remove Polish”.
+- Wake phrase in Spanish (“agente despiértate”), French (“agent réveille-toi”), German (“agent wach auf”) and Portuguese (“assistente acorda”), tested with synthetic voices. `/lingua` (/language) accepts these languages too and changes phrase, voice, dictation and answers on the PC; the terminal's own texts stay in English there.
+
 ### Changed
 - App: a single, simpler page. At the top you always choose between Chat, Code and Talk; the home screen is the chat while it is still empty, with the status and the quota used; one button listens, sends and stops. In Talk, one tap and it listens at once.
-- App: the ⋯ menu is gone. Its entries are eight tiles at the bottom of the chat sidebar (Notes, Voice, Phone, Alerts, Status, Look and language, Help, PC off); “New chat” is the pencil at the top right.
+- App: the ⋯ menu is gone. Its entries are nine tiles at the bottom of the chat sidebar (Notes, Voice, Phone, Alerts, Status, Look, Language, Help, PC off); “New chat” is the pencil at the top right.
 - App: under the answer it says how many files it changed, with “View” and “Undo” (which asks Yes/No).
 - App: there is a single list of chats, and under each title it says whether it was in Chat or in which Code folder. Opening the app, you find the chat in progress.
 - App: voice now works where you were, in Chat or in Code, instead of always writing into the chat open in Code. By voice, commands and work on your projects need Code.
@@ -18,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- Italian wake phrase: “agente svegliati” could start by itself on similar sentences, such as “la gente si sveglia presto”. Now, when it fires, V.A.B.S listens again and cancels if the sentence was another one; the right phrase is heard as before. The listening service must be restarted once.
 - Android app: “microphone error 11” while talking. The app rebuilt Android's speech recognizer at every listen; now it keeps one, and if Android drops it the page tries again by itself (rebuild the app with `./android/build.sh install`).
 - App, voice: a sentence cut off by a microphone failure is no longer sent as if it were complete, nor taken as a spoken Yes.
 - App, voice: stopping the microphone or leaving the voice screen now really cancels. Before, the microphone could switch itself back on.
