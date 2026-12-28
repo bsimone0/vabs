@@ -185,7 +185,7 @@ local Ollama models. What leaves your PC and who decides about the data: [PRIVAC
 
 ## Your ChatGPT subscription (optional)
 
-If you pay for ChatGPT, V.A.B.S can use it together with the other models, through the
+If your ChatGPT plan is eligible (OpenAI decides), V.A.B.S can use it together with the other models, through the
 [way OpenAI provides](https://developers.openai.com/siwc/token-sharing-open-source) for open-source programs that run on
 the user's own PC (a preview: it may change):
 
@@ -195,15 +195,21 @@ the user's own PC (a preview: it may change):
 ./vabs.sh --chatgpt logout
 ```
 
-You sign in on OpenAI's site and V.A.B.S never sees the password. ChatGPT goes first for hard work and last for quick
-questions; at its limit the other models take over. It is **not free**: it uses up your plan's limits, and credits too if
+You sign in on OpenAI's site and V.A.B.S never sees the password. ChatGPT goes first for hard work and last for
+everything else; at its limit the other models take over. It is **not free**: it uses up your plan's limits, and credits too if
 you turned them on. You set a cap for this app on the [usage page](https://chatgpt.com/settings/usage). Web app guests
 never use it. **Tested so far only against a simulated OpenAI server, not with a real subscription.**
 
-Other subscriptions (read on 2026-12-28): **Google AI Pro/Ultra** cannot be connected, because Google
-[does not allow](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/tos-privacy.md) that sign-in in
-other programs (the free API key above works); for **Claude** see [above](#claude-code-with-far-fewer-tokens). GitHub
-Copilot, Mistral and Grok subscriptions are not supported.
+Other subscriptions, which V.A.B.S **does not support** today (official pages read on 2026-12-28):
+
+- **Google AI Pro/Ultra**: Google lets AI Ultra be used only in
+  [the apps it lists](https://aistudio.google.com/docs/google-ai-plan-in-other-apps) (a pilot until 2027-01-09), and V.A.B.S
+  is not one of them. The API key above is a separate thing, with its own terms.
+- **Mistral**: paid plans [include some API usage](https://docs.mistral.ai/admin/billing-usage/subscriptions), also from
+  other programs. Possible, not done yet.
+- **GitHub Copilot**: possible through [its SDK](https://github.com/github/copilot-sdk), not done.
+- **Grok**: some programs offer the sign-in, but we found no official rule open to every program.
+- **Claude**: see [above](#claude-code-with-far-fewer-tokens).
 
 ## Usage
 

@@ -12,6 +12,7 @@ qui sotto. I permessi stanno in <dati>/chatgpt.json (0600), fuori dalle copie gi
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import secrets
@@ -23,7 +24,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace as NS
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Iterator
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
@@ -86,9 +87,21 @@ def _save(d: dict[str, Any], data: Path | None = None) -> None:
     atomic_write(_path(data), json.dumps(d, indent=1))
 
 
-def connected(data: Path | None = None) -> bool:
-    d = load(data)
+@contextlib.contextmanager
+def _locked(data: Path | None = None) -> Iterator[None]:
+    """Chi legge e riscrive il file lo fa da solo: un rinnovo in corso altrove non deve perdersi (il permesso vale una volta)."""
+    from . import oscompat
+    with _path(data).with_suffix(".lock").open("a+", encoding="utf-8") as f:
+        oscompat.lock_file(f)
+        yield
+
+
+def _ready(d: dict[str, Any]) -> bool:
     return bool(d.get("refresh_token") and d.get("client_id") and d.get("model") and PLAN_SCOPE in (d.get("scopes") or []))
+
+
+def connected(data: Path | None = None) -> bool:
+    return _ready(load(data))
 
 
 def spec(data: Path | None = None) -> ProviderSpec:
@@ -141,6 +154,8 @@ def _token_fields(t: dict[str, Any]) -> dict[str, Any]:
     if t.get("scope"):
         out["scopes"] = str(t["scope"]).split()
     out["expires_at"] = time.time() + float(t.get("expires_in") or 3600)
+    early = t.get("earliest_refresh_at")
+    out["not_before"] = float(early) if isinstance(early, (int, float)) else 0.0
     return out
 
 
@@ -153,6 +168,8 @@ def _wait_callback(server: HTTPServer, box: dict[str, str], wait: float) -> None
 
 def _make_server(state: str, box: dict[str, str]) -> HTTPServer:
     class H(BaseHTTPRequestHandler):
+        timeout = 3   # il browser può aprire una connessione e non usarla: non deve bloccare l'attesa
+
         def do_GET(self) -> None:  # noqa: N802
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -190,9 +207,11 @@ def login(open_url: Any = webbrowser.open, say: Any = print, data: Path | None =
              "code_challenge_method": "S256", "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest())}
         if not old.get("client_id"):
             q["agent_name_hint"] = "V.A.B.S"
-        url = AUTHORIZE + "?" + urlencode(q)
+        plain = AUTHORIZE + "?" + urlencode(q)
+        hints = {k: v for k, v in (("id_token_hint", old.get("id_token")), ("login_hint", old.get("email"))) if v}
+        url = plain + ("&" + urlencode(hints) if hints else "")   # a schermo l'indirizzo senza l'identità
         say("Si apre il browser sul sito di OpenAI. Se non si apre, copia questo indirizzo nel browser di QUESTO PC:")
-        say(url)
+        say(plain)
         threading.Thread(target=lambda: open_url(url), daemon=True).start()
         _wait_callback(server, box, wait)
     finally:
@@ -212,16 +231,40 @@ def login(open_url: Any = webbrowser.open, say: Any = print, data: Path | None =
     claims = verify_id_token(str(t.get("id_token") or ""), cid, nonce)
     if old.get("sub") and claims["sub"] != old["sub"]:
         raise ChatGPTError("è un account diverso da quello di prima: per cambiarlo ./vabs.sh --chatgpt login altro")
-    new = {"host_id": host_id, "client_id": cid, "sub": claims["sub"], "email": str(claims.get("email") or ""), **_token_fields(t)}
+    ident = {"client_id": cid, "sub": claims["sub"], "email": str(claims.get("email") or ""), "id_token": str(t["id_token"])}
+    new = {**ident, **_token_fields(t)}
     if PLAN_SCOPE not in new.get("scopes", []) or not new.get("refresh_token") or not new.get("access_token"):
+        if not connected(data):   # la registrazione resta (regole di OpenAI), ma non prende il posto di un account che funziona
+            _store(ident, host_id, data)
         raise ChatGPTError("non hai dato a V.A.B.S il permesso di usare il piano ChatGPT: niente è stato collegato")
     models = list_models(new["access_token"])
     if not models:
         raise ChatGPTError("il tuo account non mette a disposizione nessun modello per questa app")
     new["models"] = models
     new["model"] = old["model"] if old.get("model") in models else models[0]
-    _save(new, data)
+    _store(new, host_id, data)
     return new
+
+
+def _account(d: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in d.items() if k not in ("host_id", "others")}
+
+
+def _store(rec: dict[str, Any], host_id: str, data: Path | None = None) -> None:
+    """`rec` diventa l'account attivo; ogni altro account conserva la sua registrazione e i suoi permessi."""
+    with _locked(data):
+        d = load(data)
+        rest = [a for a in [_account(d), *(d.get("others") or [])] if a.get("client_id") and a["client_id"] != rec["client_id"]]
+        _save({"host_id": host_id, **rec, "others": rest}, data)
+
+
+def switch(email: str, data: Path | None = None) -> bool:
+    """Rende attivo un altro account già collegato."""
+    d = load(data)
+    rec = next((a for a in d.get("others") or [] if a.get("email", "").lower() == email.lower()), None)
+    if rec:
+        _store(rec, d["host_id"], data)
+    return rec is not None
 
 
 def list_models(access: str) -> list[str]:
@@ -234,17 +277,14 @@ def list_models(access: str) -> list[str]:
 def access_token(data: Path | None = None, force: str = "") -> str:
     """Il permesso valido, rinnovato se sta per scadere. `force` = quello appena rifiutato: rinnova se è ancora lui.
     Un solo rinnovo alla volta fra i processi di V.A.B.S: il permesso di rinnovo vale una volta sola."""
-    from . import oscompat
-
     def fresh(d: dict[str, Any]) -> bool:
-        return bool(d.get("access_token")) and float(d.get("expires_at") or 0) > time.time() + EARLY and d["access_token"] != force
+        now, end = time.time(), float(d.get("expires_at") or 0)
+        return bool(d.get("access_token")) and d["access_token"] != force and (end > now + EARLY or now < min(end, float(d.get("not_before") or 0)))
 
     d = load(data)
     if fresh(d):
         return str(d["access_token"])
-    lock = _path(data).with_suffix(".lock")
-    with lock.open("a+", encoding="utf-8") as f:
-        oscompat.lock_file(f)
+    with _locked(data):
         d = load(data)   # un altro processo può averlo già rinnovato
         if fresh(d):
             return str(d["access_token"])
@@ -270,22 +310,23 @@ def access_token(data: Path | None = None, force: str = "") -> str:
 
 
 def logout(data: Path | None = None) -> bool:
-    """Toglie i permessi dal PC e li revoca da OpenAI. False se la revoca non è confermata. La registrazione resta (regole di OpenAI)."""
-    d = load(data)
+    """Toglie i permessi dell'account attivo dal PC e li revoca da OpenAI. False se la revoca non è confermata. La registrazione resta (regole di OpenAI)."""
     ok = True
-    if d.get("refresh_token"):
-        ok = False
-        for i in range(3):
-            try:
-                r = _http("POST", REVOKE, data={"token": d["refresh_token"], "token_type_hint": "refresh_token", "client_id": d["client_id"]})
-                ok = r.status_code == 200
-                if ok or r.status_code < 500:
-                    break
-            except httpx.HTTPError:
-                pass
-            time.sleep(0.5 * (i + 1))
-    if d:
-        _save({k: d[k] for k in ("host_id", "client_id", "sub", "model") if d.get(k)}, data)
+    with _locked(data):
+        d = load(data)
+        if d.get("refresh_token"):
+            ok = False
+            for i in range(3):
+                try:
+                    r = _http("POST", REVOKE, data={"token": d["refresh_token"], "token_type_hint": "refresh_token", "client_id": d["client_id"]})
+                    ok = r.status_code == 200
+                    if ok or r.status_code < 500:
+                        break
+                except httpx.HTTPError:
+                    pass
+                time.sleep(0.5 * (i + 1))
+        if d:
+            _save({k: d[k] for k in ("host_id", "client_id", "sub", "model", "others") if d.get(k)}, data)
     return ok
 
 
@@ -314,13 +355,13 @@ def to_request(model: str, messages: list[dict[str, Any]], tools: list[dict[str,
             else:
                 system.append(str(c or ""))
         elif role == "tool":
-            items.append({"type": "function_call_output", "call_id": m.get("tool_call_id") or "", "output": str(c or "")})
+            items.append({"type": "function_call_output", "call_id": m.get("tool_call_id") or "", "output": c if isinstance(c, str) else json.dumps(c, ensure_ascii=False) if c else ""})
         else:
             if c:
                 items.append({"role": role, "content": _content(c, str(role))})
             for tc in m.get("tool_calls") or []:
-                items.append({"type": "function_call", "call_id": tc["id"], "name": tc["function"]["name"],
-                              **({"namespace": "vabs"} if tools else {}), "arguments": tc["function"].get("arguments") or "{}"})
+                items.append({"type": "function_call", "call_id": tc["id"], "name": tc["function"]["name"], "namespace": "vabs",
+                              "arguments": tc["function"].get("arguments") or "{}"})
     req: dict[str, Any] = {"model": model, "input": items, "store": False, "stream": True}
     if system:
         req["instructions"] = "\n\n".join(system)
@@ -395,10 +436,12 @@ class Client:
         if stream:
             return events
         text, usage, finish = "", None, None
+        calls: list[Any] = []
         async for ch in events:
             d = ch.choices[0]
+            calls += d.delta.tool_calls or []
             text, usage, finish = text + (d.delta.content or ""), ch.usage or usage, d.finish_reason or finish
-        return NS(choices=[NS(message=NS(content=text, tool_calls=None), finish_reason=finish)], usage=usage)
+        return NS(choices=[NS(message=NS(content=text, tool_calls=calls or None), finish_reason=finish)], usage=usage)
 
     @staticmethod
     async def _events(stream: Any) -> AsyncIterator[Any]:
@@ -437,13 +480,16 @@ def status_line(data: Path | None = None) -> str:
 
 
 def cli(args: list[str], ask: Any = None, data: Path | None = None) -> int:
-    """`--chatgpt [stato|login [altro]|logout|modello NOME]`: solo dal terminale del PC."""
+    """`--chatgpt [stato|login [altro]|logout|modello NOME|account EMAIL]`: solo dal terminale del PC."""
     from .provider_terms import _ask, _yes
     cmd = (args[0] if args else "stato").lower()
     if cmd in ("stato", "status"):
         print(status_line(data))
         if connected(data):
-            print("modelli: " + ", ".join(load(data).get("models") or []) + " — si cambia con ./vabs.sh --chatgpt modello NOME")
+            d = load(data)
+            print("modelli: " + ", ".join(d.get("models") or []) + " — si cambia con ./vabs.sh --chatgpt modello NOME")
+            print("account: " + ", ".join([f"{d.get('email')} (attivo)", *(a.get("email", "") for a in d.get("others") or [] if _ready(a))])
+                  + " — si cambia con ./vabs.sh --chatgpt account EMAIL")
         return 0
     if cmd in ("modello", "model"):
         d = load(data)
@@ -453,16 +499,22 @@ def cli(args: list[str], ask: Any = None, data: Path | None = None) -> int:
         if len(args) < 2 or args[1] not in (d.get("models") or []):
             print("scegli uno di questi modelli: " + ", ".join(d.get("models") or []))
             return 1
-        d["model"] = args[1]
-        _save(d, data)
+        with _locked(data):
+            _save({**load(data), "model": args[1]}, data)
         print(f"✓ modello di ChatGPT: {args[1]} (vale dal prossimo avvio di V.A.B.S)")
+        return 0
+    if cmd == "account":
+        if len(args) < 2 or not switch(args[1], data):
+            print("nessun altro account collegato con questa email: ./vabs.sh --chatgpt login altro")
+            return 1
+        print(status_line(data))
         return 0
     if cmd in ("logout", "togli", "esci"):
         ok = logout(data)
         print("✓ ChatGPT scollegato" if ok else "ChatGPT tolto da questo PC, ma OpenAI non ha confermato: togli V.A.B.S anche da ChatGPT → Impostazioni")
         return 0
     if cmd not in ("login", "collega", "entra"):
-        print("uso: ./vabs.sh --chatgpt [stato|login|logout|modello NOME]")
+        print("uso: ./vabs.sh --chatgpt [stato|login|login altro|logout|modello NOME|account EMAIL]")
         return 2
     if ask is None and not sys.stdin.isatty():
         print("l'accesso si fa da un terminale del PC")

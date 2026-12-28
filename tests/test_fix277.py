@@ -79,7 +79,7 @@ class Finto:
                     me.n += 1; me.valid = f"permesso-segreto-{me.n}"
                     t = {"access_token": me.valid, "refresh_token": f"rinnovo-{me.n}", "expires_in": 3600, "scope": st["scope"]}
                     if body["grant_type"] == "authorization_code":
-                        t["id_token"] = jwt({"iss": chatgpt.ISSUER, "aud": st["aud"] or body["client_id"], "exp": time.time() + 600, "sub": st["sub"], "email": "u" + "@" + "esempio.it", "nonce": st["nonce"] or me.auth["nonce"]}, st["key"], st["alg"])
+                        t["id_token"] = jwt({"iss": chatgpt.ISSUER, "aud": st["aud"] or body["client_id"], "exp": time.time() + 600, "sub": st["sub"], "email": st.get("email") or "u" + "@" + "esempio.it", "nonce": st["nonce"] or me.auth["nonce"]}, st["key"], st["alg"])
                     return self.out(200, t)
                 if self.path == "/revoke":
                     return self.out(st["revoca"], b"")
@@ -170,12 +170,61 @@ def test_accesso():
         assert r["model"] == "gpt-a" and r["models"] == ["gpt-a", "gpt-b"] and chatgpt.connected()
         p = d / "chatgpt.json"
         assert os.name == "nt" or p.stat().st_mode & 0o777 == 0o600
-        assert "permesso-segreto" not in "\n".join(detto) and "id_token" not in p.read_text()
+        assert "permesso-segreto" not in "\n".join(detto)
+        idt = chatgpt.load()["id_token"]
         chatgpt.login(f.browser({"client_id": ""}), detto.append, wait=20)   # la seconda volta: stessa registrazione, stesso PC
         assert f.auth["client_id"] == "oaiapp_1" and "agent_name_hint" not in f.auth and f.auth["ext_agent_host_id"] == q["ext_agent_host_id"]
-        f.st["sub"] = "utente-2"
+        assert f.auth["id_token_hint"] == idt and f.auth["login_hint"] == "u" + "@" + "esempio.it"
+        assert "id_token_hint" not in "\n".join(detto) and idt not in "\n".join(detto)   # l'indirizzo a schermo è senza identità
+        f.st.update(sub="utente-2", email="due" + "@" + "esempio.it")
         chatgpt.login(f.browser({"client_id": "oaiapp_2"}), detto.append, wait=20, other=True)
-        assert f.auth["client_id"] == "dynamic_agent_client" and chatgpt.load()["sub"] == "utente-2"
+        d2 = chatgpt.load()
+        assert f.auth["client_id"] == "dynamic_agent_client" and "id_token_hint" not in f.auth and d2["sub"] == "utente-2"
+        assert [a["client_id"] for a in d2["others"]] == ["oaiapp_1"] and d2["others"][0]["refresh_token"] and "host_id" not in d2["others"][0]
+        with contextlib.redirect_stdout(io.StringIO()) as s:   # si torna al primo senza rifare l'accesso, e niente si mescola
+            assert chatgpt.cli(["account", "U" + "@" + "esempio.it"]) == 0 and chatgpt.cli(["account", "boh"]) == 1 and chatgpt.cli([]) == 0
+        d3 = chatgpt.load()
+        assert d3["client_id"] == "oaiapp_1" and d3["sub"] == "utente-1" and d3["others"][0]["client_id"] == "oaiapp_2" and "due" + "@" in s.getvalue() and chatgpt.connected()
+        f.st.update(sub="utente-3", email="tre" + "@" + "esempio.it")
+        chatgpt.login(f.browser({"client_id": "oaiapp_3"}), detto.append, wait=20, other=True)
+        assert sorted(a["client_id"] for a in chatgpt.load()["others"]) == ["oaiapp_1", "oaiapp_2"]
+
+
+def test_connessione_muta_non_blocca():
+    """Chrome apre connessioni in anticipo e a volte non le usa: il ritorno dal sito deve arrivare lo stesso."""
+    import socket
+    with casa(collega=False) as (f, d, _):
+        muti, vero = [], f.browser()
+        def go(url):
+            muti.append(socket.create_connection(("127.0.0.1", urlparse(parse_qs(urlparse(url).query)["redirect_uri"][0]).port))); time.sleep(0.3); vero(url)
+        t = time.monotonic(); chatgpt.login(go, lambda *_: None, wait=20)
+        assert chatgpt.connected() and time.monotonic() - t < 12
+        muti[0].close()
+
+
+def test_scritture_insieme():
+    """Cambiare modello mentre un altro processo rinnova non deve riportare indietro il permesso, che vale una volta sola."""
+    with casa() as (f, d, _):
+        scaduto(d); vero = chatgpt._http
+        def lento(*a, **k):
+            r = vero(*a, **k); time.sleep(0.6); return r
+        chatgpt._http = lento
+        try:
+            t = threading.Thread(target=chatgpt.access_token); t.start(); time.sleep(0.2)
+            with contextlib.redirect_stdout(io.StringIO()): assert chatgpt.cli(["modello", "gpt-b"]) == 0
+            t.join()
+        finally: chatgpt._http = vero
+        j = chatgpt.load(); assert j["refresh_token"] == "rinnovo-2" and j["model"] == "gpt-b", j
+
+
+def test_non_in_flusso_e_non_troppo_presto():
+    with casa() as (f, d, _):
+        f.st["risposte"] = [chiamata("read_file", {"path": "a"})]
+        r = asyncio.run(chatgpt.Client()._create(model="gpt-a", messages=[{"role": "user", "content": "x"}], tools=TOOLS)).choices[0]
+        assert r.finish_reason == "tool_calls" and r.message.tool_calls[0].function.name == "read_file"
+        j = chatgpt.load(); j.update(expires_at=time.time() + 60, not_before=time.time() + 50); (d / "chatgpt.json").write_text(json.dumps(j))
+        assert chatgpt.access_token() == "permesso-segreto-1"   # OpenAI dice «non prima di»: finché vale si usa questo
+        j["not_before"] = 0; (d / "chatgpt.json").write_text(json.dumps(j)); assert chatgpt.access_token() == "permesso-segreto-2"
 
 
 def test_accessi_rifiutati_non_salvano_niente():
@@ -187,7 +236,13 @@ def test_accessi_rifiutati_non_salvano_niente():
             try: chatgpt.login(f.browser(extra), lambda *_: None, wait=20)
             except chatgpt.ChatGPTError: pass
             else: raise AssertionError((st, extra))
-            assert not (d / "chatgpt.json").exists() and not chatgpt.connected(), (st, extra)
+            assert not chatgpt.connected() and "token" not in str(chatgpt.load().keys() - {"id_token"}), (st, extra)
+            assert (d / "chatgpt.json").exists() is ("scope" in st), (st, extra)   # senza il permesso resta solo la registrazione, come chiede OpenAI
+    with casa() as (f, d, _):   # un secondo account senza permesso sul piano non spegne il primo
+        f.st.update(sub="utente-2", scope="openid email offline_access")
+        try: chatgpt.login(f.browser({"client_id": "oaiapp_2"}), lambda *_: None, wait=20, other=True)
+        except chatgpt.ChatGPTError: pass
+        assert chatgpt.connected() and chatgpt.load()["client_id"] == "oaiapp_1"
     with casa() as (f, d, _):   # un altro account non prende il posto di quello collegato
         prima = (d / "chatgpt.json").read_text(); f.st["sub"] = "utente-2"
         try: chatgpt.login(f.browser(), lambda *_: None, wait=20)
