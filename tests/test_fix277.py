@@ -217,6 +217,26 @@ def test_scritture_insieme():
         j = chatgpt.load(); assert j["refresh_token"] == "rinnovo-2" and j["model"] == "gpt-b", j
 
 
+def test_cambio_account_e_uscita():
+    with casa() as (f, d, _):
+        due = "due" + "@" + "esempio.it"; f.st.update(sub="utente-2", email=due)
+        chatgpt.login(f.browser({"client_id": "oaiapp_2"}), lambda *_: None, wait=20, other=True)
+        letto, vero = [], chatgpt.load   # la scelta dell'account si legge a file bloccato
+        from vabs import oscompat
+        def spia(*a):
+            with (d / "chatgpt.lock").open("a+") as g:
+                try: oscompat.lock_file(g, blocking=False); letto.append("libero")
+                except OSError: letto.append("bloccato")
+            return vero(*a)
+        chatgpt.load = spia
+        try: assert chatgpt.switch("u" + "@" + "esempio.it")
+        finally: chatgpt.load = vero
+        assert letto and set(letto) == {"bloccato"}, letto
+        chatgpt.logout()
+        with contextlib.redirect_stdout(io.StringIO()) as s: chatgpt.cli([])
+        assert due in s.getvalue()   # chi esce da un account vede ancora l'altro
+
+
 def test_non_in_flusso_e_non_troppo_presto():
     with casa() as (f, d, _):
         f.st["risposte"] = [chiamata("read_file", {"path": "a"})]
@@ -281,7 +301,9 @@ def test_traduzione():
     assert set(r) == {"model", "input", "store", "stream", "instructions", "tools"} and r["store"] is False and r["stream"] is True and r["instructions"] == "Regole"
     assert not [i for i in r["input"] if i.get("role") == "system"] and r["input"][3] == {"role": "developer", "content": "nota"}
     assert r["input"][1]["type"] == "function_call" and r["input"][2] == {"type": "function_call_output", "call_id": "c1", "output": "testo"}
-    assert r["input"][-1]["content"][1] == {"type": "input_image", "image_url": "data:x"} and r["tools"][0]["type"] == "namespace" and r["tools"][0]["tools"][0]["name"] == "read_file"
+    assert r["input"][-1]["content"][1] == {"type": "input_image", "image_url": "data:x"} and r["tools"][0]["type"] == "namespace" and r["tools"][0]["tools"][0]["name"] == "read_file" and r["input"][1]["namespace"] == "vabs"
+    r = chatgpt.to_request("gpt-a", STORIA)   # senza strumenti dichiarati la cronologia va come testo
+    assert "tools" not in r and all("role" in i and "namespace" not in i for i in r["input"]) and "testo" in r["input"][2]["content"] and r["input"][2]["role"] == "user"
 
 
 def test_nel_router():

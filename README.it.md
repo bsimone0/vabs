@@ -201,14 +201,14 @@ girano sul PC di chi li usa (è un'anteprima: può cambiare):
 ```
 
 L'accesso si fa sul sito di OpenAI e V.A.B.S non vede mai la password. ChatGPT è il primo per i lavori difficili e l'ultimo
-per tutto il resto; quando arriva al limite continuano gli altri modelli. **Non è gratuito**: consuma i limiti del tuo
+per tutto il resto; quando arriva continuano gli altri modelli disponibili. **Non è gratuito**: consuma i limiti del tuo
 piano, e anche i crediti se li hai attivati. Il tetto per questa app si mette nella
 [pagina dei consumi](https://chatgpt.com/settings/usage). Gli ospiti dell'app web non lo usano mai. **Provato finora solo
 con un finto server di OpenAI, non con un abbonamento vero.**
 
 Altri abbonamenti, che oggi V.A.B.S **non supporta** (pagine ufficiali lette il 2026-12-28):
 
-- **Google AI Pro/Ultra**: Google permette di usare AI Ultra solo nelle
+- **Google**: AI Pro non si può usare in altri programmi; AI Ultra solo nelle
   [app che elenca](https://aistudio.google.com/docs/google-ai-plan-in-other-apps) (una prova fino al 2027-01-09) e V.A.B.S
   non c'è. La chiave API qui sopra è un'altra cosa, con le sue condizioni.
 - **Mistral**: i piani a pagamento [comprendono un po' di uso API](https://docs.mistral.ai/admin/billing-usage/subscriptions),

@@ -2006,6 +2006,7 @@ EN = {
     "ChatGPT tolto da questo PC, ma OpenAI non ha confermato: togli V.A.B.S anche da ChatGPT → Impostazioni": "ChatGPT removed from this PC, but OpenAI did not confirm: remove V.A.B.S from ChatGPT → Settings too",
     "uso: ./vabs.sh --chatgpt [stato|login|login altro|logout|modello NOME|account EMAIL]": "usage: ./vabs.sh --chatgpt [status|login|login other|logout|model NAME|account EMAIL]",
     "account: {0} (attivo){1} — si cambia con ./vabs.sh --chatgpt account EMAIL": "accounts: {0} (active){1} — change with ./vabs.sh --chatgpt account EMAIL",
+    "altri account collegati: {0} — ./vabs.sh --chatgpt account EMAIL": "other connected accounts: {0} — ./vabs.sh --chatgpt account EMAIL",
     "nessun altro account collegato con questa email: ./vabs.sh --chatgpt login altro": "no other connected account with this email: ./vabs.sh --chatgpt login other",
     "l'accesso si fa da un terminale del PC": "you sign in from a terminal on the PC",
     "Vuoi collegare il tuo abbonamento ChatGPT? [s/N] ": "Do you want to connect your ChatGPT subscription? [y/N] ",

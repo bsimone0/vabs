@@ -253,17 +253,22 @@ def _account(d: dict[str, Any]) -> dict[str, Any]:
 def _store(rec: dict[str, Any], host_id: str, data: Path | None = None) -> None:
     """`rec` diventa l'account attivo; ogni altro account conserva la sua registrazione e i suoi permessi."""
     with _locked(data):
-        d = load(data)
-        rest = [a for a in [_account(d), *(d.get("others") or [])] if a.get("client_id") and a["client_id"] != rec["client_id"]]
-        _save({"host_id": host_id, **rec, "others": rest}, data)
+        _activate(rec, host_id, data)
+
+
+def _activate(rec: dict[str, Any], host_id: str, data: Path | None) -> None:   # solo dentro _locked
+    d = load(data)
+    rest = [a for a in [_account(d), *(d.get("others") or [])] if a.get("client_id") and a["client_id"] != rec["client_id"]]
+    _save({"host_id": host_id, **rec, "others": rest}, data)
 
 
 def switch(email: str, data: Path | None = None) -> bool:
     """Rende attivo un altro account già collegato."""
-    d = load(data)
-    rec = next((a for a in d.get("others") or [] if a.get("email", "").lower() == email.lower()), None)
-    if rec:
-        _store(rec, d["host_id"], data)
+    with _locked(data):   # anche la lettura: un rinnovo nel frattempo renderebbe vecchio il permesso letto
+        d = load(data)
+        rec = next((a for a in d.get("others") or [] if a.get("email", "").lower() == email.lower()), None)
+        if rec:
+            _activate(rec, d["host_id"], data)
     return rec is not None
 
 
@@ -354,12 +359,17 @@ def to_request(model: str, messages: list[dict[str, Any]], tools: list[dict[str,
                 items.append({"role": "developer", "content": _content(c, "developer")})
             else:
                 system.append(str(c or ""))
+        elif role == "tool" and not tools:
+            items.append({"role": "user", "content": f"[risultato dello strumento] {c or ''}"})
         elif role == "tool":
             items.append({"type": "function_call_output", "call_id": m.get("tool_call_id") or "", "output": c if isinstance(c, str) else json.dumps(c, ensure_ascii=False) if c else ""})
         else:
             if c:
                 items.append({"role": role, "content": _content(c, str(role))})
             for tc in m.get("tool_calls") or []:
+                if not tools:   # la richiesta non dichiara strumenti: la cronologia va come testo, valido comunque
+                    items.append({"role": "assistant", "content": f"[strumento {tc['function']['name']}] {tc['function'].get('arguments') or ''}"})
+                    continue
                 items.append({"type": "function_call", "call_id": tc["id"], "name": tc["function"]["name"], "namespace": "vabs",
                               "arguments": tc["function"].get("arguments") or "{}"})
     req: dict[str, Any] = {"model": model, "input": items, "store": False, "stream": True}
@@ -485,11 +495,13 @@ def cli(args: list[str], ask: Any = None, data: Path | None = None) -> int:
     cmd = (args[0] if args else "stato").lower()
     if cmd in ("stato", "status"):
         print(status_line(data))
+        d = load(data)
         if connected(data):
-            d = load(data)
             print("modelli: " + ", ".join(d.get("models") or []) + " — si cambia con ./vabs.sh --chatgpt modello NOME")
             print("account: " + ", ".join([f"{d.get('email')} (attivo)", *(a.get("email", "") for a in d.get("others") or [] if _ready(a))])
                   + " — si cambia con ./vabs.sh --chatgpt account EMAIL")
+        elif any(_ready(a) for a in d.get("others") or []):
+            print("altri account collegati: " + ", ".join(a.get("email", "") for a in d["others"] if _ready(a)) + " — ./vabs.sh --chatgpt account EMAIL")
         return 0
     if cmd in ("modello", "model"):
         d = load(data)

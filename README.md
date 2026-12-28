@@ -196,13 +196,13 @@ the user's own PC (a preview: it may change):
 ```
 
 You sign in on OpenAI's site and V.A.B.S never sees the password. ChatGPT goes first for hard work and last for
-everything else; at its limit the other models take over. It is **not free**: it uses up your plan's limits, and credits too if
+everything else; at its limit the other available models take over. It is **not free**: it uses up your plan's limits, and credits too if
 you turned them on. You set a cap for this app on the [usage page](https://chatgpt.com/settings/usage). Web app guests
 never use it. **Tested so far only against a simulated OpenAI server, not with a real subscription.**
 
 Other subscriptions, which V.A.B.S **does not support** today (official pages read on 2026-12-28):
 
-- **Google AI Pro/Ultra**: Google lets AI Ultra be used only in
+- **Google**: AI Pro cannot be used in other programs; AI Ultra only in
   [the apps it lists](https://aistudio.google.com/docs/google-ai-plan-in-other-apps) (a pilot until 2027-01-09), and V.A.B.S
   is not one of them. The API key above is a separate thing, with its own terms.
 - **Mistral**: paid plans [include some API usage](https://docs.mistral.ai/admin/billing-usage/subscriptions), also from
