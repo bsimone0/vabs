@@ -296,8 +296,11 @@ di più, «Continua in Code» apre Code con la richiesta già scritta. **Parla**
 **Pensiero.** Il pulsante sopra la casella sceglie quanto il modello pensa prima di rispondere: Automatico, Basso, Medio, Alto o Massimo. Più pensiero vuol dire più lento e più quota. Vale per ciò
 che scrivi, non a voce, e per Claude, Gemini, Groq e OpenRouter; gli altri modelli rispondono come sempre.
 
+**Web.** Il pulsante accanto sceglie se cercare sul web: Automatico cerca quando serve; Sempre cerca prima di ogni risposta
+scritta; Mai non fa ricerche e non apre pagine, nemmeno a voce. In Code i comandi come `git` e `npm` usano ancora la rete.
+
 **Memoria.** V.A.B.S riassume le chat finite con i modelli gratuiti e, quando parli di una chat precedente, cerca in quelle salvate sul tuo PC. Le Chat vedono solo le Chat; Code vede solo le chat della
-stessa cartella. Si spegne, si guarda che cosa ricorda e si cancellano i riassunti in Impostazioni → Memoria. In Impostazioni → Chat salvate si eliminano tutte le chat, solo le Chat o solo quelle di Code.
+stessa cartella. Si spegne, si guarda che cosa ricorda e si cancellano i riassunti in Impostazioni → Memoria. In Impostazioni → Chat salvate si eliminano tutte le chat, solo le Chat o solo quelle di Code. Con una chat eliminata va via anche il suo riassunto.
 
 **Chiavi di altre IA.** In Impostazioni → Collegamenti incolli una chiave e V.A.B.S dice di chi è e se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa, con un tetto al giorno.
 

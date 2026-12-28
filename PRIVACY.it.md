@@ -22,7 +22,7 @@ un'informazione, non una consulenza legale; V.A.B.S non dichiara la conformità 
 | Messaggi della chat e pezzi di file letti dall'agente | il provider AI scelto per quella richiesta | a ogni richiesta a un modello cloud |
 | Gli stessi messaggi e pezzi di file, se hai collegato il tuo abbonamento ChatGPT | OpenAI, con le condizioni e le impostazioni sui dati del tuo account ChatGPT | le richieste che V.A.B.S affida a ChatGPT |
 | Immagini che gli chiedi di guardare (`view_image`) | un provider gratuito con visione | solo quando lo chiedi |
-| Ricerche web e pagine pubbliche lette dall'agente | DuckDuckGo (o il SearXNG che imposti) e i siti aperti; vedono l'IP del PC e il testo della ricerca, che può contenere parti del tuo messaggio | solo per ricerche / letture di pagine (anche per gli ospiti) |
+| Ricerche web e pagine pubbliche lette dall'agente | DuckDuckGo (o il SearXNG che imposti) e i siti aperti; vedono l'IP del PC e il testo della ricerca, che può contenere parti del tuo messaggio | solo per ricerche / letture di pagine (anche per gli ospiti); nell'app il pulsante «Web» le spegne per te («Mai») o cerca con le parole di ogni tuo messaggio scritto («Sempre») |
 | I testi dei pulsanti dell'app, da tradurre (nessun dato tuo) | un provider gratuito di testo | solo quando aggiungi una lingua |
 | Tutto | da nessuna parte | con i modelli locali di Ollama (offline) |
 
@@ -35,7 +35,7 @@ condizioni (`./vabs.sh --groq-terms`, `--gemini-terms`, `--nvidia-terms`); la co
 - Chiavi: `.env` (permessi 600) o il vault cifrato. Quando aggiungi una chiave, V.A.B.S la prova solo presso il suo fornitore; se non è sicuro di chi sia, prima te lo chiede. Le tue scelte (gratis o a pagamento, acceso o spento, tetto) stanno in `collegamenti.json` nella cartella dati, senza chiavi. Il permesso di ChatGPT, se l'hai collegato: `chatgpt.json` nella cartella dati di V.A.B.S (permessi 600, non cifrato, escluso dalle copie giornaliere); `./vabs.sh --chatgpt logout` lo revoca e lo cancella.
 - Chat, impostazioni, dispositivi dell'app web: `~/.local/share/vabs/` (Windows: `%LOCALAPPDATA%\vabs`).
 - Log: `logs/` nella cartella del progetto. Note: `~/vabs-vault`. Memoria del progetto: `VABS.md` nella cartella di lavoro.
-- Memoria delle chat (accesa di serie, Impostazioni → Memoria): i modelli gratuiti ricevono il testo di una chat finita per riassumerla, e il modello che ti risponde può ricevere quei riassunti e pezzi di chat precedenti dello stesso tipo e della stessa cartella. Prima si tolgono chiavi e password riconosciute. Spenta = niente di tutto questo. Eliminare le chat non elimina riassunti e note (lo fa Impostazioni → Memoria), e le ultime 7 copie giornaliere nella cartella dei dati le contengono ancora.
+- Memoria delle chat (accesa di serie, Impostazioni → Memoria): i modelli gratuiti ricevono il testo di una chat finita per riassumerla, e il modello che ti risponde può ricevere quei riassunti e pezzi di chat precedenti dello stesso tipo e della stessa cartella. Prima si tolgono chiavi e password riconosciute. Spenta = niente di tutto questo. Eliminare una chat elimina anche il suo riassunto, non le note che hai chiesto tu; i riassunti delle chat eliminate prima di questa versione restano finché non li cancelli in Impostazioni → Memoria. Le ultime 7 copie giornaliere nella cartella dei dati contengono ancora chat e riassunti.
 
 Per cancellare tutto basta togliere queste cartelle e questi file.
 

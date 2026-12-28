@@ -166,6 +166,13 @@ async def _act(srv: Any, act: str, b: dict[str, Any], req: Any) -> str:
             raise ValueError("livello di pensiero sconosciuto")
         srv.set_think(level)
         return ""
+    if act == "web":
+        from .webtools import CHOICES
+        when = b.get("level")
+        if when not in CHOICES:
+            raise ValueError("scelta sul web sconosciuta")
+        srv.set_web(when)
+        return ""
     if act in ("memory_on", "memory_off"):
         from . import memory
         if act == "memory_on" and memory.forced_off():

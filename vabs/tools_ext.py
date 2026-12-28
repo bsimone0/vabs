@@ -151,6 +151,8 @@ class ExtTools:
         return bool(san) and san.redact(text) != text
 
     async def _web_gate(self, what: str, url: str = "") -> ToolResult | None:
+        if getattr(self, "web", "") == "off":
+            return ToolResult(webtools.OFF_NOTE, False, refused=True, summary="web spento")
         if self.mode != "strict" and url and self.watch.built_url(url):   # type: ignore[attr-defined]   # può portare fuori dati
             title = self.watch.title("aprire un indirizzo che può contenere dati della chat")   # type: ignore[attr-defined]
             if self.mode == "auto":   # niente Sì/No in auto: le opzioni di ciò che esce dalla cartella

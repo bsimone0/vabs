@@ -243,7 +243,7 @@ def test_pagina_ricerca_ed_eliminazione():
     if o:
         assert "altri risultati" in o["tante"] and "altri risultati" not in o["poche"] + o["elenco"], o
     page = (Path(webui.__file__).parent / "web_static" / "index.html").read_text(encoding="utf-8")
-    ask, = [x for x in page.splitlines() if "Eliminare per sempre questa chat?" in x]
+    ask, = [x for x in page.splitlines() if "Eliminare per sempre questa chat e il suo riassunto?" in x]
     assert "gli allegati" in ask, ask
 
 
@@ -272,7 +272,7 @@ async def test_riprendere_una_chat_aperta_in_un_altro_processo(w):
 def test_testi_nuovi_in_cinque_lingue():
     page = (Path(webui.__file__).parent / "web_static" / "index.html").read_text(encoding="utf-8")
     for t in ("allegato non disponibile qui: riaggiungilo con «+»", "Ci sono altri risultati: aggiungi una parola per restringere la ricerca.",
-              "Eliminare per sempre questa chat? I file creati, gli allegati e le note di memoria restano."):
+              "Eliminare per sempre questa chat e il suo riassunto? I file creati, gli allegati e le note di memoria restano."):
         assert t in page, t
         for lang, cat in LANGS:
             assert cat.get(t) and cat[t] != t, (lang, t)

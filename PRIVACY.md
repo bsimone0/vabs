@@ -22,7 +22,7 @@ information, not legal advice; V.A.B.S does not claim compliance with the GDPR o
 | Chat messages and the pieces of files the agent reads | the AI provider chosen for that request | every request to a cloud model |
 | The same messages and pieces of files, if you connected your ChatGPT subscription | OpenAI, under your ChatGPT account's terms and data settings | the requests V.A.B.S gives to ChatGPT |
 | Images you ask it to look at (`view_image`) | one free provider with vision | only when you ask |
-| Web searches and public pages the agent reads | DuckDuckGo (or the SearXNG you set) and the sites opened; they see the PC's IP address and the search text, which may contain parts of your message | only for web searches / page reads (also for guests) |
+| Web searches and public pages the agent reads | DuckDuckGo (or the SearXNG you set) and the sites opened; they see the PC's IP address and the search text, which may contain parts of your message | only for web searches / page reads (also for guests); in the app the “Web” button turns them off for you (“Never”) or searches with the words of each message you type (“Always”) |
 | The texts of the app's buttons, to translate (none of your data) | one free text provider | only when you add a language |
 | Everything | nowhere | with local Ollama models (offline) |
 
@@ -35,7 +35,7 @@ keeps files out of reach. Groq, Gemini and NVIDIA are used only after you confir
 - Keys: `.env` (permissions 600) or the encrypted vault. When you add a key, V.A.B.S tests it only with the provider it belongs to; if it is not sure, it asks you first. What you chose (free or paid, on or off, cap) is in `collegamenti.json` in the data folder, without keys. The ChatGPT permission, if you connected it: `chatgpt.json` in V.A.B.S's data folder (permissions 600, not encrypted, left out of the daily backups); `./vabs.sh --chatgpt logout` revokes and deletes it.
 - Chats, settings, devices of the web app: `~/.local/share/vabs/` (Windows: `%LOCALAPPDATA%\vabs`).
 - Logs: `logs/` in the project folder. Notes: `~/vabs-vault`. Project memory: `VABS.md` in the working folder.
-- Chat memory (on by default, Settings → Memory): the free models receive the text of a finished chat to sum it up, and the model that answers you may receive those summaries and excerpts of earlier chats of the same kind and folder. Keys and passwords that are recognized are removed first. Off = none of this. Deleting the chats does not delete summaries and notes (Settings → Memory does), and the last 7 daily backups in the data folder still contain them.
+- Chat memory (on by default, Settings → Memory): the free models receive the text of a finished chat to sum it up, and the model that answers you may receive those summaries and excerpts of earlier chats of the same kind and folder. Keys and passwords that are recognized are removed first. Off = none of this. Deleting a chat also deletes its summary, not the notes you asked for; summaries of chats deleted before this version stay until you erase them in Settings → Memory. The last 7 daily backups in the data folder still contain chats and summaries.
 
 To delete everything, remove these folders and files.
 

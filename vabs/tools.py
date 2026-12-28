@@ -113,6 +113,7 @@ class ToolBox(ExtTools):
         self.output_tokens = output_tokens
         self.guest = False              # G9: True = chat ospite, solo GUEST_TOOLS
         self.watch = esterni.Watch()    # contenuti esterni entrati nella chat
+        self.web = ""                   # scelta dell'utente sul web (webtools.CHOICES); «off» vale per ogni strada
         self.kind = kinds.CODE          # «chat» = solo CHAT_TOOLS e solo la sua cartella
         self.choose: Any = None         # G9b: async (titolo, [(id, etichetta)], preselezionati) -> list[id] | None (scelta multipla)
 

@@ -79,6 +79,38 @@ def test_cancella_per_tipo():
             run(go())
 
 
+def test_con_la_chat_va_via_il_riassunto():
+    """fix282, scelta dell'utente: eliminata una chat va via anche il suo riassunto. Note sue e riassunti delle altre restano."""
+    with env() as e, _Notes(e.root / "vault"):
+        w = _web(e); d = w.base / "sito"; d.mkdir(parents=True, exist_ok=True); f = d / "VABS.md"
+        notes.write_note(d, "usa sempre le virgolette", "nota")
+        f.write_text(memory.insert_note("# M\n", "nota mia"))
+        giorno = time.strftime("%Y-%m-%d")
+        A = _chat(w.st, d, "code", "menu", ("user", "x")); B = _chat(w.st, d, "code", "colori", ("user", "x"))
+        V = _chat(w.st, d, "code", "vecchia", ("user", "x")); G1 = _chat(w.st, d, "code", "gemella", ("user", "x")); G2 = _chat(w.st, d, "code", "gemella", ("user", "x"))
+        done = {}
+        for m, testo, legame in ((A, "menu rifatto", True), (B, "colori scelti", True), (V, "scritto prima", False), (G1, "prima gemella", False), (G2, "seconda gemella", False)):
+            nota = notes.write_note(d, testo, "chat", title=m.title, when=m.updated); riga = f"{giorno} «{m.title}»: {testo}"
+            memory.add_entry(f, riga)
+            done[m.id] = {"t": time.time(), "state": "fatto", **({"line": riga, "note": str(nota), "cwd": str(d)} if legame else {})}   # senza legame: come li scriveva fix280
+        memory._save_done(e.data, done)
+
+        def restano(): return sorted(p.read_text().split("---")[2].strip().split("\n")[0] for p in notes.auto()), [ln.split(": ", 1)[1] for ln in memory._entries(d)]
+
+        async def go():
+            s, r = await w.req("POST", "/api/chats/delete", {"id": A.id}); assert s == 200, r   # una sola, dai tre puntini
+            assert restano() == (["colori scelti", "prima gemella", "scritto prima", "seconda gemella"], ["colori scelti", "scritto prima", "prima gemella", "seconda gemella"]), restano()
+            assert (await w.req("POST", "/api/chats/delete", {"id": V.id}))[0] == 200   # senza legame: data e titolo
+            assert restano()[1] == ["colori scelti", "prima gemella", "seconda gemella"] and "scritto prima" not in restano()[0], restano()
+            assert (await w.req("POST", "/api/chats/delete", {"id": G1.id}))[0] == 200   # ce n'è un'altra uguale: nel dubbio non si tocca
+            assert len(restano()[1]) == 3, restano()
+            f.write_text(f.read_text().replace("colori scelti", "colori scelti, corretto a mano"))
+            s, r = await w.req("POST", "/api/chats/clear", {"kind": "code"}); assert r["gone"] == 2, r
+            assert restano() == ([], []), restano()
+            assert "nota mia" in f.read_text() and len(notes.recent(None)) == 1 and not memory._load_done(e.data)   # ciò che ha chiesto di ricordare resta
+        run(go())
+
+
 def test_cancella_quella_aperta_e_mentre_lavora():
     with env() as e, _Notes(e.root / "vault"):
         w = Web(e)
@@ -439,7 +471,7 @@ def test_pagina():
       stato = {done: {}, team: [], jobs: [], waiting: 0, claude: null, chats: {chat: 0, code: 3}, memory: true, memos: 2};
       const tocca = (q, a, bad) => $(q).ear.click({target: {closest: s => s === "[data-a]" ? {isConnected: true, scrollIntoView() {}, dataset: {a}, getAttribute: () => "", classList: {contains: c => c === "bad" && !!bad}} : null}}), pausa = () => new Promise(r => setImmediate(r));
       (async () => { toolsTake(stato); out.spenti = ($("#arBox").innerHTML.match(/ disabled/g) || []).length;
-        tocca("#arBox", "wipe_code"); out.chiede = $("#arBox").innerHTML.includes("Eliminare per sempre 3 chat?"); out.zero = mandati.length;
+        tocca("#arBox", "wipe_code"); out.chiede = $("#arBox").innerHTML.includes("Eliminare per sempre 3 chat e i loro riassunti?"); out.zero = mandati.length;
         tocca("#arBox", "wipe_code"); out.richiude = !$("#arBox").innerHTML.includes("Eliminare per sempre") && mandati.length === 0;
         tocca("#arBox", "wipe_all"); tocca("#arBox", "no"); out.annulla = mandati.length;
         tocca("#arBox", "wipe_code"); tocca("#arBox", "wipe_code", true); for (let i = 0; i < 9; i++) await pausa();

@@ -61,7 +61,8 @@ TOOLS: list[dict[str, Any]] = [
                         "description": "lettura (predefinito) = solo lettura; modifica = può scrivere file nella cartella"},
            "strumenti": {"type": "array", "items": {"type": "string"},
                          "description": f"facoltativo, max {lean_tools.MAX_CHOSEN}: strumenti extra da caricare subito se il compito li richiede: "
-                                        + ", ".join(f"{n} ({lean_tools.HINTS[n]})" for n in lean_tools.PRELOADABLE)}},
+                                        + ", ".join(f"{n} ({lean_tools.HINTS[n]})" for n in lean_tools.PRELOADABLE)},
+           "senza_web": {"type": "boolean", "description": "true = la squadra non cerca sul web"}},
           ["compito"]),
     _tool("cerca_web", "Ricerca sul web (DuckDuckGo), gratuita e senza LLM: titoli, link e frammenti.",
           {"query": {"type": "string"}, "n": {"type": "integer", "minimum": 1, "maximum": 10}}, ["query"]),
@@ -189,7 +190,7 @@ class Team:
         return self.san.redact(s) if self.san is not None else s
 
     # ------------------------------------------------------------------ strumenti
-    async def delega(self, compito: str, livello: str = "auto", permessi: str = "lettura", strumenti: Any = None) -> str:
+    async def delega(self, compito: str, livello: str = "auto", permessi: str = "lettura", strumenti: Any = None, senza_web: bool = False) -> str:
         from .agent import Agent
         from .agentignore import AgentIgnore
         from .sessions import SessionStore
@@ -211,6 +212,7 @@ class Team:
         mode = "normal" if permessi == "modifica" else "strict"
         toolbox = ToolBox(self.workdir, AgentIgnore(self.workdir), deny, mode=mode, router=self.router, free=self.free,
                           ask_secret=None, data=self.data, unattended=True)
+        toolbox.web = "off" if senza_web else ""
         store = SessionStore(self.data)
         meta = store.new(self.workdir, mode, livello if livello != "auto" else "smart", origin="claude", title=f"[claude] {compito[:50]}")
         agent = Agent(self.router, toolbox, ui, self.workdir, free=self.free, store=store, session=meta, unattended=True,  # type: ignore[arg-type]

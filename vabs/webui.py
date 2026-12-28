@@ -1048,7 +1048,7 @@ class WebServer:
         now, here = self._kind(), str(getattr(self.agent, "cwd", "") or "")
         if was not in kinds.KINDS or (was == now and (not cwd or not isinstance(cwd, str) or cwd == here)):
             return None
-        at = {"kind": now, "cwd": here, "mode": getattr(self.toolbox, "mode", ""), "think": getattr(self.agent, "think", "")}   # come state(): la pagina si riallinea subito
+        at = {"kind": now, "cwd": here, **self._set_now()}   # come state(): la pagina si riallinea subito
         if was == now:
             return {"error": self.redact(tilde(f"questo messaggio era per la cartella {cwd}, ma ora V.A.B.S è in {here} (l'ha cambiata un altro dispositivo): premi ancora Invia per mandarlo qui")), **at}
         a, b = was.capitalize(), now.capitalize()
@@ -1059,7 +1059,7 @@ class WebServer:
         from . import web_folders
         here = Path(getattr(self.agent, "cwd", None) or Path.cwd())
         rows = web_folders.choices(self.base, self.data) if self.base is not None and self.data is not None else []
-        return {"kind": self._kind(), "mode": getattr(self.toolbox, "mode", ""), "think": getattr(self.agent, "think", ""), "folder": tilde(str(here)), "cwd": str(here),
+        return {"kind": self._kind(), **self._set_now(), "folder": tilde(str(here)), "cwd": str(here),
                 "folders": [{"name": p.name, "path": tilde(str(p)), "here": p == here} for p in rows]}
 
     def _switch(self, kind: str, folder: Path | None = None) -> str:
@@ -1094,6 +1094,16 @@ class WebServer:
         if self.data is not None:
             (self.data / "web_think").write_text(level, encoding="utf-8")
 
+    def set_web(self, when: str) -> None:
+        """ricerca sul web: decide V.A.B.S, sempre o mai. Come il pensiero, resta anche dopo un riavvio."""
+        self.toolbox.web = when
+        if self.data is not None:
+            (self.data / "web_search").write_text(when, encoding="utf-8")
+
+    def _set_now(self) -> dict[str, Any]:
+        """Le scelte sopra la casella, per tutte le pagine aperte."""
+        return {"mode": getattr(self.toolbox, "mode", ""), "think": getattr(self.agent, "think", ""), "web": getattr(self.toolbox, "web", "")}
+
     def back_to_kind(self) -> None:
         """Il servizio si spegne da fermo e riparte alla prima richiesta: una pagina rimasta aperta su una Chat non deve ritrovarsi in Code."""
         try:
@@ -1101,6 +1111,10 @@ class WebServer:
             if f is not None and f.is_file() and self.agent is not None:
                 from .agent import THINK_ROOM
                 self.agent.think = lv if (lv := f.read_text(encoding="utf-8").strip()) in THINK_ROOM else ""
+            f = self.data / "web_search" if self.data is not None else None
+            if f is not None and f.is_file():
+                from .webtools import CHOICES
+                self.toolbox.web = w if (w := f.read_text(encoding="utf-8").strip()) in CHOICES else ""
             was = (self.data / "web_kind").read_text(encoding="utf-8") if self.data is not None else ""
         except (OSError, ValueError):
             return
@@ -1195,8 +1209,15 @@ class WebServer:
             self.agent.clear()
             self.hub.forget(lambda e: "guest" not in e)
             self.hub.push("cleared")
-        store.delete(meta.id)
+        if store.delete(meta.id):
+            self._drop_memos([meta])
         return {"ok": True}, "200 OK"
+
+    def _drop_memos(self, gone: list[Any]) -> None:
+        """con la chat va via anche il suo riassunto."""
+        from . import memory
+        if self.data is not None and gone:
+            memory.drop_chats(self.data, self.commands.store, gone)
 
     def _chats_clear(self, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
         """elimina tutte le chat, o solo quelle di un tipo (Impostazioni → Chat salvate). Le chat a voce stanno nel tipo in cui sono nate.
@@ -1211,13 +1232,15 @@ class WebServer:
             self.agent.clear()
             self.hub.forget(lambda e: "guest" not in e)
             self.hub.push("cleared")
-        gone = kept = 0
+        gone, kept, via = 0, 0, []
         for m in metas:
             seen = m.origin != "claude" and bool(m.messages)   # le deleghe di Claude e le vuote non si vedono: via anche loro, senza contarle
             if store.live_pid(m.id):
                 kept += seen
             elif store.delete(m.id):
                 gone += seen
+                via.append(m)
+        self._drop_memos(via)
         if kind == "all":
             store.drop_loose()
         return {"ok": True, "gone": gone, "kept": kept, **self._chats_count()}, "200 OK"
@@ -1760,7 +1783,7 @@ class WebServer:
         a = self.agent
         return {"busy": self.busy(), "host": socket.gethostname(),
                 "cwd": str(getattr(a, "cwd", "")) if a else "", "kind": self._kind(),
-                "mode": getattr(self.toolbox, "mode", ""), "think": getattr(a, "think", "") if a else "", "task": getattr(a, "task_label", "") if a else "",
+                **self._set_now(), "task": getattr(a, "task_label", "") if a else "",
                 "confirm": [{"id": k} for k in self.ui.pending]}
 
     def guest_state(self, did: str) -> dict[str, Any]:
@@ -1973,6 +1996,7 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     def make_bg_agent(bg_ui: Any, confirm: Any) -> tuple[Any, Any]:
         workdir = agent.cwd   # quella attuale, con un guard suo
         tb = ToolBox(workdir, AgentIgnore(workdir, allow_outside_read=guard.allow_outside_read), confirm, mode=toolbox.mode, router=router, free=free, data=data)
+        tb.web = toolbox.web
         tb.kind = toolbox.kind   # «…e avvisami» da una Chat resta nei limiti di una Chat
         tb.choose = functools.partial(ui.choose, job=True)
         tb.phone = functools.partial(ui.phone_action, job=True)   # prima da /bg «mandami il file» falliva e le notifiche restavano sul PC

@@ -284,6 +284,7 @@ class Perms:
         return cls(toolbox.root, toolbox.guard, toolbox.confirm, toolbox.mode, box=toolbox)
 
 
+WEB_TOOLS = frozenset({f"mcp__{MCP_NAME}__cerca_web", f"mcp__{MCP_NAME}__leggi_pagina", "WebSearch", "WebFetch"})
 _TURN_TAG = re.compile(r"^\s*\[Turno \d+/\d+\]\s*|\n\s*\[Turno \d+/\d+\]\s*$")
 
 
@@ -297,6 +298,8 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
     ok, why = await decide(perms, tool, inp)
     if ok and voice and tool == f"mcp__{MCP_NAME}__cerca_note":
         return ok, why, {**inp, "solo_note": True}
+    if ok and tool == f"mcp__{MCP_NAME}__delega" and perms is not None and getattr(perms.box, "web", "") == "off":   # la squadra lavora in un altro processo
+        return ok, why, {**inp, "senza_web": True}
     if not ok or tool != "Bash" or perms is None:
         return ok, why, None
     from . import sandbox
@@ -330,6 +333,9 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         return False, "nessuna interfaccia collegata per confermare"
     if perms.kind == kinds.CHAT and tool not in CHAT_OK:   # prima di ogni Sì/No
         return False, kinds.DENIED
+    if tool in WEB_TOOLS and getattr(perms.box, "web", "") == "off":   # anche in auto
+        from . import webtools
+        return False, webtools.OFF_NOTE
     if tool in CONFIRM_TOOLS:   # cambia la configurazione di V.A.B.S: sempre Sì/No dell'utente
         ok = await perms.confirm(CONFIRM_TOOLS[tool], _short(inp))
         return ok, "" if ok else "rifiutato dall'utente"

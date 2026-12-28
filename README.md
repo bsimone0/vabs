@@ -290,8 +290,11 @@ a Chat needs more, “Continue in Code” opens Code with your request already w
 **Thinking.** The button above the box chooses how much the model thinks before answering: Automatic, Low, Medium, High or Maximum. More thinking is slower and uses more quota. It applies to what
 you type, not to voice, and to Claude, Gemini, Groq and OpenRouter; the other models answer as usual.
 
+**Web.** The button next to it chooses whether to search the web: Automatic searches when needed; Always searches before every
+typed answer; Never does no searches and opens no pages, by voice too. In Code, commands such as `git` and `npm` still use the network.
+
 **Memory.** V.A.B.S sums up finished chats with the free models and, when you mention an earlier chat, searches the saved ones on your PC. Chats only see Chats; Code only sees the chats of the same
-folder. Turn it off, look at what it remembers or erase the summaries in Settings → Memory. Settings → Saved chats deletes all chats, only the Chats or only the Code ones.
+folder. Turn it off, look at what it remembers or erase the summaries in Settings → Memory. Settings → Saved chats deletes all chats, only the Chats or only the Code ones. A deleted chat takes its summary with it.
 
 **Other AIs' keys.** In Settings → Connections you paste a key and V.A.B.S says whose it is and whether it is free or paid. What costs money stays off until you allow spending, with a daily cap.
 

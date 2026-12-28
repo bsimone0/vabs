@@ -236,7 +236,8 @@ footer{flex:none;display:block;padding:0 max(14px,calc((100% - var(--col))/2)) c
 #mic.rec{background:var(--err)!important;color:#fff}
 #attm{left:0;bottom:calc(100% + 8px)}
 #sug{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:21;max-height:min(38dvh,260px);border:1px solid var(--line);border-radius:18px;background:var(--sheet);box-shadow:0 8px 30px rgba(0,0,0,.45)}
-body[data-kind=chat] :is(#kDir,#kMode),body:not([data-think]) #kThink,body[data-kind=chat]:not([data-think]) #krow{display:none!important}#kThink{flex:none}body[data-think=low] #kThink,body[data-think=medium] #kThink,body[data-think=high] #kThink,body[data-think=xhigh] #kThink{color:var(--cy)}
+body[data-kind=chat] :is(#kDir,#kMode),body:not([data-think]) #kThink,body:not([data-web]) #kWeb,body[data-kind=chat]:not([data-think]):not([data-web]) #krow{display:none!important}:is(#kThink,#kWeb){flex:none}body[data-think=low] #kThink,body[data-think=medium] #kThink,body[data-think=high] #kThink,body[data-think=xhigh] #kThink,body[data-web=on] #kWeb,body[data-web=off] #kWeb{color:var(--cy)}
+@media (max-width:559px){body[data-kind=code] :is(#kThink,#kWeb) b{display:none}}   /* quattro pulsanti in poco posto: qui solo le icone, colorate se è scelto qualcosa */
 body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex;flex:none;position:relative;gap:8px;padding:0 max(14px,calc((100% - var(--col))/2)) 10px}
 #krow>button{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:0 14px;border-radius:22px;border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.035);font-size:14px;color:var(--soft)}
 #krow>button svg.ic{flex:none;width:18px;height:18px}
@@ -285,7 +286,7 @@ body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex;flex:none;posi
 @media (hover:hover){#sNew:hover{background:rgba(127,140,160,.14)!important}}
 #sClose svg.ic:last-child{display:none}
 .find{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.04);color:var(--faint)}.find:focus-within{border-color:var(--cy)}
-.find svg.ic{flex:none;width:20px;height:20px}#sQ{flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;outline:none!important;font-size:16px;text-overflow:ellipsis}#sQ::placeholder{color:var(--faint);opacity:1}
+.find svg.ic{flex:none;width:20px;height:20px}:is(#sQ,#oQ){flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;outline:none!important;font-size:16px;text-overflow:ellipsis}:is(#sQ,#oQ)::placeholder{color:var(--faint);opacity:1}
 #sList h3{margin:10px 12px 2px;color:var(--faint)}#sList li{border-radius:12px}
 #sList .ct{min-height:50px;padding:5px 4px 5px 12px}#sList .ct b{font-size:15px}#sList .ct small{font-size:12px;color:var(--faint)}
 #tiles{flex:none;display:flex;flex-wrap:wrap;gap:5px}
@@ -307,7 +308,10 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 #opts section{display:flex;flex-direction:column;gap:10px}#opts section[hidden],body:not(.adm) #opts .aa{display:none}
 /* Impostazioni, una pagina sola che scorre. I pulsanti restano sempre di lato: sul PC col nome, sul telefono la sola icona. .solo = una voce e basta (ospiti, schermata d'ingresso) */
 #opts:not(.solo){padding:0 12px max(28px,env(safe-area-inset-bottom))}#opts .top{gap:6px}#opts:not(.solo) .top{position:sticky;top:0;z-index:2;padding:max(10px,env(safe-area-inset-top)) 0 6px 6px;background:var(--bg)}
-#opts.solo :is(#oNav,.oh){display:none}#opts:not(.solo) .obody{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;align-items:start}
+#opts.solo :is(#oNav,.oh,.find),#opts.finding:not(.solo) .obody{display:none}
+#opts .top .find{flex:0 1 320px;min-width:96px}#oQ{text-align:start}#oRes{display:flex;flex-direction:column;gap:10px;padding-top:6px}#oRes[hidden]{display:none}#oRes .sys{align-self:center;padding:28px 0}
+#opts:not(.solo) :is(.orow,.lkh,summary,.langs button){scroll-margin-top:calc(84px + env(safe-area-inset-top))}.found{animation:ofound 2.200s ease-out}@keyframes ofound{0%,60%{outline:2px solid var(--cy);outline-offset:2px}100%{outline:2px solid transparent;outline-offset:2px}}
+@media (max-width:559px){#opts .top.asking h2{display:none}#opts .top.asking .find{flex:1}}   /* */#opts:not(.solo) .obody{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;align-items:start}
 #oNav{position:sticky;top:calc(62px + env(safe-area-inset-top));grid-column:1;grid-row:1/span 40;display:flex;flex-direction:column;gap:2px;max-height:calc(var(--ah,100dvh) - 74px - env(safe-area-inset-top));overflow-y:auto;scrollbar-width:none}
 #opts:not(.solo) section{grid-column:2;scroll-margin-top:calc(64px + env(safe-area-inset-top));padding-bottom:42px}#opts .oh{margin:0 0 2px;font-size:19px;font-weight:700;color:var(--txt)}
 #oNav h3{margin:16px 12px 6px;font-size:13px;color:var(--faint)}#oNav h3:first-child{margin-top:0}
@@ -484,7 +488,8 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <pre class="ct" id="pBody" tabindex="0"></pre>
 </div>
 <div class="screen" id="opts" role="dialog" aria-labelledby="oT">
-  <div class="top"><h2 id="oT"></h2><button class="bare ico" id="oClose" title="chiudi" aria-label="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="top"><h2 id="oT"></h2><div class="find"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><input id="oQ" type="search" placeholder="Cerca" aria-label="Cerca nelle impostazioni" maxlength="60" autocomplete="off" enterkeyhint="go"></div><button class="bare ico" id="oClose" title="chiudi" aria-label="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="oRes" role="region" aria-label="Risultati" hidden></div>
   <div class="obody">
   <nav id="oNav" aria-label="Impostazioni">
     <h3>App</h3><button data-s="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto</span></button><button data-s="lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.2 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.2-6.400 3.800-9z"/></svg><span>Lingua</span></button><button data-s="notifiche"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Notifiche</span></button><button data-s="voce"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voce</span></button><button data-s="chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM15 5h3v15H6V5h3"/><path d="M9 12h6M9 16h4"/></svg><span>Testo incollato</span></button>
@@ -537,6 +542,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <button id="kDir" title="cartella in cui lavora V.A.B.S: tocca per cambiarla" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b class="ct"></b></button>
   <button id="kMode" title="quanto può fare da solo V.A.B.S: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b></b></button>
   <button id="kThink" title="quanto pensa prima di rispondere: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.700 10.700c.7.6 1.200 1.400 1.200 2.300h5c0-.9.500-1.700 1.200-2.300A6 6 0 0 0 12 3z"/></svg><b></b></button>
+  <button id="kWeb" title="se V.A.B.S cerca sul web: tocca per cambiare" aria-haspopup="true" aria-expanded="false" aria-controls="kpop"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.500 2.600 3.800 5.600 3.800 9s-1.300 6.400-3.800 9c-2.500-2.600-3.800-5.600-3.800-9S9.500 5.600 12 3z"/></svg><b></b></button>
   <div id="kpop" role="menu" hidden></div>
 </div>
 <footer><div class="field">
@@ -1224,7 +1230,7 @@ $("#sList").onclick = async e => {
     const i = li.querySelector("form input"); i.value = c.title; i.select();
     li.querySelector("form").onsubmit = ev => { ev.preventDefault(); const t = i.value.trim(); if (!t || t === c.title) sideDone(c.id); else sideDo("rename", {id: c.id, title: t}); };
   } else if (a === "del") {
-    sideEdit(li, `<div class="acts"><p>${esc(T("Eliminare per sempre questa chat? I file creati, gli allegati e le note di memoria restano."))}</p><button class="bad" data-a="delok">${esc(T("Elimina"))}</button><button data-a="no">${esc(T("Annulla"))}</button></div>`, "[data-a=no]");
+    sideEdit(li, `<div class="acts"><p>${esc(T("Eliminare per sempre questa chat e il suo riassunto? I file creati, gli allegati e le note di memoria restano."))}</p><button class="bad" data-a="delok">${esc(T("Elimina"))}</button><button data-a="no">${esc(T("Annulla"))}</button></div>`, "[data-a=no]");
   } else if (a === "delok") { b.disabled = true; sideDo("delete", {id: c.id}); }
   else if (a === "no") sideDone(c.id);
 };
@@ -1252,7 +1258,10 @@ document.addEventListener("keydown", e => {
 const MODES = {strict: ["sola lettura", "chiede Sì/No prima di cambiare qualsiasi cosa"], normal: ["normale", "modifica i file da solo, chiede Sì/No per le azioni rischiose"], auto: ["auto", "fa tutto da solo, senza Sì/No: solo per lavori di cui ti fidi"]};
 const THINK = {"": ["Automatico", "decide V.A.B.S, domanda per domanda"], low: ["Basso", "risponde prima e consuma meno"], medium: ["Medio", "un po' di ragionamento, per l'uso di tutti i giorni"],
   high: ["Alto", "ci pensa di più: per problemi difficili, più lento"], xhigh: ["Massimo", "il più possibile: lento, consuma molta più quota"]};
-function thinkSeen(v) { if (v === undefined || !THINK[v]) return; document.body.dataset.think = v; put($("#kThink b"), T(v ? THINK[v][0] : "Pensiero")); $("#kThink").setAttribute("aria-label", T("Pensiero") + ": " + T(THINK[v][0])); }
+const WEBS = {"": ["Automatico", "cerca sul web quando serve"], on: ["Sempre", "cerca prima di rispondere e dice da dove viene la risposta", "Web sempre"], off: ["Mai", "risponde con ciò che sa: niente ricerche né pagine", "Senza web"]};
+const PICK = {think: ["#kThink", "Pensiero", THINK, "Vale per ciò che scrivi, non a voce. I modelli senza livelli rispondono come sempre."],
+  web: ["#kWeb", "Web", WEBS, "«Sempre» vale per ciò che scrivi, «Mai» anche a voce. In Code i comandi come git e npm usano ancora la rete."]};
+function pickSeen(k, v) { const [btn, name, all] = PICK[k]; if (v === undefined || !all[v]) return; document.body.dataset[k] = v; put($(btn + " b"), T(v ? all[v][2] || all[v][0] : name)); $(btn).setAttribute("aria-label", T(name) + ": " + T(all[v][0])); }
 const placeOf = p => (p.kind || "") + "/" + (p.cwd || ""), kd = {now: "", here: {}, wrote: null, own: false, wait: false, rows: [], files: []}, kindName = k => k === "chat" ? "Chat" : "Code", put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const lastDoor = () => { try { return localStorage.vabsKind === "chat" ? "chat" : "code"; } catch (e) { return "code"; } };   // l'ultima scelta fatta qui: serve dopo la password
 
@@ -1265,7 +1274,7 @@ function tabs() {   // in alto è acceso dove si è; in Parla resta acceso piano
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
-  put($("#kMode b"), m ? T(m[0]) : s.mode || ""); thinkSeen(s.think);
+  put($("#kMode b"), m ? T(m[0]) : s.mode || ""); pickSeen("think", s.think); pickSeen("web", s.web);
   const cwd = String(s.cwd || ""), here = now ? {kind: now, cwd} : {}; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
   if (placeOf(here) !== placeOf(kd.here)) { kd.here = here; if (kd.own && kd.wrote) kd.wrote = here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
   if (!s.busy) kd.own = false;
@@ -1281,7 +1290,7 @@ async function setKind(k, fresh = false, files = []) {   // "" = fatto (o già l
   if (busy) return T("sto già rispondendo: aspetta o premi Stop");
   let d; try { d = await api("/api/kind", {kind: k, new: fresh, ...(files.length ? {files} : {})}); } catch (e) { d = {}; }
   if (!d.ok) return d.error || T("non riuscito: riprova");
-  kindSeen({kind: d.kind, cwd: d.cwd, mode: d.mode, think: d.think}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.here; return "";   // cambiato da qui: la bozza lo segue
+  kindSeen({kind: d.kind, cwd: d.cwd, mode: d.mode, think: d.think, web: d.web}); kd.files = d.files || []; if (kd.wrote) kd.wrote = kd.here; return "";   // cambiato da qui: la bozza lo segue
 }
 
 async function enterKind(k) {   // dopo la password. Se il cambio non riesce si entra lo stesso, dove V.A.B.S sta lavorando (lì c'è Ferma), e si dice perché
@@ -1324,7 +1333,7 @@ function toCode(ask) {   // una Chat rimanda a Code: chat nuova di là con la ri
   };
 }
 const kindErr = t => { if (t) add("sys err", t, true); };
-function popClose() { const p = $("#kpop"), was = !p.hidden; p.hidden = true; for (const b of ["#kDir", "#kMode", "#kThink"]) $(b).setAttribute("aria-expanded", "false"); return was; }
+function popClose() { const p = $("#kpop"), was = !p.hidden; p.hidden = true; for (const b of ["#kDir", "#kMode", "#kThink", "#kWeb"]) $(b).setAttribute("aria-expanded", "false"); return was; }
 function popOpen(btn, rows, note) {   // .ct = nomi dell'utente: mai tradotti
   kd.rows = rows; $("#kpop").hidden = false; $(btn).setAttribute("aria-expanded", "true");
   $("#kpop").innerHTML = rows.map((r, i) => `<button role="menuitemradio" aria-checked="${!!r.on}" data-i="${i}"><b class="ct">${esc(r.name)}</b><small class="ct">${esc(r.more)}</small></button>`).join("") + (note ? `<p>${esc(note)}</p>` : "");
@@ -1336,11 +1345,11 @@ $("#kDir").onclick = async e => {
   popOpen("#kDir", d.folders.map(f => ({cmd: "/cartella " + f.path, name: f.name, more: f.path, on: f.here})), T("Cambiando cartella si apre una chat nuova; quella di adesso resta nell'elenco."));
 };
 $("#kMode").onclick = e => { e.stopPropagation(); if (!popClose()) popOpen("#kMode", Object.entries(MODES).map(([m, [n, t]]) => ({cmd: "/mode " + m, name: T(n), more: T(t), on: m === document.body.dataset.mode}))); };
-$("#kThink").onclick = e => { e.stopPropagation(); if (popClose()) return;
-  popOpen("#kThink", Object.entries(THINK).map(([v, [n, t]]) => ({name: T(n), more: T(t), on: v === document.body.dataset.think, run: async () => {
-    let d; try { d = await api("/api/tools", {act: "think", level: v}); } catch (x) { d = {error: T("il PC non risponde")}; }
-    if (d.error) return kindErr(d.error); thinkSeen(v);
-  }})), T("Vale per ciò che scrivi, non a voce. I modelli senza livelli rispondono come sempre.")); };
+for (const [k, [btn, , all, note]] of Object.entries(PICK)) $(btn).onclick = e => { e.stopPropagation(); if (popClose()) return;
+  popOpen(btn, Object.entries(all).map(([v, [n, t]]) => ({name: T(n), more: T(t), on: v === document.body.dataset[k], run: async () => {
+    let d; try { d = await api("/api/tools", {act: k, level: v}); } catch (x) { d = {error: T("il PC non risponde")}; }
+    if (d.error) return kindErr(d.error); pickSeen(k, v);
+  }})), T(note)); };
 $("#kpop").onclick = e => { e.stopPropagation(); const b = e.target.closest("button"), r = b && kd.rows[b.dataset.i]; if (!r) return; popClose(); if (!r.on) return r.run ? r.run() : sideCmd(r.cmd, kindErr); };
 document.addEventListener("click", popClose); document.addEventListener("keydown", e => { if (e.key === "Escape") popClose(); });
 // FINE CHAT E CODE
@@ -1421,11 +1430,11 @@ $("#cUsage").onclick = $("#gStat").onclick = openUsage; $("#uRef").onclick = ope
 const OPTS = {aspetto: "Aspetto", lingua: "Lingua", notifiche: "Notifiche", voce: "Voce", chat: "Testo incollato", modelli: "Modelli", collegamenti: "Collegamenti", skill: "Skill", lavori: "Lavori programmati", telefono: "Telefono", memoria: "Memoria", archivio: "Chat salvate", privacy: "Privacy", cura: "Manutenzione"};
 let oWait = 0;
 function oMsg(t, bad) { const m = $("#oMsg"); m.textContent = T(t || ""); m.classList.toggle("err", !!bad); clearTimeout(oWait); if (t && !bad && t !== "un momento…") oWait = setTimeout(() => { m.textContent = ""; }, 6000); }
-let oGoal = "";   // dove ha chiesto di andare: si resta lì anche se ciò che sta sopra arriva dopo, finché non scorre da sé
+let oEl = null, oGoal = "";   // dove ha chiesto di andare: si resta lì anche se ciò che sta sopra arriva dopo, finché non scorre da sé
 function optsOff() { $("#opts").style.display = "none"; oGoal = ""; clearTimeout(lkWait); clearTimeout(tlWait); }
 const oFull = () => $("#opts").style.display === "flex" && !$("#opts").classList.contains("solo");
 function oMark(k) { const n = $("#oNav"); document.querySelectorAll("#oNav button").forEach(b => { const me = b.dataset.s === k; b.setAttribute("aria-current", me); if (me && n.scrollHeight > n.clientHeight) n.scrollTop = b.offsetTop - n.clientHeight / 2; }); }
-function oJump(how) { const s = oGoal && document.querySelector(`#opts section[data-o=${oGoal}]`); if (s) s.scrollIntoView({block: "start", behavior: how || "auto"}); }
+function oJump(how) { const s = oGoal && (oEl && oEl.isConnected ? oEl : document.querySelector(`#opts section[data-o=${oGoal}]`)); if (s) s.scrollIntoView({block: "start", behavior: how || "auto"}); }
 function oSeen() {   // la voce che si sta leggendo resta accesa di lato
   if (!oFull() || oGoal) return;
   const o = $("#opts"), all = [...document.querySelectorAll("#opts section")].filter(s => s.offsetHeight), end = o.scrollTop + o.clientHeight >= o.scrollHeight - 4;
@@ -1437,18 +1446,55 @@ function openOpts(k, full) {   // senza voce: tutta la pagina, dall'inizio; full
   if ((!solo || k === "lingua") && online) loadCmds();   // una lingua appena aggiunta compare senza riaprire l'app
   o.classList.toggle("solo", solo); $("#oT").textContent = T(solo ? OPTS[k] : "Impostazioni");
   document.querySelectorAll("#opts section").forEach(s => { s.hidden = solo && s.dataset.o !== k; });
-  oMsg(""); o.style.display = "flex"; o.scrollTop = 0; $("#oClose").focus();
+  oClear(); oMsg(""); o.style.display = "flex"; o.scrollTop = 0; $("#oClose").focus();
   if (solo) return;
-  oGoal = k || ""; oMark(k || "aspetto"); oJump();
+  oGoal = k || ""; oEl = null; oMark(k || "aspetto"); oJump();
   $("#cPaste").setAttribute("aria-checked", pasteOn()); toolsLoad(); linksLoad(); skillsLoad();
 }
 document.querySelectorAll("[data-opts]").forEach(b => { b.onclick = () => openOpts(b.dataset.opts); });
-document.querySelectorAll("#oNav button").forEach(b => { b.title = T(OPTS[b.dataset.s]); b.onclick = () => { oMsg(""); oGoal = b.dataset.s; oMark(oGoal); oJump(matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"); }; });
+document.querySelectorAll("#oNav button").forEach(b => { b.title = T(OPTS[b.dataset.s]); b.onclick = () => { oMsg(""); oGoal = b.dataset.s; oEl = null; oMark(oGoal); oJump(matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"); }; });
 $("#opts").addEventListener("scroll", oSeen, {passive: true});
 for (const t of ["wheel", "touchmove", "pointerdown", "keydown"]) $("#opts").addEventListener(t, () => { oGoal = ""; }, {passive: true, capture: true});
+// CERCA NELLE IMPOSTAZIONI: nei nomi, nelle spiegazioni e in queste altre parole con cui si cerca una voce
+const OKEY = {aspetto: "tema colori scuro chiaro sfondo", lingua: "traduzione inglese italiano", notifiche: "avvisi suono", voce: "microfono parlare ascolto", chat: "incolla copia allegato", modelli: "intelligenza artificiale gratis", collegamenti: "chiave API account abbonamento a pagamento", skill: "istruzioni competenze", lavori: "ogni giorno orario automatico promemoria", telefono: "Android installa QR password dispositivo", memoria: "ricordi note riassunti", archivio: "cancella elimina cronologia conversazioni", privacy: "dati sicurezza schermo mouse", cura: "aggiorna ripara problemi diagnosi"};
+const bare = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+let oHits = [];
+function oSearch(q) {   // prima chi ha le parole nel nome, poi chi le ha nella spiegazione o nella sezione
+  const want = bare(q).split(/\s+/).filter(Boolean), out = [], seen = (e, top) => { for (; e && e !== top; e = e.parentElement) if (getComputedStyle(e).display === "none") return false; return true; };
+  if (!want.length) return out;
+  for (const b of document.querySelectorAll("#oNav button")) {
+    const k = b.dataset.s, s = $(`#opts section[data-o=${k}]`), sec = T(OPTS[k]);
+    if (!s || !seen(b, $("#oNav"))) continue;
+    const put = (el, name, more, extra) => { const n = bare(name), all = bare([name, more, sec, extra].join(" ")); if (want.every(w => all.includes(w))) out.push({el, k, name, more, rank: !want.every(w => n.includes(w)) ? 2 : n.startsWith(want[0]) ? 0 : 1}); };
+    put(null, sec, "", T(OKEY[k]));
+    for (const el of s.querySelectorAll(".orow,.lkh,.langs button,summary")) { const n = el.querySelector("b") || el, m = el.querySelector("small"); if (n.textContent.trim() && seen(el, s)) put(el, n.textContent.trim(), m ? m.textContent.trim() : "", ""); }
+  }
+  return out.sort((x, y) => x.rank - y.rank).slice(0, 40);
+}
+function oFind() {
+  const q = $("#oQ").value.trim(), box = $("#oRes"), was = box.innerHTML; oHits = oSearch(q);
+  $("#opts").classList.toggle("finding", !!q); box.hidden = !q; $("#opts .top").classList.toggle("asking", !!q || document.activeElement === $("#oQ"));
+  const now = !q ? "" : oHits.map((h, i) => `<button class="orow ct" data-i="${i}"><span><b>${esc(h.name)}</b>${h.el ? `<small>${esc(T(OPTS[h.k]) + (h.more ? " · " + h.more : ""))}</small>` : ""}</span></button>`).join("") || `<p class="sys ct">${esc(T("Nessuna impostazione con «{q}»").replace("{q}", q))}</p>`;
+  if (now !== oFind.last || !was) box.innerHTML = oFind.last = now;
+}
+function oClear() { $("#oQ").value = ""; oFind(); }
+function oGo(h) {
+  if (!h) return;
+  if (h.el && !h.el.isConnected) h = oSearch($("#oQ").value).find(x => x.k === h.k && x.name === h.name) || {k: h.k};   // la sezione si è ridisegnata intanto
+  $("#oQ").blur(); oClear(); oGoal = h.k; oEl = h.el; oMark(oGoal);   // resta accesa la sua voce anche in fondo alla pagina
+  if (!h.el) return oJump();
+  for (let d = h.el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+  oJump(); h.el.classList.add("found"); setTimeout(() => h.el.classList.remove("found"), 2300);
+  (h.el.matches("button,a,summary") ? h.el : h.el.querySelector("button,input") || h.el).focus({preventScroll: true});
+}
+$("#oQ").oninput = () => { $("#opts").scrollTop = 0; oFind(); }; $("#oQ").onfocus = $("#oQ").onblur = oFind;
+$("#oQ").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); oGo(oHits[0]); } };
+$("#oRes").onclick = e => { const b = e.target.closest("button"); if (b) oGo(oHits[b.dataset.i]); };
+new MutationObserver(() => { if ($("#oQ").value.trim()) oFind(); }).observe($("#opts .obody"), {childList: true, subtree: true});   // modelli, chiavi e skill arrivano dopo
+// FINE CERCA
 $("#cSet").onclick = () => openOpts();
 $("#oClose").onclick = optsOff;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").open && $("#opts").style.display === "flex") { e.stopImmediatePropagation(); if ($("#notes").style.display === "flex") $("#nClose").onclick(); else optsOff(); } }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").open && $("#opts").style.display === "flex") { e.stopImmediatePropagation(); if ($("#notes").style.display === "flex") $("#nClose").onclick(); else if ($("#oQ").value) oClear(); else optsOff(); } }, true);
 $("#cPaste").onclick = () => { try { localStorage.pasteFile = pasteOn() ? "0" : "1"; } catch (e) {} $("#cPaste").setAttribute("aria-checked", pasteOn()); };
 // INIZIO COLLEGAMENTI
 let lk = null, lkOpen = "", lkWait = 0, lkArm = "";
@@ -1623,7 +1669,7 @@ function savedPaint() {
     + `<p class="sys">I riassunti li scrivono i modelli gratuiti e restano su questo PC. Ciò che chiedi di ricordare («ricorda che…») vale anche con la memoria spenta.</p>`;
   $("#arBox").innerHTML = [["chat", "Elimina le Chat"], ["code", "Elimina le chat di Code"], ["all", "Elimina tutte le chat"]].map(([k, t]) =>
     `<button class="orow" data-a="wipe_${k}"${off(n[k])}>${SV_BIN}<span><b>${t}</b><small>${T(n[k] === 1 ? "1 salvata" : "{n} salvate").replace("{n}", n[k])}</small></span></button>`
-    + wipeAsk("wipe_" + k, T("Eliminare per sempre {n} chat? File creati, allegati, note e riassunti restano. Le ultime 7 copie di sicurezza le contengono ancora.").replace("{n}", n[k]))).join("")
+    + wipeAsk("wipe_" + k, T("Eliminare per sempre {n} chat e i loro riassunti? File creati, allegati e note restano. Le ultime 7 copie di sicurezza li contengono ancora.").replace("{n}", n[k]))).join("")
     + `<p class="sys">Quelle fatte a voce stanno insieme alle altre, in Chat o in Code. Per eliminarne una sola: i tre puntini accanto al nome, nell'elenco delle chat.</p>`;
 }
 async function wipeChats(kind) {
@@ -2007,6 +2053,7 @@ document.querySelectorAll("[data-cmd]").forEach(b => { b.onclick = () => { toCha
 window.vabsBack = () => {
   if ($("#dlg").open) { $("#dlg").close("no"); return true; }
   if ($("#pcb").classList.contains("show")) { $("#pcb").classList.remove("show"); return true; }
+  if ($("#opts").style.display === "flex" && $("#oQ").value && !["diffs", "notes", "devs", "usage"].some(id => $("#" + id).style.display === "flex")) { oClear(); return true; }
   for (const id of ["diffs", "notes", "devs", "usage", "opts"]) { const p = $("#" + id); if (p.style.display === "flex") { p.style.display = "none"; return true; } }
   if (window.sideBack && window.sideBack()) return true;   // barra delle chat aperta sopra
   if (hudOn) { exitHud(); if (!role.admin) chooseMode(); return true; }   // da Parla si torna a scrivere

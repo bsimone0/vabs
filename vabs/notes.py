@@ -293,6 +293,13 @@ def drop_auto(path: Path | str | None) -> bool:
     return p is not None and p in auto() and delete_note(note_id(p))
 
 
+def of_chat(cwd: Path | str, title: str, when: float) -> list[Path]:
+    """le note automatiche di una chat senza legame salvato: stessa cartella, stesso giorno e stesso titolo (il nome che dà write_note)."""
+    from .memory import _clip
+    d, base = project_dir(cwd), f"{time.strftime('%Y-%m-%d', time.localtime(when))} {_clean(_clip(' '.join(title.split()), 50)[:50])}"
+    return [p for p in auto() if p.parent == d and re.fullmatch(re.escape(base) + r"(?: \(\d+\))?", p.stem)]
+
+
 def update_note(nid: str, text: str) -> bool:
     """Corregge il testo di una nota tenendo frontmatter e link all'indice."""
     p = resolve(nid)

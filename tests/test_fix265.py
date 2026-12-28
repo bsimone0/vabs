@@ -99,7 +99,7 @@ def test_home():
 
 def test_cartella_e_modalita_solo_in_code():
     assert "#krow{display:none}" in HTML and "body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex" in HTML   # solo admin
-    assert "body[data-kind=chat] :is(#kDir,#kMode)" in HTML and "body[data-kind=chat]:not([data-think]) #krow{display:none!important}" in HTML   # cartella e modalità: solo in Code; in Chat c'è il pensiero (fix281)
+    assert "body[data-kind=chat] :is(#kDir,#kMode)" in HTML and "body[data-kind=chat]:not([data-think]):not([data-web]) #krow{display:none!important}" in HTML   # cartella e modalità: solo in Code; in Chat ci sono pensiero e web (fix281, fix283)
     assert "body[data-kind=old] #kChat" in HTML and "body[data-kind=guest]:not(.locked) #kCode{display:none}" in HTML   # servizio vecchio: solo Code; ospiti: solo Chat
     assert '"#krow"' in _side() and '"#hud"' in _side() and '"#hero"' in _side()   # sotto il velo della barra non si tocca
     assert re.search(r"html\.short \.ring\{width:\d\dpx", HTML) and 'classList.toggle("short"' in HTML   # telefono in orizzontale o tastiera aperta: cerchio piccolo

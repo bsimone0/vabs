@@ -370,6 +370,42 @@ def _drop(rec: dict[str, Any]) -> bool:
     return notes.drop_auto(rec.get("note")) or ok
 
 
+def _head(m: Any) -> str:
+    """Come comincia il riassunto di una chat: data e titolo (lo scrive memorize)."""
+    return f"{_day(m)} «{_clip(' '.join((m.title or 'chat').split()), 50)}»:"
+
+
+def drop_chats(data: Path | str, store: Any, gone: list[Any]) -> int:
+    """scelta dell'utente: eliminata una chat va via anche il suo riassunto, da VABS.md e dalle note. Ciò che ha chiesto di
+    ricordare resta. I riassunti scritti prima di non dicono di quale chat sono: si riconoscono da data e titolo, e se un'altra
+    chat rimasta ha gli stessi non si tocca niente. Mai eccezioni: la chat è già eliminata. Ritorna quanti riassunti ha tolto."""
+    from . import notes
+    data, n = Path(data), 0
+    try:
+        done = _load_done(data) or {}
+        recs = [(m, done.pop(m.id, None)) for m in gone]
+        if all(r is None for _, r in recs):
+            return 0
+        _save_done(data, done)
+        others = {str(r["line"]) for r in done.values() if isinstance(r, dict) and r.get("line")}
+        heads = {_head(m) for m in store._metas()}
+        for m, rec in recs:
+            if not isinstance(rec, dict) or rec.get("state") == "niente":
+                continue
+            ok, head = _drop(rec), _head(m)
+            if head not in heads:
+                path = Path(m.cwd) / "VABS.md"   # riga corretta a mano o senza legame
+                for ln in _entries(path.parent):
+                    if ln[2:].startswith(head) and ln[2:] not in others:
+                        ok = drop_entry(path, ln[2:]) or ok
+                if not rec.get("note"):
+                    ok = any([notes.drop_auto(p) for p in notes.of_chat(m.cwd, m.title or "chat", m.updated)]) or ok
+            n += ok
+    except Exception:  # noqa: BLE001
+        pass
+    return n
+
+
 def _places(data: Path, store: Any, more: list[Path | str]) -> list[Path]:
     """Le cartelle in cui V.A.B.S può aver scritto riassunti."""
     seen = [str(r.get("cwd")) for r in (_load_done(data) or {}).values() if isinstance(r, dict) and r.get("cwd")]

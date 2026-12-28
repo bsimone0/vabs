@@ -161,7 +161,7 @@ def test_codice_saltato_nella_lingua_della_voce():
 def test_riquadri():
     o = _run(r"""
       let chiesti = 0; const online = true, loadCmds = () => { chiesti++; }; const sez = ["voce", "telefono", "aspetto", "lingua"].map(o => ({dataset: {o}, hidden: true})), bt = sez.map(s => ({dataset: {opts: s.dataset.o}})); let tasti = []; document.addEventListener = (t, f) => { if (t === "keydown") tasti.push(f); };
-      document.querySelectorAll = q => q === "#opts section" ? sez : q === "[data-opts]" ? bt : [];""" + "const WIDE = {matches: false};" + _cut("const OPTS = {", "// INIZIO COLLEGAMENTI") + "const linksLoad = () => {}, skillsLoad = linksLoad, toolsLoad = linksLoad, pasteOn = () => true; let lkWait = 0, tlWait = 0;" + r"""
+      document.querySelectorAll = q => q === "#opts section" ? sez : q === "[data-opts]" ? bt : [];""" + "const WIDE = {matches: false};" + _cut("const OPTS = {", "// INIZIO COLLEGAMENTI").replace(_cut("// CERCA NELLE IMPOSTAZIONI", "// FINE CERCA"), "const oClear = () => {};\n") + "const linksLoad = () => {}, skillsLoad = linksLoad, toolsLoad = linksLoad, pasteOn = () => true; let lkWait = 0, tlWait = 0;" + r"""
       out.v = bt.map(b => { b.onclick(); return [$("#oT").textContent, sez.filter(s => !s.hidden).map(s => s.dataset.o).join(), $("#opts").style.display, focused]; });
       let fermato = 0; tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); tasti[0]({key: "Escape", stopImmediatePropagation() { fermato++; }}); out.esc = [$("#opts").style.display, fermato, chiesti];""")
     if o:

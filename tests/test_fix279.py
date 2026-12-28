@@ -67,7 +67,7 @@ def test_pagina_unica():
       const nav = K.map(k => ({dataset: {s: k}, a: {}, setAttribute(n, v) { this.a[n] = v; }})), tasti = [], caricati = [];
       const document = {addEventListener: (t, f) => tasti.push(f), querySelector: q => sez.find(s => q.includes("=" + s.dataset.o + "]")), querySelectorAll: q => q === "#opts section" ? sez : q === "#oNav button" ? nav : []};
       const T = s => s, online = true, loadCmds = () => caricati.push("lingue"), toolsLoad = () => caricati.push("strumenti"), linksLoad = () => caricati.push("collegamenti"), skillsLoad = () => caricati.push("skill"), pasteOn = () => true, matchMedia = () => ({matches: false}); let lkWait = 0, tlWait = 0;
-      """ + JS[JS.index("const OPTS = {"):JS.index("// INIZIO COLLEGAMENTI")] + """
+      """ + JS[JS.index("const OPTS = {"):JS.index("// INIZIO COLLEGAMENTI")].replace(JS[JS.index("// CERCA NELLE IMPOSTAZIONI"):JS.index("// FINE CERCA")], "const oClear = () => {};\n") + """
       const accesa = () => nav.filter(b => b.a["aria-current"]).map(b => b.dataset.s).join(), viste = () => sez.filter(s => !s.hidden).length, O = $("#opts"), out = {};
       $("#cSet").onclick(); out.apre = [viste(), accesa(), O.cl.has("solo"), $("#oT").textContent, [...caricati]];
       nav[7].onclick(); out.tocco = [accesa(), andato.slice(-1)[0]]; O.scrollTop = 500; O.ear.scroll(); out.resta = accesa(); oJump(); out.arriva = andato.slice(-1)[0];

@@ -1,0 +1,200 @@
+"""fix283 — Ricerca sul web scelta dall'utente (automatico, sempre, mai) e casella «Cerca» nelle Impostazioni. Modelli e web finti: niente rete."""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+import traceback
+from pathlib import Path
+from unittest import mock
+
+from tests.test_step11 import FakeRouter, _agent, env, run
+from tests.test_fix264 import Web
+from tests.test_fix281 import _Notes, _web
+
+from vabs import core, i18n_en, i18n_web, kinds, mcp_server, webtools
+
+ROOT = Path(__file__).resolve().parent.parent
+HTML = (ROOT / "vabs/web_static/index.html").read_text(encoding="utf-8")
+JS = HTML[HTML.index("<script>"):]
+LUNGA = "spiegami in dettaglio come sono andate le elezioni in Portogallo"
+
+
+class _Rete:
+    """Il web finto: tiene il conto di ciò che gli si chiede."""
+    def __init__(self): self.chiesto = []
+    def __enter__(self):
+        def cerca(q, n=6): self.chiesto.append(q); return [{"title": "Risultati", "url": "https://esempio.org/voti", "snippet": "ha vinto la lista B"}]
+        def pagina(u, n=0): self.chiesto.append(u); return webtools.UNTRUSTED + "testo della pagina"
+        self.p = [mock.patch.object(webtools, "search", cerca), mock.patch.object(webtools, "fetch_text", pagina)]
+        for p in self.p: p.start()
+        return self
+    def __exit__(self, *a):
+        for p in self.p: p.stop()
+
+
+def _router(*testi):
+    class R(FakeRouter):
+        visti: list = []
+        async def stream(self, messages, tools=None, task="smart", **k):
+            self.visti.append(([t["function"]["name"] for t in tools or []], [dict(m) for m in messages]))
+            async for ev in super().stream(messages, tools, task): yield ev
+    r = R([{"text": t, "finish": "stop"} for t in testi]); r.visti = []
+    return r
+
+
+# ------------------------------------------------------------------ mai
+def test_mai_vale_nel_codice():
+    with env() as e, _Notes(e.root / "vault"), _Rete() as rete:
+        ag, _, _ = _agent(e, [])
+        ag.tools.web = "off"
+        for modo in ("strict", "normal", "auto"):
+            ag.tools.mode = modo
+            for nome, args in (("web_search", {"query": "x"}), ("web_fetch", {"url": "https://esempio.org"}), ("analyze_video", {"source": "https://esempio.org/v.mp4"})):
+                r = run(ag.tools.execute(nome, args)); assert not r.ok and r.text == webtools.OFF_NOTE, (modo, nome, r.text)
+        assert rete.chiesto == []
+        ag.router = _router("rispondo con ciò che so"); run(ag.run_turn(LUNGA))
+        nomi, msgs = ag.router.visti[0]
+        assert nomi and not {"web_search", "web_fetch"} & set(nomi) and webtools.OFF_TURN in msgs[0]["content"]
+        ag.tools.web = ""; ag.router = _router("ecco"); run(ag.run_turn(LUNGA))   # riacceso: torna tutto, e la nota sparisce
+        nomi, msgs = ag.router.visti[0]
+        assert {"web_search", "web_fetch"} <= set(nomi) and webtools.OFF_TURN not in msgs[0]["content"] and rete.chiesto == []
+        assert run(ag.tools.execute("web_search", {"query": "x"})).ok
+
+
+def test_mai_vale_per_claude_e_per_la_squadra():
+    with env() as e, _Notes(e.root / "vault"):
+        w = Web(e); p = core.Perms.of(w.tb)
+        for modo in ("normal", "auto"):
+            w.tb.mode = modo; w.tb.web = ""
+            for x in ("mcp__vabs__cerca_web", "mcp__vabs__leggi_pagina"): assert run(core.decide(p, x, {"query": "x"}))[0], x
+            assert run(core.decide_full(p, "mcp__vabs__delega", {"compito": "leggi"}))[2] is None
+            w.tb.web = "off"   # a sessione già aperta: vale dalla chiamata dopo
+            for x in core.WEB_TOOLS: assert run(core.decide(p, x, {"query": "x"})) == (False, webtools.OFF_NOTE), x
+            ok, _, inp = run(core.decide_full(p, "mcp__vabs__delega", {"compito": "leggi"}))
+            assert ok and inp == {"compito": "leggi", "senza_web": True}
+        for t in mcp_server.TOOLS:
+            if t["name"] == "delega": assert "senza_web" in t["inputSchema"]["properties"]
+
+
+def test_la_squadra_senza_web():
+    from tests.test_fix240 import _team
+    from vabs import agent
+    visti = []
+    async def turno(self, testo): visti.append(self.tools.web); self.last_reply = "ok"
+    with env() as e, mock.patch.object(agent.Agent, "run_turn", turno):
+        team = _team(Path(tempfile.mkdtemp()), e.router)
+        run(team.delega("leggi", senza_web=True)); run(team.delega("leggi"))
+    assert visti == ["off", ""], visti
+
+
+# ------------------------------------------------------------------ sempre
+def test_sempre_cerca_prima():
+    with env() as e, _Notes(e.root / "vault"), _Rete() as rete:
+        ag, _, _ = _agent(e, []); ag.tools.web = "on"
+        ag.router = _router("ha vinto la lista B (esempio.org)", "domani si riunisce il parlamento", "ciao!")
+        run(ag.run_turn(LUNGA))
+        assert rete.chiesto == [LUNGA]
+        _, msgs = ag.router.visti[0]
+        assert msgs[-1]["role"] == "tool" and "lista B" in msgs[-1]["content"] and webtools.UNTRUSTED.strip() in msgs[-1]["content"]   # stesse cautele di una ricerca chiesta dal modello
+        run(ag.run_turn("e domani?")); assert rete.chiesto[-1] == LUNGA + " e domani?"   # un seguito breve porta con sé la domanda
+        n = len(rete.chiesto); run(ag.run_turn("ciao")); assert len(rete.chiesto) == n and not ag._web_first("continua")
+        assert not ag.is_chat("meteo Roma") and ag.is_chat("ciao")   # breve ma da cercare: servono gli strumenti
+        assert ag._web_first(LUNGA) and not ag._web_first(LUNGA + kinds.VOICE_NOTE)   # a voce conta la velocità
+        for x in ("unattended", "guest", "delegated", "_offline"):
+            with mock.patch.object(ag, x, True, create=True): assert not ag._web_first(LUNGA), x
+        assert "[allegato" not in ag._web_query("cosa dice [allegato: allegati/1/a.pdf] sul bilancio di oggi?")
+        ag.tools.web = ""; assert not ag._web_first(LUNGA)
+
+
+def test_sempre_non_manda_fuori_segreti():
+    with env() as e, _Notes(e.root / "vault"), _Rete() as rete:
+        ag, _, _ = _agent(e, []); ag.tools.web = "on"
+        ag.router = ag.tools.router = _router("non posso cercarlo così")
+        run(ag.run_turn("controlla per favore se questa chiave funziona ancora: gsk_" + "a1B2c3D4e5" * 5))
+        assert rete.chiesto == [] and "dati sensibili" in ag.router.visti[0][1][-1]["content"]
+
+
+def test_haiku_non_boccia_cio_che_viene_dal_web():
+    with env() as e, _Notes(e.root / "vault"), _Rete():
+        for scelta, atteso in (("on", []), ("", [LUNGA])):   # senza ricerca il controllo resta
+            ag, _, _ = _agent(e, []); ag.tools.web = scelta; ag.router = _router("ha vinto la lista B")
+            visto = []
+            async def rivedi(testo): visto.append(testo)
+            async def smista(testo, hard): ag._review_q = testo; return "free", None, "", None
+            with mock.patch.object(ag, "_review_free", rivedi), mock.patch.object(ag, "_core_on", lambda: True), mock.patch.object(ag, "_core_route", smista):
+                run(ag.run_turn(LUNGA))
+            assert visto == atteso, (scelta, visto)
+
+
+def test_claude_riceve_la_scelta():
+    with env() as e, _Notes(e.root / "vault"):
+        w = Web(e); avuto = []
+        async def ask(prompt, ui, redact=None, effort=None, model=None): avuto.append(prompt); return core.Outcome(True, "ecco")
+        w.fc.ask = ask
+        for scelta, testo, nota in (("", LUNGA, ""), ("on", LUNGA, webtools.ON_TURN), ("off", LUNGA, webtools.OFF_TURN),
+                                    ("on", LUNGA + kinds.VOICE_NOTE, ""), ("off", LUNGA + kinds.VOICE_NOTE, webtools.OFF_TURN)):
+            w.tb.web = scelta; run(w.ag._via_core(testo))
+            assert (webtools.ON_TURN in avuto[-1], webtools.OFF_TURN in avuto[-1]) == (nota == webtools.ON_TURN, nota == webtools.OFF_TURN), (scelta, avuto[-1][:200])
+
+
+# ------------------------------------------------------------------ app
+def test_scelta_dall_app():
+    with env() as e, _Notes(e.root / "vault"):
+        w = _web(e)
+
+        async def go():
+            assert (await w.req("GET", "/api/kind"))[1]["web"] == "" == (await w.req("GET", "/api/state"))[1]["web"]
+            assert (await w.req("POST", "/api/tools", {"act": "web", "level": "forse"}))[0] == 400
+            assert (await w.req("POST", "/api/tools", {"act": "web"}))[0] == 400
+            assert (await w.req("POST", "/api/tools", {"act": "web", "level": "off"}, cookie=w.ck))[0] == 403 and w.tb.web == ""   # senza password no
+            assert (await w.req("POST", "/api/tools", {"act": "web", "level": "off"}))[0] == 200
+            assert (await w.req("GET", "/api/state"))[1]["web"] == "off" == w.tb.web and w.ag.think == ""
+        run(go())
+        w.start(); assert w.tb.web == ""; w.srv.back_to_kind(); assert w.tb.web == "off"   # resta dopo un riavvio
+        (e.data / "web_search").write_text("boh"); w.srv.back_to_kind(); assert w.tb.web == ""
+    src = (ROOT / "vabs/webui.py").read_text(encoding="utf-8")
+    assert "tb.web = toolbox.web" in src   # anche i lavori in background partiti da qui
+
+
+def test_pagina():
+    for x in ('id="kWeb"', 'id="oQ"', 'id="oRes"'): assert HTML.count(x) == 1, x
+    for k in ("Web sempre", "Senza web", "Cerca nelle impostazioni", "Nessuna impostazione con «{q}»"):
+        for d in (i18n_en.WEB, i18n_web.ES, i18n_web.FR, i18n_web.DE, i18n_web.PT): assert d.get(k), k
+    node = shutil.which("node")
+    if not node: return
+    a, b = JS.index("const OKEY"), JS.index("function oFind()")
+    chiavi = JS[JS.index("const OPTS"):]; chiavi = chiavi[:chiavi.index("\n")]
+    prova = chiavi + """
+      const riga = (n, m, via) => ({name: n, style: via ? "none" : "block", textContent: n, parentElement: null, querySelector: q => q === "b" ? {textContent: n} : m ? {textContent: m} : null});
+      const sez = {memoria: [riga("Ricorda le chat precedenti", "riassume le chat finite"), riga("Dimentica i riassunti", "")], privacy: [riga("Controllo di schermo e mouse", "chiede Sì/No"), riga("Riga nascosta", "schermo", true)], aspetto: []};
+      const T = s => s, $ = q => { const m = /data-o=(\\w+)/.exec(q); return m ? sez[m[1]] && {querySelectorAll: () => sez[m[1]]} : null; }, getComputedStyle = e => ({display: e.style || "block"});
+      const document = {querySelectorAll: () => ["aspetto", "memoria", "privacy", "notifiche"].map(s => ({dataset: {s}, parentElement: null, style: s === "notifiche" ? "none" : "block"}))};
+      """ + JS[a:b] + """
+      const nomi = q => oSearch(q).map(x => x.name);
+      console.log(JSON.stringify([nomi("schermo"), nomi("SCHERMO mouse"), nomi("scuro"), nomi("dimentica"), nomi("riassunti"), nomi("perche"), nomi("  "), nomi("avvisi"), nomi("si/no")]));"""
+    r = subprocess.run([node, "-"], input=prova, capture_output=True, text=True, timeout=30, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[-900:]
+    o = json.loads(r.stdout)
+    assert o[0] == ["Controllo di schermo e mouse", "Privacy"] == o[1], o   # prima il nome, poi la sezione; ciò che qui non c'è non si propone
+    assert o[2] == ["Aspetto"] and o[3] == ["Dimentica i riassunti"] and o[4][0] == "Dimentica i riassunti", o
+    assert o[5] == o[6] == o[7] == [] and o[8] == ["Controllo di schermo e mouse"], o   # accenti e maiuscole non contano
+
+
+TESTS = [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]
+
+
+def main() -> int:
+    ok = 0
+    for t in TESTS:
+        try:
+            t(); ok += 1; print("PASS", t.__name__)
+        except Exception:  # noqa: BLE001
+            print("FAIL", t.__name__); traceback.print_exc()
+    print(f"test_fix283: {ok}/{len(TESTS)} OK")
+    return 0 if ok == len(TESTS) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
