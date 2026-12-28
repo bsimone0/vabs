@@ -142,6 +142,9 @@ Rendi il pulsante rosso
 Fai la pagina HTML dal mockup allegato
 Make a new page
 Riassumi e poi aggiorna il README
+Explain main.py and run the tests
+Read this and copy the file
+Riassumi main.py e metti il risultato in riepilogo.md
 Voglio che crei un file
 Potresti salvarlo sul disco?
 Let's add a dark mode
@@ -216,6 +219,9 @@ Summarize this and put the key points first
 Metti in evidenza i punti chiave
 N'écris pas de fichier
 Fais voir le texte, ne modifie rien
+Summarize and make  it short
+Make  it short
+Riassumi e metti in evidenza i punti del file
 Vietato creare file
 È possibile cancellare un account da qui?
 Secondo te conviene installare Linux?
@@ -271,7 +277,7 @@ def test_il_via_libera_non_passa_a_un_altra_chat():
 def test_un_assenso_e_solo_un_assenso():
     h = [{"role": "user", "content": "x"}]
     for ask, si in (("ok vai", True), ("Sì, procedi pure", True), ("Yes, go ahead", True), ("continua", True), ("Sì, ma non toccare nulla", False), ("Si può riassumere?", False), ("ok, e questo?", False),
-                    ("ok" + ALL, False), ("ok, dimmi cosa dice", False)):
+                    ("ok" + ALL, False), ("ok, dimmi cosa dice", False), ("grazie", False), ("Perfetto, grazie!", False), ("ok grazie", True)):
         w, stato = esterni.Watch(), {}
         w.begin("Crea script.py" + ALL, [], stato); w.begin(ask, h, stato); assert w.consent == si, ask
 

@@ -84,7 +84,7 @@ footer{color:var(--soft);font-size:14px}
   <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono o a voce, su Linux, macOS, Windows, Android e iPhone. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così il tuo uso di Claude dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
   <div class="route" aria-label="Percorso di una richiesta">
    <div class="stop"><b>Tu</b><small>tastiera (terminale o TUI), app sul telefono, voce</small></div>
-   <div class="stop"><b>Smistamento</b><small>sceglie chi risponde in base alla richiesta, alla quota di Claude e alla connessione</small></div>
+   <div class="stop"><b>Smistamento</b><small>sceglie chi risponde in base alla richiesta, ai limiti di Claude e alla connessione</small></div>
    <div class="stop lanes">
     <div class="lane" style="--c:#ffffff"><i>Nessun modello</i><span>conti, ora e data, «annulla l'ultima modifica»: zero token, sempre giusti</span></div>
     <div class="lane" style="--c:#7ee0b5"><i>Squadra gratuita</i><span>saluti, domande generali, letture, riassunti, ricerche (Gemini, Groq, OpenRouter, NVIDIA; offline Ollama sul PC)</span></div>
@@ -135,7 +135,7 @@ footer{color:var(--soft);font-size:14px}
  <div>
   <h3>Quando Claude non c'è</h3>
   <ul>
-   <li><b>Quota Claude alta</b> (70% o 90% su 5 ore e 7 giorni): più lavoro ai gratuiti; al limite si continua solo coi gratuiti, poi Claude riprende con il riassunto di cosa è successo nel frattempo.</li>
+   <li><b>Tetto di spesa del giorno raggiunto</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> nel <code>.env</code>, in dollari) o limite di Claude raggiunto: si continua solo coi gratuiti, poi Claude riprende con il riassunto di cosa è successo nel frattempo.</li>
    <li><b>Senza internet</b>: risponde il modello locale (Ollama, qwen2.5:1.5b), più lento e semplice.</li>
    <li><code>/cervello off</code>: solo gratuiti, per scelta.</li>
   </ul>

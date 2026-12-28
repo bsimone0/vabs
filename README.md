@@ -1,11 +1,11 @@
-# V.A.B.S — AI agent for your PC, from an app, your phone, your voice or the terminal: spares your Claude quota, private by design, free models or any you connect
+# V.A.B.S — AI agent for your PC, from an app, your phone, your voice or the terminal: spares your Claude usage, private by design, free models or any you connect
 
 **Language:** English · [Italiano](README.it.md)
 
 V.A.B.S is an assistant for coding and managing your PC, on Linux, macOS and Windows. You use it from an **app with
 Chat, Code and Talk** (a window on the PC, or your phone), by **voice**, or in the **terminal**. It sends everyday work to **free-tier AI
 models** (Gemini, Groq, OpenRouter, or local models through Ollama) and, if you use **Claude Code**, it can hand it the
-harder coding tasks, so your Claude plan is spent where it matters. It reads and edits files, runs commands with your
+harder coding tasks (with your own Anthropic API key, [see below](#claude-code-with-far-fewer-tokens)), so Claude is spent where it matters. It reads and edits files, runs commands with your
 permission (isolated in a sandbox on Linux).
 
 ![V.A.B.S fixes a bug from the app with a local model, then shows the changed lines](docs/demo-en.gif)
@@ -21,9 +21,9 @@ Italian (`/language it`).*
 
 ## Why V.A.B.S
 
-- **Spares your Claude quota**: measured against a real Claude Code setup, V.A.B.S cost 58% less at the same speed
+- **Spares your Claude usage**: measured against a real Claude Code setup, V.A.B.S cost 58% less at the same speed
   (table [below](#claude-code-with-far-fewer-tokens)).
-- **Linux, macOS and Windows**: one install per system, the same features everywhere (macOS never tried
+- **Linux, macOS and Windows**: one install per system, the same features everywhere, except the full command sandbox, which is only on Linux (macOS never tried
   by hand, Windows only partly: see the note above).
 - **Private by design**: API keys and secrets are filtered out before anything reaches a model, `.agentignore` hides
   files from it, and chats, notes and settings stay on your PC.
@@ -46,7 +46,7 @@ Italian (`/language it`).*
 ## Who it is for
 
 - Developers who want an AI coding agent in the terminal, in an app or on their phone.
-- Claude Code users who want simple work to stop consuming their plan.
+- Claude Code users who want simple work to go to free models instead.
 - People interested in local AI models and in automating their PC.
 
 It has an app, but it is **not** made for beginners: you install it from the terminal, put your API keys in a file and read
@@ -61,12 +61,12 @@ the confirmations it asks for.
 ## Claude Code with far fewer tokens
 
 If you use **Claude Code**, V.A.B.S makes it the "brain" that plans the work, hands pieces to the free models and
-checks their answers, while making it consume **much less** of your quota:
+checks their answers, while making it consume **much less**:
 
 - **Automatic routing**: questions, searches, reading and summarizing files go to the free models; Claude only gets what
   really needs it, with the smallest suitable model (Haiku → Sonnet → Opus).
 - **Delegation**: Claude does not read whole files or long logs; it asks the free "team" and only receives the summary.
-- **Quota under control**: close to the plan's limit, V.A.B.S switches to the free models by itself.
+- **Cost under control**: set a daily cap in dollars (`VABS_BUDGET_CLAUDE_USD_DAY`); once it is reached, V.A.B.S goes on with the free models by itself.
 
 Measured on 8 programming tasks (hidden tests, same prompts and model for every setup; Claude Code "real" = `claude -p`
 with the owner's own plugins, skills, MCP and CLAUDE.md; costs are estimated at API prices, not a plan bill):
@@ -208,7 +208,7 @@ file name: a free model that can see images reads it (`VABS_VISION_MODELS` choos
    (`http://127.0.0.1:11434`), V.A.B.S looks at your model store (`~/.ollama/models`, or `OLLAMA_MODELS` if it is a
    path). If it holds models, V.A.B.S starts its own `ollama serve` as your user with `OLLAMA_MODELS` set to that
    store (log: `~/.local/share/vabs/ollama-utente.log`) and stops it when V.A.B.S closes. If the store is empty it
-   starts the system service `ollama.service` instead (password-less only after `./vabs.sh --ollama-permesso`).
+   starts the system service `ollama.service` instead (password-less only after `./vabs.sh --ollama-permission`).
    If an Ollama server is already running, V.A.B.S uses it and never stops it. Requirements: the `ollama` command
    in `PATH`, the model already downloaded; nothing is changed in the Ollama installation or its service.
    `VABS_OLLAMA_AVVIO=utente|sistema` forces one of the two ways, `VABS_OLLAMA_AUTOSTART=off` disables the start.

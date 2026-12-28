@@ -1,11 +1,11 @@
-# V.A.B.S — agente AI per il tuo PC, da app, telefono, voce o terminale: risparmia la quota di Claude, privato per progetto, modelli gratuiti o quelli che colleghi
+# V.A.B.S — agente AI per il tuo PC, da app, telefono, voce o terminale: risparmia i consumi di Claude, privato per progetto, modelli gratuiti o quelli che colleghi
 
 **Lingua / Language:** Italiano · [English](README.md)
 
 V.A.B.S è un assistente per programmare e gestire il PC, su Linux, macOS e Windows. Si usa da un'**app con Chat, Code e
 Parla** (una finestra sul PC, o il telefono), a **voce** oppure nel **terminale**. Manda il lavoro di tutti i giorni a **modelli AI
 gratuiti** (Gemini, Groq, OpenRouter, o modelli locali con Ollama) e, se usi **Claude Code**, può passargli i compiti di
-programmazione più impegnativi, così il tuo piano Claude si spende dove serve. Legge e modifica file, esegue comandi con il
+programmazione più impegnativi (con la tua chiave API Anthropic, [vedi sotto](#claude-code-con-molti-meno-token)), così Claude si spende dove serve. Legge e modifica file, esegue comandi con il
 tuo permesso (isolati in una gabbia su Linux).
 
 ![V.A.B.S corregge un errore dall'app con un modello locale, poi mostra le righe cambiate](docs/demo.gif)
@@ -21,9 +21,9 @@ italiano (`/lingua it`); di base è in inglese.*
 
 ## Perché V.A.B.S
 
-- **Risparmia la quota di Claude**: misurato contro un Claude Code reale, V.A.B.S è costato il 58% in meno a parità di
+- **Risparmia i consumi di Claude**: misurato contro un Claude Code reale, V.A.B.S è costato il 58% in meno a parità di
   velocità (tabella [più sotto](#claude-code-con-molti-meno-token)).
-- **Linux, macOS e Windows**: un'installazione per sistema, stesse funzioni ovunque (macOS mai provato
+- **Linux, macOS e Windows**: un'installazione per sistema, stesse funzioni ovunque, tranne la gabbia completa dei comandi, che è solo su Linux (macOS mai provato
   a mano, Windows solo in parte: vedi la nota sopra).
 - **Privato per progetto**: chiavi e segreti vengono tolti prima che qualcosa arrivi a un modello, `.agentignore` gli
   nasconde i file, e chat, note e impostazioni restano sul tuo PC.
@@ -47,7 +47,7 @@ italiano (`/lingua it`); di base è in inglese.*
 ## Per chi è
 
 - Sviluppatori che vogliono un agente AI di programmazione nel terminale, in un'app o sul telefono.
-- Chi usa Claude Code e vuole che il lavoro semplice non consumi il piano.
+- Chi usa Claude Code e vuole che il lavoro semplice vada ai modelli gratuiti.
 - Chi è interessato ai modelli AI locali e all'automazione del PC.
 
 Ha un'app, ma **non** è fatto per principianti: si installa dal terminale, le chiavi API vanno in un file e le conferme che
@@ -62,12 +62,12 @@ chiede vanno lette.
 ## Claude Code con molti meno token
 
 Se usi **Claude Code**, V.A.B.S ne fa il «cervello» che pianifica il lavoro, passa i pezzi ai modelli gratuiti e ne
-controlla le risposte, facendogli consumare **molto meno** della tua quota:
+controlla le risposte, facendogli consumare **molto meno**:
 
 - **Smistamento automatico**: domande, ricerche, lettura e riassunto di file vanno ai modelli gratuiti; a Claude arriva
   solo ciò che serve davvero, col modello più piccolo adatto (Haiku → Sonnet → Opus).
 - **Deleghe**: Claude non legge file interi né log lunghi; chiede alla «squadra» gratuita e riceve solo il riassunto.
-- **Quota sotto controllo**: vicino al limite del piano V.A.B.S passa da solo ai modelli gratuiti.
+- **Spesa sotto controllo**: scegli un tetto al giorno in dollari (`VABS_BUDGET_CLAUDE_USD_DAY`); quando è raggiunto V.A.B.S continua da solo con i modelli gratuiti.
 
 Misurato su 8 compiti di programmazione (test nascosti, stessi prompt e stesso modello per ogni configurazione; Claude
 Code «reale» = `claude -p` con plugin, skill, MCP e CLAUDE.md veri del proprietario; costi stimati ai prezzi API, non un

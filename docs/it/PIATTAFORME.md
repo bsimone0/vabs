@@ -19,7 +19,7 @@
 Altri dettagli: avvio `./vabs.sh` (Linux, macOS) o `.\vabs.cmd` (Windows); i comandi girano in bash (su Windows Git Bash di
 Git for Windows, mai il `bash.exe` di WSL); cartella dei dati `~/.local/share/vabs` (Linux, macOS) o `%LOCALAPPDATA%\vabs`
 (Windows); chiavi in `.env` con permessi 600 (Windows: ristretto con `icacls`), o vault cifrato con password (su Windows
-anche **DPAPI**: `--vault-create FILE --dpapi`); avvio all'accesso solo se lo chiedi (`--autostart on`); solo su Linux le
+anche **DPAPI**: `--vault-create FILE --dpapi`); avvio all'accesso solo se lo chiedi (`--autostart on`, o `--web-setup` per l'app web); solo su Linux le
 pianificazioni `cal:<…>` e `--ollama-permission`.
 
 «Non ancora provato» vuol dire che nessuno l'ha provato a mano su un dispositivo vero. Su macOS, Windows e Linux ARM i test
@@ -52,8 +52,8 @@ finge: su Windows **chiude** (fail-closed).
 - Il ponte dei permessi tra Claude (server MCP) e V.A.B.S usa TCP solo su 127.0.0.1, con un segreto casuale per ogni
   sessione (su Linux: un socket Unix in una cartella 0700).
 - Servizi, lavori programmati, avvio vocale, avvio automatico e collegamento sul desktop usano l'Utilità di
-  pianificazione e la cartella Esecuzione automatica al posto di systemd. Solo `--ollama-permission`
-  esiste solo su Linux (altrove non servono).
+  pianificazione e la cartella Esecuzione automatica al posto di systemd. Solo gli orari `cal:<…>` e
+  `--ollama-permission` (altrove non serve) esistono solo su Linux.
 
 ## Come è stato verificato
 

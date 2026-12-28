@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|
 | Install | `setup.sh` · `update.sh` · `uninstall.sh` | same | `setup.sh` with Homebrew (Apple Silicon; on Intel some locked packages have no wheels) | `install.ps1` · `-Update` · `uninstall.ps1` (ARM64 Windows is refused by `install.ps1`) | web app in Chrome (PWA), or the native app that **you build** on a PC with `./android/build.sh` (JDK + SDK, no Play Store) | web app only (PWA): Safari → Share → Add to Home Screen. **No native app** |
 | Tested on a real device | **yes** (Debian 13, Python 3.13) | only the automatic tests, on GitHub's machines | only the automatic tests, on GitHub's Macs | partly (one PC, Windows 11 Home) | native app tested on the author's Samsung phone; PWA tested too | not yet tested |
-| Agent and command sandbox | bubblewrap + passt + seccomp | bubblewrap, but seccomp is written for x86_64 (declared limit); not yet tested | `sandbox-exec`, switched on only if a real startup self-test passes, otherwise Yes/No for every command; not yet tested | no full sandbox: low-integrity commands if a self-test passes, and Yes/No for every command, also in auto mode; not yet tested | runs on the PC (the phone is only the window), under the PC's sandbox | same as Android |
+| Agent and command sandbox | bubblewrap + passt + seccomp | bubblewrap, but seccomp is written for x86_64 (declared limit); not yet tested | `sandbox-exec`, switched on only if a real startup self-test passes, otherwise Yes/No for every command; not yet tested | no full sandbox: low-integrity commands if a self-test passes, and Yes/No for every command, also in auto mode; tested on a real PC | runs on the PC (the phone is only the window), under the PC's sandbox | same as Android |
 | Voice input | `./setup_voice.sh` (faster-whisper, Vosk, Piper; Python 3.11+) | not yet tested | `./setup_voice.sh` (ffmpeg from Homebrew); not yet tested | `install.ps1 -Voice` (ffmpeg from winget); microphone not yet tested, speech output tested | system speech recognizer inside the app (it may use a remote service of the system); start of listening tested on a real phone | browser speech recognition inside the PWA: **not verified** |
 | Wake phrase (`--wake`) | yes (Vosk) | not yet tested | Vosk 0.3.44 installs with `./setup_voice.sh`; launchd service; not yet tested (microphone and phrase never tried on a real Mac) | Startup folder; not yet tested | no own wake phrase: system assistant gesture/button, or "Ok Google, open V.A.B.S" | no |
 | Desktop app window | native window (pywebview), Chromium app mode as fallback | not yet tested | native (WKWebView) with Chromium app mode as fallback; not yet tested | native (WebView2) with Chromium/Edge app mode as fallback; opening tested, chat in it not yet | not applicable | not applicable |
@@ -19,7 +19,7 @@
 Other details: launcher `./vabs.sh` (Linux, macOS) or `.\vabs.cmd` (Windows); commands run in bash (on Windows Git Bash from
 Git for Windows, never the WSL `bash.exe`); data folder `~/.local/share/vabs` (Linux, macOS) or `%LOCALAPPDATA%\vabs`
 (Windows); keys in `.env` with permissions 600 (Windows: restricted with `icacls`), or an encrypted vault with a password
-(Windows also **DPAPI**: `--vault-create FILE --dpapi`); start at login only if you ask (`--autostart on`); only on Linux,
+(Windows also **DPAPI**: `--vault-create FILE --dpapi`); start at login only if you ask (`--autostart on`, or `--web-setup` for the web app); only on Linux,
 `cal:<…>` schedules and `--ollama-permission`.
 
 «Not yet tested» means that nobody has tried it by hand on a real device. On macOS, Windows and Linux ARM the automatic
@@ -49,7 +49,7 @@ not pretend: on Windows it **fails closed**.
 - The permission bridge between Claude (MCP server) and V.A.B.S uses TCP on 127.0.0.1 only, with a random secret for
   each session (on Linux: a Unix socket in a 0700 folder).
 - Services, scheduled jobs, wake word, autostart and the desktop launcher use the Task Scheduler and the Startup
-  folder instead of systemd. Only `--ollama-permission` is Linux-only (it is not needed elsewhere).
+  folder instead of systemd. Only `cal:<…>` schedules and `--ollama-permission` (not needed elsewhere) are Linux-only.
 
 ## How it was verified
 

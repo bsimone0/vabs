@@ -85,7 +85,7 @@ footer{color:var(--soft);font-size:14px}
   <p class="note">The program's interface is in English or Italian, and the app also in Spanish, French, German, Portuguese and the languages you add (English by default; switch with /language it or VABS_LANG=it, which also switches the voices). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
   <div class="route" aria-label="Path of a request">
    <div class="stop"><b>You</b><small>keyboard (terminal or TUI), app on the phone, voice</small></div>
-   <div class="stop"><b>Routing</b><small>chooses who answers based on the request, Claude's quota and the connection</small></div>
+   <div class="stop"><b>Routing</b><small>chooses who answers based on the request, Claude's limits and the connection</small></div>
    <div class="stop lanes">
     <div class="lane" style="--c:#ffffff"><i>No model</i><span>arithmetic, time and date, «annulla l'ultima modifica» (undo the last change): zero tokens, always right</span></div>
     <div class="lane" style="--c:#7ee0b5"><i>Free team</i><span>greetings, general questions, reading, summaries, searches (Gemini, Groq, OpenRouter, NVIDIA; offline Ollama on the PC)</span></div>
@@ -136,7 +136,7 @@ footer{color:var(--soft);font-size:14px}
  <div>
   <h3>When Claude is not available</h3>
   <ul>
-   <li><b>High Claude quota</b> (70% or 90% over 5 hours and 7 days): more work for the free models; at the limit only the free models continue, then Claude resumes with a summary of what happened in the meantime.</li>
+   <li><b>Daily cap reached</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> in <code>.env</code>, in dollars) or Claude's limit reached: only the free models continue, then Claude resumes with a summary of what happened in the meantime.</li>
    <li><b>Without internet</b>: the local model answers (Ollama, qwen2.5:1.5b), slower and simpler.</li>
    <li><code>/cervello off</code> (brain off): free models only, by choice.</li>
   </ul>
