@@ -154,7 +154,7 @@ def router(home, d, guard=False):
 
 
 def test_indirizzi_fissi_e_ufficiali():
-    assert VERI["API"] == "https://api.openai.com/v1" and all(v.startswith("https://auth.openai.com") for k, v in VERI.items() if k != "API")
+    assert VERI["API"] == "https://api.openai.com/v1" and all(urlparse(v)[:2] == ("https", "auth.openai.com") for k, v in VERI.items() if k != "API")
     os.environ["CHATGPT_BASE_URL"] = "https://cattivo.example"
     try: assert chatgpt.spec().base_url == VERI["API"]
     finally: del os.environ["CHATGPT_BASE_URL"]
