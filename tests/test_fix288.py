@@ -372,8 +372,13 @@ def test_incognito_non_lascia_tracce():
             assert [t for t in _tracce(e.root) if "allegati" not in Path(t).parts] == [], _tracce(e.root)
             assert w.st._metas() == [] or all(SEGRETO not in json.dumps(m.title) for m in w.st._metas())
             s, r = await w.req("GET", "/api/chats"); assert s == 200 and "incognito-" not in json.dumps(r)
+            avvisi = []   # nella notifica della domanda non resta scritto niente; fuori dall'incognito il titolo c'è
+            with mock.patch("vabs.push.notify_bg", lambda d, t, b="", **k: avvisi.append(b)):
+                _, ev, _ = await _ask(w, w.ui.confirm(f"Scrivo {SEGRETO}?", SEGRETO), ok=False); assert ev and SEGRETO in ev["title"] and avvisi == [""]
             from vabs import renew; w.srv.acted, w.srv.held = -1e9, 0; assert not renew.quiet(w.srv)
             await w.kind("chat", new=True); assert not w.ag.private and not w.tb.private and _tracce(e.root) == []   # chiusa: via anche gli allegati
+            with mock.patch("vabs.push.notify_bg", lambda d, t, b="", **k: avvisi.append(b)):
+                await _ask(w, w.ui.confirm("Scrivo a.txt?", "x"), ok=False); assert avvisi == ["", "Scrivo a.txt?"]
             assert SEGRETO not in json.dumps(w.hub.events) and (Path(w.ag.cwd) / "chiesto.txt").exists()              # il file chiesto resta
             # la pagina credeva di essere ancora in incognito: niente parte, niente si salva
             s, r = await _turn(w, text=SEGRETO, **here); assert s == 409 and "incognito" in r["error"] and r["private"] is False and _tracce(e.root) == []

@@ -437,6 +437,11 @@ class WebUI(UI):
         self.hub.push("turn_end")
 
     # job=True: lo chiede un lavoro in background, avviato dall'admin: il divieto riguarda solo il turno a voce che è in corso adesso
+    def _in_push(self, text: str) -> str:
+        """in incognito la notifica dice solo che c'è una domanda: il testo (nomi di file, ricerche) resterebbe fra quelle del telefono."""
+        private = self.permits is not None and str(self.permits.where()[0]).startswith(kinds.PRIVATE_ID)
+        return "" if private else self.redact(text)
+
     async def confirm_scoped(self, title: str, detail: str, offer: permits.Offer) -> bool:
         """solo dal turno scritto dell'admin. A voce senza password si rifiuta come sempre, anche se il permesso c'è già."""
         if self.permits is None or self.deny_confirms:
@@ -463,7 +468,7 @@ class WebUI(UI):
             exact = offer.key.startswith("comando:")
             more = {"more": {"what": "" if exact else offer.label, "scopes": ["chat", "always"] if offer.always else ["chat"]}}
         self.hub.push("confirm", id=cid, title=title, detail=safety.shown(self.redact(detail), 4000), voice_ok=vok, **more)
-        push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self.redact(title), tag="confirm", urgency="high")
+        push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self._in_push(title), tag="confirm", urgency="high")
         try:
             return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
         except asyncio.TimeoutError:
@@ -508,7 +513,7 @@ class WebUI(UI):
             return False
         self.hub.push("phone_action", id=secrets.token_hex(4), what=str(act.get("kind", "")),
                       **{k: self.redact(str(v)) for k, v in act.items() if k != "kind"})
-        push.notify_bg(self.push_data, "V.A.B.S: azione sul telefono", self.redact(str(act.get("label", ""))), tag="confirm", urgency="high")
+        push.notify_bg(self.push_data, "V.A.B.S: azione sul telefono", self._in_push(str(act.get("label", ""))), tag="confirm", urgency="high")
         return True
 
     async def choose(self, title: str, options: list[tuple[str, str]], pre: list[str], job: bool = False) -> list[str] | None:
@@ -519,7 +524,7 @@ class WebUI(UI):
         fut: asyncio.Future[list[str]] = asyncio.get_running_loop().create_future()
         self.choices[cid] = fut
         self.hub.push("choose", id=cid, title=title, options=[{"id": i, "label": lab, "on": i in pre} for i, lab in options])
-        push.notify_bg(self.push_data, "V.A.B.S ti chiede una scelta", self.redact(title), tag="confirm", urgency="high")
+        push.notify_bg(self.push_data, "V.A.B.S ti chiede una scelta", self._in_push(title), tag="confirm", urgency="high")
         try:
             return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
         except asyncio.TimeoutError:
@@ -1895,7 +1900,7 @@ class WebServer:
                 return {"error": "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa"}, "409 Conflict"
             if not files and pv["changes"]:
                 return {"ask": [p for _, p in pv["changes"]][:6], "more": max(0, len(pv["changes"]) - 6)}, "200 OK"
-        if self.busy():
+        if self.busy() or turn != getattr(self.agent, "redo_turn", ""):   # nel frattempo è partito altro, o la chat è cambiata
             return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
         had = self.agent.take_back() if self.agent is not None else None
         if had is None:
