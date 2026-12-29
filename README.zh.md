@@ -4,7 +4,7 @@
 
 **语言:** [English](README.md) · 中文 · [हिन्दी](README.hi.md) · [Español](README.es.md) · [العربية](README.ar.md) · [Italiano](README.it.md)
 
-*由 AI 翻译,未经母语者审校。如有不一致,以意大利语版本为准。其他文档为英语和意大利语。*
+*由 AI 翻译,未经母语者审校。如有不一致,以意大利语版本为准。安装、安全、隐私和贡献文档也有中文版；其他文档为英语和意大利语。*
 
 V.A.B.S 是一个用于编程和管理电脑的助手,支持 Linux、macOS 和 Windows。你可以通过**带有
 Chat、Code 和“说话”的应用**(电脑上的窗口,或你的手机)、**语音**或**终端**来使用它。它把日常工作交给**有免费额度的 AI
@@ -45,7 +45,7 @@ Chat、Code 和“说话”的应用**(电脑上的窗口,或你的手机)、**�
 - **仅在需要时使用 Claude Code(可选)**:提问、搜索和读取文件交给免费模型;Claude 只处理
   真正需要它的工作,并使用合适的最小模型(详情见下文)。
 - **命令先检查,再隔离**:有风险的命令会询问“是/否”,密钥绝不会发送给模型,每次更改都可以
-  撤销,在 Linux 上每条命令都在 `bubblewrap` 沙箱中运行。限制和详情:[SECURITY.md](SECURITY.md)。
+  撤销,在 Linux 上每条命令都在 `bubblewrap` 沙箱中运行。限制和详情:[SECURITY.md](SECURITY.zh.md)。
 - **应用、语音、终端**:应用中 Chat 和 Code 分开,“说话”点一下即可聆听;它在电脑的窗口中运行
   (Linux 上为 `./setup_desktop.sh`),也能在手机或其他电脑上使用(通过 Tailscale)。
 - **本地和离线**:可选的本地模型(Ollama;V.A.B.S 只推荐适合你内存/显卡的模型)、离线语音命令、定时任务、项目记忆和笔记。
@@ -163,7 +163,7 @@ notepad .env
 分步说明:[docs/en/WINDOWS.md](docs/en/WINDOWS.md)。
 
 三个系统之间的差别:见 [Linux、macOS 和 Windows](#linux-macos-and-windows) 一节。
-完整指南、语音、更新、卸载和设置:**[docs/en/INSTALL.md](docs/en/INSTALL.md)**。
+完整指南、语音、更新、卸载和设置:**[docs/en/INSTALL.md](docs/zh/INSTALL.md)**。
 
 ## 免费 API 密钥
 
@@ -183,7 +183,7 @@ API 面向有专业或商业目的的开发者,不供消费者使用;在欧洲�
 提供给他人,因此访客也从不使用 NVIDIA。**Groq** 只在运行 `./vabs.sh --groq-terms` 后使用:
 Groq Services Agreement 规定其云和 AI 模型服务不供消费者使用(面向开发者和
 企业),并要求年满 18 岁。没有这些确认,V.A.B.S 使用 OpenRouter 的 `:free` 模型或
-Ollama 本地模型。哪些内容会离开你的电脑、由谁决定数据用途:[PRIVACY.md](PRIVACY.md)。
+Ollama 本地模型。哪些内容会离开你的电脑、由谁决定数据用途:[PRIVACY.md](PRIVACY.zh.md)。
 
 ## 你的 ChatGPT 订阅(可选)
 
@@ -349,12 +349,12 @@ Chat 需要更多能力时,“在 Code 中继续”会打开 Code,并已填好�
 (如果不想分享,请把它排除在你的 git 之外)。请求所需的内容(你的消息,以及代理使用的文件片段
 或命令输出,已遮盖 V.A.B.S 能识别的机密)**会发送给你使用的 AI 提供商**,
 如果你启用了 Claude Code,也会发送给它;网络搜索使用 DuckDuckGo。只有本地模型(Ollama)能让一切都留在
-电脑上。详情:[SECURITY.md](SECURITY.md#privacy)。
+电脑上。详情:[SECURITY.md](SECURITY.zh.md#privacy)。
 
 ## 配置
 
 密钥写在 `.env` 中(见上文,也可在聊天中用 `/key`,或在“设置 → 连接”中添加)。其他设置(沙箱限制、设备信任、本地模型
-内存):见 [docs/en/INSTALL.md](docs/en/INSTALL.md) 中的 “Useful settings” 表。你在 `CLAUDE.md` 中给 Claude 的规则
+内存):见 [docs/en/INSTALL.md](docs/zh/INSTALL.md) 中的 “Useful settings” 表。你在 `CLAUDE.md` 中给 Claude 的规则
 (全局和每个项目的)对 V.A.B.S 同样有效。
 
 <a id="linux-macos-and-windows"></a>
@@ -389,7 +389,7 @@ macOS:**从未手动试用**,只有 GitHub 的 Mac 上的自动测试。Windows:
   由免费模型翻译,而不是母语者。Claude 和免费模型被要求用界面语言回答:这是给模型的
   指令,模型偶尔可能不遵守。
 - 完整的命令沙箱仅限 Linux(见上方表格);电脑上的语音需要 Python 3.11+。
-- 安全和隐私方面的限制:[SECURITY.md](SECURITY.md#known-limitations)。
+- 安全和隐私方面的限制:[SECURITY.md](SECURITY.zh.md#known-limitations)。
 
 ## 文档
 
@@ -412,7 +412,7 @@ macOS:**从未手动试用**,只有 GitHub 的 Mac 上的自动测试。Windows:
 
 ## 贡献和测试
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。测试(不联网):
+见 [CONTRIBUTING.md](CONTRIBUTING.zh.md)。测试(不联网):
 
 ```bash
 source .venv/bin/activate

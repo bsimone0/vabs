@@ -12,7 +12,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - App: Impostazioni → Permessi. Scegli quando V.A.B.S ti chiede Sì o No (piano, sola lettura, normale, auto) o decidi voce per voce con «personalizzato». Alle domande si risponde anche «In questa chat» o «Sempre»; amministratore, rete dei comandi e ciò che esce dalla cartella chiedono ogni volta.
 - App: chat in incognito, col fantasma accanto a «Nuova chat» (solo in Chat). Su questo PC non resta niente; i modelli online ricevono comunque ciò che scrivi.
 - App: sotto ogni risposta anche «Rigenera», il pollice in giù e la bandierina per segnalare un problema. Se la risposta aveva cambiato dei file, «Rigenera» prima chiede e li rimette com'erano.
-- App in cinese, hindi e arabo, già pronte: con inglese e spagnolo sono le cinque lingue più parlate. Il README è in tutte e cinque. Traduzioni fatte da un'IA, non rilette da madrelingua.
+- App in cinese, hindi e arabo, già pronte: con inglese e spagnolo sono le cinque lingue più parlate. README, installazione, sicurezza, privacy e contributi sono in tutte e cinque. Traduzioni fatte da un'IA, non rilette da madrelingua.
 - Impostazioni → Collegamenti (o `./vabs.sh --collegamenti`): incolli la chiave di un'altra IA e V.A.B.S dice di chi è e se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa, con un tetto di richieste al giorno; gli ospiti non lo usano mai. Chiavi, spesa e condizioni si decidono solo dal PC. Provato con fornitori finti, non con chiavi a pagamento vere
 - App: memoria delle chat precedenti, che si accende e si spegne in Impostazioni → Memoria. V.A.B.S riassume le chat finite con i modelli gratuiti e, quando parli di una precedente, cerca in quelle salvate sul PC. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella. Puoi guardare che cosa ricorda, correggerlo, eliminare una nota o cancellare tutti i riassunti. `VABS_MEMORY=off` la tiene spenta.
 - App: scegli quanto pensa il modello, col pulsante sopra la casella: Automatico, Basso, Medio, Alto o Massimo. Vale per ciò che scrivi, con Claude, Gemini, Groq e OpenRouter; gli altri modelli rispondono come sempre.
@@ -45,6 +45,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- Windows: con V.A.B.S scaricato con `git clone` (Git per Windows, impostazioni di serie) la pagina dell'app si apriva ma restava ferma. Corretto: basta aggiornare.
 - Windows: al primo avvio l'app poteva restare ferma su «Controllo che tutto sia a posto…», e sugli schermi bassi la finestra finiva sotto la barra delle applicazioni.
 - Windows: `install.ps1 -Voice` si fermava a metà se mancava `winget`.
 - Windows: `uninstall.ps1` lasciava sul PC i testi dei comandi eseguiti nell'ultimo giorno.

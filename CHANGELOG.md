@@ -12,7 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - App: Settings → Permissions. Choose when V.A.B.S asks you Yes or No (plan, read only, normal, auto) or decide item by item with "custom". You can also answer "In this chat" or "Always"; administrator rights, network access for commands and anything leaving the folder ask every time.
 - App: incognito chats, with the ghost next to "New chat" (Chat only). Nothing stays on this PC; online models still receive what you write.
 - App: under every answer also "Regenerate", thumbs down and a flag to report a problem. If the answer had changed files, "Regenerate" asks first and puts them back as they were.
-- App in Chinese, Hindi and Arabic, ready to use: with English and Spanish they are the five most spoken languages. The README is in all five. Translated by an AI, not reviewed by native speakers.
+- App in Chinese, Hindi and Arabic, ready to use: with English and Spanish they are the five most spoken languages. README, installation, security, privacy and contributing are in all five. Translated by an AI, not reviewed by native speakers.
 - Settings → Connections (or `./vabs.sh --links`): paste another AI's key and V.A.B.S says whose it is and whether it is free or paid. What costs money stays off until you allow spending, with a daily cap on requests; guests never use it. Keys, spending and terms are decided only from the PC. Tested against simulated providers, not with real paid keys
 - App: memory of earlier chats, which you can turn on and off in Settings → Memory. V.A.B.S sums up finished chats with the free models and, when you mention an earlier one, searches those saved on your PC. Chats only see Chats, Code only the chats of the same folder. You can look at what it remembers, correct it, delete one note or erase all the summaries. `VABS_MEMORY=off` keeps it off.
 - App: choose how much the model thinks, with the button above the box: Automatic, Low, Medium, High or Maximum. It applies to what you type, with Claude, Gemini, Groq and OpenRouter; the other models answer as usual.
@@ -45,6 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- Windows: with V.A.B.S downloaded through `git clone` (Git for Windows, default settings) the app's page opened but stayed still. Fixed: updating is enough.
 - Windows: on first start the app could stay stuck on "Checking that everything is in order…", and on low screens the window ended up under the taskbar.
 - Windows: `install.ps1 -Voice` stopped halfway if `winget` was missing.
 - Windows: `uninstall.ps1` left the text of the commands run in the last day on the PC.

@@ -361,7 +361,9 @@ async def test_app(w):
     page = body.decode(); assert st.startswith("200") and '<html lang="pl"' in page and "__VABS_" not in page
     block = lambda i: json.loads(re.search(rf'<script type="application/json" id="{i}">(.*?)</script>', page, re.S).group(1))   # noqa: E731
     assert block("altre") == languages.page_list() and block("i18n")[KEYS[0]] == "Ż" + KEYS[0]
-    assert h["Content-Security-Policy"] == webui.csp_for((webui.STATIC / "index.html").read_bytes().replace(webui.VER_MARK, w.srv.version.encode()))   # i dati non cambiano gli script ammessi
+    raw = (webui.STATIC / "index.html").read_bytes().replace(webui.VER_MARK, w.srv.version.encode()).replace(b"\r\n", b"\n")
+    if webui.oscompat.IS_WIN: raw = raw.replace(b"./vabs.sh", b".\\\\vabs.cmd")
+    assert h["Content-Security-Policy"] == webui.csp_for(raw)   # i dati non cambiano gli script ammessi
 
 
 def test_pagina():

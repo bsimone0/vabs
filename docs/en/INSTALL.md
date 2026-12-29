@@ -1,6 +1,6 @@
 # Installation
 
-**Language:** English · [Italiano](../it/INSTALLAZIONE.md)
+**Language:** English · [Italiano](../it/INSTALLAZIONE.md) · [中文](../zh/INSTALL.md) · [हिन्दी](../hi/INSTALL.md) · [Español](../es/INSTALL.md) · [العربية](../ar/INSTALL.md)
 
 Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are in English (default) or Italian, the app also in other languages (
 `/language en|it` in the chat, Italian name `/lingua it|en`, or `VABS_LANG=en|it`); commands and options have English and Italian names (for example

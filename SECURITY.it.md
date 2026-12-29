@@ -1,6 +1,6 @@
 # Sicurezza e privacy
 
-**Lingua / Language:** Italiano · [English](SECURITY.md)
+**Lingua / Language:** Italiano · [English](SECURITY.md) · [中文](SECURITY.zh.md) · [हिन्दी](SECURITY.hi.md) · [Español](SECURITY.es.md) · [العربية](SECURITY.ar.md)
 
 ## Segnalare una vulnerabilità
 

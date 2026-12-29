@@ -1477,6 +1477,8 @@ class WebServer:
             if name == "privacy.html" and self.data is not None and (self.data / "privacy.html").is_file():   # informativa del gestore (titolare, base giuridica, trasferimenti) ha la precedenza
                 src = self.data / "privacy.html"
             body = src.read_bytes().replace(VER_MARK, self.version.encode())
+            if name.endswith(".html"):   # su Windows git scrive \r\n, il browser lo toglie prima di controllare l'impronta degli script: senza questo la pagina resta ferma
+                body = body.replace(b"\r\n", b"\n")
             if name == "privacy.html":   # modelli davvero abilitati per gli ospiti (elenco dinamico, testo già escapato)
                 import html as _h
                 from . import provider_terms

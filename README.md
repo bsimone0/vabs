@@ -405,7 +405,7 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 | IT/EN glossary | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
 The documents are written in Italian and translated: if two versions differ, the Italian version
-prevails. This page is also in
+prevails. This page, installation, security, privacy and contributing are also in
 [Chinese](README.zh.md), [Hindi](README.hi.md), [Spanish](README.es.md) and [Arabic](README.ar.md), translated by an AI and not reviewed by native speakers. The license is the official English text of the GNU GPL in [LICENSE](LICENSE), which is not translated.
 
 ## Contributing and tests

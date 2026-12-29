@@ -1,6 +1,6 @@
 # Contributing to V.A.B.S
 
-**Language:** English · [Italiano](CONTRIBUTING.it.md)
+**Language:** English · [Italiano](CONTRIBUTING.it.md) · [中文](CONTRIBUTING.zh.md) · [हिन्दी](CONTRIBUTING.hi.md) · [Español](CONTRIBUTING.es.md) · [العربية](CONTRIBUTING.ar.md)
 
 Thank you! Every contribution is distributed under the project's license (GPL-3.0-or-later): by submitting a change you
 agree that it is published under that license.
@@ -16,7 +16,7 @@ agree that it is published under that license.
 3. **Complete code.** No TODOs or half-finished functions.
 4. **Every change has a test** in `tests/` (`tests/test_<nome>.py`, runnable with `python -m tests.test_<nome>`; `<nome>` = name).
    Tests do not use the network: `tests/stubs.py` simulates openai/httpx. A test must fail without your change.
-5. **Languages**: the program's interface is in Italian and English (the app also in Spanish, French, German and Portuguese: `vabs/i18n_web.py`), with short and clear messages. A new message is
+5. **Languages**: the program's interface is in Italian and English (the app also in Spanish, French, German and Portuguese: `vabs/i18n_web.py`, and in Chinese, Hindi and Arabic: `vabs/i18n_world.py`), with short and clear messages. A new message is
    written in Italian in the code and its English goes in `vabs/i18n_en.py` (same placeholders `{0}`; `vabs/i18n.py`
    translates it where it is shown; `tests/test_fix124.py` checks the catalog). The public documentation exists in
    English and Italian: a change to a document must also be made in the other language (glossary in

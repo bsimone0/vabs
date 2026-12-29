@@ -1,6 +1,6 @@
 # Security and privacy
 
-**Language:** English · [Italiano](SECURITY.it.md)
+**Language:** English · [Italiano](SECURITY.it.md) · [中文](SECURITY.zh.md) · [हिन्दी](SECURITY.hi.md) · [Español](SECURITY.es.md) · [العربية](SECURITY.ar.md)
 
 This is a translation of [SECURITY.it.md](SECURITY.it.md): if the two versions differ, the Italian version prevails.
 

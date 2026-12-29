@@ -1,6 +1,6 @@
 # Installazione
 
-**Lingua / Language:** Italiano · [English](../en/INSTALL.md)
+**Lingua / Language:** Italiano · [English](../en/INSTALL.md) · [中文](../zh/INSTALL.md) · [हिन्दी](../hi/INSTALL.md) · [Español](../es/INSTALL.md) · [العربية](../ar/INSTALL.md)
 
 Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: inglese (di base) o italiano, nell'app anche altre (
 `/lingua it|en` nella chat, oppure `VABS_LANG=it|en`); comandi e opzioni hanno anche il nome inglese (`--diagnostics`…).

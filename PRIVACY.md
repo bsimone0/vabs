@@ -1,6 +1,6 @@
 # Privacy
 
-**Language:** English · [Italiano](PRIVACY.it.md)
+**Language:** English · [Italiano](PRIVACY.it.md) · [中文](PRIVACY.zh.md) · [हिन्दी](PRIVACY.hi.md) · [Español](PRIVACY.es.md) · [العربية](PRIVACY.ar.md)
 
 V.A.B.S is a program that **you** install and run on **your** computer. The authors run no server and receive no data:
 no telemetry, no accounts, no analytics. This page explains who decides about the data and where it goes. It is

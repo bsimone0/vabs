@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -79,27 +80,79 @@ def _readme() -> dict[str, Path]:
     return {}
 
 
+def test_pagina_scaricata_con_git_su_windows():
+    """Git su Windows scrive \\r\\n: il browser li toglie prima di controllare l'impronta degli script, quindi la pagina va servita e firmata senza."""
+    from tests.test_fix264 import Web, env, run
+    from vabs import webui
+    async def go():
+        with env() as e:
+            w = Web(e); d = e.root / "statici"; shutil.copytree(webui.STATIC, d)
+            f = d / "index.html"; f.write_bytes(f.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            with mock.patch.object(webui, "STATIC", d):
+                _, h, body = await w.srv.handle(webui.Request("GET", "/", {}, b""))
+            assert b"\r" not in body and h["Content-Security-Policy"] == webui.csp_for(body) and b"<script>" in body
+    run(go())
+
+
+def _shape(p: Path) -> dict:
+    t = p.read_text(encoding="utf-8").replace("\u200e", "").replace("\u200f", "")
+    blocks = re.findall(r"^```.*?^```", t, flags=re.S | re.M)
+    body = re.sub(r"^```.*?^```", "", t, flags=re.S | re.M)
+    cmds = sorted(re.sub(r"\s*#.*", "", x).strip() for b in blocks for x in b.splitlines()[1:-1] if re.sub(r"\s*#.*", "", x).strip())
+    return {"titoli": [m.count("#") for m in re.findall(r"^#+(?= )", body, flags=re.M)], "blocchi": len(blocks), "comandi": cmds,
+            "punti": len(re.findall(r"^\s*(?:-|\d+\.) ", body, flags=re.M)),
+            "righe di tabella": len(re.findall(r"^\|", body, flags=re.M)), "web": sorted(set(re.findall(r"https?://[^\s)>\]\"`]+", t))),
+            "codice": sorted({re.sub(r"\s+", " ", x) for x in re.findall(r"`([^`\n]+)`", body)})}
+
+
+def _same(name: str, en: Path, other: Path, skip: tuple = ()) -> None:
+    a, b = _shape(en), _shape(other)
+    for k in a:
+        if k in skip:
+            continue
+        less, more = ([x for x in a[k] if x not in b[k]], [x for x in b[k] if x not in a[k]]) if isinstance(a[k], list) else (a[k], b[k])
+        assert a[k] == b[k], (name, k, "manca", less, "in più", more)
+
+
+def _anchors(p: Path) -> None:
+    """Ogni collegamento a un file o a un punto di una pagina porta davvero lì."""
+    def ids(q: Path) -> set:
+        t = q.read_text(encoding="utf-8")
+        return set(re.findall(r'id="([^"]+)"', t)) | {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", t, flags=re.M)}
+    for target in re.findall(r"\]\(([^)\s]+)\)", p.read_text(encoding="utf-8")):
+        if re.match(r"[a-z]+:", target):
+            continue
+        f, _, anchor = target.partition("#")
+        q = (p.parent / f) if f else p
+        if not q.exists() and q.name in ("LICENSE", "guida.html") or f.startswith("docs/demo") or f.startswith("docs/app"):
+            continue   # nel progetto privato stanno altrove: li controlla l'esportazione
+        assert q.exists(), (p.name, target)
+        assert not anchor or q.suffix != ".md" or anchor in ids(q), (p.name, target)
+
+
 def test_readme_nelle_cinque_lingue():
     """Stessa struttura, stessi comandi e stessi collegamenti dell'inglese: una traduzione non può restare indietro senza che si veda."""
     files = _readme()
     assert files and all(p.is_file() for p in files.values()), files
-    def shape(p):
-        t = p.read_text(encoding="utf-8")
-        blocks = re.findall(r"^```.*?^```", t, flags=re.S | re.M)
-        body = re.sub(r"^```.*?^```", "", t, flags=re.S | re.M)
-        cmds = sorted(re.sub(r"\s*#.*", "", x).strip() for b in blocks for x in b.splitlines()[1:-1] if re.sub(r"\s*#.*", "", x).strip())
-        return {"titoli": [m.count("#") for m in re.findall(r"^#+(?= )", body, flags=re.M)], "blocchi": len(blocks), "comandi": cmds,
-                "righe di tabella": len(re.findall(r"^\|", body, flags=re.M)), "web": sorted(set(re.findall(r"https?://[^\s)>\]\"`]+", t)))}
-    en = shape(files["en"])
     for c in ("zh", "hi", "es", "ar"):
-        got = shape(files[c])
-        for k in en:
-            assert got[k] == en[k], (c, k, [x for x in got[k] if x not in en[k]][:4] if isinstance(got[k], list) else got[k], [x for x in en[k] if x not in got[k]][:4] if isinstance(en[k], list) else en[k])
+        _same(c, files["en"], files[c], skip=("codice", "punti"))
     for c, p in files.items():
         t = p.read_text(encoding="utf-8")
         assert all(f"README.{x}.md" in t for x in ("zh", "hi", "es", "ar", "it") if x != c) and (c == "en" or "(README.md)" in t), c
-        for anchor in re.findall(r"\]\(#([^)]+)\)", t):
-            assert f'id="{anchor}"' in t or anchor in [re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", t, flags=re.M)], (c, anchor)
+        _anchors(p)
+
+
+def test_altri_documenti_nelle_cinque_lingue():
+    """Installazione, sicurezza, privacy, contributi: niente punto, comando o nome di file perso nella traduzione."""
+    base = _readme()["en"].parent
+    for name in ("SECURITY", "PRIVACY", "CONTRIBUTING", "docs/en/INSTALL"):
+        en = base / f"{name}.md"
+        for c in ("zh", "hi", "es", "ar"):
+            p = base / (f"docs/{c}/INSTALL.md" if name.startswith("docs") else f"{name}.{c}.md")
+            _same(f"{name} {c}", en, p)
+            _anchors(p)
+            head = p.read_text(encoding="utf-8").split("\n")[:6]
+            assert sum("](" in x and "·" in x for x in head) == 1 and any(x.startswith("*") and x.endswith("*") and not x.startswith("**") for x in head), p
 
 
 if __name__ == "__main__":

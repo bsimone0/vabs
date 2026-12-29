@@ -4,7 +4,7 @@
 
 **Idioma:** [English](README.md) · [中文](README.zh.md) · [हिन्दी](README.hi.md) · Español · [العربية](README.ar.md) · [Italiano](README.it.md)
 
-*Traducido por una IA, sin revisión de un hablante nativo. Si algo no coincide, vale la versión italiana. Los demás documentos están en inglés e italiano.*
+*Traducido por una IA, sin revisión de un hablante nativo. Si algo no coincide, vale la versión italiana. Instalación, seguridad, privacidad y contribuciones también están en español; los demás documentos, en inglés e italiano.*
 
 V.A.B.S es un asistente para programar y gestionar tu PC, en Linux, macOS y Windows. Se usa desde una **app con
 Chat, Code y Hablar** (una ventana en el PC, o tu teléfono), con la **voz** o en el **terminal**. Envía el trabajo diario a **modelos de IA
@@ -45,7 +45,7 @@ las pausas de más de 1,5 s están acortadas. [La misma ejecución en vídeo](do
 - **Claude Code solo cuando hace falta (opcional)**: preguntas, búsquedas y lectura de archivos van a los modelos gratuitos; Claude recibe
   lo que de verdad lo necesita, con el modelo adecuado más pequeño (detalles abajo).
 - **Comandos comprobados y luego aislados**: los comandos arriesgados preguntan Sí/No, las claves nunca se envían a los modelos, cada cambio se puede
-  deshacer y en Linux cada comando se ejecuta en una jaula `bubblewrap`. Límites y detalles: [SECURITY.md](SECURITY.md).
+  deshacer y en Linux cada comando se ejecuta en una jaula `bubblewrap`. Límites y detalles: [SECURITY.md](SECURITY.es.md).
 - **App, voz, terminal**: la app tiene Chat y Code separados, y Hablar escucha con un toque; funciona en una ventana en el
   PC (`./setup_desktop.sh` en Linux) y en tu teléfono u otros PC (con Tailscale).
 - **Local y sin conexión**: modelos locales opcionales (Ollama; V.A.B.S solo propone los que caben en tu RAM/GPU), comandos de voz sin conexión, tareas programadas, memoria del proyecto y notas.
@@ -163,7 +163,7 @@ notepad .env
 Paso a paso: [docs/en/WINDOWS.md](docs/en/WINDOWS.md).
 
 Qué cambia entre los tres sistemas: sección [Linux, macOS y Windows](#linux-macos-and-windows).
-Guía completa, voz, actualizaciones, desinstalación y ajustes: **[docs/en/INSTALL.md](docs/en/INSTALL.md)**.
+Guía completa, voz, actualizaciones, desinstalación y ajustes: **[docs/en/INSTALL.md](docs/es/INSTALL.md)**.
 
 ## Claves API gratuitas
 
@@ -183,7 +183,7 @@ igual con `./vabs.sh --nvidia-terms`: sus condiciones solo permiten el uso de pr
 a disposición de otros, así que los invitados tampoco usan NVIDIA. **Groq** solo se usa tras `./vabs.sh --groq-terms`:
 el Groq Services Agreement dice que sus servicios de nube y modelos no son para consumidores (son para desarrolladores y
 empresas) y exige tener 18 años. Sin estas confirmaciones V.A.B.S funciona con los modelos `:free` de OpenRouter o con
-modelos locales de Ollama. Qué sale de tu PC y quién decide sobre los datos: [PRIVACY.md](PRIVACY.md).
+modelos locales de Ollama. Qué sale de tu PC y quién decide sobre los datos: [PRIVACY.md](PRIVACY.es.md).
 
 ## Tu suscripción a ChatGPT (opcional)
 
@@ -349,12 +349,12 @@ Tu configuración, claves, chats, registros y notas se guardan en tu PC: las cla
 (exclúyelo de tu git si no quieres compartirlo). Lo que una petición necesita (tus mensajes y los trozos de archivos
 o de salida de comandos que usa el agente, tras ocultar los secretos que V.A.B.S reconoce) **se envía al proveedor de IA que
 uses**, y a Claude Code si lo activas; las búsquedas web van a DuckDuckGo. Solo los modelos locales (Ollama) lo mantienen todo en
-el PC. Detalles: [SECURITY.md](SECURITY.md#privacy).
+el PC. Detalles: [SECURITY.md](SECURITY.es.md#privacy).
 
 ## Configuración
 
 Las claves van en `.env` (sección de arriba, `/key` en el chat, o Ajustes → Conexiones). Otros ajustes (límites de la jaula, confianza de los dispositivos, memoria de los modelos
-locales): tabla «Useful settings» en [docs/en/INSTALL.md](docs/en/INSTALL.md). Las reglas que das a Claude en `CLAUDE.md`
+locales): tabla «Useful settings» en [docs/en/INSTALL.md](docs/es/INSTALL.md). Las reglas que das a Claude en `CLAUDE.md`
 (globales y por proyecto) valen también para V.A.B.S.
 
 <a id="linux-macos-and-windows"></a>
@@ -389,7 +389,7 @@ Solo en Linux: horarios `cal:<…>`, `--ollama-permission` (en los demás no hac
   los traducen los modelos gratuitos, no un hablante nativo. A Claude y a los modelos gratuitos se les pide responder en el idioma de la interfaz: es una
   instrucción que un modelo a veces puede ignorar.
 - Jaula completa para los comandos solo en Linux (ver la tabla de arriba); la voz en el PC requiere Python 3.11+.
-- Límites de seguridad y privacidad: [SECURITY.md](SECURITY.md#known-limitations).
+- Límites de seguridad y privacidad: [SECURITY.md](SECURITY.es.md#known-limitations).
 
 ## Documentación
 
@@ -412,7 +412,7 @@ La licencia es el texto oficial en inglés de la GNU GPL en [LICENSE](LICENSE), 
 
 ## Contribuir y pruebas
 
-Ver [CONTRIBUTING.md](CONTRIBUTING.md). Pruebas (sin red):
+Ver [CONTRIBUTING.md](CONTRIBUTING.es.md). Pruebas (sin red):
 
 ```bash
 source .venv/bin/activate

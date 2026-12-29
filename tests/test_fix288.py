@@ -70,6 +70,9 @@ def _offer(cmd, box, mode="normal", lost=None):
 def test_che_cosa_si_puo_ricordare():
     with env() as e:
         tb = _web(e).tb
+        if oscompat.IS_WIN:   # lì nessun comando si ricorda: non c'è la gabbia
+            assert _offer("rm a.txt", tb) is None and _offer("curl https://a.it", tb) is None
+            return
         with mock.patch.object(sandbox, "available", return_value=True), mock.patch.object(oscompat, "IS_WIN", False):
             for cmd, kind in {"rm a.txt": "elimina", "rm -r x": "elimina", "git rm a": "elimina", "rmdir x": "elimina", "mv a b": "sposta", "chmod +x a": "diritti",
                               "git checkout -- a": "git", "git restore a": "git"}.items():
@@ -153,11 +156,11 @@ def test_personalizzato_fa_chiedere_cio_che_di_norma_no():
             for call in (ex("write_file", path="c.txt", content="1"), ex("run_bash", command="python3 -c 'print(1)'"), ex("web_search", query="ciao"), ex("remember", note="ciao")):
                 r, ev, _ = await _ask(w, call, ok=False); assert ev and r.refused, r
             assert not (d / "c.txt").exists()
-            r, ev, _ = await _ask(w, ex("run_bash", command="ls")); assert ev is None                       # leggere no
+            if not oscompat.IS_WIN: r, ev, _ = await _ask(w, ex("run_bash", command="ls")); assert ev is None   # leggere no (su Windows ogni comando chiede)
             for tool, inp in (("Write", {"file_path": str(d / "z"), "content": "x"}), ("Bash", {"command": "python3 -c 'print(1)'"}), ("mcp__vabs__cerca_web", {"q": "x"}), ("mcp__vabs__leggi_pagina", {"url": "https://a.it"}),
                               ("mcp__vabs__ricorda", {"nota": "x"}), ("mcp__vabs__delega", {"permessi": "modifica", "compito": "x"})):
                 r, ev, _ = await _ask(w, core.decide(P, tool, inp), ok=False); assert ev and not r[0], tool
-                assert ("more" in ev) == (tool != "mcp__vabs__delega"), tool
+                assert ("more" in ev) == (tool != "mcp__vabs__delega" and not (tool == "Bash" and oscompat.IS_WIN)), tool
             r, ev, _ = await _ask(w, ex("write_file", path="c.txt", content="1"), scope="always"); assert ev["more"]["scopes"] == ["chat", "always"] and (d / "c.txt").exists()
             _, ev, _ = await _ask(w, ex("write_file", path="d.txt", content="1")); assert ev is None and S.asks("comandi")
             # dal web è entrato qualcosa: il segno resta anche passando dal Sì
@@ -213,6 +216,7 @@ def test_nell_app_con_strumenti_veri():
 
 
 def test_claude():
+    if oscompat.IS_WIN: return   # comandi mai ricordati e Bash di Claude spento: vedi test_piano_non_cambia_niente
     async def go():
         with env() as e:
             w = _spy(_web(e)); P = core.Perms.of(w.tb); d = w.tb.root
@@ -315,8 +319,9 @@ def test_rigenera_dopo_aver_cambiato_dei_file():
             sid = w.ag.session.id; await w.kind("code", new=True); await w.srv._command("/resume " + sid); assert w.ag.redo_turn and (await _turn(w, redo=True))[1].get("ask")
             f.write_text("mio"); s, r = await _turn(w, redo=True, files=True); assert s == 409 and f.read_text() == "mio" and w.ag.last_reply == "scritto due"   # l'ho cambiato io: non si butta
             R.scripts = [scrive("segreto", "node_modules/x.js"), {"text": "fatto"}]; await _turn(w, text="scrivi node_modules/x.js"); assert not w.ag.redo_ok    # fuori dalle istantanee
+            if oscompat.IS_WIN: return   # lì ogni comando aspetta un Sì
             R.scripts = [{"calls": [{"id": "1", "name": "run_bash", "arguments": {"command": "ls"}}]}, {"text": "visto"}]; await _turn(w, text="elenca i file della cartella")
-            assert w.ag.redo_ok is (not oscompat.IS_WIN) and not w.ag.redo_turn                                              # sola lettura: si rifà e basta
+            assert w.ag.redo_ok and not w.ag.redo_turn                                              # sola lettura: si rifà e basta
             R.scripts = [{"calls": [{"id": "1", "name": "run_bash", "arguments": {"command": "touch z"}}]}, {"text": "fatto"}]; await _turn(w, text="crea z con touch"); assert not w.ag.redo_ok
     if undo.enabled():
         run(go())
@@ -364,7 +369,7 @@ def test_incognito_non_lascia_tracce():
             await _turn(w, text=f"ricorda che mi piace {SEGRETO}", **here); await _turn(w, text=f"fammi il file chiesto.txt ({SEGRETO})", **here)
             assert (await _turn(w, text=f"fai una ricerca su {SEGRETO} e avvisami quando hai finito", **here))[0] in (202, 409)
             assert w.ag._recalls(f"cosa ci eravamo detti su {SEGRETO}?") is False and w.ag._memory_text(3000) == ""
-            assert [t for t in _tracce(e.root) if "/allegati/" not in t] == [], _tracce(e.root)
+            assert [t for t in _tracce(e.root) if "allegati" not in Path(t).parts] == [], _tracce(e.root)
             assert w.st._metas() == [] or all(SEGRETO not in json.dumps(m.title) for m in w.st._metas())
             s, r = await w.req("GET", "/api/chats"); assert s == 200 and "incognito-" not in json.dumps(r)
             from vabs import renew; w.srv.acted, w.srv.held = -1e9, 0; assert not renew.quiet(w.srv)
@@ -464,8 +469,9 @@ def test_piano_non_cambia_niente():
             for tool, inp, ok in (("Write", {"file_path": str(d / "b.txt"), "content": "x"}, False), ("Edit", {"file_path": str(d / "a.txt")}, False), ("NotebookEdit", {}, False),
                                   ("Bash", {"command": "rm a.txt"}, False), ("Bash", {"command": "ls && git commit -am x"}, False), ("Bash", {}, False), (mcp + "delega", {"compito": "x", "permessi": "modifica"}, False),
                                   (mcp + "ricorda", {}, False), (mcp + "programma_lavoro", {}, False), (mcp + "scarica_modello_locale", {}, False), (mcp + "nuovo", {}, False), ("Nuovo", {}, False),
-                                  ("Read", {"file_path": str(d / "a.txt")}, True), ("Bash", {"command": "ls -la"}, not oscompat.IS_WIN), ("Task", {}, True), (mcp + "delega", {"compito": "x", "permessi": "lettura"}, True), (mcp + "cerca_web", {"query": "x"}, True)):
+                                  ("Read", {"file_path": str(d / "a.txt")}, True), ("Bash", {"command": "ls -la"}, True), ("Task", {}, True), (mcp + "delega", {"compito": "x", "permessi": "lettura"}, True), (mcp + "cerca_web", {"query": "x"}, True)):
                 got = await asyncio.wait_for(core.decide(P, tool, inp), 20); assert got[0] is ok and (ok or oscompat.IS_WIN or got[1] == kinds.PLAN_NO), (tool, inp, got)
+            if oscompat.IS_WIN: assert (await core.decide_full(P, "Bash", {"command": "ls -la"}))[:2] == (False, oscompat.CLAUDE_BASH_REFUSED)
             assert w.srv._set_now()["mode"] == "plan" and not w.asked if hasattr(w, "asked") else True
             for n in ("strict", "normal", "auto"):
                 w.srv.set_setup(n); assert tb.setup == tb.mode == n and not tb.plan
