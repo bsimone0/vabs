@@ -143,13 +143,13 @@ def test_pagina_dice_dove_e_stato_scritto():
       reset(CHAT); hudOn = true; await send("che ore sono", true); out.voce = sent();""")
     if not o:
         return
-    assert o["prima"] == [[{"text": "ciao", "kind": "chat"}], "ciao", ["era per Chat"]], o["prima"]   # non parte e la bozza resta
+    assert o["prima"] == [[{"text": "ciao", "kind": "chat", "private": False}], "ciao", ["era per Chat"]], o["prima"]   # non parte e la bozza resta
     assert o["ancora"] == [[{"text": "ciao", "kind": "code"}], ""], o["ancora"]                      # secondo Invio: l'utente ha letto e vuole mandarlo qui
-    assert o["ritoccata"] == [{"text": "ciao!", "kind": "chat"}], o["ritoccata"]                       # continuare a scrivere non cambia dove è nata
+    assert o["ritoccata"] == [{"text": "ciao!", "kind": "chat", "private": False}], o["ritoccata"]                       # continuare a scrivere non cambia dove è nata
     assert o["portata"] == [{"text": "ciao", "kind": "code"}], o["portata"]                            # cambiato tipo da lui: la bozza lo segue
     assert o["svuotata"] == [{"text": "altro", "kind": "code"}] and o["dopo"] == ["chat", "code"], o
-    assert o["menu"] == [{"text": "/clear", "kind": "chat"}] and o["vecchio"] == [{"text": "ciao"}], o
-    assert o["voce"] == [{"text": "che ore sono", "kind": "chat"}], o["voce"]   # fix271: a voce si resta dove si è
+    assert o["menu"] == [{"text": "/clear", "kind": "chat", "private": False}] and o["vecchio"] == [{"text": "ciao"}], o
+    assert o["voce"] == [{"text": "che ore sono", "kind": "chat", "private": False}], o["voce"]   # fix271: a voce si resta dove si è
 
 
 # ---------------------------------------------------------------- 4. lavori in background mentre qualcuno parla

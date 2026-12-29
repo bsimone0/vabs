@@ -100,7 +100,14 @@ negligence.
 - **Rule files**: a `git` command that writes (`checkout`, `merge`, `stash`) can rewrite `CLAUDE.md` and imported files
   without Yes/No: after switching branch in someone else's project, check them again.
 - **Windows**: low integrity limits writes, not reads or the network. A command you approve can read your files and send
-  them out: the Yes/No is the real protection. A "low" label stays on the working folder.
+  them out: the Yes/No is the real protection. A "low" label stays on the working folder. (a .NET
+  program in there may not start; remove it with `icacls . /setintegritylevel "(OI)(CI)M"` from that folder). If you run V.A.B.S as
+  administrator, a command can also delete files outside the folder: don't.
+- **Remembered permissions** ("In this chat", "Always"): they cover a kind of action or that command in that folder. With
+  "Run commands" off, a command can also write files. Administrator rights, network access for commands and anything leaving
+  the folder are never remembered. "In this chat" lasts until you delete that chat or change mode, even if the service restarts (not in incognito).
+- **Incognito**: nothing stays on the PC, but online models receive the text, files you ask for stay, and the chat is visible
+  on other admin devices open at that moment. If the service restarts, it is lost.
 - **macOS**: the ban on `open` and `osascript` can be bypassed with a copy of the program.
 - **Secret filter**: it does not recognise a secret that is transformed (`base64`, `rev`), split, or read from a file the
   command does not name (variables, scripts). Do not keep real keys in the project: use `.agentignore`.

@@ -26,7 +26,7 @@ __all__ = ["begin_turn", "snapshot", "asnapshot", "preview", "restore", "history
 REF, REDO = "refs/vabs/undo", "refs/vabs/redo"
 AFTER = "refs/vabs/after"   # com'era la cartella a fine richiesta (per non attribuirle quello che cambia dopo)
 SHOW_MAX = 300_000          # byte: oltre, un file non si mostra nel diff
-EXCLUDES = [".git/", ".venv/", "venv/", "node_modules/", "__pycache__/", "*.pyc", ".vabs/", "logs/",
+EXCLUDES = ["allegati/incognito-*/", ".git/", ".venv/", "venv/", "node_modules/", "__pycache__/", "*.pyc", ".vabs/", "logs/",
             ".env", ".env.*", "*.vault", ".mypy_cache/", ".pytest_cache/"]   # niente segreti né roba rigenerabile
 MAX_FILES = 20000
 _TURN: dict[str, tuple[str, str]] = {}   # cartella -> (id, testo) della richiesta in corso (si annulla la richiesta intera)
@@ -151,6 +151,10 @@ def _ok_root(root: Path) -> bool:
 def _init(root: Path) -> None:
     g = git_dir(root)
     if (g / "HEAD").exists():
+        ex, want = g / "info" / "exclude", "\n".join(EXCLUDES) + "\n"   # le esclusioni nuove valgono anche per le istantanee già cominciate
+        if not ex.is_file() or ex.read_text(encoding="utf-8") != want:
+            (g / "info").mkdir(exist_ok=True)
+            ex.write_text(want, encoding="utf-8")
         return
     g.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "--git-dir", str(g), "init", "-q"], capture_output=True, timeout=30, check=True)
@@ -242,6 +246,16 @@ def restore(root: Path | str, pv: dict[str, Any]) -> list[str]:
     root = Path(root).resolve()
     cur = _git(root, "commit-tree", pv["tree"], "-m", f"{int(time.time())} prima di annullare").stdout.decode().strip()
     _git(root, "update-ref", REDO, cur)
+    lines = _apply(root, pv)
+    parent = _rev(root, pv["sha"] + "^")
+    if parent:
+        _git(root, "update-ref", REF, parent)
+    else:
+        _git(root, "update-ref", "-d", REF)
+    return lines
+
+
+def _apply(root: Path, pv: dict[str, Any]) -> list[str]:
     back, gone = [], []
     for st, path in pv["changes"]:
         (gone if st == "A" else back).append(path)
@@ -255,12 +269,42 @@ def restore(root: Path | str, pv: dict[str, Any]) -> list[str]:
         while d != root and d.is_dir() and not any(d.iterdir()):
             d.rmdir()
             d = d.parent
-    parent = _rev(root, pv["sha"] + "^")
-    if parent:
-        _git(root, "update-ref", REF, parent)
-    else:
-        _git(root, "update-ref", "-d", REF)
     return [f"↩ ripristinato: {p}" for p in back] + [f"✗ tolto (era nuovo): {p}" for p in gone]
+
+
+def redo_turn(root: Path | str, paths: list[str]) -> str | None:
+    """ «Rigenera», a fine richiesta: "" = non ha scritto niente (scritture rifiutate); l'id della richiesta = i file si possono rimettere
+    com'erano; None = qualcosa non è fra le istantanee, quindi la risposta non si rifà."""
+    root = Path(root)
+    try:
+        if not all(covered(root, p) for p in dict.fromkeys(paths)):
+            return None
+        turn, head = _turn_of(root)[0], _rev(root, REF)
+        return None if not turn else turn if head and _info(root, head)[2] == turn else ""
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+def last_turn(root: Path | str, turn: str) -> dict[str, Any] | None:
+    """Ciò che quella richiesta ha cambiato, se è ancora l'ultima e da allora nella cartella non è cambiato altro (una modifica a mano
+    dell'utente, o di un'altra chat, non si butta). Altrimenti None."""
+    root = Path(root)
+    head, after = _rev(root, REF), _rev(root, AFTER)
+    if not turn or not head or not after or not (_info(root, head)[2] == _info(root, after)[2] == turn) or _changes(root, after, tree := _current_tree(root)):
+        return None
+    pv = preview(root)
+    if pv is None or _info(root, pv["sha"])[2] != turn:   # scritti e rimessi com'erano nella stessa richiesta
+        pv = {"sha": head, "changes": [], "tree": tree}
+    return {**pv, "head": head, "after": after}
+
+
+def bring_back(root: Path | str, pv: dict[str, Any]) -> None:
+    """La risposta nuova non è arrivata: i file tornano com'erano prima di restore(), e con loro la storia di «annulla»."""
+    root = Path(root).resolve()
+    was = _git(root, "commit-tree", pv["tree"], "-m", f"{int(time.time())} risposta di prima").stdout.decode().strip()
+    _apply(root, {"sha": was, "changes": _changes(root, was, _current_tree(root))})
+    _git(root, "update-ref", REF, pv["head"])
+    _git(root, "update-ref", AFTER, pv["after"])
 
 
 def mark_after(root: Path | str) -> None:

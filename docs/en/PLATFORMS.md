@@ -36,7 +36,7 @@ every command asks Yes/No. No RAM/process limits. Services, jobs and autostart u
 (faster-whisper, Vosk) requires **Python 3.11+**. Python 3.14 and later are not in the lock yet: the installers stop
 with an explanation (no fallback without hashes). On Windows use Python from python.org, not the Microsoft Store one.
 
-**Language:** the interface is in English or Italian on every platform; the app also in Spanish, French, German, Portuguese and the languages you add (English by default, `/language` or `/lingua`,
+**Language:** the interface is in English or Italian on every platform; the app also in Chinese, Hindi, Arabic, Spanish, French, German, Portuguese and the languages you add (English by default, `/language` or `/lingua`,
 `VABS_LANG`). The documentation is in English and Italian.
 
 ## Why Windows has no sandbox, and what V.A.B.S does about it

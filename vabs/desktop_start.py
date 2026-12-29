@@ -177,12 +177,14 @@ def error_page(state: dict[str, Any], lang: str) -> str:
 
 
 class Api:
-    """Esposta alla schermata (pywebview js_api): Riprova / Chiudi. Solo questi due comandi."""
+    """Esposta alla schermata (pywebview js_api): Riprova / Chiudi. Solo questi due comandi.
+    Ciò che non è un comando comincia con «_»: pywebview esplora ogni attributo pubblico, e con la finestra lì dentro su Windows
+    percorreva senza fine gli oggetti di sistema e l'app restava ferma su «Controllo che tutto sia a posto…»."""
 
     def __init__(self) -> None:
         self.retry_ev = threading.Event()
         self.quit_ev = threading.Event()
-        self.window: Any = None
+        self._window: Any = None
 
     def retry(self) -> None:
         self.retry_ev.set()
@@ -190,9 +192,9 @@ class Api:
     def quit(self) -> None:
         self.quit_ev.set()
         self.retry_ev.set()
-        if self.window is not None:
+        if self._window is not None:
             try:
-                self.window.destroy()
+                self._window.destroy()
             except Exception:  # noqa: BLE001
                 pass
 

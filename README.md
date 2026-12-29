@@ -2,7 +2,7 @@
 
 ![V.A.B.S: the AI agent for your PC, from an app, your phone or your voice](docs/banner-en.png)
 
-**Language:** English · [Italiano](README.it.md)
+**Language:** English · [Italiano](README.it.md) · [中文](README.zh.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [العربية](README.ar.md)
 
 V.A.B.S is an assistant for coding and managing your PC, on Linux, macOS and Windows. You use it from an **app with
 Chat, Code and Talk** (a window on the PC, or your phone), by **voice**, or in the **terminal**. It sends everyday work to **free-tier AI
@@ -61,8 +61,8 @@ the confirmations it asks for.
 > **Interface language:** English by default, or Italian: `/language it` (back with `/language en`; Italian name
 > `/lingua it`) in the chat, or `VABS_LANG=it`. The switch changes texts, spoken voice, wake phrase, dictation and Claude's
 > replies. Commands and options have English names (`/undo`, `/key`, `--diagnostics`…); the Italian ones keep working.
-> The app, the voice and the replies also work in Spanish, French, German and Portuguese, and V.A.B.S can add other
-> languages: ask "add Polish".
+> The app and the replies also work in Chinese, Hindi, Spanish, Arabic, French, German and Portuguese, and V.A.B.S can add
+> other languages: ask "add Polish".
 
 ## Claude Code with far fewer tokens
 
@@ -382,7 +382,7 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/language it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
-  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; added languages
+  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; Chinese, Hindi and Arabic use the English one, and in Chinese and Hindi the browser's voice reads. Added languages
   are translated by the free models, not by a native speaker. Claude and the free models are instructed to reply in the interface language: it is an
   instruction to the model, which a model can occasionally ignore.
 - Full command sandbox only on Linux (see the table above); voice on the PC requires Python 3.11+.
@@ -404,8 +404,9 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 | Third-party licenses | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) |
 | IT/EN glossary | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
-The documents are written in Italian and translated into English: if the two versions differ, the Italian version
-prevails. The license is the official English text of the GNU GPL in [LICENSE](LICENSE), which is not translated.
+The documents are written in Italian and translated: if two versions differ, the Italian version
+prevails. This page is also in
+[Chinese](README.zh.md), [Hindi](README.hi.md), [Spanish](README.es.md) and [Arabic](README.ar.md), translated by an AI and not reviewed by native speakers. The license is the official English text of the GNU GPL in [LICENSE](LICENSE), which is not translated.
 
 ## Contributing and tests
 

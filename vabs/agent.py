@@ -23,6 +23,8 @@ import asyncio
 import os
 import json
 import re
+import secrets
+import shutil
 import time
 from pathlib import Path
 from typing import Any
@@ -250,6 +252,9 @@ def text_tool_call(text: str, allowed: set[str]) -> dict[str, Any] | None:
             "raw_arguments": json.dumps(args, ensure_ascii=False), "arguments_error": None}
 
 
+REDO_HEAT = 0.8   # «Rigenera» a 0.2 (la norma) ridava la stessa risposta quasi parola per parola
+
+
 class Agent:
     def __init__(self, router: Any, toolbox: ToolBox, ui: UI | None = None, cwd: str | Path | None = None,
                  max_steps: int = 25, pivot_log: str | Path = "logs/agent_pivots.jsonl",
@@ -273,6 +278,12 @@ class Agent:
         if self.core is not None:
             self.core.attach(toolbox)                  # permessi di Claude = stesse regole e stessa conferma dell'agente
         self.transcript: list[tuple[str, str]] = []    # chat intera dall'inizio, mai accorciata (/copy tutto)
+        self.private = False                           # chat in incognito: niente su disco, niente dalle chat di prima
+        self._private_files: Path | None = None
+        self.redo_turn = ""                            # quella risposta ha scritto dei file: la richiesta da disfare prima di rifarla (undo.redo_turn)
+        self.redo_ok = False                           # l'ultima risposta si può rigenerare: l'ha scritta un modello e non ha cambiato niente
+        self._planned = False                          # l'ultimo messaggio a Claude era in «piano»
+        self._redo = ""                                # turno rigenerato: la risposta scartata
         self._core_seen = 0                            # messaggi già visti dal cervello (il resto gli arriva riassunto)
         self._last_core: tuple[str | None, str | None] | None = None   # (effort, modello) dell'ultimo turno fatto da Claude
         self._core_failed = False                      # il cervello ha già fallito in questo turno: non richiamarlo
@@ -343,6 +354,8 @@ class Agent:
         """VABS.md (note + riassunti automatici delle chat, G6): condiviso da gratuiti e cervello Claude. con la memoria spenta solo
         le note; le ultime chat non ancora riassunte ci sono col titolo e l'ultima domanda."""
         from . import memory
+        if self.private:
+            return ""
         mem, on, text = self.cwd / MEMORY_FILE, memory.enabled(self._data()) and not memory.no_password(self.tools.confirm), ""   # a voce senza password: solo le note
         try:
             if mem.is_file() and mem.stat().st_size <= 20_000:
@@ -361,7 +374,7 @@ class Agent:
     def _recalls(self, user_text: str) -> bool:
         """si parla di una chat precedente? Con la memoria spenta, ospiti, lavori e deleghe non si cerca niente."""
         from . import memory
-        if self.unattended or self.guest or self.delegated or self.store is None or not memory.enabled(self._data()) or memory.no_password(self.tools.confirm):
+        if self.private or self.unattended or self.guest or self.delegated or self.store is None or not memory.enabled(self._data()) or memory.no_password(self.tools.confirm):
             return False
         words = user_words(user_text)
         return bool(RECALL.search(words) or (RECALL_FIRST.search(words) and sum(r == "user" for r, _ in self.transcript) <= 1))
@@ -371,7 +384,7 @@ class Agent:
 
     def _memorize_bg(self) -> None:
         """Una volta per chat: riassume in sottofondo le chat chiuse della cartella in VABS.md (modelli gratuiti)."""
-        if self.unattended or self.store is None or getattr(self, "_mem_started", False):
+        if self.private or self.unattended or self.store is None or getattr(self, "_mem_started", False):
             return
         self._mem_started = True
         from . import memory
@@ -432,8 +445,10 @@ class Agent:
             from . import rules
             if not talk and (rt := rules.load(self.cwd, 2000 if small else rules.MAX_CHARS)):
                 text += "\n\n## Regole (le stesse di Claude Code: valgono anche per te)\n" + rt + RULES_NOTE
-            if self.replies and not chat:   # una chiacchiera non tocca STATO.md; il 3B locale ripeteva la nota
+            if self.replies and not chat and not self.planning:   # una chiacchiera non tocca STATO.md; il 3B locale ripeteva la nota
                 text += "\n\n## Turno\n" + rules.turn_note(self.replies, project=not talk)
+        if self.planning and not chat:
+            text += "\n\n## Piano\n" + kinds.PLAN_TURN
         if self.tools.web == "off" and not chat:
             from .webtools import OFF_TURN
             text += "\n\n## Web\n" + OFF_TURN
@@ -446,6 +461,11 @@ class Agent:
         # lingua dell'interfaccia (VABS_LANG > /lingua > predefinita) anche per i modelli gratuiti, IN FONDO: vale
         # anche contro regole (CLAUDE.md) che chiedono l'italiano. Prima solo Claude (core.py) la riceveva.
         return text + i18n.reply_rule()
+
+    @property
+    def planning(self) -> bool:
+        """modalità «piano», che c'è solo in Code."""
+        return getattr(self.tools, "plan", False) is True and self.kind != kinds.CHAT
 
     def is_chat(self, user_text: str) -> bool:
         """Saluto o chiacchiera breve senza lavoro sul progetto (stesso criterio dello smistamento)."""
@@ -465,8 +485,10 @@ class Agent:
 
     # ------------------------------------------------------------------ sessioni
     def _persist(self) -> None:
-        if self.store and self.session and self.ctx.messages:
+        if self.store and self.session and self.ctx.messages and not self.private:
             try:
+                self.session.extra["redo"] = self.redo_ok   # ripresa la chat, il pulsante «Rigenera» c'è ancora
+                self.session.extra["redo_turn"] = self.redo_turn
                 self.session.mode, self.session.task = self.tools.mode, self.task
                 self.session.extra["kind"] = self.kind
                 cid = getattr(self.core, "session_id", None)   # eliminando la chat va via anche la copia di Claude Code
@@ -482,6 +504,9 @@ class Agent:
             raise ValueError(kinds.NOT_HERE)
         if self.store and self.session and self.session.id != meta.id:
             self.store.release(self.session.id)
+        self._set_private(False)
+        self.redo_ok = meta.extra.get("redo") is True
+        self.redo_turn = str(meta.extra.get("redo_turn") or "")
         self.ctx.clear()
         self.ctx.messages.extend(messages)
         self.ctx.summary = summary
@@ -505,7 +530,7 @@ class Agent:
 
     def transcript_add(self, role: str, text: str) -> None:
         self.transcript.append((role, text))
-        if self.store and self.session:
+        if self.store and self.session and not self.private:
             self.store.transcript_add(self.session.id, role, text)
 
     def change_dir(self, new: str | Path) -> Path:
@@ -530,12 +555,58 @@ class Agent:
             self.core.workdir = new
         self.new_session()                  # chiude anche il cervello: riparte lì, con gli strumenti di quel tipo
 
-    def new_session(self) -> None:
+    def _set_private(self, on: bool) -> None:
+        """accende o chiude l'incognito. Chiudendolo spariscono anche gli allegati di quella chat."""
+        gone, self._private_files = self._private_files, None
+        if gone is not None and not gone.is_symlink():
+            shutil.rmtree(gone, ignore_errors=True)
+        self.private = self.tools.private = on
+        for x in (self.core, self.learner, self.triage):   # Claude Code non tiene la sua copia; niente parole imparate dai messaggi
+            if x is not None:
+                x.private = on
+
+    def take_back(self) -> dict[str, Any] | None:
+        """ «Rigenera»: toglie l'ultima richiesta e la sua risposta. None = non si può; altrimenti ciò che serve a rimetterle."""
+        t, m = self.transcript, self.ctx.messages
+        if not self.redo_ok or len(t) < 2 or t[-1][0] != "assistant" or t[-2][0] != "user":
+            return None
+        at = next((i for i in range(len(m) - 1, -1, -1) if m[i].get("role") == "user" and m[i].get("content") == t[-2][1]), None)
+        if at is None:   # già finita nel riassunto
+            return None
+        had = {"turn": self.redo_turn, "ask": t[-2][1], "said": t[-1][1], "messages": list(m), "transcript": list(t), "replies": self.replies, "seen": self._core_seen, "summary": self.ctx.summary}
+        self._cut(at, len(t) - 2)
+        self._core_seen, self.replies, self._redo = min(self._core_seen, at), max(0, self.replies - 1), had["said"]
+        return had
+
+    def _cut(self, messages: int, rows: int) -> None:
+        del self.ctx.messages[messages:]
+        self.transcript = self.transcript[:rows]
+        if self.store and self.session and not self.private:
+            self.store.transcript_cut(self.session.id, rows)
+
+    def put_back(self, had: dict[str, Any]) -> None:
+        """La risposta nuova non è arrivata: tornano la richiesta e la risposta di prima."""
+        self._cut(0, len(had["transcript"]) - 2)
+        self.ctx.messages.extend(had["messages"])
+        self.ctx.summary, self.replies, self._core_seen = had["summary"], had["replies"], min(had["seen"], len(had["messages"]))
+        for role, text in had["transcript"][-2:]:
+            self.transcript_add(role, text)
+        self.last_reply, self.redo_ok, self.redo_turn = had["said"], True, had["turn"]
+        self._persist()
+
+    def new_session(self, private: bool = False) -> None:
         if self.store:
             if self.session:
                 self.store.release(self.session.id)
             self.session = self.store.new(self.cwd, self.tools.mode, self.task)
+        self._set_private(private and self.kind == kinds.CHAT)
+        if self.private and self.session is not None:   # solo in memoria: nessun file, nemmeno il segno «in uso»
+            from .attachments import chat_dir
+            self.session.id = kinds.PRIVATE_ID + secrets.token_hex(6)
+            self._private_files = self.cwd / chat_dir(self.session.id)
+        elif self.store and self.session is not None:
             self.store.mark_live(self.session.id)
+        self.redo_ok, self._redo, self.redo_turn = False, "", ""
         self.ctx.clear()
         self.transcript = []
         self._mem_started = False   # la chat appena chiusa verrà riassunta alla prima richiesta della nuova
@@ -565,6 +636,7 @@ class Agent:
         if watch is not None and not self.unattended and not self.delegated:   # qui la richiesta è davvero dell'utente
             watch.begin(user_words(user_text), self.ctx.messages, getattr(self.session, "extra", None), self.ctx.summary)
         self._turn_began, self._turn_who = False, "free"
+        self.redo_ok = False
         from .llm_router import EXCLUDE
         # ospiti dell'app web = altri utenti: Gemini solo coi servizi a pagamento nel SEE → mai per loro (provider_terms)
         from .provider_terms import guest_exclusions   # allowlist ospiti (solo provider verificati) + esclusioni fisse
@@ -573,6 +645,7 @@ class Agent:
             try:
                 await self._run_turn(user_text)
             finally:
+                self._redo = ""
                 if tok is not None:
                     EXCLUDE.reset(tok)
             if self._turn_began and self.verify_on and self.kind == kinds.CODE and not self.guest and not self.delegated and not self.unattended:
@@ -636,7 +709,7 @@ class Agent:
             self.replies += 1
             self.ui.notice(turn_banner(self.replies, project=self.kind == kinds.CODE))
         if not self.guest and not self.delegated and not undo.is_undo_request(user_text) and calc.answer(user_text) is None:
-            undo.begin_turn(self.tools.root, user_text)   # «annulla» toglie tutte le modifiche di una richiesta
+            undo.begin_turn(self.tools.root, "" if self.private else user_text)   # «annulla» toglie tutte le modifiche di una richiesta
             self._turn_began = True
         conto = calc.answer(user_text)   # «quanto fa 17 per 23?» lo calcola V.A.B.S (zero token, mai sbagliato)
         from .memory import remember_request
@@ -663,7 +736,7 @@ class Agent:
             self.ui.turn_end()
             return
         self._skills_free = False
-        self.ctx.system_prompt = self._system_text(chat=self.is_chat(user_text))
+        self.ctx.system_prompt = self._system_now(chat=self.is_chat(user_text))
         self.ctx.add({"role": "user", "content": user_text})
         self.transcript_add("user", user_text)
         self.fail_streak = self.pivots = 0
@@ -697,7 +770,7 @@ class Agent:
         else:
             self.turn_task = self.task
         think = self._think_now(user_text)
-        if think in ("high", "xhigh") and self.turn_task == "fast" and not is_greeting(user_words(user_text)):
+        if (think in ("high", "xhigh") or self.planning) and self.turn_task == "fast" and not is_greeting(user_words(user_text)):
             self.turn_task = "smart"
         continued, cont_text = 0, ""   # riprese dopo una risposta tagliata (finish_reason «length»)
         echo_retry = False   # una sola nuova prova se il modello ripete solo il contatore
@@ -728,6 +801,8 @@ class Agent:
             tools = usable + [CLAUDE_SCHEMA] if self._claude_on() else usable
             if self.guest:
                 tools = [t for t in TOOL_SCHEMAS if t["function"]["name"] in GUEST_TOOLS]
+            if self.planning:
+                tools = [t for t in tools if t["function"]["name"] in kinds.PLAN_TOOLS or t is CLAUDE_SCHEMA]
             if self.tools.web == "off":   # chi non può usarli non li vede
                 from .webtools import TOOLS as WEB_TOOLS
                 tools = [t for t in tools if t["function"]["name"] not in WEB_TOOLS]
@@ -758,7 +833,7 @@ class Agent:
                     self.router.wait_budget = CLAUDE_WAIT_BUDGET if self._claude_on() and not self._core_failed else None
                 except AttributeError:
                     pass
-                stream = self.router.stream(self.ctx.build(), tools=tools, task=self.turn_task, **pre, **more)
+                stream = self.router.stream(self.ctx.build(), tools=tools, task=self.turn_task, **pre, **more, **({"temperature": REDO_HEAT} if self._redo else {}))
                 try:
                     async for ev in stream:
                         t = ev["type"]
@@ -799,7 +874,7 @@ class Agent:
                         raise
                     retried_small = True
                     # il prompt era dimensionato sul modello grande: ora che risponde un piccolo memoria e regole si accorciano
-                    self.ctx.system_prompt = self._system_text(chat=self.is_chat(user_text))
+                    self.ctx.system_prompt = self._system_now(chat=self.is_chat(user_text))
                     self.ui.notice("provider grandi non disponibili: comprimo il contesto per quelli piccoli e riprovo")
                     continue
                 if shown := strip.flush():
@@ -813,7 +888,7 @@ class Agent:
                     echo_retry = True
                     self.ui.reset()
                     self.ui.notice("il modello ha ripetuto solo il contatore dei turni: riprovo")
-                    self.ctx.system_prompt = self._system_text(chat=True)
+                    self.ctx.system_prompt = self._system_now(chat=True)
                     continue
                 parts = [strip_counter("".join(parts))]   # niente contatore finto in cronologia
                 if not calls and (tc := text_tool_call("".join(parts), {t["function"]["name"] for t in (tools or [])} | ({lean_tools.ALTRI} if tools else set()))):
@@ -904,8 +979,22 @@ class Agent:
         finally:
             if self.last_reply.strip():
                 self.transcript_add("assistant", self.last_reply)
+            self.redo_ok = bool(self.last_reply.strip()) and not getattr(self.ui, "acted", True)   # rifare un'azione no
+            self.redo_turn = ""
+            if self.redo_ok and (wrote := getattr(self.ui, "wrote", [])):
+                turn = undo.redo_turn(self.tools.root, wrote)
+                self.redo_ok, self.redo_turn = turn is not None, turn or ""
             self._persist()
             self.ui.turn_end()
+
+    def _system_now(self, chat: bool) -> str:
+        return self._system_text(chat=chat) + (f"\n\n{self._redo_note()}" if self._redo else "")
+
+    def _redo_note(self) -> str:
+        """Senza dirlo, a temperatura bassa, il modello riscrive quasi la stessa cosa."""
+        return ("L'utente ha premuto «Rigenera»: la risposta qui sotto non lo convinceva e non la vede più. Rispondi di nuovo da capo alla sua richiesta, con un "
+                "altro taglio (struttura, esempi, grado di dettaglio) e correggendo ciò che era sbagliato o mancava. Se i fatti erano giusti restano quelli: non inventare "
+                "per essere diverso. Non nominare la risposta di prima. Se aveva scritto dei file, sono già tornati com'erano prima: rifai il lavoro.\nRISPOSTA SCARTATA:\n" + self._redo[:2000])
 
     # ------------------------------------------------------------------ V.A.B.S 2: cervello Claude, gratuiti come ripiego
     def _core_on(self) -> bool:
@@ -1047,7 +1136,7 @@ class Agent:
             if guard is not None:   # i file citati dalla skill si possono leggere (quelle di terzi restano chiuse nei dati di V.A.B.S)
                 guard.read_roots = tuple(sk[n].folder.resolve() for sk in (self._skill_index.skills(),) for n in self._skills_now if n in sk)
             self._how(self._skill_note().removeprefix(" · "))
-            self.ctx.system_prompt = self._system_text(chat=False)
+            self.ctx.system_prompt = self._system_now(chat=False)
 
     def _skill_note(self) -> str:
         return f" · skill: {', '.join(self._skills_now)}" if self._skills_now else ""
@@ -1080,16 +1169,21 @@ class Agent:
     async def _via_core(self, user_text: str, effort: str | None = None, model: str | None = None) -> bool:
         """True = turno gestito da Claude. False = ripiego sul vecchio agente gratuito (limite, errore, non disponibile)."""
         core = self.core
+        if self.private and not core.keeps(effort):   # type: ignore[union-attr]
+            self._core_seen, self._core_rules_sent = 0, False   # niente ripresa da disco, la conversazione gliela ridà V.A.B.S
         missed = self.ctx.messages[self._core_seen:-1]   # turni fatti dai gratuiti mentre Claude era in pausa/spento
         prompt = user_text
         if self._rules_active():   # il cervello è isolato dalla memoria dell'utente: le regole gliele passa V.A.B.S
             from . import rules
             talk = self.kind == kinds.CHAT   # in una Chat solo il contatore, niente scheda del progetto
-            head = rules.turn_note(self.replies, project=not talk)
+            head = rules.turn_note(self.replies, project=not talk and not self.planning)
             if not talk and not self._core_rules_sent and (rt := rules.card(self.cwd)):   # scheda progetto compatta
                 head = "Scheda del progetto: regole (le stesse di Claude Code, valgono anche per te), mappa e stato recente:\n" \
                     + rt + "\n\n" + head
             prompt = f"({head})\n\n{prompt}"
+        if self.planning or self._planned:   # a ogni messaggio, e una volta quando finisce: la sessione di Claude ricorda le istruzioni di prima
+            prompt = f"({kinds.PLAN_TURN if self.planning else kinds.PLAN_OVER})\n\n{prompt}"
+        self._planned = self.planning
         from . import memory, webtools
         if self.tools.web == "off" or self._web_first(user_text):
             prompt = f"({webtools.OFF_TURN if self.tools.web == 'off' else webtools.ON_TURN})\n\n{prompt}"
@@ -1100,6 +1194,8 @@ class Agent:
             hist = self._recent_history(3000, missed)
             if hist:
                 prompt = f"(Nel frattempo, con i modelli gratuiti:\n{hist})\n\n{prompt}"
+        if self._redo:
+            prompt = f"({self._redo_note()})\n\n{prompt}"
         if self._skill_index is not None and self._skills_now:   # solo le skill scelte per questo messaggio
             prompt = self.skills.inject(self._skills_now, self._skills_sent) + prompt
             self._skills_last = (list(self._skills_now), user_text)
@@ -1158,14 +1254,17 @@ class Agent:
         san = getattr(self.router, "san", None)
         if self._core_on():   # V.A.B.S 2: la richiesta difficile va al cervello (stessa sessione, ragionamento alto)
             from .core import EFFORT_FIX
-            if self.kind == kinds.CODE:   # cercare e scaricare modelli non è da Chat
+            if self.planning:
+                prompt = f"({kinds.PLAN_TURN})\n\n{prompt}"
+                self._planned = True
+            elif self.kind == kinds.CODE:   # cercare e scaricare modelli non è da Chat
                 prompt += SQUAD_NOTE
             self._show_claude(self.models.best(2) if self.models is not None else "sonnet", EFFORT_FIX)
             out = await self.core.ask(prompt, self.ui, san.redact if san is not None else None, effort=EFFORT_FIX,
                                         model=self.models.best(2) if self.models is not None else "sonnet")  # type: ignore[union-attr]
             if out.ok:
                 self._core_seen = len(self.ctx.messages) + 1
-        elif self.kind == kinds.CHAT:   # il vecchio ponte aveva comandi e modifiche: da una Chat mai
+        elif self.kind == kinds.CHAT or self.planning:   # il vecchio ponte aveva comandi e modifiche: da una Chat mai, e nemmeno in «piano»
             from .core import Outcome
             out = Outcome(False, "Claude ora non è disponibile: riprova più tardi")
         else:
@@ -1221,6 +1320,8 @@ class Agent:
         return PIVOT_NOTE.format(n=4, attempts=attempts), False
 
     def _log_pivot(self, attempts: str) -> None:
+        if getattr(self, "private", False):
+            return
         try:
             self.pivot_log.parent.mkdir(parents=True, exist_ok=True)
             rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "AGENT_PIVOT", "pivot": self.pivots, "attempts": self.router.san.redact(attempts)}   # prima del JSON: lì gli a capo sono «\\n»
@@ -1266,9 +1367,9 @@ class Agent:
         self.auto = False
         self.task = self.turn_task = task
 
-    def clear(self) -> None:
+    def clear(self, private: bool = False) -> None:
         if self.store:
-            self.new_session()
+            self.new_session(private)
         else:
             self.ctx.clear()
             self._last_core = None

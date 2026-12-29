@@ -546,7 +546,7 @@ def _js(prova):
 def test_scheda_impostazioni():
     nav = re.findall(r'data-s="(\w+)"', HTML[(n := HTML.index('<nav id="oNav"')):HTML.index("</nav>", n)])
     sez = re.findall(r'<section data-o="(\w+)"', HTML)
-    assert sorted(nav) == sorted(sez) and set(nav) == {"aspetto", "lingua", "voce", "notifiche", "chat", "modelli", "collegamenti", "skill", "lavori", "telefono", "memoria", "archivio", "privacy", "cura"}
+    assert sorted(nav) == sorted(sez) and set(nav) == {"aspetto", "lingua", "voce", "notifiche", "chat", "modelli", "collegamenti", "skill", "permessi", "lavori", "telefono", "memoria", "archivio", "privacy", "cura"}
     opts = json.loads("{" + ",".join(f'"{k}":"{v}"' for k, v in re.findall(r'(\w+): "([^"]+)"', re.search(r"const OPTS = \{(.*?)\}", JS).group(1))) + "}")
     assert set(opts) == set(nav)
     tiles = HTML[HTML.index('<div id="tiles"'):HTML.index("</aside>")]

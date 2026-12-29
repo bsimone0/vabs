@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .escalate import DENY_TOOLS, _kill, _short, child_env, find_claude
-from . import i18n, kinds, oscompat, undo
+from . import i18n, kinds, oscompat, permits, undo
 
 HOME = Path(__file__).resolve().parent.parent
 MCP_NAME = "vabs"
@@ -325,6 +325,16 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
                                                           keep_rules=sandbox.keeps_rules(perms.mode, risk.level, cmd))}
 
 
+def _planned(perms: Perms, tool: str, inp: dict[str, Any]) -> bool:
+    """modalità «piano»: solo ciò che non cambia niente. La squadra solo a leggere, i comandi solo se di sola lettura."""
+    from .safety import classify_command
+    name = tool.removeprefix(f"mcp__{MCP_NAME}__")
+    if name != tool:
+        return name in kinds.PLAN_MCP and (name != "delega" or str(inp.get("permessi", "")) != "modifica")
+    cmd = str(inp.get("command") or "")
+    return tool in kinds.PLAN_BUILTIN and (tool != "Bash" or (bool(cmd) and classify_command(cmd, "strict", perms.root, perms.guard).level == "auto"))
+
+
 async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[bool, str]:
     """(consentito, motivo). Nessuna UI collegata = nessuno può confermare: si nega tutto ciò che non è sicuro."""
     if perms is None and tool not in CONFIRM_TOOLS and (tool.startswith(f"mcp__{MCP_NAME}__") or tool in AUTO_TOOLS):
@@ -333,22 +343,29 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         return False, "nessuna interfaccia collegata per confermare"
     if perms.kind == kinds.CHAT and tool not in CHAT_OK:   # prima di ogni Sì/No
         return False, kinds.DENIED
+    plan = getattr(perms.box, "plan", False) is True and perms.kind != kinds.CHAT   # si legge e basta, senza domande
+    if plan and not _planned(perms, tool, inp):
+        return False, kinds.PLAN_NO
+    if getattr(perms.box, "private", False) and tool.removeprefix(f"mcp__{MCP_NAME}__") in kinds.NOT_PRIVATE:
+        return False, kinds.PRIVATE_NO
     if tool in WEB_TOOLS and getattr(perms.box, "web", "") == "off":   # anche in auto
         from . import webtools
         return False, webtools.OFF_NOTE
     if tool in CONFIRM_TOOLS:   # cambia la configurazione di V.A.B.S: sempre Sì/No dell'utente
         ok = await perms.confirm(CONFIRM_TOOLS[tool], _short(inp))
         return ok, "" if ok else "rifiutato dall'utente"
-    if tool == f"mcp__{MCP_NAME}__delega" and str(inp.get("permessi", "")) == "modifica" and perms.mode == "strict":
+    if tool == f"mcp__{MCP_NAME}__delega" and str(inp.get("permessi", "")) == "modifica" and (perms.mode == "strict" or permits.tight(perms.box)):
         # in strict anche le scritture fatte dalla squadra per conto di Claude chiedono Sì/No
         ok = await perms.confirm("Claude vuole far modificare file alla squadra gratuita", _short(inp))
         return ok, "" if ok else "rifiutato dall'utente (modalità strict)"
     watch = getattr(perms.box, "watch", None)   # istruzioni nascoste in allegati, immagini e pagine
     doubt = watch is not None and perms.mode == "normal" and watch.unasked()
-    if tool in (f"mcp__{MCP_NAME}__cerca_web", f"mcp__{MCP_NAME}__ricorda") and (perms.mode == "strict" or (doubt and tool.endswith("__ricorda"))):
+    asked = "web" if tool in WEB_TOOLS else "note" if tool == f"mcp__{MCP_NAME}__ricorda" else ""
+    if asked and (permits.must(perms.box, asked) or (doubt and asked == "note") or (perms.mode == "strict" and not plan and tool.endswith(("__cerca_web", "__ricorda")))):
         title = "Claude vuole salvare una nota" if tool.endswith("__ricorda") else "Claude vuole cercare sul web"   # in strict come i modelli gratuiti
-        ok = await perms.confirm(watch.title(title) if doubt else title, _short(inp))
-        return ok, "" if ok else "rifiutato dall'utente"
+        ok = await permits.ask(perms.box, perms.confirm, watch.title(title) if doubt else title, _short(inp), permits.for_kind(asked, perms.box))
+        if not ok:   # con un Sì si prosegue: più sotto si segna che dal web è entrato qualcosa
+            return False, "rifiutato dall'utente"
     if doubt and tool == f"mcp__{MCP_NAME}__delega" and str(inp.get("permessi", "")) == "modifica":
         ok = await perms.confirm(watch.title("Claude vuole far modificare file alla squadra gratuita"), _short(inp))
         return ok, "" if ok else "rifiutato dall'utente"
@@ -356,7 +373,7 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         from . import esterni
         if (tool == "Read" and str(inp.get("file_path", "")).lower().endswith((*esterni.IMAGES, ".pdf"))) or esterni.names_attachment(json.dumps(inp, ensure_ascii=False, default=str), "", perms.root):
             watch.saw(Path(str(inp.get("file_path") or "allegato")).name)
-    if watch is not None and tool == f"mcp__{MCP_NAME}__cerca_web":
+    if watch is not None and tool == f"mcp__{MCP_NAME}__cerca_web":   # anche dopo il Sì
         watch.saw("ricerca web", False)
     if watch is not None and tool == f"mcp__{MCP_NAME}__cerca_note":   # nelle chat di prima possono esserci pagine e allegati
         from . import memory
@@ -381,10 +398,10 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         # sovrascrivere un file che «annulla» non recupera (ignorato, escluso, istantanee spente) chiede
         lost = Path(target).exists() and not await asyncio.to_thread(undo.covered, perms.root, target)
         from .rules import is_rule_file
-        if (perms.mode == "strict" or Path(target).name == ".agentignore" or sandbox.is_protected(perms.root, target) or lost
+        if (perms.mode == "strict" or permits.must(perms.box, "scrivi") or Path(target).name == ".agentignore" or sandbox.is_protected(perms.root, target) or lost
                 or (perms.mode == "normal" and is_rule_file(perms.root, target)) or doubt):
-            ok = await perms.confirm((watch.title if doubt else str)(f"Claude vuole modificare {target}") + (" (⚠ NON recuperabile con «annulla»)" if lost else ""),
-                                     _short(inp))   # anche hook git, .claude/…
+            ok = await permits.ask(perms.box, perms.confirm, (watch.title if doubt else str)(f"Claude vuole modificare {target}") + (" (⚠ NON recuperabile con «annulla»)" if lost else ""),
+                                   _short(inp), permits.for_write(target, perms.box, perms.root, lost))   # anche hook git, .claude/…
             if ok:
                 await undo.asnapshot(perms.root, f"Claude {tool} {target}")
             return ok, "" if ok else "rifiutato dall'utente"
@@ -398,7 +415,8 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
         bad = perms.guard.command_violations(cmd, perms.root)
         if bad:
             return False, "; ".join(bad)[:300]
-        risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
+        how = "strict" if permits.must(perms.box, "comandi") else perms.mode
+        risk = classify_command(cmd, how, perms.root, perms.guard)
         if doubt and risk.level == "auto" and classify_command(cmd, "strict", perms.root, perms.guard).level != "auto":
             ok = await perms.confirm(watch.title("Claude vuole eseguire un comando"), cmd)
             if not ok:
@@ -416,12 +434,12 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
                     return False, "l'utente ha scelto di saltare questo comando: trova un'alternativa dentro la cartella"
         elif risk.level != "auto":
             from .safety import risky_parts
-            part = risky_parts(cmd, perms.mode, perms.root, perms.guard)
+            part = risky_parts(cmd, how, perms.root, perms.guard)
             from . import automode
             lost = await asyncio.to_thread(automode.unrecoverable, cmd, perms.root)
-            ok = await perms.confirm("Claude vuole eseguire un comando" + (f". Da confermare: {part}" if part else ""),
-                                     cmd + ("\n" + "; ".join(risk.reasons) if risk.reasons else "")
-                                     + (f"\n⚠ NON recuperabile: {lost}" if lost else ""))
+            ok = await permits.ask(perms.box, perms.confirm, "Claude vuole eseguire un comando" + (f". Da confermare: {part}" if part else ""),
+                                   cmd + ("\n" + "; ".join(risk.reasons) if risk.reasons else "")
+                                   + (f"\n⚠ NON recuperabile: {lost}" if lost else ""), permits.for_command(cmd, risk, perms.mode, perms.box, lost))
             if not ok:
                 return False, BASH_REFUSED
         await undo.asnapshot(perms.root, "Claude Bash " + cmd[:150])
@@ -452,6 +470,7 @@ class ClaudeCore:
         self.python = python or sys.executable
         self.timeout = float(os.getenv("VABS_CLAUDE_TIMEOUT", "1800"))
         self.session_id: str | None = None
+        self.private = False   # chat in incognito
         self.proc: asyncio.subprocess.Process | None = None
         self._lock = asyncio.Lock()
         self.perms: Perms | None = None
@@ -583,9 +602,17 @@ class ClaudeCore:
             a += ["--effort", self.effort]
         self._argv_effort = self.effort
         self._argv_lang = i18n.lang_key()   # la lingua delle risposte è nel prompt di sistema: cambiata con /lingua → si riparte
-        if self.session_id:
+        if self.private:   # Claude Code non tiene la sua copia della conversazione, quindi non si può nemmeno riprendere
+            a.append("--no-session-persistence")
+        elif self.session_id:
             a += ["--resume", self.session_id]
         return a
+
+    def keeps(self, effort: str | None) -> bool:
+        """la prossima richiesta va allo stesso processo? In incognito uno nuovo riparte da zero e va informato."""
+        p = self.proc
+        want = effort or EFFORT_NORMAL or None
+        return p is not None and p.returncode is None and getattr(self, "_argv_lang", None) in (None, i18n.lang_key()) and (want == self.effort or want in LIVE_EFFORTS)
 
     @staticmethod
     def set_model_line(model: str) -> bytes:
@@ -767,6 +794,8 @@ class ClaudeCore:
                             texts.append(body)
                         elif c.get("type") == "tool_use":
                             ui.notice(f"claude ▸ {c.get('name')} {_short(c.get('input'))}")
+                            if (used := getattr(ui, "used", None)) is not None:
+                                used(str(c.get("name")))
                 elif kind == "user" and web_ids:   # gli indirizzi trovati da Claude si possono aprire senza domande
                     body = (ev.get("message") or {}).get("content")
                     for c in body if isinstance(body, list) else []:

@@ -103,7 +103,14 @@ dell'autore non copre la colpa grave.
 - **File delle regole**: un comando `git` che scrive (`checkout`, `merge`, `stash`) può riscrivere `CLAUDE.md` e i file
   importati senza Sì/No: dopo aver cambiato ramo in un progetto altrui, ricontrollali.
 - **Windows**: l'integrità bassa limita le scritture, non le letture né la rete. Un comando che approvi può leggere i
-  tuoi file e mandarli fuori: il Sì/No è la protezione vera. Sulla cartella di lavoro resta un'etichetta «low».
+  tuoi file e mandarli fuori: il Sì/No è la protezione vera. Sulla cartella di lavoro resta un'etichetta «low»
+  (un programma .NET lì dentro può non partire; si toglie con `icacls . /setintegritylevel "(OI)(CI)M"` da quella cartella). Se avvii
+  V.A.B.S come amministratore, un comando può anche eliminare file fuori dalla cartella: non farlo.
+- **Permessi ricordati** («In questa chat», «Sempre»): valgono per tipo di azione o per quel comando in quella cartella. Con
+  «Eseguire comandi» spento, un comando può anche scrivere file. Amministratore, rete dei comandi e ciò che esce dalla
+  cartella non si ricordano mai. «In questa chat» vale fino a quando elimini quella chat o cambi modalità, anche se il servizio si riavvia (non in incognito).
+- **Incognito**: niente resta sul PC, ma i modelli online ricevono il testo, i file che chiedi di creare restano, e la chat
+  si vede dagli altri dispositivi admin aperti in quel momento. Se il servizio si riavvia, va persa.
 - **macOS**: il divieto su `open` e `osascript` si aggira con una copia del programma.
 - **Filtro dei segreti**: non riconosce un segreto trasformato (`base64`, `rev`), spezzato, o letto da un file che il
   comando non nomina (variabili, script). Non tenere chiavi vere nel progetto: usa `.agentignore`.

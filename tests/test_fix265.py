@@ -278,7 +278,7 @@ def test_riga_di_code():
       await open(); out.cartelle = [$("#kpop").hidden, $("#kpop").innerHTML, $("#kDir").attrs["aria-expanded"]]; await tap("#kpop", {i: "2"}); out.scelta = [calls.pop(), $("#kpop").hidden, $("#kDir").attrs["aria-expanded"]];
       await open(); calls.length = 0; await tap("#kpop", {i: "1"}); out.attuale = [calls.length, $("#kpop").hidden];
       await open(); $("#gate").c.clear(); out.indietro = [window.vabsBack(), $("#kpop").hidden]; await open(); await $("#kDir").click(); out.richiude = $("#kpop").hidden;
-      reset(CODE); popClose(); await $("#kMode").click(); out.modi = $("#kpop").innerHTML; await tap("#kpop", {i: "2"}); out.modo = calls.pop();
+      reset(CODE); popClose(); await $("#kMode").click(); out.modi = $("#kpop").innerHTML; await tap("#kpop", {i: "3"}); out.modo = calls.pop();
       reset(CODE); await $("#kMode").click(); busy = true; await tap("#kpop", {i: "0"}); out.occupato = [calls.length, [...said]];
       reset(CODE); popClose(); reply["/api/kind"] = {error: "solo admin"}; await $("#kDir").click(); out.no = [$("#kpop").hidden, [...said]];
       reset(CODE); await $("#kMode").click(); kindSeen(CHAT); out.sparisce = $("#kpop").hidden;""")
@@ -290,7 +290,7 @@ def test_riga_di_code():
     assert html.count('class="ct"') >= 3 and "chat nuova" in html, html   # .ct = nomi dell'utente: mai tradotti
     assert o["scelta"] == [["/api/send", {"text": "/cartella ~/progetti/annulla"}], True, "false"], o["scelta"]
     assert o["attuale"] == [0, True] and o["indietro"] == [True, True] and o["richiude"] is True, o
-    assert all(x in o["modi"] for x in ("sola lettura", "normale", ">auto<")) and o["modo"] == ["/api/send", {"text": "/mode auto"}], o["modi"]
+    assert all(x in o["modi"] for x in ("piano", "sola lettura", "normale", "personalizzato", ">auto<")) and o["modo"] == ["/api/tools", {"act": "perm_setup", "level": "auto"}], o["modi"]
     assert o["occupato"][0] == 0 and "sto già rispondendo" in o["occupato"][1][0][1], o["occupato"]
     assert o["no"][0] is True and o["no"][1][0][0] == "sys err" and o["sparisce"] is True, o
 

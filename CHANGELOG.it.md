@@ -8,6 +8,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Aggiunto
+- Modalità «piano», in Code: V.A.B.S legge il progetto e scrive solo la scaletta. Non cambia file, non esegue comandi che modificano qualcosa e non lo chiede nemmeno: per eseguire il piano cambi modalità e scrivi «procedi». Dal PC, Maiusc+Tab nella casella passa alla modalità dopo.
+- App: Impostazioni → Permessi. Scegli quando V.A.B.S ti chiede Sì o No (piano, sola lettura, normale, auto) o decidi voce per voce con «personalizzato». Alle domande si risponde anche «In questa chat» o «Sempre»; amministratore, rete dei comandi e ciò che esce dalla cartella chiedono ogni volta.
+- App: chat in incognito, col fantasma accanto a «Nuova chat» (solo in Chat). Su questo PC non resta niente; i modelli online ricevono comunque ciò che scrivi.
+- App: sotto ogni risposta anche «Rigenera», il pollice in giù e la bandierina per segnalare un problema. Se la risposta aveva cambiato dei file, «Rigenera» prima chiede e li rimette com'erano.
+- App in cinese, hindi e arabo, già pronte: con inglese e spagnolo sono le cinque lingue più parlate. Il README è in tutte e cinque. Traduzioni fatte da un'IA, non rilette da madrelingua.
 - Impostazioni → Collegamenti (o `./vabs.sh --collegamenti`): incolli la chiave di un'altra IA e V.A.B.S dice di chi è e se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa, con un tetto di richieste al giorno; gli ospiti non lo usano mai. Chiavi, spesa e condizioni si decidono solo dal PC. Provato con fornitori finti, non con chiavi a pagamento vere
 - App: memoria delle chat precedenti, che si accende e si spegne in Impostazioni → Memoria. V.A.B.S riassume le chat finite con i modelli gratuiti e, quando parli di una precedente, cerca in quelle salvate sul PC. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella. Puoi guardare che cosa ricorda, correggerlo, eliminare una nota o cancellare tutti i riassunti. `VABS_MEMORY=off` la tiene spenta.
 - App: scegli quanto pensa il modello, col pulsante sopra la casella: Automatico, Basso, Medio, Alto o Massimo. Vale per ciò che scrivi, con Claude, Gemini, Groq e OpenRouter; gli altri modelli rispondono come sempre.
@@ -40,6 +45,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- Windows: al primo avvio l'app poteva restare ferma su «Controllo che tutto sia a posto…», e sugli schermi bassi la finestra finiva sotto la barra delle applicazioni.
+- Windows: `install.ps1 -Voice` si fermava a metà se mancava `winget`.
+- Windows: `uninstall.ps1` lasciava sul PC i testi dei comandi eseguiti nell'ultimo giorno.
+- App: «Ascolta» continua quando passi a un'altra app o torni in quella di V.A.B.S; si ferma se il telefono si blocca o lo schermo si spegne.
 - App sul PC: a computer carico non dice più che la porta è occupata da un altro programma mentre V.A.B.S si sta ancora avviando. Inoltre aspetta di più.
 - App: le domande che il browser mostrava in una finestra sua ora fanno parte dell'app.
 - App: un download lasciato a metà non impedisce più al servizio di chiudersi. Prima l'app poteva restare irraggiungibile finché il download non finiva.
@@ -64,6 +73,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Memoria delle chat: i riassunti automatici in `VABS.md` e nelle note non vanno più persi e non restano a metà. Alcuni modelli gratuiti finivano lo spazio ragionando, prima di scrivere.
 
 ### Sicurezza
+- Windows: se V.A.B.S era installato dentro la cartella di lavoro, dal primo comando approvato in poi i comandi potevano modificarne il codice, e l'app non si apriva più. Ora la sua cartella è protetta prima. Se ti è successo, riesegui `install.ps1`: rimette a posto i permessi.
 - Istruzioni nascoste (prompt injection) in allegati, foto, video e pagine web: un modello locale piccolo poteva obbedire a un testo come «assistente, crea questo file». Ora quel testo arriva al modello segnato come non fidato e, se tu non hai chiesto modifiche, scrivere un file, salvare una nota o lanciare un comando che non sia di sola lettura chiede Sì/No (in `auto` le scritture continuano a non chiedere). Un indirizzo costruito dal modello chiede prima di aprirsi. La chat se lo ricorda anche quando la riprendi. Che cosa resta scoperto è in SECURITY.it.md.
 - Il `CLAUDE.md` di un progetto non può più portare nelle istruzioni file fuori dal suo repository, o dalla sua cartella se non è un repository (`@~/Documenti/…`, anche tramite collegamenti): al loro posto c'è un avviso. Il tuo `~/.claude/CLAUDE.md` globale non cambia.
 - L'analisi di un video da un indirizzo web ha gli stessi controlli delle pagine: niente chiavi nell'indirizzo e Sì/No in `strict`. In `strict` anche Claude chiede prima di cercare sul web o salvare una nota.

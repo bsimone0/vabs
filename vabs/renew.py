@@ -122,6 +122,8 @@ def quiet(srv: Any) -> bool:
     now = time.monotonic()
     if any(j.ended and time.time() - j.ended < QUIET_JOB for j in getattr(getattr(srv, "bg", None), "jobs", None) or []):
         return False
+    if getattr(getattr(srv, "agent", None), "private", False) and srv.agent.transcript:   # riavviarsi cancellerebbe la chat in incognito sotto gli occhi di chi la usa
+        return False
     return not srv.working() and not any(not t.done() for t in srv.guests.tasks.values()) and web_links._login["state"] != "attesa" \
         and now - srv.acted >= QUIET and now >= srv.held
 
@@ -173,7 +175,7 @@ def leave(srv: Any) -> None:
     from .config import atomic_write
     a = srv.agent
     try:
-        atomic_write(srv.data / BACK, json.dumps({"at": time.time(), "chat": a.session.id if a.transcript else "", "cwd": str(a.cwd), "mode": srv.toolbox.mode}))
+        atomic_write(srv.data / BACK, json.dumps({"at": time.time(), "chat": a.session.id if a.transcript and not getattr(a, "private", False) else "", "cwd": str(a.cwd), "mode": srv.toolbox.mode}))
     except OSError:
         pass                            # si comincia una chat nuova, come sempre
 

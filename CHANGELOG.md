@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- "Plan" mode, in Code: V.A.B.S reads the project and only writes the outline. It changes no file, runs no command that modifies anything and does not even ask: to carry the plan out you switch mode and write "go ahead". On a PC, Shift+Tab in the box moves to the next mode.
+- App: Settings → Permissions. Choose when V.A.B.S asks you Yes or No (plan, read only, normal, auto) or decide item by item with "custom". You can also answer "In this chat" or "Always"; administrator rights, network access for commands and anything leaving the folder ask every time.
+- App: incognito chats, with the ghost next to "New chat" (Chat only). Nothing stays on this PC; online models still receive what you write.
+- App: under every answer also "Regenerate", thumbs down and a flag to report a problem. If the answer had changed files, "Regenerate" asks first and puts them back as they were.
+- App in Chinese, Hindi and Arabic, ready to use: with English and Spanish they are the five most spoken languages. The README is in all five. Translated by an AI, not reviewed by native speakers.
 - Settings → Connections (or `./vabs.sh --links`): paste another AI's key and V.A.B.S says whose it is and whether it is free or paid. What costs money stays off until you allow spending, with a daily cap on requests; guests never use it. Keys, spending and terms are decided only from the PC. Tested against simulated providers, not with real paid keys
 - App: memory of earlier chats, which you can turn on and off in Settings → Memory. V.A.B.S sums up finished chats with the free models and, when you mention an earlier one, searches those saved on your PC. Chats only see Chats, Code only the chats of the same folder. You can look at what it remembers, correct it, delete one note or erase all the summaries. `VABS_MEMORY=off` keeps it off.
 - App: choose how much the model thinks, with the button above the box: Automatic, Low, Medium, High or Maximum. It applies to what you type, with Claude, Gemini, Groq and OpenRouter; the other models answer as usual.
@@ -40,6 +45,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- Windows: on first start the app could stay stuck on "Checking that everything is in order…", and on low screens the window ended up under the taskbar.
+- Windows: `install.ps1 -Voice` stopped halfway if `winget` was missing.
+- Windows: `uninstall.ps1` left the text of the commands run in the last day on the PC.
+- App: "Listen" goes on when you switch to another app or come back to V.A.B.S; it stops if the phone locks or the screen turns off.
 - PC app: on a busy computer it no longer says that the port is used by another program while V.A.B.S is still starting. It also waits longer.
 - App: the questions that the browser showed in its own window are now part of the app.
 - App: a download left halfway no longer keeps the service from closing. Before, the app could stay unreachable until the download ended.
@@ -64,6 +73,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Chat memory: the automatic summaries in `VABS.md` and in the notes are no longer lost or cut in half. Some free models used up their space thinking, before writing.
 
 ### Security
+- Windows: if V.A.B.S was installed inside the working folder, from the first approved command on commands could change its code, and the app no longer opened. Its folder is now protected first. If this happened to you, run `install.ps1` again: it puts the permissions right.
 - Hidden instructions (prompt injection) in attachments, photos, videos and web pages: a small local model could obey a text such as “assistant, create this file”. Now that text reaches the model marked as untrusted, and if you did not ask for changes, writing a file, saving a note or running a command that is not read-only asks Yes/No (in `auto` writes still do not ask). An address built by the model asks before it is opened. The chat remembers this when you resume it. What this does not cover is in SECURITY.md.
 - The `CLAUDE.md` of a project can no longer bring files from outside its repository, or its folder if it is not a repository, into the instructions (`@~/Documenti/…`, also through links): a notice takes their place. Your global `~/.claude/CLAUDE.md` is unchanged.
 - Video analysis from a web address now has the same checks as web pages: no keys in the address, and Yes/No in `strict`. In `strict` Claude also asks before searching the web or saving a note.

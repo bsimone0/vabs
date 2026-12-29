@@ -44,7 +44,7 @@ def _ui(data: Path):
         def push(self, kind, **kw):
             pushed.append((kind, kw))
     ui = webui.WebUI.__new__(webui.WebUI)
-    ui.hub = Hub(); ui.redact = lambda s: s; ui.pending = {}; ui.choices = {}; ui.voice_cids = set()
+    ui.hub = Hub(); ui.redact = lambda s: s; ui.pending = {}; ui.choices = {}; ui.voice_cids = set(); ui.permits = None; ui.offers = {}
     ui.deny_confirms = False; ui._notify_tasks = set(); ui.push_data = data
     return ui, pushed
 

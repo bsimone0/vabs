@@ -155,6 +155,8 @@ class Triage:
 
     def learn(self, text: str, words: list[str], chi: str, effort: str, hits: int = 1) -> list[str]:
         low, new = (text or "").lower(), []
+        if getattr(self, "private", False):   # in incognito non si impara dai messaggi
+            return new
         flat = [x for w in words or [] for x in (str(w).split() if len(str(w).split()) > 2 else [str(w)])]
         for w in flat:   # frasi lunghe → parole singole (riusabili)
             w = w.strip(" .,;:!?«»\"'").lower()
@@ -259,7 +261,8 @@ class Triage:
                 chosen = None
                 if self.skills is not None and isinstance(r.get("skill"), list):
                     chosen = self.skills.valid(r["skill"])
-                    self.skills.learn(text, chosen)
+                    if not getattr(self, "private", False):
+                        self.skills.learn(text, chosen)
                 return Decision(chi, eff, "haiku", words, chosen)
         return Decision("gratis" if is_general(text) else cat.best(2), "medium", "ripiego")
 

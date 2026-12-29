@@ -25,6 +25,12 @@ foreach ($d in ".venv", "logs") {
         catch { Write-Host "non riesco a togliere $p (V.A.B.S e' ancora aperto?): chiudilo e rilancia uninstall.ps1"; exit 1 }
     }
 }
+# qui restavano la copia di cmd.exe e i testi dei comandi eseguiti nell'ultimo giorno
+$low = Join-Path $env:LOCALAPPDATA "lowil"
+if (Test-Path (Join-Path $low "cmd.exe")) {
+    try { Remove-Item -Recurse -Force $low; Write-Host "tolto $low" }
+    catch { Write-Host "non riesco a togliere $low (V.A.B.S e' ancora aperto?): chiudilo e rilancia uninstall.ps1"; exit 1 }
+}
 $data = Join-Path $env:LOCALAPPDATA "vabs"
 if ($PurgeData -and (Test-Path $data)) {
     $a = Read-Host "Cancellare TUTTI i dati di V.A.B.S in $data (chat, memoria, vault)? [s/N]"

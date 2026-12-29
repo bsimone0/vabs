@@ -80,7 +80,18 @@ def _screen_on(srv: Any) -> str:
 
 def _state(srv: Any, req: Any) -> dict[str, Any]:
     from . import screen
-    return {**_models(srv), **_memory(srv), "jobs": _jobs(srv), "screen": screen.enabled(srv.data), "screen_can": _may_screen(srv, req), "done": getattr(srv, "care", None) or {}}
+    return {**_models(srv), **_memory(srv), **_permits(srv), "jobs": _jobs(srv), "screen": screen.enabled(srv.data), "screen_can": _may_screen(srv, req), "done": getattr(srv, "care", None) or {}}
+
+
+def _permits(srv: Any) -> dict[str, Any]:
+    """quando V.A.B.S chiede Sì/No, e che cosa l'utente ha permesso per sempre."""
+    from .webui import tilde
+    p = getattr(srv.ui, "permits", None)
+    if p is None:
+        return {"perm": None}
+    st = p.state()
+    from . import oscompat, sandbox
+    return {"perm": {"setup": srv._set_now()["mode"], "caged": not oscompat.IS_WIN and sandbox.available(), "kinds": st["kinds"], "rules": [{**r, "root": tilde(r["root"])} for r in st["rules"]]}}
 
 
 def _memory(srv: Any) -> dict[str, Any]:
@@ -172,6 +183,18 @@ async def _act(srv: Any, act: str, b: dict[str, Any], req: Any) -> str:
         if when not in CHOICES:
             raise ValueError("scelta sul web sconosciuta")
         srv.set_web(when)
+        return ""
+    if act == "perm_setup":
+        srv.set_setup(str(b.get("level", "")))
+        return ""
+    if act in ("perm_kind", "perm_remove"):
+        p = srv.ui.permits
+        if p is None:
+            raise ValueError("non disponibile qui")
+        if act == "perm_kind":
+            p.set_kind(str(b.get("name", "")), b.get("ask") is not False)   # nel dubbio si chiede
+        else:
+            p.remove(str(b.get("name", "")))
         return ""
     if act in ("memory_on", "memory_off"):
         from . import memory

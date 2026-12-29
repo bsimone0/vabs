@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import esterni, attachments, binanalysis, phone_actions, scheduler, screen, video, vision, watcher, webtools
+from . import esterni, attachments, binanalysis, permits, phone_actions, scheduler, screen, video, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -153,7 +153,7 @@ class ExtTools:
     async def _web_gate(self, what: str, url: str = "") -> ToolResult | None:
         if getattr(self, "web", "") == "off":
             return ToolResult(webtools.OFF_NOTE, False, refused=True, summary="web spento")
-        if self.mode != "strict" and url and self.watch.built_url(url):   # type: ignore[attr-defined]   # può portare fuori dati
+        if (self.mode != "strict" or self.plan) and url and self.watch.built_url(url):   # type: ignore[attr-defined]   # può portare fuori dati
             title = self.watch.title("aprire un indirizzo che può contenere dati della chat")   # type: ignore[attr-defined]
             if self.mode == "auto":   # niente Sì/No in auto: le opzioni di ciò che esce dalla cartella
                 from . import automode
@@ -162,8 +162,8 @@ class ExtTools:
                 ok = await self.confirm(title, url)   # type: ignore[attr-defined]
             if not ok:
                 return ToolResult("L'utente ha RIFIUTATO di aprire questo indirizzo. Non riprovare con un altro simile.", False, refused=True, summary="rifiutato")
-        if self.mode == "strict" and not getattr(self, "web_ok", False) \
-                and not await self.confirm(f"Accesso alla rete: {what}", what):  # type: ignore[attr-defined]
+        if ((self.mode == "strict" and not self.plan) or permits.must(self, "web")) and not getattr(self, "web_ok", False) \
+                and not await permits.ask(self, self.confirm, f"Accesso alla rete: {what}", what, permits.for_kind("web", self)):  # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO l'accesso alla rete.", False, refused=True, summary="rifiutato")
         return None
 
@@ -552,7 +552,7 @@ class ExtTools:
         # in modalità auto niente Sì/No (regola dell'utente), ma l'ingresso voce resta negato, come per export_file
         ask = self.mode != "auto" or bool(getattr(getattr(self.confirm, "__self__", None), "deny_confirms", False))   # type: ignore[attr-defined]
         if remove:
-            if code in languages.BUILTIN:
+            if code in languages.BUILTIN or code in languages.SHIPPED:
                 return ToolResult(tr("✗ {0} è di serie: non si toglie.").format(label), False, summary="di serie")
             if not languages.exists(code):
                 return ToolResult(tr("✗ {0} non è tra le lingue aggiunte.").format(label), False, summary="non c'è")
@@ -599,8 +599,8 @@ class ExtTools:
         from . import notes
         if full and notes.vault_dir() is None:
             return ToolResult(f"ERRORE: {MEMORY_FILE} è troppo lungo (max {MEMORY_MAX} caratteri): chiedi all'utente di ripulirlo.", False)
-        if (self.mode == "strict" or (self.mode == "normal" and self.watch.unasked())) \
-                and not await self.confirm(self._title(f"Aggiungere a {MEMORY_FILE}"), "+ " + note):  # type: ignore[attr-defined]
+        if (self.mode == "strict" or permits.must(self, "note") or (self.mode == "normal" and self.watch.unasked())) \
+                and not await permits.ask(self, self.confirm, self._title(f"Aggiungere a {MEMORY_FILE}"), "+ " + note, permits.for_kind("note", self)):  # type: ignore[attr-defined]
             return ToolResult("L'utente ha RIFIUTATO.", False, refused=True, summary="rifiutato")
         saved = notes.write_note(self.root, note, "nota")   # prima del VABS.md (l'import iniziale non la duplica)  # type: ignore[attr-defined]
         if full:

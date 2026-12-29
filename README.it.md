@@ -2,7 +2,7 @@
 
 ![V.A.B.S: l'agente IA per il tuo PC, da un'app, dal telefono o con la voce](docs/banner.png)
 
-**Lingua / Language:** Italiano · [English](README.md)
+**Lingua / Language:** Italiano · [English](README.md) · [中文](README.zh.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [العربية](README.ar.md)
 
 V.A.B.S è un assistente per programmare e gestire il PC, su Linux, macOS e Windows. Si usa da un'**app con Chat, Code e
 Parla** (una finestra sul PC, o il telefono), a **voce** oppure nel **terminale**. Manda il lavoro di tutti i giorni a **modelli AI
@@ -62,7 +62,7 @@ chiede vanno lette.
 > **Lingua dell'interfaccia:** inglese di base, oppure italiano: `/lingua it` (si torna con `/language en`)
 > nella chat, oppure `VABS_LANG=it`. Il cambio vale per testi, voce che parla, frase di avvio,
 > dettatura e risposte di Claude. Comandi e opzioni hanno anche il nome inglese (`/undo`, `--diagnostics`…).
-> L'app, la voce e le risposte funzionano anche in spagnolo, francese, tedesco e portoghese, e V.A.B.S può aggiungere
+> L'app e le risposte funzionano anche in cinese, hindi, spagnolo, arabo, francese, tedesco e portoghese, e V.A.B.S può aggiungere
 > altre lingue: chiedi «aggiungi il polacco».
 
 ## Claude Code con molti meno token
@@ -386,7 +386,7 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
-  controllate. Le frasi di avvio delle altre lingue sono state provate solo con voci sintetiche; le lingue aggiunte sono
+  controllate. Le frasi di avvio delle altre lingue sono state provate solo con voci sintetiche; cinese, hindi e arabo usano quella inglese, e in cinese e hindi legge la voce del browser. Le lingue aggiunte sono
   tradotte dai modelli gratuiti, non da un madrelingua. A Claude e ai modelli gratuiti si chiede di rispondere nella lingua dell'interfaccia: è un'istruzione al
   modello, che un modello può ogni tanto non rispettare.
 - Gabbia completa per i comandi solo su Linux (vedi la tabella sopra); la voce sul PC richiede Python 3.11+.
@@ -408,7 +408,8 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 | Licenze di terze parti | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) |
 | Glossario IT/EN | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
-I documenti sono scritti in italiano e tradotti in inglese: in caso di differenze fa fede la versione italiana. La
+I documenti sono scritti in italiano e tradotti: in caso di differenze fa fede la versione italiana. Questa pagina c'è anche in
+[cinese](README.zh.md), [hindi](README.hi.md), [spagnolo](README.es.md) e [arabo](README.ar.md), tradotta da un'IA e non riletta da madrelingua. La
 licenza è il testo ufficiale inglese della GNU GPL in [LICENSE](LICENSE), che non è tradotto.
 
 ## Contribuire e test

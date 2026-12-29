@@ -20,6 +20,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_step11 import run  # noqa: E402  (installa gli stub di openai/httpx)
 
+from vabs.tools import ToolBox
 from vabs import webui  # noqa: E402
 from vabs.results import ToolResult  # noqa: E402
 from tests import posix_mode   # noqa: E402
@@ -54,7 +55,7 @@ def make(ask: bool = False) -> tuple[webui.WebServer, FakeAgent]:
     hub = webui.Hub()
     ui = webui.WebUI(hub, lambda s: s.replace("SEGRETO", "***"))
     agent = FakeAgent(ui, ask)
-    tb = SimpleNamespace(mode="normal")
+    tb = type("TB", (), {"mode": "normal", "plan": False, "setup": ToolBox.setup})()   # fix288: la modalità si cambia da «setup»
     srv = webui.WebServer("tok123", ui, hub, agent, None, tb, None, ui.redact)
     return srv, agent
 

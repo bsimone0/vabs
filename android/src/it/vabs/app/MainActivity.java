@@ -2,7 +2,10 @@ package it.vabs.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -50,12 +53,20 @@ public class MainActivity extends Activity {
     private String dbg = "";   // ultimo errore visto dalla pagina (diagnosi senza cavo)
     private String origin = "";   // schema://host:porta della sola origine fidata
     private boolean pendingVoice = false;
+    /** Schermo spento o bloccato: la pagina smette di leggere ad alta voce («Ascolta»). Con un'altra app davanti continua. */
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (web != null) web.evaluateJavascript("window.vabsScreenOff&&window.vabsScreenOff()", null);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("vabs", MODE_PRIVATE);
         pendingVoice = getIntent().getBooleanExtra(EXTRA_VOCE, false);
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));   // lo manda solo il sistema: nessun'altra app può usarlo
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
         String url = prefs.getString("url", "");
@@ -477,6 +488,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterReceiver(screenOff);
         if (rec != null) { try { rec.destroy(); } catch (Exception e) { /* già distrutto */ } rec = null; }
         if (nativePort != null) {
             try { nativePort.setWebMessageCallback(null); nativePort.close(); } catch (Exception e) { /* già chiusa */ }

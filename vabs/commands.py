@@ -98,7 +98,7 @@ def forbidden_workdir(p: Path) -> bool:
 # comandi gestiti direttamente dalle interfacce (TUI/classica/web), mostrati nell'anteprima insieme a HELP_ROWS
 CORE_ROWS = [
     ("/help", "elenco dei comandi"), ("/status", "stato degli slot LLM"),
-    ("/mode strict|normal|auto", "strict = conferma tutto · auto = niente Sì/No, opzioni solo per comandi fuori dalla cartella"),
+    ("/mode plan|strict|normal|auto", "plan = solo la scaletta, non cambia niente · strict = conferma tutto · auto = niente Sì/No, opzioni solo per comandi fuori dalla cartella"),
     ("/ctx", "riassunto della sessione"), ("/clear", "azzera la conversazione"),
     ("/allow-outside", "consenti LETTURE fuori dalla cartella di lavoro"), ("/quit", "esci"),
 ]

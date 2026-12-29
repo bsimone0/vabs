@@ -66,6 +66,8 @@ class Learner:
 
     def learn(self, text: str) -> list[str]:
         """Dà un voto alle parole del messaggio. Restituisce quelle appena diventate attive."""
+        if getattr(self, "private", False):
+            return []
         before = self.active()
         for w in self.words(text):
             if w not in self.forgotten:

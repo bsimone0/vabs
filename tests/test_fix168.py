@@ -73,7 +73,7 @@ def test_risposte_dei_modelli_seguono_il_browser():
     assert "italiano" in a and "italiano" not in b.split("Italian")[0], (a, b)
     assert a != b
     src = (ROOT / "vabs/agent.py").read_text(encoding="utf-8")
-    assert "self.ctx.system_prompt = self._system_text(chat=self.is_chat(user_text))" in src   # a ogni turno
+    assert "self.ctx.system_prompt = self._system_now(chat=self.is_chat(user_text))" in src and "return self._system_text(chat=chat)" in src   # a ogni turno
 
 
 def test_altezza_area_visibile():

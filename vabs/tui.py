@@ -5,7 +5,7 @@ Layout: [chat con Markdown renderizzato + streaming live + barra di attività + 
 Tasti:  Invio invia · Esc / Ctrl+C interrompe il turno · F2 mostra/nasconde il pannello · F4 detta con il microfono · Ctrl+L pulisce · Ctrl+D esce
 Copia: trascina col mouse sulla chat per selezionare, poi Ctrl+C copia il testo selezionato.
 Conferme (y/N) dei comandi pericolosi: finestra modale (y = sì; n / Invio / Esc = no).
-Comandi: /help /status /mode strict|normal|auto /ctx /clear /allow-outside /quit
+Comandi: /help /status /mode plan|strict|normal|auto /ctx /clear /allow-outside /quit
 Nuovi:   /history /resume /new /voice /free /providers /tune /maintain /watch /jobs /memory   (vedi vabs/commands.py)
 Solo gratuito: se il FreeGuard trova qualcosa che non è gratuito i turni sono bloccati finché non lo sistemi (/free).
 
@@ -50,7 +50,7 @@ except ImportError:  # opzionale
 
 HELP_HEAD = """Comandi:
   /status              stato degli slot LLM
-  /mode strict|normal|auto  strict = conferma tutto · auto = niente Sì/No (opzioni solo fuori cartella)
+  /mode plan|strict|normal|auto  plan = solo la scaletta · strict = conferma tutto · auto = niente Sì/No (opzioni solo fuori cartella)
   /ctx                 riassunto della sessione   ·   /clear  azzera la conversazione
   /allow-outside       consenti LETTURE fuori dalla cartella di lavoro
   /quit                esci"""
@@ -90,6 +90,9 @@ def bar(used: int, total: int, width: int = 16) -> str:
 
 
 TITLE_MAX = 200
+
+
+TERMINAL_SETUPS = ("plan", "strict", "normal", "auto")   # «personalizzato» si sceglie nell'app
 
 
 class ConfirmScreen(ModalScreen[bool]):
@@ -445,6 +448,7 @@ class VabsApp(App[None]):
         Binding("escape,ctrl+c", "interrupt", i18n.tr("Interrompi"), priority=True),
         Binding("ctrl+a", "select_all_smart", i18n.tr("Seleziona tutto"), priority=True, show=False),
         Binding("f2", "toggle_sidebar", i18n.tr("Pannello")),
+        Binding("shift+tab", "next_mode", i18n.tr("Modalità"), priority=True, show=False),
         Binding("f4", "voice", i18n.tr("Voce")),
         Binding("ctrl+l", "clear_log", i18n.tr("Pulisci")),
         Binding("ctrl+d", "quit", i18n.tr("Esci")),
@@ -533,7 +537,7 @@ class VabsApp(App[None]):
         t.append("LLM     ", style="dim")
         t.append(f"{self.jui.last_provider or '-'}\n", style="cyan")
         t.append("MODO    ", style="dim")
-        t.append(f"{self.toolbox.mode} · task {a.task_label}\n")
+        t.append(f"{self.toolbox.setup} · task {a.task_label}\n")
         t.append("CTX     ", style="dim")
         t.append(f"{bar(used, budget)} {used}/{budget}\n", style="yellow" if used > budget * 0.8 else "green")
         t.append("RAM     ", style="dim")
@@ -609,9 +613,8 @@ class VabsApp(App[None]):
             w.write(Text(help_text(), style="cyan"))
         elif cmd == "/status":
             w.write(Text("\n".join(self.router.status_text()) or "(nessuno slot)"))
-        elif cmd == "/mode" and rest in ("strict", "normal", "auto"):
-            self.toolbox.mode = rest
-            w.write(Text(f"modalità: {rest}", style="green"))
+        elif cmd == "/mode" and rest in (*TERMINAL_SETUPS, "piano"):
+            self._set_mode("plan" if rest == "piano" else rest)
         elif cmd == "/ctx":
             w.write(Text(self.agent.ctx.summary or "(nessun riassunto: la conversazione sta ancora nel budget)", style="dim"))
         elif cmd in ("/clear", "/new"):   # stesso comando: chat nuova E schermo pulito (la vecchia resta in /history)
@@ -702,6 +705,19 @@ class VabsApp(App[None]):
             self.turn_worker.cancel()
         else:
             self.notify("Nessun turno in corso (Ctrl+D per uscire).")
+
+    def _set_mode(self, name: str) -> None:
+        self.toolbox.setup = name
+        self.w_chat.write(Text(f"modalità: {name}", style="green"))
+
+    def action_next_mode(self) -> None:
+        """Maiusc+Tab, come nell'app. Non mentre lavora: passerebbe da «auto» con un comando in corso."""
+        if isinstance(self.screen, (ConfirmScreen, SecretScreen, ChooseScreen)):
+            self.screen.focus_previous()
+        elif self.is_busy:
+            self.notify("sto già lavorando: aspetta o premi Esc")
+        else:
+            self._set_mode(TERMINAL_SETUPS[(TERMINAL_SETUPS.index(self.toolbox.setup) + 1) % len(TERMINAL_SETUPS)])
 
     def action_voice(self) -> None:
         if self.commands is None or self.is_busy:

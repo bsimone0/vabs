@@ -698,7 +698,7 @@ class VoiceApi:
     parli, come nel browser); se manca il modello, registra una frase e la trascrive con Whisper."""
 
     def __init__(self, base: Any, lang: str = "it", data: Any = None, root: Any = None) -> None:
-        self._base, self.window, self.lang, self._data = base, None, lang, Path(data) if data else None
+        self._base, self._window, self.lang, self._data = base, None, lang, Path(data) if data else None
         self._root = Path(root) if root else None
         self._stop: Any = (None, None)
         self._stopped = threading.Event()
@@ -732,7 +732,7 @@ class VoiceApi:
 
     def _call(self, fn: str, arg: Any = None) -> None:
         a = "" if arg is None else json.dumps(arg).replace("</", "<\\/")
-        _eval_js(self.window, f"window.vabsNative&&window.vabsNative.{fn}&&window.vabsNative.{fn}({a})")
+        _eval_js(self._window, f"window.vabsNative&&window.vabsNative.{fn}&&window.vabsNative.{fn}({a})")
 
     def _stream(self, model: Any, lang: str) -> str:
         """Registra e riconosce in streaming; chiama onresult con il testo parziale. Fine frase = silenzio (Vad) o stop a mano."""
@@ -1051,6 +1051,33 @@ def _set_app_identity(root: Path) -> None:
         pass
 
 
+MIN_SIZE = (420, 560)
+
+
+def _work_area() -> tuple[int, int, int, int] | None:
+    """Lo schermo principale di Windows senza la barra: (sinistra, alto, destra, basso). None altrove: lì ci pensa il gestore delle finestre."""
+    if not PLATFORM.startswith("win"):
+        return None
+    try:
+        import ctypes
+        r = (ctypes.c_long * 4)()
+        if not ctypes.windll.user32.SystemParametersInfoW(0x30, 0, r, 0):   # type: ignore[attr-defined]   # SPI_GETWORKAREA
+            return None
+        return int(r[0]), int(r[1]), int(r[2]), int(r[3])
+    except Exception:  # noqa: BLE001 — senza misure si apre com'è sempre stato
+        return None
+
+
+def _window_box(area: tuple[int, int, int, int] | None = None, w: int = 1100, h: int = 820) -> dict[str, int]:
+    """820 di altezza su uno schermo da 768 mettevano la casella per scrivere (e «Riprova») sotto la barra di Windows."""
+    a = area or _work_area()
+    if not a or a[2] - a[0] < 200 or a[3] - a[1] < 200:
+        return {"width": w, "height": h}
+    aw, ah = a[2] - a[0], a[3] - a[1]
+    w, h = min(w, max(aw - 16, MIN_SIZE[0])), min(h, max(ah - 16, MIN_SIZE[1]))
+    return {"width": w, "height": h, "x": a[0] + max(0, (aw - w) // 2), "y": a[1] + max(0, (ah - h) // 2)}
+
+
 def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, start_url: str = "", port: int = DEFAULT_PORT,
                 chooser_cfg: Any = None) -> int:
     """Una finestra nativa. host=True: schermata di avvio + controlli, poi l'app locale. host=False: direttamente l'URL dato."""
@@ -1062,8 +1089,8 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
     sess = Session(root, data, workdir, port)
     origin = f"http://127.0.0.1:{port}" if host else (urlsplit(start_url).scheme + "://" + (urlsplit(start_url).netloc or ""))
     win = webview.create_window("V.A.B.S", **({"html": ds.splash_html(lang)} if host else {"url": start_url}), js_api=api,
-                                width=1100, height=820, min_size=(420, 560), background_color="#0a101c", text_select=True)
-    api.window = base_api.window = win
+                                **_window_box(), min_size=MIN_SIZE, background_color="#0a101c", text_select=True)
+    api._window = base_api._window = win   # mai un nome pubblico (vedi desktop_start.Api)
     def on_loaded() -> None:
         _eval_js(win, SHIM_JS)
         if WAKE_PENDING.is_set():   # la sveglia parte quando la pagina FINALE è caricata (a 2,5 s fissi il JS finiva nella pagina di avvio, prima del reindirizzamento, e andava perso)
@@ -1215,6 +1242,14 @@ def cli(root: Path, data: Path, workdir: Path, change: bool = False, client: boo
         except (ValueError, OSError, AttributeError):
             pass
         if eng == "webview":
+            from . import sandbox_os
+            if sandbox_os.win_damaged():   # prima si apriva una finestra bianca, senza dire niente
+                text = i18n.tr("La cartella di V.A.B.S è stata aperta ai comandi e Windows ne limita i programmi. Per rimetterla a posto riesegui install.ps1, poi riapri V.A.B.S.")
+                _log_app(root, text)
+                out(text)
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0, text, "V.A.B.S", 0x30)   # type: ignore[attr-defined]
+                return 1
             try:
                 return run_webview(root, data, workdir, lang, True, port=port)
             except Exception as e:  # noqa: BLE001 — finestra nativa non disponibile: ripiego

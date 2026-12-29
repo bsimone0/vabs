@@ -30,7 +30,7 @@ SHA = re.compile(r"[0-9a-f]{64}")
 @contextlib.contextmanager
 def casa():
     """Dati in una cartella vuota, nessuna lingua scelta."""
-    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_DATA_HOME": d}), mock.patch.object(i18n, "_override", None):
+    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_DATA_HOME": d}), mock.patch.object(i18n, "_override", None), mock.patch.object(languages, "SHIPPED", ()):   # fix289: qui si prova l'aggiunta a richiesta
         os.environ.pop("VABS_LANG", None)
         yield Path(d) / "vabs"
 
@@ -354,9 +354,9 @@ def test_voce():
 @web
 async def test_app(w):
     os.environ.pop("VABS_LANG", None)   # la lingua la dà il cookie, come nell'app vera
-    s, r = await w.req("GET", "/api/commands"); assert s == 200 and r["langs"] == []
+    s, r = await w.req("GET", "/api/commands"); assert s == 200 and r["langs"] == languages.page_list()
     _pieno()
-    s, r = await w.req("GET", "/api/commands"); assert [x["n"] for x in r["langs"]] == ["Polski"]
+    s, r = await w.req("GET", "/api/commands"); assert [x["n"] for x in r["langs"] if x["c"] not in languages.SHIPPED] == ["Polski"]
     st, h, body = await w.srv.handle(webui.Request("GET", "/", {"cookie": "vabs_lang=pl"}, b""))
     page = body.decode(); assert st.startswith("200") and '<html lang="pl"' in page and "__VABS_" not in page
     block = lambda i: json.loads(re.search(rf'<script type="application/json" id="{i}">(.*?)</script>', page, re.S).group(1))   # noqa: E731

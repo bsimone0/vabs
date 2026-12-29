@@ -586,7 +586,7 @@ def test_voce_locale_nella_finestra_nativa():
             def retry(self): pass
             def quit(self): pass
         api = desktop.VoiceApi(B(), "it")
-        api.window = object()
+        api._window = object()
         async def fake(lang, ev=None, on_level=None):
             assert lang == "en"
             return " ciao mondo "
@@ -650,7 +650,7 @@ def test_voce_streaming_vosk_con_registratore_finto():
                 def quit(self): pass
             data = Path.home() / ".local" / "share" / "vabs"
             api = desktop.VoiceApi(B(), "it", data)
-            api.window = object()
+            api._window = object()
             fake = {"n": 0}
             class Rec:
                 def __init__(self, *a): pass

@@ -308,6 +308,15 @@ class SessionStore:
         except OSError:
             pass
 
+    @_locked
+    def transcript_cut(self, sid: str, keep: int) -> None:
+        """ («Rigenera»): restano le prime `keep` righe della trascrizione."""
+        rows = (self._read(sid, "transcript.jsonl") or "").splitlines(True)
+        if len(rows) <= keep:
+            return
+        self.unpack(sid)
+        atomic_write(self.dir / f"{sid}.transcript.jsonl", "".join(rows[:keep]))
+
     def transcript(self, sid: str) -> list[tuple[str, str]]:
         out: list[tuple[str, str]] = []
         for ln in (self._read(sid, "transcript.jsonl") or "").splitlines():

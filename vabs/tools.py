@@ -29,7 +29,7 @@ from .results import ToolResult
 from .sanitizer import _PH_RE
 from . import sandbox
 from .safety import classify_command, risky_parts, uses_git
-from . import kinds, memory, undo
+from . import kinds, memory, permits, undo
 from .tools_ext import EXT_SCHEMAS, AskSecretFn, ExtTools
 
 __all__ = ["ToolBox", "ToolResult", "TOOL_SCHEMAS", "GUEST_TOOLS"]  # ToolResult è definito in results.py
@@ -101,7 +101,7 @@ class ToolBox(ExtTools):
         self.root = Path(root).resolve()
         self.guard = guard
         self.confirm = confirm
-        self.mode = mode
+        self.setup = mode               # «piano» = solo leggere e scrivere scalette; sotto c'è «strict», così un punto dimenticato chiede
         self.router = router            # per list_providers / add_provider
         self.free = free                # FreeGuard
         self.ask_secret = ask_secret    # prompt locale per le chiavi API (mai visibili al modello)
@@ -115,7 +115,25 @@ class ToolBox(ExtTools):
         self.watch = esterni.Watch()    # contenuti esterni entrati nella chat
         self.web = ""                   # scelta dell'utente sul web (webtools.CHOICES); «off» vale per ogni strada
         self.kind = kinds.CODE          # «chat» = solo CHAT_TOOLS e solo la sua cartella
+        self.private = False            # chat in incognito
+        self.asks: Any = None           # voce di permits.KINDS -> l'utente vuole che gli si chieda? (solo l'app, con «Personalizzato»)
+        self.scoped: Any = None         # async (titolo, dettaglio, permits.Offer) -> bool: Sì/No con «in questa chat» e «sempre» (solo l'app)
         self.choose: Any = None         # G9b: async (titolo, [(id, etichetta)], preselezionati) -> list[id] | None (scelta multipla)
+
+    @property
+    def setup(self) -> str:
+        """la modalità come la vede l'utente: plan, strict, normal, auto."""
+        return "plan" if self.plan else self.mode
+
+    @setup.setter
+    def setup(self, name: str) -> None:
+        self.plan = name == "plan"
+        self.mode = "strict" if self.plan else name
+
+    def _planned(self, name: str, args: dict[str, Any]) -> bool:
+        """In «piano» questo strumento si può usare?"""
+        cmd = str(args.get("command") or "")
+        return name in kinds.PLAN_TOOLS and (name != "run_bash" or (bool(cmd) and classify_command(cmd, "strict", self.root, self.guard).level == "auto"))
 
     @property
     def kind(self) -> str:
@@ -132,6 +150,10 @@ class ToolBox(ExtTools):
     async def execute(self, name: str, args: dict[str, Any] | None, args_error: str | None = None) -> ToolResult:
         if self.kind == kinds.CHAT and name not in kinds.CHAT_TOOLS:
             return ToolResult(kinds.DENIED, False, refused=True, summary="solo in Code")
+        if self.private and name in kinds.NOT_PRIVATE:
+            return ToolResult(kinds.PRIVATE_NO, False, refused=True, summary="non in incognito")
+        if self.plan and self.kind != kinds.CHAT and not self._planned(name, args or {}):
+            return ToolResult(kinds.PLAN_NO, False, refused=True, summary="solo il piano")
         if args_error:
             return ToolResult(f"ERRORE: {args_error}. Richiama lo strumento con JSON valido.", False, summary="argomenti non validi")
         if self.guest and name not in GUEST_TOOLS:
@@ -334,7 +356,7 @@ class ToolBox(ExtTools):
             pass
 
     def _needs_confirm(self, p: Path) -> bool:   # l'agente non può indebolire da solo le proprie protezioni
-        return (self.mode == "strict" or p.name == ".agentignore" or sandbox.is_protected(self.root, p)   # hook git, .claude…
+        return (self.mode == "strict" or permits.must(self, "scrivi") or p.name == ".agentignore" or sandbox.is_protected(self.root, p)   # hook git, .claude…
                 or (self.mode == "normal" and (self.watch.unasked() or rules.is_rule_file(self.root, p))))
 
     def _title(self, title: str) -> str:
@@ -352,7 +374,7 @@ class ToolBox(ExtTools):
         if self.mode == "normal" and self.watch.unasked() and not self.watch.notes and p == self.root / "STATO.md":   # l'aggiornamento automatico non merita una domanda
             return ToolResult(esterni.NOT_NOW, False, summary="STATO.md: non serve ora")
         if self._needs_confirm(p):
-            if not await self.confirm(self._title(f"{'Sovrascrivere' if exists else 'Creare'} {self.rel(p)}"), diff):
+            if not await permits.ask(self, self.confirm, self._title(f"{'Sovrascrivere' if exists else 'Creare'} {self.rel(p)}"), diff, permits.for_write(p, self, self.root)):
                 return ToolResult("L'utente ha RIFIUTATO la scrittura. Non ripetere: chiedi cosa preferisce.", False, refused=True, summary="rifiutato")
         if self.snapshots:
             await undo.asnapshot(self.root, f"write_file {self.rel(p)}")
@@ -401,7 +423,7 @@ class ToolBox(ExtTools):
         if self.mode == "normal" and self.watch.unasked() and not self.watch.notes and p == self.root / "STATO.md":   # l'aggiornamento automatico non merita una domanda
             return ToolResult(esterni.NOT_NOW, False, summary="STATO.md: non serve ora")
         if self._needs_confirm(p):
-            if not await self.confirm(self._title(f"Modificare {self.rel(p)}"), diff):
+            if not await permits.ask(self, self.confirm, self._title(f"Modificare {self.rel(p)}"), diff, permits.for_write(p, self, self.root)):
                 return ToolResult("L'utente ha RIFIUTATO la modifica. Non ripetere: chiedi cosa preferisce.", False, refused=True, summary="rifiutato")
         if self.snapshots:
             await undo.asnapshot(self.root, f"edit_file {self.rel(p)}")
@@ -425,7 +447,8 @@ class ToolBox(ExtTools):
         return env
 
     async def _t_run_bash(self, command: str, timeout: Any = 60) -> ToolResult:
-        risk = classify_command(command, self.mode, self.root, self.guard)
+        how = "strict" if permits.must(self, "comandi") else self.mode
+        risk = classify_command(command, how, self.root, self.guard)
         if risk.level == "blocked":
             return ToolResult("BLOCCATO: " + "; ".join(risk.reasons) + ". Non eseguirò questo comando: scegli un'alternativa sicura.", False, summary="bloccato")
         if self.mode == "normal" and risk.level == "auto" and self.watch.unasked() and classify_command(command, "strict", self.root, self.guard).level != "auto":
@@ -457,8 +480,9 @@ class ToolBox(ExtTools):
                 detail += ("\n\n⚠ Gira SENZA gabbia: può LEGGERE tutto e usare la rete; a integrità bassa NON "
                            "può scrivere fuori dalla cartella." if low else
                            "\n\n⚠ Gira SENZA isolamento: può leggere/scrivere tutto ciò che puoi tu.")
-            part = risky_parts(command, self.mode, self.root, self.guard)
-            if not await self.confirm("Eseguire questo comando?" + (f" Da confermare: {part}" if part else ""), detail):
+            part = risky_parts(command, how, self.root, self.guard)
+            if not await permits.ask(self, self.confirm, "Eseguire questo comando?" + (f" Da confermare: {part}" if part else ""), detail,
+                                     permits.for_command(command, risk, self.mode, self, lost)):
                 return ToolResult("L'utente ha RIFIUTATO l'esecuzione del comando. Non ripeterlo e NON ottenere lo stesso effetto in altro modo (altro comando, python/node, altro strumento): continua senza, proponi un'alternativa che non fa la stessa cosa, o chiedi.", False, refused=True, summary="rifiutato")
         secs = max(1, min(int(timeout or 60), 600))
         if self.snapshots:

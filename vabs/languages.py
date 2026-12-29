@@ -29,6 +29,7 @@ from .languages_table import ALIASES, LANGUAGES, NO_WHISPER, RTL, VOICES, WAKE
 
 BUILTIN = {"it": ("Italiano", "Italian", "italiano"), "en": ("English", "English", "inglese"), "es": ("Español", "Spanish", "spagnolo"),
            "fr": ("Français", "French", "francese"), "de": ("Deutsch", "German", "tedesco"), "pt": ("Português", "Portuguese", "portoghese")}
+SHIPPED = ("zh", "hi", "ar")   # già tradotte nel programma (i18n_world.py); per il resto valgono come quelle aggiunte: voce e scrittura dalla tabella
 BLOCK = 40        # testi per richiesta: sta anche nei modelli gratuiti con poco spazio
 PARALLEL = 3      # richieste insieme (le quote gratuite sono al minuto)
 ROUNDS = 4        # i testi scartati si richiedono, ogni volta a blocchi più piccoli
@@ -184,7 +185,7 @@ _CACHE: dict[str, Any] = {"key": None, "val": {}}
 
 
 def added() -> dict[str, dict[str, str]]:
-    """Lingue aggiunte e pronte: codice → testi. Riletta solo se i file cambiano (l'app, la voce e il terminale sono processi diversi)."""
+    """Lingue pronte oltre a BUILTIN: codice → testi. Quelle di serie (SHIPPED) e quelle aggiunte dall'utente, rilette solo se i file cambiano (l'app, la voce e il terminale sono processi diversi)."""
     d = folder()
     try:
         stamp = tuple(sorted((e.name, s.st_mtime_ns, s.st_size) for e in os.scandir(d) if e.name.endswith(".json") for s in [e.stat()]))
@@ -198,7 +199,10 @@ def added() -> dict[str, dict[str, str]]:
             if code in LANGUAGES and (r := _read(code)) and r["ready"]:
                 val[code] = r["texts"]
         _CACHE.update(key=key, val=val)
-    return dict(_CACHE["val"])
+    if not SHIPPED:
+        return dict(_CACHE["val"])
+    from .i18n_world import CATALOGS
+    return {**_CACHE["val"], **{c: CATALOGS[c] for c in SHIPPED}}
 
 
 def added_names() -> dict[str, str]:

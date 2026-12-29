@@ -55,6 +55,13 @@ if ($Update) {
     if ($LASTEXITCODE -ne 0) { Die "git pull non riuscito: niente e' stato cambiato." }
 }
 
+# una cartella di lavoro che contiene V.A.B.S lo rendeva "a integrita' bassa": Windows limitava i suoi programmi e la finestra non partiva
+if ((& icacls $Root | Out-String) -match '\(I\)\(OI\)\(CI\)\(NW\)') {
+    Info "rimetto a posto i permessi della cartella di V.A.B.S..."
+    & icacls $Root /setintegritylevel '(OI)(CI)M' | Out-Null
+    if ($LASTEXITCODE -ne 0) { Die "non riesco a sistemare i permessi di ${Root}: riprova da una finestra di PowerShell aperta dal menu Start." }
+}
+
 $py = Find-Python
 if (-not $py) { Die "serve Python 3.10-3.13 x64 da https://www.python.org/downloads/windows/ (non quello del Microsoft Store)." }
 Info "Python: $py"
@@ -134,9 +141,13 @@ if ($Voice) {   # voce anche su Windows (stessi pacchetti e hash di Linux/macOS)
     & $venvPy -m pip install --disable-pip-version-check --require-hashes --no-deps -r requirements-voice.lock
     if ($LASTEXITCODE -ne 0) { Die "requirements-voice.lock non si installa con questo Python." }
     if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-        Info "microfono: installo ffmpeg (winget, gratuito)..."
-        & winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements
-        if ($LASTEXITCODE -ne 0) { Warn "ffmpeg non installato: fallo tu (winget install ffmpeg) e riapri il terminale." }
+        if (Get-Command winget -ErrorAction SilentlyContinue) {
+            Info "microfono: installo ffmpeg (winget, gratuito)..."
+            & winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements
+            if ($LASTEXITCODE -ne 0) { Warn "ffmpeg non installato: fallo tu (winget install ffmpeg) e riapri il terminale." }
+        } else {   # senza winget lo script moriva qui, prima del modello, dell'icona e del controllo finale
+            Warn "microfono spento: manca ffmpeg e su questo PC non c'e' winget. Installa 'Programma di installazione app' dal Microsoft Store, poi: winget install ffmpeg, e riapri il terminale."
+        }
     }
     Info "voce: scarico il modello di trascrizione 'small' (una volta sola, poi offline)..."
     & $venvPy -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"

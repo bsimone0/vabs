@@ -38,7 +38,7 @@ avvio automatico usano launchd; la parola di sveglia vocale si installa anche su
 fermano spiegando il motivo (nessun ripiego senza hash). Su Windows usa il Python di python.org, non quello del
 Microsoft Store.
 
-**Lingua:** l'interfaccia è in inglese o in italiano su ogni piattaforma; l'app anche in spagnolo, francese, tedesco, portoghese e nelle lingue che aggiungi (inglese di base, `/language` o `/lingua`,
+**Lingua:** l'interfaccia è in inglese o in italiano su ogni piattaforma; l'app anche in cinese, hindi, arabo, spagnolo, francese, tedesco, portoghese e nelle lingue che aggiungi (inglese di base, `/language` o `/lingua`,
 `VABS_LANG`). La documentazione è in inglese e in italiano.
 
 ## Perché Windows non ha la gabbia, e cosa fa V.A.B.S

@@ -25,7 +25,7 @@ from vabs.i18n_web import catalog
 ROOT = Path(__file__).resolve().parent.parent
 HTML = (ROOT / "vabs/web_static/index.html").read_text(encoding="utf-8")
 JS = HTML[HTML.index("<script>"):]
-ORDINE = ["aspetto", "lingua", "notifiche", "voce", "chat", "modelli", "collegamenti", "skill", "lavori", "telefono", "memoria", "archivio", "privacy", "cura"]
+ORDINE = ["aspetto", "lingua", "notifiche", "voce", "chat", "modelli", "collegamenti", "skill", "permessi", "lavori", "telefono", "memoria", "archivio", "privacy", "cura"]
 BUONO = ("ok", "1.2 s", 1200)
 
 
@@ -76,10 +76,10 @@ def test_pagina_unica():
       openOpts("telefono", true); out.diretta = [viste(), accesa(), andato.slice(-1)[0]];
       tasti[0]({key: "Escape", stopImmediatePropagation() {}}); out.esc = O.style.display; console.log(JSON.stringify(out));""")
     if o:
-        assert o["apre"] == [14, "aspetto", False, "Impostazioni", ["lingue", "strumenti", "collegamenti", "skill"]], o
+        assert o["apre"] == [15, "aspetto", False, "Impostazioni", ["lingue", "strumenti", "collegamenti", "skill"]], o
         assert o["tocco"] == ["skill", "skill:smooth"] and o["resta"] == "skill" and o["arriva"] == "skill:auto", o   # ciò che arriva dopo non sposta da dove si è andati
         assert o["scorre"] == "notifiche" and o["fondo"] == "cura" and o["libero"] == 0, o   # chi scorre da sé non viene riportato indietro
-        assert o["sola"] == [1, True, "Lingua"] and o["quieta"] == 0 and o["diretta"] == [14, "telefono", "telefono:auto"] and o["esc"] == "none", o   # Aspetto e Lingua da soli, prima della password
+        assert o["sola"] == [1, True, "Lingua"] and o["quieta"] == 0 and o["diretta"] == [15, "telefono", "telefono:auto"] and o["esc"] == "none", o   # Aspetto e Lingua da soli, prima della password
 
 
 def test_pulsanti_e_testi():

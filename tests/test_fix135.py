@@ -174,7 +174,8 @@ def test_windows_integrita_bassa_e_icacls_fallito():
         old = os.environ.get("SystemRoot")
         os.environ["SystemRoot"] = str(Path(d) / "Windows")
         try:
-            ok, why = sandbox_os.win_prepare(Path(d), run)
+            (Path(d) / "progetto").mkdir()
+            ok, why = sandbox_os.win_prepare(Path(d) / "progetto", run)
         finally:
             sandbox_os._lowil_dir = orig   # type: ignore[assignment]
             if old is None:

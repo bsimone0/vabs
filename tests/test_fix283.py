@@ -277,16 +277,16 @@ def test_ascolto_si_ferma_da_solo():
 def test_parere_apre_github_senza_la_chat():
     """Il parere lo scrive e lo invia la persona: nell'indirizzo ci sono solo giudizio, app, Chat o Code e lingua."""
     from urllib.parse import parse_qs, urlsplit
-    corpo = _taglia("function feedback() {", "// FINE ASCOLTA E PARERE")
-    assert "f.onclick = feedback;" in JS and "text" not in corpo.replace("textContent", "") and "api(" not in corpo and "fetch" not in corpo and "window.open" not in corpo
+    corpo = _taglia("const RATE = ", "// FINE ASCOLTA E PARERE")
+    assert 'up.onclick = () => feedback("up"); down.onclick = () => feedback("down"); flag.onclick = () => feedback("flag");' in JS and "text" not in corpo.replace("textContent", "") and "api(" not in corpo and "fetch" not in corpo and "window.open" not in corpo
     o = _nodo(VOCE.replace('$ = () => ({classList: {contains: () => aperta}})', "$ = () => d") + r"""
       const el = () => ({focus() {}}), d = {open: false, close() {}, showModal() { this.vista = true; }, querySelector: el, querySelectorAll: () => []}, document = {body: {dataset: {kind: "chat"}}};
-      """ + _taglia("const icon = p", "let readBtn") + _taglia("const ISSUE = ", "// FINE ASCOLTA E PARERE") + "feedback(); console.log(JSON.stringify({html: d.innerHTML, vista: d.vista}));")
+      """ + _taglia("const icon = p", "let readBtn") + _taglia("const ISSUE = ", "// FINE ASCOLTA E PARERE") + """console.log(JSON.stringify({html: ["up", "down", "flag"].map(k => { feedback(k); return d.innerHTML; }).join(""), vista: d.vista}));""")
     if o is None:
         return
     link = re.findall(r'<a [^>]*href="([^"]+)"', o["html"])
-    assert o["vista"] and len(link) == 2 and o["html"].count('rel="noopener noreferrer"') == 2 and "Annulla" in o["html"], o
-    for x, v in zip(link, ("👍 Good / Buona", "👎 To improve / Da migliorare")):
+    assert o["vista"] and len(link) == 3 and o["html"].count('rel="noopener noreferrer"') == 3 and "Annulla" in o["html"], o
+    for x, v in zip(link, ("👍 Good / Buona", "👎 To improve / Da migliorare", "🚩 Problem / Problema")):
         u = urlsplit(x); q = parse_qs(u.query)
         assert (u.scheme, u.netloc, u.path) == ("https", "github.com", "/bsimone0/vabs/issues/new"), x
         assert q == {"template": ["feedback.yml"], "title": ["[Feedback] " + v], "rating": [v], "where": ["PC app · Chat · it"]}, q

@@ -239,7 +239,7 @@ def print_free_lock(free: FreeGuard) -> None:
 
 def print_help() -> None:
     t = Table(show_header=False, box=None, padding=(0, 2))
-    for c, d in [("/status", "provider, cooldown, contesto, RAM"), ("/mode strict|normal|auto", "strict = conferma tutto · auto = niente Sì/No, opzioni solo fuori cartella"),
+    for c, d in [("/status", "provider, cooldown, contesto, RAM"), ("/mode plan|strict|normal|auto", "plan = solo la scaletta · strict = conferma tutto · auto = niente Sì/No, opzioni solo fuori cartella"),
 ("/ctx", "mostra il riassunto della sessione"),
                  ("/clear", "azzera la conversazione"), ("/allow-outside", "consenti LETTURE fuori dalla cartella di lavoro"),
                  ("/quit", "esci (anche Ctrl+D)"), ("Ctrl+C", "interrompe il turno in corso"), ("riga finita con \\", "continua su più righe"), *HELP_ROWS]:
@@ -431,7 +431,7 @@ async def amain(args: argparse.Namespace) -> int:
 
     console.print(Text(BANNER, style="bold cyan"))
     console.print(Panel.fit(
-        f"[bold]cartella[/] {workdir}\n[bold]modalità[/] {toolbox.mode}   [bold]task[/] {agent.task_label}   [bold]slot LLM[/] {len(router.slots)}\n"
+        f"[bold]cartella[/] {workdir}\n[bold]modalità[/] {toolbox.setup}   [bold]task[/] {agent.task_label}   [bold]slot LLM[/] {len(router.slots)}\n"
         f"{ram_text()}\n[dim]/help per i comandi · Ctrl+C interrompe · Ctrl+D esce[/]", border_style="cyan"))
     free.refresh()
     if free.locked:
@@ -490,10 +490,10 @@ async def amain(args: argparse.Namespace) -> int:
                 for r in router.status():
                     tb.add_row(r["slot"], r["key"], r["state"], str(r["fails"]))
                 console.print(tb)
-                console.print(Text(f"contesto ~{agent.ctx.total_tokens()} tk (budget {router.context_budget(agent.turn_task)}) · {ram_text()} · modalità {toolbox.mode} · task {agent.task_label}", style="dim"))
+                console.print(Text(f"contesto ~{agent.ctx.total_tokens()} tk (budget {router.context_budget(agent.turn_task)}) · {ram_text()} · modalità {toolbox.setup} · task {agent.task_label}", style="dim"))
                 console.print(Text("spesa: " + free.headline(), style="red" if free.locked else "yellow" if free.aside else "green"))
-            elif cmd == "/mode" and rest in ("strict", "normal", "auto"):
-                toolbox.mode = rest
+            elif cmd == "/mode" and rest in ("plan", "piano", "strict", "normal", "auto"):
+                toolbox.setup = "plan" if rest == "piano" else rest
                 console.print(f"[green]modalità: {rest}")
             elif cmd == "/ctx":
                 console.print(agent.ctx.summary or "[dim](nessun riassunto: la conversazione sta ancora nel budget)[/]")
@@ -562,7 +562,7 @@ def main() -> None:
     ap.add_argument("prompt", nargs="*", help="(opzionale) prompt singolo, equivale a -p")
     ap.add_argument("-p", "--print", dest="oneshot", metavar="TESTO", help="esegue un solo prompt ed esce")
     ap.add_argument("--dir", default=".", help="cartella di lavoro (default: corrente)")
-    ap.add_argument("--mode", choices=["normal", "strict", "auto"], default="normal")
+    ap.add_argument("--mode", choices=["plan", "strict", "normal", "auto"], default="normal")
     ap.add_argument("--tui", action="store_true", default=os.getenv("VABS_UI", "") == "tui", help="interfaccia Textual (o VABS_UI=tui)")
     ap.add_argument("--app", "--finestra", action="store_true", help="app desktop (finestra): è l'ingresso predefinito se c'è uno schermo")
     ap.add_argument("--app-cambia", "--app-change", action="store_true", help="app desktop: sul PC con V.A.B.S torna a questo PC; su un altro PC riscegli l'indirizzo")

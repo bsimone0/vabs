@@ -193,15 +193,71 @@ def win_env() -> dict[str, str]:
     return {"TEMP": tmp, "TMP": tmp}
 
 
+_held: dict[str, int] = {}
+
+
+def _hold(path: Path) -> bool:
+    """Tiene aperta la cartella finché V.A.B.S è acceso, senza concedere la rinomina. L'etichetta media ferma chi scrive DENTRO, ma se la
+    cartella che la contiene è «bassa» un comando la può rinominare e metterne un'altra al suo posto (provato su Windows 11)."""
+    if str(path) in _held or not IS_WIN:
+        return True
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    k.CreateFileW.restype = ctypes.c_void_p
+    k.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+    # 1 = elencare (con i soli attributi Windows non applica la condivisione); 3 = altri leggono e scrivono, NON eliminano né rinominano
+    h = k.CreateFileW(str(path), 1, 3, None, 3, 0x02000000, None)
+    if h in (None, ctypes.c_void_p(-1).value):
+        return False
+    _held[str(path)] = h
+    return True
+
+
+def _own() -> list[Path]:
+    """Le cartelle di V.A.B.S: codice (con `.env` e `.venv`), dati, copia di cmd.exe."""
+    from .config import data_dir, vabs_home
+    return [p.resolve() for p in (vabs_home(), data_dir(), _lowil_dir())]
+
+
+def win_shield(root: Path, run: Runner = subprocess.run) -> tuple[bool, str]:
+    """V.A.B.S sta dentro la cartella di lavoro = etichetta media sua, PRIMA che la cartella diventi «bassa». Senza, un comando poteva
+    riscrivere il codice di V.A.B.S, e .NET rifiutava le sue librerie: la finestra dell'app non partiva più."""
+    for own in _own():
+        if root == own or own in root.parents:
+            return False, "è la cartella di V.A.B.S"
+    for own in _own():
+        if root in own.parents and own.is_dir():
+            r = run(["icacls", str(own), "/setintegritylevel", "(OI)(CI)M"], capture_output=True, text=True, timeout=180)
+            if r.returncode != 0 or not _hold(own):
+                return False, f"la cartella contiene V.A.B.S e non riesco a proteggerlo {(r.stdout or r.stderr or '').strip()[:80]}".strip()
+    return True, ""
+
+
+def win_damaged(run: Runner = subprocess.run) -> bool:
+    """La cartella di V.A.B.S è già «bassa» per colpa di quella sopra (prima di)? Allora anche il suo python.exe gira «basso»: non può
+    ripararsi da solo, né aprire la finestra. Lo sistema install.ps1."""
+    if not IS_WIN:
+        return False
+    try:
+        r = run(["icacls", str(_own()[0])], capture_output=True, text=True, timeout=30)
+        return "(I)(OI)(CI)(NW)" in (r.stdout or "")   # etichetta EREDITATA: la mette solo win_prepare su una cartella di lavoro
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def win_prepare(root: str | Path, run: Runner = subprocess.run) -> tuple[bool, str]:
     """Copia di cmd.exe etichettata integrità bassa + cartella del progetto scrivibile da integrità bassa."""
     dst = win_low_cmd()
     try:
+        _lowil_dir().mkdir(parents=True, exist_ok=True)
+        ok, why = win_shield(Path(root).resolve(), run)
+        if not ok:
+            return False, why
         _copy_if_changed()
         Path(win_env()["TEMP"]).mkdir(parents=True, exist_ok=True)
         for args in ([str(dst), "/setintegritylevel", "low"], [win_env()["TEMP"], "/setintegritylevel", "(OI)(CI)low"],
                      [str(Path(root).resolve()), "/setintegritylevel", "(OI)(CI)low"]):
-            r = run(["icacls", *args], capture_output=True, text=True, timeout=30)
+            r = run(["icacls", *args], capture_output=True, text=True, timeout=180)   # una cartella con molti file vuole più di 30 s
             if r.returncode != 0:
                 return False, f"icacls {args[-1]}: {(r.stdout or r.stderr or '').strip()[:120]}"
         return True, ""

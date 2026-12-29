@@ -29,6 +29,25 @@ VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, do
               "(scrivere o modificare file, eseguire comandi, cancellare, spegnere, scaricare file…) NON provarci: rispondi in una frase "
               "che a voce non puoi fare quel tipo di richieste. Le domande e le letture vanno bene. Chi parla non ha messo la password: non dire che cosa c'è nelle altre chat o nei loro riassunti.]")
 
+# chat in incognito (solo Chat): niente che resti dopo, né che peschi da ciò che era rimasto prima. Nomi dei gratuiti e di Claude.
+NOT_PRIVATE = frozenset({"remember", "search_notes", "schedule_job", "ricorda", "cerca_note", "programma_lavoro"})
+PRIVATE_NO = "NON CONSENTITO: è una chat in incognito, non lascia e non legge note, chat di prima o lavori programmati. Dillo in una riga: si fa da una chat normale."
+PRIVATE_ID = "incognito-"   # inizio dell'id: così gli allegati rimasti dopo un guasto si riconoscono e si tolgono all'avvio
+
+# modalità «piano» (solo Code): si legge, si cerca, si scrive una scaletta. Elenco di cose permesse, come per le Chat: uno strumento
+# nuovo o sconosciuto resta fuori. I comandi solo se di sola lettura, la delega solo senza modifiche (tools.execute e core.decide).
+PLAN_TOOLS = frozenset({"read_file", "view_image", "analyze_video", "list_dir", "find_files", "grep", "run_bash", "web_search", "web_fetch",
+                        "search_notes", "list_providers"})
+PLAN_BUILTIN = frozenset({"Read", "Grep", "Glob", "LS", "Bash", "Task", "Agent", "TodoWrite", "Skill", "WebSearch", "WebFetch"})
+PLAN_MCP = frozenset({"cerca_web", "leggi_pagina", "cerca_note", "quota", "delega", "permesso"})
+PLAN_NO = ("NON CONSENTITO: la modalità è «piano», qui non si cambia niente. Non cercare altre strade: metti questa azione fra i passi della scaletta.")
+PLAN_TURN = ("MODALITÀ PIANO, scelta dall'utente. Leggi ciò che serve del progetto e rispondi SOLO con una scaletta: non modificare né creare file, "
+             "niente comandi che cambiano qualcosa, non aggiornare STATO.md. Com'è fatta: l'obiettivo in una riga; i passi numerati, in ordine, "
+             "ognuno con i file da toccare e come si controlla che sia riuscito; alla fine rischi e cose da decidere, solo se ce ne sono. "
+             "Niente codice intero. Se la richiesta è troppo vaga per un piano serio, fai prima al massimo tre domande. Chiudi con una riga: "
+             "per eseguirlo si passa a un'altra modalità (scudo sotto la casella, o Maiusc+Tab dal PC) e si scrive «procedi».")
+PLAN_OVER = "La modalità piano è finita: se l'utente lo chiede, adesso puoi modificare i file e seguire la scaletta."
+
 NOT_HERE = "Questa è una Chat dell'app: si riprende da lì (nel terminale c'è solo Code)."
 GO_CODE = "Continua in Code"   # il pulsante della pagina: nome uguale nelle istruzioni, così la risposta e il pulsante coincidono
 DENIED = (f"NON CONSENTITO in una Chat: qui niente comandi né file dei progetti. Non cercare altre strade: di' all'utente in una riga che serve "

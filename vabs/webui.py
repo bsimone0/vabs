@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import attachments, background, devices, funnel, i18n, kinds, languages, power, push, roles, safety, usage, voiceconfirm, websession
+from vabs import attachments, background, devices, funnel, i18n, kinds, languages, oscompat, permits, power, push, roles, safety, usage, voiceconfirm, websession
 from vabs.agent import UI
 from vabs.kinds import VOICE_NOTE
 from vabs.results import ToolResult
@@ -365,6 +365,11 @@ class Streamed:
         self.fh, self.size = fh, size
 
 
+# strumenti (gratuiti, di Claude e del ponte) dopo i quali una risposta si può rigenerare: leggono e basta
+ONLY_READS = frozenset({"read_file", "view_image", "analyze_video", "list_dir", "find_files", "grep", "web_search", "web_fetch", "search_notes", "list_providers", "analyze_binary",
+                        "Read", "Grep", "Glob", "LS", "WebSearch", "WebFetch", "cerca_web", "leggi_pagina", "cerca_note", "quota"})
+
+
 class WebUI(UI):
     """Implementa l'interfaccia UI dell'agente trasformando tutto in eventi per il browser."""
 
@@ -372,6 +377,11 @@ class WebUI(UI):
         self.hub = hub
         self.redact = (lambda s: redact(tilde(s))) if redact else (lambda s: s)   # «~» anche nelle righe degli strumenti
         self.pending: dict[str, asyncio.Future[bool]] = {}
+        self.permits: permits.Permits | None = None   # «non chiedermelo più», in questa chat o per sempre
+        self.offers: dict[str, permits.Offer] = {}    # che cosa si può ricordare per ogni richiesta aperta: lo decide il server
+        self.acted = False                   # in questo turno un modello ha fatto qualcosa che non si può disfare: rigenerare la rifarebbe
+        self.wrote: list[str] = []           # file scritti in questo turno: «Rigenera» li può rimettere com'erano
+        self.harmless: Any = None            # (comando) → è di sola lettura?
         self.voice_cids: set[str] = set()   # richieste che si possono confermare a voce (le decide il server)
         self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
         self._notify_tasks: set[Any] = set()   # notifiche ritardate in attesa
@@ -407,7 +417,15 @@ class WebUI(UI):
         """Chi risponde e perché: la pagina lo mette fra i dettagli del turno («ⓘ»)."""
         self.hub.push("notice", text=self.redact(message), meta=True)
 
+    def used(self, name: str, args: dict[str, Any] | None = None) -> None:
+        name, args = name.removeprefix("mcp__vabs__"), args or {}
+        if name in ("write_file", "edit_file", "Write", "Edit") and (path := str(args.get("path") or args.get("file_path") or "")):
+            self.wrote.append(path)
+        elif name not in ONLY_READS and not (name in ("run_bash", "Bash") and self.harmless is not None and self.harmless(str(args.get("command") or ""))):
+            self.acted = True
+
     def tool_start(self, name: str, args: dict[str, Any]) -> None:
+        self.used(name, args)
         self.hub.push("tool_start", name=name, args=self.redact(short(args)))
 
     def tool_end(self, name: str, result: ToolResult) -> None:
@@ -419,7 +437,17 @@ class WebUI(UI):
         self.hub.push("turn_end")
 
     # job=True: lo chiede un lavoro in background, avviato dall'admin: il divieto riguarda solo il turno a voce che è in corso adesso
-    async def confirm(self, title: str, detail: str, job: bool = False) -> bool:
+    async def confirm_scoped(self, title: str, detail: str, offer: permits.Offer) -> bool:
+        """solo dal turno scritto dell'admin. A voce senza password si rifiuta come sempre, anche se il permesso c'è già."""
+        if self.permits is None or self.deny_confirms:
+            return await self.confirm(title, detail)
+        had = self.permits.allowed(offer)
+        if had:
+            self.how(i18n.tr("permesso dato in questa chat: {0}" if had == "chat" else "permesso dato per sempre: {0}").format(i18n.tr(offer.label)))
+            return True
+        return await self.confirm(title, detail, offer=offer)
+
+    async def confirm(self, title: str, detail: str, job: bool = False, offer: permits.Offer | None = None) -> bool:
         if self.deny_confirms and not job:
             self.hub.push("notice", text=f"⊘ «{title}»: a voce non posso fare questo tipo di richieste (richiede l'admin: azione non eseguita)")
             return False
@@ -429,7 +457,12 @@ class WebUI(UI):
         vok = self.push_data is not None and roles.voice_confirm_enabled(self.push_data) and voiceconfirm.eligible(title, detail)
         if vok:
             self.voice_cids.add(cid)
-        self.hub.push("confirm", id=cid, title=title, detail=safety.shown(self.redact(detail), 4000), voice_ok=vok)
+        more = {}
+        if offer is not None:
+            self.offers[cid] = offer
+            exact = offer.key.startswith("comando:")
+            more = {"more": {"what": "" if exact else offer.label, "scopes": ["chat", "always"] if offer.always else ["chat"]}}
+        self.hub.push("confirm", id=cid, title=title, detail=safety.shown(self.redact(detail), 4000), voice_ok=vok, **more)
         push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self.redact(title), tag="confirm", urgency="high")
         try:
             return await asyncio.wait_for(fut, CONFIRM_TIMEOUT)
@@ -439,6 +472,7 @@ class WebUI(UI):
         finally:
             self.pending.pop(cid, None)
             self.voice_cids.discard(cid)
+            self.offers.pop(cid, None)
             self.hub.push("confirm_done", id=cid)
 
     def offer_file(self, rels: list[str], name: str, size: int, job: bool = False) -> bool:
@@ -501,10 +535,14 @@ class WebUI(UI):
         fut.set_result([str(i) for i in ids][:60])
         return True
 
-    def answer(self, cid: str, ok: bool, voice: bool = False) -> bool:
+    def answer(self, cid: str, ok: bool, voice: bool = False, scope: str = "") -> bool:
         fut = self.pending.get(cid)
         if fut is None or fut.done():
             return False
+        if ok and scope:   # vale solo ciò che il server ha offerto per QUESTA richiesta, e mai a voce
+            offer = self.offers.get(cid)
+            if voice or offer is None or self.permits is None or not self.permits.grant(offer, scope):
+                return False
         if voice and ok and cid not in self.voice_cids:   # un «sì» a voce vale solo per le richieste idonee (un «no» sempre)
             return False
         fut.set_result(ok)
@@ -1042,10 +1080,15 @@ class WebServer:
     def _kind(self) -> str:
         return getattr(self.agent, "kind", kinds.CODE)
 
-    def _moved(self, was: Any, cwd: Any = "") -> dict[str, Any] | None:
+    def _moved(self, was: Any, cwd: Any = "", private: Any = None) -> dict[str, Any] | None:
         """l'agente è uno solo e un altro dispositivo può averlo spostato: ciò che era per una Chat non parte in Code (lì ci sono i comandi).
         né ciò che era per un progetto parte in un altro."""
         now, here = self._kind(), str(getattr(self.agent, "cwd", "") or "")
+        secret = bool(getattr(self.agent, "private", False))
+        if was == now == kinds.CHAT and isinstance(private, bool) and private != secret:   # mai salvare ciò che era per l'incognito
+            return {"error": "la chat in incognito è finita: questo messaggio non è partito. Se premi ancora Invia va in una chat normale, che si salva" if private
+                    else "ora qui c'è una chat in incognito (aperta da un altro dispositivo): premi ancora Invia per mandarlo lì, o apri una chat nuova",
+                    "kind": now, "cwd": here, **self._set_now()}
         if was not in kinds.KINDS or (was == now and (not cwd or not isinstance(cwd, str) or cwd == here)):
             return None
         at = {"kind": now, "cwd": here, **self._set_now()}   # come state(): la pagina si riallinea subito
@@ -1102,10 +1145,33 @@ class WebServer:
 
     def _set_now(self) -> dict[str, Any]:
         """Le scelte sopra la casella, per tutte le pagine aperte."""
-        return {"mode": getattr(self.toolbox, "mode", ""), "think": getattr(self.agent, "think", ""), "web": getattr(self.toolbox, "web", "")}
+        mode, p = getattr(self.toolbox, "setup", ""), self.ui.permits
+        return {"mode": "custom" if mode == "normal" and p is not None and p.custom else mode, "think": getattr(self.agent, "think", ""), "web": getattr(self.toolbox, "web", ""),
+                "private": bool(getattr(self.agent, "private", False))}
+
+    def set_setup(self, name: str) -> None:
+        """quando chiedere Sì/No. «Personalizzato» = decide l'utente voce per voce, e resta dopo un riavvio."""
+        if self.toolbox is None or name not in permits.SETUPS or (name == "custom" and self.ui.permits is None):
+            raise ValueError("impostazione sconosciuta")
+        self.toolbox.setup = "normal" if name == "custom" else name
+        if self.ui.permits is not None:
+            self.ui.permits.setup(name)
+
+    def _drop_private(self) -> None:
+        """allegati di una chat in incognito rimasti perché il PC o il servizio si sono spenti a metà."""
+        try:
+            home = kinds.chat_dir(self.base) / attachments.DIR_NAME
+            if home.is_symlink():
+                return
+            for d in home.glob(kinds.PRIVATE_ID + "*"):
+                if d.is_dir() and not d.is_symlink():
+                    shutil.rmtree(d, ignore_errors=True)
+        except (OSError, ValueError, TypeError):
+            pass
 
     def back_to_kind(self) -> None:
         """Il servizio si spegne da fermo e riparte alla prima richiesta: una pagina rimasta aperta su una Chat non deve ritrovarsi in Code."""
+        self._drop_private()
         try:
             f = self.data / "web_think" if self.data is not None else None
             if f is not None and f.is_file() and self.agent is not None:
@@ -1124,9 +1190,11 @@ class WebServer:
     def _set_kind(self, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
         """POST /api/kind {"kind", "new"}: torna all'ultima chat di quel tipo (di questa sessione del servizio) o ne apre una nuova.
         Tutto nel ciclo principale, senza attese: nessun messaggio può partire nel mezzo."""
-        kind, new = body.get("kind"), body.get("new") is True
+        kind, new, private = body.get("kind"), body.get("new") is True, body.get("private") is True
         if kind not in kinds.KINDS:
             return {"error": "tipo di chat sconosciuto"}, "400 Bad Request"
+        if private and (kind != kinds.CHAT or not new):
+            return {"error": "l'incognito c'è solo nelle Chat nuove"}, "400 Bad Request"
         if self.busy():
             return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
         if kind != self._kind() or new:
@@ -1134,9 +1202,11 @@ class WebServer:
             sid = "" if new else self._last.get(kind, ("",))[0]
             found = store.load(sid) if store.get(sid) and not store.live_pid(sid) else None
             if kind == self._kind():   # chat nuova dove si è già, come /new (anche con un lavoro in background)
-                self.agent.clear()
+                self.agent.clear(private)
             elif why := self._switch(kind):
                 return {"error": why}, "409 Conflict"
+            elif private:
+                self.agent.clear(True)
             if found and kinds.kind_of(found[0]) == kind:
                 self.agent.restore(*found)
             self._show_resumed()
@@ -1177,7 +1247,7 @@ class WebServer:
     def _offer_code(self) -> None:
         """L'ultima risposta di una Chat rimanda a Code → la pagina mostra il pulsante, con la richiesta da riscrivere lì."""
         rows = list(getattr(self.agent, "transcript", None) or [])
-        if self._kind() != kinds.CHAT or not rows:
+        if self._kind() != kinds.CHAT or not rows or getattr(self.agent, "private", False):   # in incognito niente va altrove da un pulsante
             return
         ask = next((text for role, text in reversed(rows) if role == "user"), "")
         said = rows[-1][1] if rows[-1][0] == "assistant" else ""
@@ -1218,6 +1288,8 @@ class WebServer:
         from . import memory
         if self.data is not None and gone:
             memory.drop_chats(self.data, self.commands.store, gone)
+        if self.ui.permits is not None:
+            self.ui.permits.drop({m.id for m in gone})
 
     def _chats_clear(self, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
         """elimina tutte le chat, o solo quelle di un tipo (Impostazioni → Chat salvate). Le chat a voce stanno nel tipo in cui sono nate.
@@ -1274,6 +1346,8 @@ class WebServer:
             self.hub.push("notice", text=f"… {len(rows) - 40} messaggi più vecchi non mostrati")
         for role, text in rows[-40:]:
             self.hub.push("user" if role == "user" else "old_reply", text=self.redact(str(text))[:20000])
+        if rows and getattr(self.agent, "redo_ok", False):
+            self.hub.push("can_redo")
         self.ui.wants_code = False
         self._offer_code()
 
@@ -1411,6 +1485,8 @@ class WebServer:
             if name == "index.html":   # lingua: catalogo come DATI (non eseguibile: la CSP resta quella degli script)
                 body = body.replace(LANG_MARK, i18n.web_lang().encode()).replace(CAT_MARK, i18n.web_catalog_json().encode())
                 body = body.replace(MORE_MARK, json.dumps(languages.page_list(), ensure_ascii=False).encode())   # solo dati della tabella del programma
+                if oscompat.IS_WIN:   # lì ./vabs.sh non esiste; sta solo dentro stringhe JS e JSON, dove la barra va raddoppiata
+                    body = body.replace(b"./vabs.sh", b".\\\\vabs.cmd")
             hdr = {"Content-Type": STATIC_FILES[name], "Cache-Control": "no-cache"}
             if name == "index.html":
                 hdr["Content-Security-Policy"] = csp_for(body)
@@ -1605,8 +1681,10 @@ class WebServer:
                     return self._json({"error": "ingresso vocale spento: lo accende l'admin"}, "403 Forbidden")
                 if text.startswith("/"):
                     return self._json({"error": "i comandi «/» sono solo per l'admin"}, "403 Forbidden")
-            if admin and (moved := self._moved(req.json().get("kind"), req.json().get("cwd"))):
+            if admin and (moved := self._moved(req.json().get("kind"), req.json().get("cwd"), req.json().get("private"))):
                 return self._json(moved, "409 Conflict")
+            if req.json().get("redo") is True:
+                return self._json(*await self.redo(req.json().get("files") is True)) if admin else self._json({"error": "solo admin"}, "403 Forbidden")
             return self._json(*self.send(text, admin))
         if p == "/api/download":   # un file del PC (cartelle dell'utente) sul dispositivo che lo chiede; solo admin
             if not admin:
@@ -1626,7 +1704,7 @@ class WebServer:
             if not admin or self.data is None:
                 return self._json({"error": "solo l'admin dal telefono fidato"}, "403 Forbidden")
             from urllib.parse import unquote
-            if moved := self._moved(req.headers.get("x-kind"), unquote(req.headers.get("x-cwd", ""))):   # scelto in una Chat non deve finire in un progetto
+            if moved := self._moved(req.headers.get("x-kind"), unquote(req.headers.get("x-cwd", "")), {"1": True, "0": False}.get(req.headers.get("x-private", ""))):   # scelto in una Chat non deve finire in un progetto
                 return self._json(moved, "409 Conflict")
             wd = Path(getattr(self.agent, "cwd", None) or Path.cwd())
             pc = unquote(req.headers.get("x-from-pc", ""))   # file scelto tra le cartelle del PC
@@ -1671,7 +1749,10 @@ class WebServer:
             by_voice = d.get("via") == "voice"
             if by_voice and (self.data is None or not roles.voice_confirm_enabled(self.data)):
                 return self._json({"error": "Sì/No a voce spenti: accendili dal pannello admin"}, "403 Forbidden")
-            ok = self.ui.answer(str(d.get("id", "")), bool(d.get("ok")), voice=by_voice)
+            scope = str(d.get("scope") or "")
+            if scope not in ("", "chat", "always"):
+                return self._json({"error": "risposta sconosciuta"}, "400 Bad Request")
+            ok = self.ui.answer(str(d.get("id", "")), bool(d.get("ok")), voice=by_voice, scope=scope)
             return self._json({"ok": ok}, "200 OK" if ok else "409 Conflict")
         if p == "/api/choose" and req.method == "POST":
             if not admin:
@@ -1797,6 +1878,36 @@ class WebServer:
             return True
         return False
 
+    async def redo(self, files: bool = False) -> tuple[dict[str, Any], str]:
+        """ «Rigenera»: la stessa richiesta da capo, al posto dell'ultima risposta. Se la nuova non arriva torna quella di prima.
+        Se la risposta aveva scritto dei file, prima si rimettono com'erano: solo dopo il Sì dell'utente (files)."""
+        from . import undo
+        turn, pv = getattr(self.agent, "redo_turn", ""), None
+        if turn and getattr(self.agent, "redo_ok", False) and not self.busy():
+            root = Path(self.agent.cwd)
+            try:
+                pv = await asyncio.to_thread(undo.last_turn, root, turn)
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+                pv = None
+            if pv is None:
+                return {"error": "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa"}, "409 Conflict"
+            if not files and pv["changes"]:
+                return {"ask": [p for _, p in pv["changes"]][:6], "more": max(0, len(pv["changes"]) - 6)}, "200 OK"
+        if self.busy():
+            return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
+        had = self.agent.take_back() if self.agent is not None else None
+        if had is None:
+            return {"error": "questa risposta non si può rigenerare: riscrivi la richiesta"}, "409 Conflict"
+        if pv is not None:
+            undo.restore(self.agent.cwd, pv)   # nel ciclo principale: fra il controllo e il ripristino non deve passare nessun altro
+            had["files"] = pv
+        last = max((e["seq"] for e in self.hub.events if e["type"] == "user" and "guest" not in e), default=0)
+        self.hub.forget(lambda e: "guest" not in e and e["seq"] > last)
+        self.hub.push("redo")
+        self.ui.deny_confirms = False
+        self.task = asyncio.get_running_loop().create_task(self._run(had["ask"].split(VOICE_NOTE)[0], had))
+        return {"ok": True}, "202 Accepted"
+
     def send(self, text: str, admin: bool = True) -> tuple[dict[str, Any], str]:
         text = i18n.norm_command(text)   # /undo → /annulla … (comandi in inglese)
         if not text:
@@ -1807,6 +1918,8 @@ class WebServer:
                 self.hub.push("command", text=self.redact(self._bg_command(text[3:].strip())))
                 return {"ok": True}, "200 OK"
             task = None if text.startswith("/") else background.strip_request(text)
+            if (task or text.startswith("/bg ")) and getattr(self.agent, "private", False):   # un lavoro si salva
+                return {"error": "in incognito niente lavori in background: lasciano una chat salvata"}, "409 Conflict"
             if task:
                 self.hub.push("user", text=text, voice=False)
                 job, why = self.bg.start(task)
@@ -1841,8 +1954,9 @@ class WebServer:
         """Id della chat in corso (sottocartella degli allegati); /new e /resume lo cambiano da soli."""
         return str(getattr(getattr(self.agent, "session", None), "id", "") or "")
 
-    async def _run(self, text: str) -> None:
-        t0 = time.monotonic()
+    async def _run(self, text: str, had: dict[str, Any] | None = None) -> None:
+        t0, stopped = time.monotonic(), False
+        self.ui.acted, self.ui.wrote = False, []
         print(f"[turno] inizio ({len(text)} car.)", file=sys.stderr, flush=True)   # traccia nel journal (turno appeso = «elaboro» senza fine)
         self.ui.wants_code = False
         try:
@@ -1854,6 +1968,7 @@ class WebServer:
                 await self.agent.run_turn(text)
                 self._offer_code()
         except asyncio.CancelledError:
+            stopped = True
             self.hub.push("notice", text="■ interrotto")
         except Exception as e:  # noqa: BLE001
             name = type(e).__name__
@@ -1863,10 +1978,25 @@ class WebServer:
         finally:
             print(f"[turno] fine dopo {time.monotonic() - t0:.1f}s", file=sys.stderr, flush=True)
             self.ui.deny_confirms = False
+            if had is not None and (stopped or not (self.agent.last_reply or "").strip()):
+                said = [e for e in self.hub.events if e["type"] in ("error", "notice") and "guest" not in e and not e.get("meta")][-1:]
+                self.agent.put_back(had)
+                if had.get("files"):
+                    from . import undo
+                    try:
+                        await asyncio.to_thread(undo.bring_back, self.agent.cwd, had["files"])
+                    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+                        self.hub.push("error", text=f"i file non sono tornati com'erano: {self.redact(str(e))[:200]}")
+                self._show_resumed()
+                for e in said:
+                    self.hub.push(e["type"], text=e["text"])
+                self.hub.push("notice", text="ho rimesso la risposta di prima")
+            elif self.agent is not None and not text.startswith("/") and getattr(self.agent, "redo_ok", False):
+                self.hub.push("can_redo")
             self.hub.push("idle")
             reply = (getattr(self.agent, "last_reply", "") or "").strip()
             if reply and time.monotonic() - t0 >= PUSH_AFTER and not text.startswith("/"):
-                push.notify_bg(self.data, "V.A.B.S ha risposto", self.redact(reply)[:200], tag="reply")
+                push.notify_bg(self.data, "V.A.B.S ha risposto", "" if getattr(self.agent, "private", False) else self.redact(reply)[:200], tag="reply")
 
     def may_go(self, path: Path | str) -> bool:
         """l'app può lavorare in quella cartella? Mai con lavori in background aperti: usano la cartella attuale."""
@@ -1910,19 +2040,20 @@ class WebServer:
         elif cmd in ("/help", "/?", "/aiuto"):
             out = help_text()
         elif cmd in ("/clear", "/new") and a is not None:
+            was = getattr(a, "private", False)
             a.clear()
             self.hub.forget(lambda e: "guest" not in e)      # P1: via la chat vecchia (le chat ospite restano)
             self.hub.push("cleared")
-            out = "✓ nuova chat (la precedente è nell'elenco delle chat)"
-        elif cmd == "/mode" and rest in ("strict", "normal", "auto") and self.toolbox is not None:
-            self.toolbox.mode = rest
+            out = "✓ nuova chat (quella in incognito è sparita)" if was else "✓ nuova chat (la precedente è nell'elenco delle chat)"
+        elif cmd == "/mode" and (rest := "plan" if rest == "piano" else rest) in permits.SETUPS and self.toolbox is not None:
+            self.set_setup(rest)
             out = f"modalità: {rest}"
         elif cmd == "/status" and self.router is not None:
             out = "\n".join(f"**{r['slot']}**\n  {r['state']} · fallimenti {r['fails']}" for r in self.router.status())
         elif cmd in ("/voice", "/quit", "/exit", "/q"):
             out = "dal web: usa il pulsante 🎤 per la voce; il server resta acceso (spegnilo dal PC)"
         elif cmd == "/schermo":   # lo schermo del PC si accende solo dal PC
-            from . import oscompat, screen
+            from . import screen
             off = rest.lower() in screen.OFF_WORDS   # spegnere e vedere lo stato sì, accendere no: per quello c'è il pulsante
             how = oscompat.hint(i18n.tr("Si accende in Impostazioni → Privacy dall'app aperta sul PC, se è un dispositivo principale ★, oppure da un terminale: {0}").format(screen.HOW_ON))
             out = "\n".join(screen.switch(self.commands.data, rest if off else "") + ([] if off else [how]))
@@ -1980,11 +2111,17 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
     guard = AgentIgnore(workdir, allow_outside_read=allow_outside)
     toolbox = ToolBox(workdir, guard, ui.confirm, mode=mode, router=router, free=free, ask_secret=ui.ask_secret, data=data)
     toolbox.choose = ui.choose
+    toolbox.asks = lambda kind: ui.permits is not None and ui.permits.wants(kind)
+    toolbox.scoped = ui.confirm_scoped   # solo la chat dell'admin; lavori in background e ospiti chiedono come prima
     toolbox.phone = ui.phone_action
     toolbox.offer = ui.offer_file
     toolbox.notify = ui.notify_me
     agent = Agent(router, toolbox, ui, workdir, pivot_log=pivot_log, free=free, store=store,
                   session=store.new(workdir, mode, "smart"), claude=claude, core=make_core(workdir, data))
+    ui.permits = permits.Permits(data, lambda: (str(getattr(agent.session, "id", "")), str(toolbox.root), toolbox.mode), san.redact, lambda: setattr(toolbox, "setup", "normal"))
+    ui.harmless = lambda cmd: toolbox._planned("run_bash", {"command": cmd})
+    if ui.permits.base:
+        toolbox.setup = ui.permits.base
     commands = Commands(agent, router, toolbox, free, store, data, workdir)
     store.mark_live(agent.session.id)
     srv = WebServer(ensure_token(data), ui, hub, agent, commands, toolbox, router, san.redact, data)
@@ -1995,8 +2132,9 @@ async def serve(workdir: Path, router: Any, free: Any, store: Any, data: Path, s
 
     def make_bg_agent(bg_ui: Any, confirm: Any) -> tuple[Any, Any]:
         workdir = agent.cwd   # quella attuale, con un guard suo
-        tb = ToolBox(workdir, AgentIgnore(workdir, allow_outside_read=guard.allow_outside_read), confirm, mode=toolbox.mode, router=router, free=free, data=data)
+        tb = ToolBox(workdir, AgentIgnore(workdir, allow_outside_read=guard.allow_outside_read), confirm, mode="strict" if permits.tight(toolbox) else toolbox.mode, router=router, free=free, data=data)
         tb.web = toolbox.web
+        tb.plan = toolbox.plan   # un lavoro partito in «piano» legge e basta
         tb.kind = toolbox.kind   # «…e avvisami» da una Chat resta nei limiti di una Chat
         tb.choose = functools.partial(ui.choose, job=True)
         tb.phone = functools.partial(ui.phone_action, job=True)   # prima da /bg «mandami il file» falliva e le notifiche restavano sul PC
