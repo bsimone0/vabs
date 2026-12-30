@@ -184,6 +184,14 @@ def test_sottofondo_e_comandi_fermati():
         run(go())
 
 
+def test_due_richieste_nello_stesso_istante():
+    """fix305: l'orologio di Windows va a scatti; con lo stesso id «Annulla» e «Rigenera» le prendevano per una sola."""
+    if not undo.enabled(): return
+    with casa() as w, mock.patch.object(undo.time, "time", lambda: 1000.0):
+        d = Path(w.ag.cwd); a, b = undo.begin_turn(d, "una"), undo.begin_turn(d, "due")
+        assert a != b and undo._turn_of(d) == (b, "due"), (a, b)
+
+
 def test_istantanea_non_riuscita():
     """Cartella troppo grande, istantanee spente: non c'è niente da rimettere, nemmeno dopo una scrittura semplice (prima si offriva, e i file restavano)."""
     if not undo.enabled(): return

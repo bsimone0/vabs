@@ -43,8 +43,9 @@ def _turn_file(root: Path) -> Path:
 
 def begin_turn(root: Path | str, text: str) -> str:
     """Nuova richiesta dell'utente: le istantanee che seguono appartengono a lei. Scritta anche su file:
-    le deleghe di Claude girano nel processo MCP e devono finire nella STESSA richiesta. Ritorna il suo id."""
-    turn = (f"{time.time():.6f}", " ".join((text or "").split())[:80])
+    le deleghe di Claude girano nel processo MCP e devono finire nella STESSA richiesta. Ritorna il suo id: ora più una parte casuale, perché
+    l'orologio di Windows va a scatti di 15 ms e due richieste vicine avevano lo stesso."""
+    turn = (f"{time.time():.6f}-{os.urandom(3).hex()}", " ".join((text or "").split())[:80])
     _TURN[str(Path(root).resolve())] = turn
     try:
         f = _turn_file(Path(root))
