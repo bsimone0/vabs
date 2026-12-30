@@ -44,7 +44,7 @@ def test_ogni_gabbia_ha_il_suo_segno():
     with tempfile.TemporaryDirectory() as d:
         a, b = (sandbox_os.mac_wrap(["/bin/bash", "-c", "true"], d) for _ in range(2))
         ultima = [x[x.index("-p") + 1].strip().splitlines()[-1] for x in (a, b)]
-        assert ultima[0] != ultima[1] and all(re.match(r'\(deny file-read-data \(literal "[^"]*/\.cache/vabs-gabbia-[0-9a-f]{16}"\)\)$', u) for u in ultima), ultima
+        assert ultima[0] != ultima[1] and all(re.match(r'\(deny file-read-data \(literal "[^"]*[/\\]\.cache[/\\]+vabs-gabbia-[0-9a-f]{16}"\)\)$', u) for u in ultima), ultima
 
 
 def test_si_chiudono_solo_quelli_di_questa_gabbia():
