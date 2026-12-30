@@ -20,7 +20,7 @@ from . import i18n, kinds, selfimprove
 __all__ = ["tools", "running"]
 
 _LONG = {"search", "order", "health", "repair", "watch"}            # girano da soli; il resto risponde subito
-_ALONE = {"search", "order", "repair", "claude", "screen_on", "selftest"}   # cambiano i modelli o ciò che può fare: non mentre V.A.B.S risponde
+_ALONE = {"search", "order", "repair", "claude", "screen_on", "selftest", "dislike"}   # cambiano i modelli o ciò che può fare: non mentre V.A.B.S risponde
 BUSY = "V.A.B.S sta lavorando: riprova quando ha finito"
 SCREEN_ON = "acceso: ogni azione ti chiede Sì/No. Non usarlo con password, pagamenti o dati bancari"
 LOCAL_ALONE = "acceso. Su questo PC non c'è ancora un modello: in incognito non risponderà nessuno finché non ne aggiungi uno"
@@ -135,11 +135,12 @@ def _permits(srv: Any) -> dict[str, Any]:
 
 def _memory(srv: Any) -> dict[str, Any]:
     """chat salvate per tipo, memoria accesa o spenta e quanti riassunti ci sono."""
-    from . import memory
+    from . import memory, personal
     store = getattr(srv.commands, "store", None)
+    mine = {"card": personal.card(srv.data), "second": personal.second_on(srv.data)}
     if store is None:
-        return {"chats": None, "memory": None}
-    return {"chats": srv._chats_count(), "memory": memory.enabled(srv.data), "memory_env": memory.forced_off(), "memos": memory.count(srv.data, store, _where(srv))}
+        return {"chats": None, "memory": None, **mine}
+    return {**mine, "chats": srv._chats_count(), "memory": memory.enabled(srv.data), "memory_env": memory.forced_off(), "memos": memory.count(srv.data, store, _where(srv))}
 
 
 def _where(srv: Any) -> list[Any]:
@@ -252,6 +253,16 @@ async def _act(srv: Any, act: str, b: dict[str, Any], req: Any) -> str:
             raise ValueError("la tiene spenta la variabile VABS_MEMORY: toglila dal file .env o dall'ambiente")
         memory.set_enabled(srv.data, act == "memory_on")
         return ""
+    if act == "card":
+        from . import personal
+        personal.save_card(srv.data, srv.redact(str(b.get("text", ""))))
+        return "salvata: vale dal prossimo messaggio" if personal.card(srv.data) else "tolta"
+    if act in ("second_on", "second_off"):
+        from . import personal
+        personal.set_second(srv.data, act == "second_on")
+        return ""
+    if act == "dislike":
+        return srv.agent.dislike()
     if act == "memory_forget":
         from . import memory
         return f"riassunti cancellati: {await asyncio.to_thread(memory.forget, srv.data, srv.commands.store, _where(srv))}"

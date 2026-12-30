@@ -2061,6 +2061,8 @@ class WebServer:
                 self.hub.push("notice", text="ho rimesso la risposta di prima")
             elif self.agent is not None and not text.startswith("/") and getattr(self.agent, "redo_ok", False):
                 self.hub.push("can_redo")
+            if self.agent is not None and not text.startswith("/") and getattr(self.agent, "_by", ("",))[0] and not self.agent.private and (self.agent.last_reply or "").strip():
+                self.hub.push("can_learn")   # il pollice giù qui può insegnare qualcosa
             self.hub.push("idle")
             reply = (getattr(self.agent, "last_reply", "") or "").strip()
             if reply and time.monotonic() - t0 >= PUSH_AFTER and not text.startswith("/"):

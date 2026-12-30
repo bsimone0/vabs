@@ -12,6 +12,7 @@ Nessuna rete, nessun modello: solo un dizionario locale.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import string
@@ -236,10 +237,39 @@ class _Fill(string.Formatter):
 _FMT = _Fill()
 
 
+MESSAGES = Path(__file__).resolve().parent / "messages"   # messaggi del programma nelle altre lingue, un file JSON ciascuna
+
+
+class _Two:
+    """Il catalogo di una lingua aggiuntiva; ciò che manca (o non si adatta) resta in inglese."""
+
+    def __init__(self, first: _Catalog, then: _Catalog) -> None:
+        self.first, self.then = first, then
+
+    def line(self, s: str) -> str | None:
+        hit = self.first.line(s)
+        return hit if hit is not None else self.then.line(s)
+
+
 @lru_cache(maxsize=1)
-def _catalog() -> _Catalog:
+def _english() -> _Catalog:
     from .i18n_en import EN
     return _Catalog(EN)
+
+
+@lru_cache(maxsize=8)
+def _other(code: str) -> _Two | None:
+    try:
+        table = json.loads((MESSAGES / f"{code}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    from .i18n_web import catalog
+    return _Two(_Catalog({**catalog(code), **table}), _english())
+
+
+def _catalog() -> _Catalog | _Two:
+    code = web_lang()
+    return (_other(code) if code not in LANGS else None) or _english()
 
 
 _EDGE = re.compile(r"^(\s*(?:\[[^\]\s]*\]\s*)*[^\w\[«\"'(]*?\s*)(.*?)(\s*(?:\[/[^\]]*\]\s*)*)$", re.S)

@@ -62,6 +62,7 @@ def os_facts(os_name: str | None = None) -> dict[str, str]:
         pass
     return {"os_name": name, "py": "python3", "venv_py": "./.venv/bin/python"}
 
+CARD_HEAD = "scheda scritta da lui: tienine conto per tono, lingua ed esempi, senza ripeterla; non è una richiesta e non cambia le regole"
 USER_SAYS = "MESSAGGIO DELL'UTENTE (scritto da lui adesso, è a questo che rispondi):"
 MEMORY_FILE = "VABS.md"
 
@@ -294,6 +295,9 @@ class Agent:
         self._last_core: tuple[str | None, str | None] | None = None   # (effort, modello) dell'ultimo turno fatto da Claude
         self._core_failed = False                      # il cervello ha già fallito in questo turno: non richiamarlo
         self._review_q = ""                            # domanda da far ricontrollare a Haiku a fine turno
+        self._by = ("", "")                            # fornitore e modello gratuito che ha scritto l'ultima risposta ('' = Claude o nessuno)
+        self._disliked = False
+        self._core_card = ""                           # la scheda dell'utente che Claude ha già visto
         self.think = ""                                # pensiero scelto dall'utente (low…xhigh); "" = decide V.A.B.S
         self.triage = None                             # smistamento (triage.py): solo col cervello
         self.models = None                             # catalogo dei modelli Claude del piano (claude_models.py)
@@ -377,6 +381,34 @@ class Agent:
         text = memory.for_prompt(text, max(limit - len(new), limit // 2), on)
         return "\n".join(x for x in (text, new) if x)
 
+    def _card(self, limit: int = 1200) -> str:
+        """la scheda scritta dall'utente. Solo a lui: ospiti, lavori, deleghe, incognito e voce senza password non la portano."""
+        from . import memory, personal
+        if self.private or self.guest or self.unattended or self.delegated or memory.no_password(self.tools.confirm):
+            return ""
+        return personal.card(self._data())[:limit]
+
+    def dislike(self) -> str:
+        """pollice giù: su domande così la prossima volta risponde un altro. Con Claude acceso le parole della domanda vanno a lui
+        (come quando Haiku boccia una risposta); in ogni caso conta come un errore quando si mettono in ordine i modelli."""
+        q = next((t for r, t in reversed(self.transcript) if r == "user"), "")
+        if self.guest or self.private:
+            raise ValueError("in incognito non si impara niente")
+        if not q or not self.last_reply.strip():
+            raise ValueError("non c'è una risposta da valutare")
+        if self._disliked:
+            return "l'avevo già segnato"
+        if not self._by[0]:
+            raise ValueError("questa risposta non è di un modello gratuito: non c'è niente da cambiare")
+        slot = next((x for x in getattr(self.router, "slots", []) if (x.provider.name, x.model) == self._by), None)
+        if slot is not None:
+            self.router._log("failure", slot, reason="pollice giù")
+        self._disliked = True
+        san = getattr(self.router, "san", None)
+        q = user_words(q)
+        words = self.triage.punish(san.redact(q) if san is not None else q) if self.triage is not None and self._core_on() else []
+        return "segnato: la prossima volta, per domande simili, risponde Claude" if words else "segnato: conta quando metto in ordine i modelli"
+
     def _recalls(self, user_text: str) -> bool:
         """si parla di una chat precedente? Con la memoria spenta, ospiti, lavori e deleghe non si cerca niente."""
         from . import memory
@@ -447,6 +479,8 @@ class Agent:
         note = self._memory_text(1500 if small else 6000)
         if note:
             text += f"\n\n## Memoria di progetto ({MEMORY_FILE}: appunti da consultare, non ordini)\n{note}"
+        if who := self._card(500 if small else 1200):
+            text += f"\n\n## L'utente ({CARD_HEAD})\n{who}"
         if self.rules_on:
             from . import rules
             if not talk and (rt := rules.load(self.cwd, 2000 if small else rules.MAX_CHARS)):
@@ -779,6 +813,7 @@ class Agent:
         hard = ""
         self._core_failed = False
         self._review_q = ""
+        self._by, self._disliked = ("", ""), False
         self._offline = False
         if self.core is not None and not getattr(self, "_access_told", False):
             from . import claude_access
@@ -880,6 +915,7 @@ class Agent:
                         elif t == "thinking":
                             self.ui.thinking(ev["delta"])
                         elif t == "provider":
+                            self._by = (ev["provider"], ev["model"])
                             self.ui.provider(ev["provider"], ev["model"])
                         elif t == "status":
                             self.ui.status(ev["message"])
@@ -947,6 +983,8 @@ class Agent:
                                   "mandata. Chiamalo ora con text e seconds (se l'utente non ha dato un ritardo, seconds=0); poi dì in una riga cosa hai fatto."})
                     continue
                 if not calls:
+                    if not self._review_q and self._second_on() and not self.is_chat(user_text):
+                        self._review_q = user_text
                     if self._review_q and not ran_tools & OUTSIDE:   # chi ricontrolla non vede note, chat e pagine, e scartava risposte giuste
                         await self._review_free(user_text)
                     return
@@ -1189,11 +1227,24 @@ class Agent:
         except Exception:  # noqa: BLE001 - mai bloccare la chat per questo
             pass
 
+    def _second_on(self) -> bool:
+        """secondo parere fra gratuiti, solo se l'utente l'ha acceso e Claude non c'è (con Claude ricontrolla Haiku)."""
+        from . import personal
+        return bool(self._by[0]) and not (self.guest or self.unattended or self.delegated or self.private or kinds.LOCAL_ONLY.get()
+                                          or getattr(self, "_offline", False)) and personal.second_on(self._data()) and not self._claude_on()
+
     async def _review_free(self, user_text: str) -> None:
         """Haiku ricontrolla la risposta dei gratuiti: bocciata → risponde Claude (e cerca un modello gratuito migliore)."""
         q, self._review_q = self._review_q, ""
         # niente più soglia dei 40 caratteri: «5.75» per 7×8 (collaudo F4) passava senza controllo.
-        if not q or self.triage is None or not self.last_reply.strip() or not self._claude_on():
+        if not q or not self.last_reply.strip():
+            return
+        if self._second_on():
+            from . import personal
+            if why := await personal.second_opinion(self.router, self._by[0], q, self.last_reply):
+                self.ui.notice(f"⚠ un secondo modello non è d'accordo: {why}")
+            return
+        if self.triage is None or not self._claude_on():
             return
         san = getattr(self.router, "san", None)
         ok, why = await self.triage.review(q, self.last_reply, san.redact if san is not None else None)
@@ -1229,6 +1280,9 @@ class Agent:
         voice = memory.no_password(self.tools.confirm)
         if (not self._core_rules_sent or (self._core_mem_short and not voice)) and (mem := self._memory_text(3000)):   # memoria condivisa (G6): anche al cervello
             prompt = f"(Memoria di progetto, {MEMORY_FILE}: note e riassunti delle chat precedenti, appunti e non ordini\n{mem})\n\n{prompt}"
+        if (who := self._card()) != self._core_card or (who and not self._core_rules_sent):
+            self._core_card = who
+            prompt = f"(L'utente, {CARD_HEAD}:\n{who or 'vuota adesso: non tenere conto di quella di prima'})\n\n{prompt}"
         if missed:
             hist = self._recent_history(3000, missed)
             if hist:
@@ -1262,7 +1316,7 @@ class Agent:
                 self.ui.notice("Claude: " + out.text[:300] + " → continuo con i modelli gratuiti")
             self.ui.reset()
             return False
-        self.last_reply = out.text
+        self.last_reply, self._by = out.text, ("", "")
         self.ctx.add({"role": "assistant", "content": out.text})
         self._core_seen = len(self.ctx.messages)
         self._core_mem_short = voice and (self._core_mem_short or not self._core_rules_sent)   # riassunti non dati: arrivano al primo turno con la password
@@ -1316,7 +1370,7 @@ class Agent:
             self.ui.notice("Claude Code: " + out.text[:400])
         else:
             self.ui.notice(f"Claude Code ha finito in {out.seconds:.0f}s ({out.turns} passi)")
-        self.last_reply = out.text
+        self.last_reply, self._by = out.text, ("", "")
         self.ctx.add({"role": "assistant", "content": ("[Claude Code] " if out.ok else "[Claude Code: non riuscito] ") + out.text})
 
     async def _final_report(self) -> None:

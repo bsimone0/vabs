@@ -38,6 +38,7 @@ button.ghost{background:none;border:none;padding:6px;font-size:18px}
 .ai pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;white-space:pre;font-size:13px}
 .ai code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#060b14;padding:1px 4px;border-radius:4px}
 .ai pre code{padding:0;background:none}
+.pv{margin:6px 0 2px;font-size:13px;padding:6px 12px}.pvf{width:100%;height:min(calc(80dvh - 190px),640px);border:1px solid var(--line);border-radius:10px;background:#fff}#dlg .hr{border:0;border-top:1px solid var(--line);margin:16px 0}#dlg .largo{width:100%;min-height:44px}#dlg.wide{width:min(960px,96vw);max-width:96vw}#cardT{width:100%;box-sizing:border-box;resize:vertical;min-height:96px}
 html[data-theme=carta]::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#2b2520;z-index:99;pointer-events:none}   /* tema chiaro: le icone bianche della barra di stato restano leggibili */
 .sys.meta{text-align:start;align-self:flex-start;max-width:100%}
 .sys.meta .mbtn{background:none;border:1px solid var(--line);color:var(--dim);border-radius:50%;width:22px;height:22px;padding:0;font-size:12px;line-height:1;cursor:pointer}
@@ -347,7 +348,7 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 #ptx{justify-content:flex-start;align-items:stretch;text-align:start;gap:12px;z-index:7}#ptx>*{width:100%;max-width:760px;margin-inline:auto}#ptx #pBack{width:auto;align-self:flex-start;margin-inline:max(0px,calc((100% - 760px)/2));min-height:44px}#pBody{margin-block:0;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--fill);white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,monospace}
 .att .nm.open{cursor:pointer}
 #dlg{width:min(420px,calc(100vw - 32px));max-height:80dvh;padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--txt);box-shadow:0 18px 60px rgba(0,0,0,.5)}#dlg::backdrop{background:rgba(0,0,0,.55)}
-#dlg p{margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;text-align:start}#dlg :is(input,textarea){width:100%;margin:0 0 16px;padding:10px 12px;min-height:44px;border:1px solid var(--edge);border-radius:12px;background:var(--fill);color:var(--txt);font:inherit;font-size:16px}#dlg .bts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;padding:0 18px}#dlg .due{display:grid;grid-template-columns:1fr 1fr;gap:8px}#dlg .due button{grid-column:1/-1;margin:0}#dlg a.pri svg{width:20px;height:20px;flex:none}
+#dlg p{margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;text-align:start}#dlg :is(input,textarea){width:100%;margin:0 0 16px;padding:10px 12px;min-height:44px;border:1px solid var(--edge);border-radius:12px;background:var(--fill);color:var(--txt);font:inherit;font-size:16px}#dlg .bts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;padding:0 18px}#dlg .due{display:grid;grid-template-columns:1fr 1fr;gap:8px}#dlg .due :is(button,a:only-of-type){grid-column:1/-1;margin:0}#dlg a.pri svg{width:20px;height:20px;flex:none}
 #dlg a.pri{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:4px 10px;border-radius:12px;background:var(--fill);border:1px solid var(--edge);color:var(--txt);text-decoration:none}#dlg a.pri:is(:hover,:focus-visible){border-color:var(--cy)}
 .orow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:var(--fill);text-align:start;color:var(--txt);cursor:pointer}
 .orow>svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}.orow>span{flex:1;min-width:0}.orow b{display:block;font-size:15px;font-weight:600}.orow small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--soft)}
@@ -835,10 +836,10 @@ function add(cls, html, raw) {
 function copyRow(el, text) {   // sotto ogni risposta, come nelle app delle IA: «Copia» (il testo com'è scritto, senza i dettagli del turno), «Ascolta», i due pollici e la bandierina
   if (el.nextElementSibling && el.nextElementSibling.classList.contains("ract")) return;
   const s = stick(), d = document.createElement("div"); d.className = "ract";
-  d.innerHTML = [["Copia", CP], ["Ascolta", EAR], ["Risposta buona", FB], ["Risposta da migliorare", FB_NO], ["Segnala un problema", FLAG]].map(([n, i]) => `<button class="bare ico" title="${esc(T(n))}" aria-label="${esc(T(n))}">${i}</button>`).join(""); el.after(d); if (s) toEnd();
+  d.innerHTML = [["Copia", CP], ["Ascolta", EAR], ["Risposta buona", FB], ["Risposta da migliorare", FB_NO], ["Segnala un problema", FLAG]].map(([n, i]) => `<button class="bare ico" title="${esc(T(n))}" aria-label="${esc(T(n))}">${i}</button>`).join(""); el.after(d); previews(el); if (s) toEnd();
   const [c, a, up, down, flag] = d.children;
   c.onclick = async e => { const b = e.currentTarget, ok = await copyText(text.trim()); b.innerHTML = ok ? OK : CP; b.title = T(ok ? "Copiato" : "non riuscito: riprova"); setTimeout(() => { b.innerHTML = CP; b.title = T("Copia"); }, 1800); };
-  a.onclick = () => readAloud(a, text); up.onclick = () => feedback("up"); down.onclick = () => feedback("down"); flag.onclick = () => feedback("flag");
+  a.onclick = () => readAloud(a, text); up.onclick = () => feedback("up"); down.onclick = () => feedback("down", learnRow === d); flag.onclick = () => feedback("flag");
 }
 // ASCOLTA E PARERE
 const icon = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -869,15 +870,35 @@ async function readAloud(b, text) {
   const ok = await say(text, true);
   if (readBtn === b) { readOff(); if (!ok) tell("Lettura non riuscita: qui la voce non c'è o non risponde"); }
 }
+// Anteprima: una pagina o un disegno scritti da un modello sono codice estraneo. Riquadro senza script, senza rete e senza accesso all'app:
+// sandbox vuoto, regole sue (niente da fuori) e in più quelle della pagina, che vietano a un riquadro di andare altrove
+const PAGE_LIKE = /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]{0,500}?-->\s*)?<(?:!doctype html|html|svg)\b/i;
+function previews(el) {
+  el.querySelectorAll("pre > code").forEach(c => { const t = c.textContent; if (!PAGE_LIKE.test(t)) return;
+    const b = document.createElement("button"); b.className = "pv"; b.textContent = T("Anteprima"); b.onclick = () => preview(t); c.parentNode.after(b); });
+}
+function preview(t) {
+  const d = $("#dlg"), f = document.createElement("iframe"); if (d.open) d.close();
+  d.innerHTML = `<p><b>${esc(T("Anteprima"))}</b>\n${esc(T("Senza script e senza rete: pulsanti e immagini da internet qui non funzionano."))}</p><div class="bts"><button>${esc(T("Chiudi"))}</button></div>`;
+  f.setAttribute("sandbox", ""); f.referrerPolicy = "no-referrer"; f.title = T("Anteprima"); f.className = "pvf";
+  f.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">` + t;
+  d.querySelector("p").after(f); d.classList.add("wide"); d.onclose = () => { d.classList.remove("wide"); f.remove(); };
+  d.querySelector("button").onclick = () => d.close(); d.showModal(); d.querySelector("button").focus();
+}
+let learnRow = null;   // la riga sotto la risposta di cui si può imparare: solo l'ultima
+async function dislike() {   // resta sul PC: vedi agent.dislike
+  $("#dlg").close(); let r; try { r = await api("/api/tools", {act: "dislike"}); } catch (e) { r = {error: "il PC non risponde"}; }
+  if (!r.error) learnRow = null; tell(r.error || r.text);
+}
 // Il parere lo scrive e lo invia la persona, su GitHub e col suo account: lì è tutto pubblico, quindi domanda e risposta non partono mai da qui
 const ISSUE = "https://github.com/bsimone0/vabs/issues/new?template=feedback.yml";
 const RATE = {up: ["👍 Good / Buona", "Risposta buona"], down: ["👎 To improve / Da migliorare", "Risposta da migliorare"], flag: ["🚩 Problem / Problema", "Segnala un problema"]};
-function feedback(kind) {
+function feedback(kind, last) {
   const d = $("#dlg"), where = [DESKTOP_APP ? "PC app" : NATIVE ? "Android app" : "browser", document.body.dataset.kind === "code" ? "Code" : "Chat", PAGE].join(" · ");
   const [v, name] = RATE[kind], url = ISSUE + "&title=" + encodeURIComponent("[Feedback] " + v) + "&rating=" + encodeURIComponent(v) + "&where=" + encodeURIComponent(where);
   if (d.open) d.close();
-  d.innerHTML = `<p><b>${esc(T(name))}</b>\n${esc(T("Si apre GitHub, dove tutto è pubblico: lo scrivi e lo invii tu, col tuo account. Domanda e risposta non vengono copiate."))}</p><div class="bts due"><a class="pri" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(T("Apri GitHub"))}</a><button>${esc(T("Annulla"))}</button></div>`;
-  d.onclose = null; d.querySelector("button").onclick = () => d.close();
+  d.innerHTML = `<p><b>${esc(T(name))}</b>\n${esc(T("Si apre GitHub, dove tutto è pubblico: lo scrivi e lo invii tu, col tuo account. Domanda e risposta non vengono copiate."))}</p><div class="bts due"><a class="pri" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(T("Apri GitHub"))}</a><button>${esc(T("Annulla"))}</button></div>` + (kind === "down" && last && role.admin ? `<hr class="hr"><p>${esc(T("Oppure solo su questo PC: la prossima volta, per domande simili, prova a farla fare a un altro modello."))}</p><button id="fbNo" class="largo">${esc(T("Impara da questa"))}</button>` : "");
+  d.onclose = null; d.querySelector("button").onclick = () => d.close(); if ($("#fbNo")) $("#fbNo").onclick = () => dislike();
   d.querySelectorAll("a").forEach(a => { a.onclick = () => { setTimeout(() => d.close(), 50); }; });
   d.showModal(); d.querySelector("button").focus();
 }
@@ -1900,14 +1921,18 @@ function jobCard(j) {
   const open = tlOpen === j.name;
   return `<div class="lk" data-n="${esc(j.name)}"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">${esc(j.name)}</b><small class="ct">${esc(j.when)}</small></button>${sw(j.on, "job")}</div>${open ? `<div class="lkd">${j.what ? `<p class="ct">${esc(j.what)}</p><p>${j.write ? "Può cambiare i file." : "Legge e basta: non cambia i file."}</p>` : DOES[j.action] ? `<p>${DOES[j.action]}</p>` : ""}${j.next ? `<p><span>Prossima volta</span>: <span class="ct">${esc(j.next)}</span></p>` : ""}<div class="bts"><button data-a="job_run">Esegui adesso</button><button data-a="job_remove">${tlArm === j.name ? "tocca ancora per eliminare" : "Elimina"}</button></div></div>` : ""}</div>`;
 }
+const READY = [["Buongiorno", "Ogni mattina alle 8 dimmi il meteo e le notizie principali"], ["Salute del PC", "Ogni lunedì alle 9 controlla spazio su disco, memoria e aggiornamenti del PC, senza cambiare niente"],
+  ["Novità nella cartella", "Ogni sera alle 19 dimmi che cosa è cambiato nei file di questa cartella"], ["Riassunto di un documento", "Riassumi il documento allegato in dieci righe, poi le date e le cose da fare"], ["File doppi", "Cerca i file doppi in questa cartella ed elencali, senza cancellare niente"]];
 function toolsPaint() {
   const last = tl.last ? new Date(tl.last * 1000).toLocaleDateString(PAGE || LANG, {day: "numeric", month: "long"}) : "";
   $("#mdBox").innerHTML = tool("search", "Cerca modelli nuovi", waiting("search") ? "li provo uno per uno: da 30 secondi a qualche minuto. Puoi chiudere la pagina" : T("trova quelli gratuiti, aggiunge i buoni, toglie i ritirati e aggiorna i collegamenti") + (last ? " · " + T("ultima ricerca: {n}").replace("{n}", last) : ""))
     + toolDone("search") + tool("order", "Metti in ordine", "prima chi finora ha risposto meglio") + toolDone("order") + (tl.waiting ? tool("retry", "Riprova quelli in pausa", T("{n} aspettano che si ricarichi la quota gratuita").replace("{n}", tl.waiting)) : "")
     + (tl.claude === null ? "" : `<button class="orow" data-a="claude" role="switch" aria-checked="${tl.claude}"><span><b class="ct">Claude</b><small>acceso risponde lui e passa agli altri ciò che può; spento rispondono solo gli altri modelli</small></span><i class="tog"></i></button>`)
+    + (tl.claude === true ? "" : `<button class="orow" data-a="second" role="switch" aria-checked="${!!tl.second}"><span><b>Secondo parere</b><small>un altro modello gratuito ricontrolla la risposta e ti avvisa se non è d'accordo. Consuma più quota, e la domanda va anche a lui</small></span><i class="tog"></i></button>`)
     + few(tl.team.map(m => `<div class="lk"><div class="lkh"><div class="lkn"><b class="ct">${esc(m.name)}</b><i class="plan ${STATE[m.state][0]}">${STATE[m.state][1]}</i><small>${m.local ? `<span>modelli su questo PC</span>: ` : ""}<span class="ct">${esc(m.models.join(", "))}</span></small></div></div></div>`), "md");
   $("#jbBox").innerHTML = (tl.bg ? `<h3>Avviati dalla chat</h3>` + (few(tl.bg.map(bgCard), "bg") || `<p class="sys">Nessuno. Per avviarne uno scrivi in chat «/bg» e che cosa fare: la chat resta libera e alla fine arriva un avviso.</p>`) + `<h3>A orario</h3>` : "")
-    + (tl.jobs.map(jobCard).join("") || `<p class="sys">Nessun lavoro programmato. Chiedilo in chat, per esempio: «ogni giorno alle 9 controlla gli aggiornamenti».</p>`) + (tl.watch ? watchPaint(tl.watch) : "");
+    + (tl.jobs.map(jobCard).join("") || `<p class="sys">Nessun lavoro programmato. Chiedilo in chat, per esempio: «ogni giorno alle 9 controlla gli aggiornamenti».</p>`) + (tl.watch ? watchPaint(tl.watch) : "")
+    + `<h3>Già pronti</h3><p class="sys">Toccane uno: lo scrive in chat, lo cambi come vuoi e lo invii tu.</p>` + READY.map(([n, t], i) => `<button class="orow" data-a="ready" data-n="${i}"><span><b>${n}</b><small>${t}</small></span></button>`).join("");
   $("#cuBox").innerHTML = tool("health", "Controllo di salute", waiting("health") ? "un momento…" : "chiavi, modelli, strumenti, voce, memoria: non spende e non cambia niente") + toolDone("health")
     + tool("repair", "Ripara", waiting("repair") ? "un momento…" : "sistema da solo ciò che è sicuro sistemare e dice cosa resta") + toolDone("repair") + (tl.selftest ? selftestPaint(tl.selftest) : "");
   $("#cScreen").setAttribute("aria-checked", tl.screen); $("#cLocal").setAttribute("aria-checked", tl.private_local); permPaint(); savedPaint();
@@ -1927,10 +1952,13 @@ function permPaint() {
 }
 // memoria delle chat e chat salvate. Ogni eliminazione chiede conferma lì dov'è, col numero
 const wipeAsk = (a, text) => tlArm !== a ? "" : `<div class="lk res"><p>${esc(text)}</p><div class="lkd" style="padding:0"><div class="bts"><button class="bad" data-a="${a}">Elimina</button><button data-a="no">Annulla</button></div></div></div>`;
+let cardNew = null;   // ciò che si sta scrivendo nella scheda resta anche se la pagina si ridisegna
+$("#meBox").addEventListener("input", e => { if (e.target.id === "cardT") cardNew = e.target.value; });
 function savedPaint() {
   if (!tl.chats) { for (const q of ["#meBox", "#arBox"]) $(q).textContent = "non disponibile qui"; return; }
   const n = {chat: tl.chats.chat, code: tl.chats.code, all: tl.chats.chat + tl.chats.code}, off = n => n ? "" : " disabled";
   $("#meBox").innerHTML = `<button class="orow" data-a="memory" role="switch" aria-checked="${tl.memory}"><span><b>Ricorda le chat precedenti</b><small>riassume le chat finite e, quando serve, cerca in quelle salvate. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella</small></span><i class="tog"></i></button>`
+    + `<h3>La tua scheda</h3><p class="sys">Chi sei e come vuoi le risposte: la leggono i modelli a ogni chat nuova, anche quelli online. Non scriverci password. In incognito e agli ospiti non vale.</p><textarea id="cardT" class="ct" rows="4" maxlength="1200" placeholder="${esc(T("Per esempio: studio informatica, risposte brevi, esempi in Python"))}" aria-label="La tua scheda">${esc(cardNew === null ? tl.card : cardNew)}</textarea><div class="bts"><button data-a="card">Salva</button></div><h3>Note e riassunti</h3>`
     + tool("see", "Vedi cosa ricorda", "note e riassunti: si possono correggere, aggiungere ed eliminare")
     + tool("forget", "Dimentica i riassunti", tl.memos ? T(tl.memos === 1 ? "1 riassunto di chat" : "{n} riassunti di chat").replace("{n}", tl.memos) : "nessun riassunto, per ora").replace('data-a="forget"', `data-a="forget"${off(tl.memos)}`)
     + wipeAsk("forget", T("Cancellare i riassunti delle chat? Le chat salvate e ciò che hai chiesto di ricordare restano."))
@@ -1959,6 +1987,9 @@ for (const q of TBOX) $(q).addEventListener("click", e => {
   if (a === "job") return toolDo({act: b.getAttribute("aria-checked") === "true" ? "job_off" : "job_on", name});
   if (a === "no") { tlArm = ""; return toolsPaint(); }
   if (a === "see") return openNotes();
+  if (a === "card") { const text = $("#cardT").value; cardNew = null; return toolDo({act: a, text}); }
+  if (a === "second") return toolDo({act: tl.second ? "second_off" : "second_on"});
+  if (a === "ready") { toChat(); inp.value = T(READY[+name][1]); grow(); inp.focus(); return; }
   if (a === "perm_setup") return toolDo({act: a, level: name});
   if (a === "perm_kind") return toolDo({act: a, name, ask: b.getAttribute("aria-checked") !== "true"});
   if (a === "memory") return toolDo({act: tl.memory ? "memory_off" : "memory_on"});
@@ -2029,6 +2060,7 @@ function handle(e) {
       break;
     }
     case "can_redo": redoOn(); break;
+    case "can_learn": learnRow = [...log.querySelectorAll(".ract")].pop() || null; break;   // l'ha scritta un modello gratuito
     case "redo": redoCut(); break;
     case "user": aiEl = null; redoOff(); chg.ask = e.text; $("#sub").dataset.s = $("#sub").dataset.p = ""; paintSub(); add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
     case "old_reply": aiEl = null; copyRow(add("msg ai", md(e.text)), e.text); break;   // risposta di una chat ripresa (non si legge ad alta voce)

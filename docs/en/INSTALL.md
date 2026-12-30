@@ -6,6 +6,19 @@ Platforms and limits: [PLATFORMS.md](PLATFORMS.md). The program's messages are i
 `/language en|it` in the chat, Italian name `/lingua it|en`, or `VABS_LANG=en|it`); commands and options have English and Italian names (for example
 `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`). Translation of terms: [GLOSSARY.md](../GLOSSARY.md).
 
+**The simplest way: one file.** It asks before starting, downloads V.A.B.S into the `vabs` folder of your home, installs what is missing and can be run again to update.
+
+**Windows:** save [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (right click, "Save link as") and double-click it. Windows may warn that the file is unknown: it is not signed. You can open it with Notepad and read it first.
+
+**Linux (Debian, Ubuntu) and macOS** (with Homebrew), in the terminal:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+Or step by step:
+
 ## Linux (Debian, Ubuntu and derivatives) — recommended
 
 ```bash

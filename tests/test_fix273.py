@@ -266,8 +266,8 @@ def test_comando_lingua():
         assert "/lingua aggiungi polacco" in dice("Polski")[0] and dice("xx")[0].startswith("✗ Lingua sconosciuta") and "per esempio" in dice("aggiungi")[0]
         assert "Lingua aggiunta: Polski (polacco)" in dice("aggiungi polacco")[0]
         r = dice("polacco"); assert r[0] == "✓ Language: Polski" and i18n.web_lang() == "pl" and "stay in English" in r[1]
-        assert dice("spagnolo")[0] == "✓ Language: Español" and i18n.web_lang() == "es"
-        assert "Language removed" in dice("togli polacco")[0] and not languages.exists("pl")
+        r = dice("spagnolo"); assert r[0] == "✓ Idioma: Español" and "inglés" in r[1] and i18n.web_lang() == "es"
+        assert not dice("togli polacco")[0].startswith("✗") and "zzz" not in dice("")[0] and not languages.exists("pl")
 
 
 def test_percorso_senza_punto():
@@ -287,7 +287,7 @@ def test_scritte_rimaste_in_italiano():
 
 # ---------------------------------------------------------------- frase di avvio e voce
 def test_frase_di_avvio():
-    assert set(wakeword.MODELS) == set(wakeword.DEFAULT_PHRASES) == set(i18n.LANGS) | set(i18n.EXTRA) and set(wakeword.DECOYS) | set(wakeword.RECHECK) == {"it", *i18n.EXTRA} and not set(wakeword.DECOYS) & set(wakeword.RECHECK)   # fix274: le esche stanno in un ascolto solo
+    assert set(wakeword.MODELS) == set(wakeword.DEFAULT_PHRASES) == set(i18n.LANGS) | set(i18n.EXTRA) and set(wakeword.DECOYS) | set(wakeword.RECHECK) == {"it", "hi", *i18n.EXTRA} and not set(wakeword.DECOYS) & set(wakeword.RECHECK)   # fix274: le esche stanno in un ascolto solo
     with casa() as d:
         _pieno(); _pieno("ja")
         for code in (*wakeword.MODELS, "pl"):

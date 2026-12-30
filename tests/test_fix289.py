@@ -64,8 +64,8 @@ def test_scelta_dall_app():
 
 
 def test_voce():
-    """L'arabo ha una voce libera; per cinese e hindi non ce n'è una con una licenza adatta: legge il browser."""
-    assert tts.voices_for("ar") and not tts.voices_for("zh") and not tts.voices_for("hi")
+    """Arabo e (fix309) cinese hanno una voce libera; per l'hindi non ce n'è una con una licenza adatta: legge il browser."""
+    assert tts.voices_for("ar") and tts.voices_for("zh") and not tts.voices_for("hi")
 
 
 def test_di_serie_non_si_toglie():
@@ -153,6 +153,31 @@ def test_altri_documenti_nelle_cinque_lingue():
             _anchors(p)
             head = p.read_text(encoding="utf-8").split("\n")[:6]
             assert sum("](" in x and "·" in x for x in head) == 1 and any(x.startswith("*") and x.endswith("*") and not x.startswith("**") for x in head), p
+
+
+def test_guida_e_pagine_tecniche_nelle_cinque_lingue():
+    """Guida, Windows, macOS, piattaforme, glossario e ultime modifiche: stessi comandi, link, righe di tabella e numero di test dell'inglese."""
+    base = _readme()["en"].parent
+    en = (base / "docs/guide.html").read_text(encoding="utf-8")
+    tag = lambda t: re.findall(r"<(?!link)[a-z][a-z0-9]*", t[t.index("<body>"):t.index("<script>")])   # noqa: E731
+    code = lambda t: sorted(re.findall(r"<code>(.*?)</code>", t))   # noqa: E731
+    n = re.search(r"(\d+) automated test files", en)[1]
+    for c in ("zh", "hi", "es", "ar"):
+        for name in ("WINDOWS", "MACOS", "PLATFORMS"):
+            _same(f"{name} {c}", base / f"docs/en/{name}.md", base / f"docs/{c}/{name}.md"); _anchors(base / f"docs/{c}/{name}.md")
+        t = (base / f"docs/guide.{c}.html").read_text(encoding="utf-8")
+        assert f'<html lang="{c}"' in t and ('dir="rtl"' in t) == (c == "ar") and code(t) == code(en) and sorted(tag(t)) == sorted(tag(en)), c
+        assert re.findall(r'\["((?:[^"\\]|\\.)*)", ', t) == re.findall(r'\["((?:[^"\\]|\\.)*)", ', en), c   # comandi e opzioni delle tabelle
+        assert next(x for x in t.splitlines() if "<code>tests/</code>" in x).count(n) == 1 and all(f'href="{g}"' in t for g in ("guide.html", "guida.html")), c
+        glo = (base / f"docs/{c}/GLOSSARY.md").read_text(encoding="utf-8")
+        term = lambda s: re.findall(r"(?m)^\| (.*?) \| (.*?) \| .*\|$", s)[1:]   # noqa: E731 - la tabella dei termini (quella delle scritte del terminale è solo IT/EN)
+        want = term((base / "docs/GLOSSARY.md").read_text(encoding="utf-8"))
+        assert len(want) > 20 and term(glo) == want, c
+        new, old = ((base / f).read_text(encoding="utf-8") for f in (f"CHANGELOG.{c}.md", "CHANGELOG.md"))
+        old = old[:old.index("## [0.7.2]")]
+        assert re.findall(r"(?m)^## \[.*$", new) == re.findall(r"(?m)^## \[.*$", old) and new.count("\n- ") == old.count("\n- "), c
+        assert sorted(re.findall(r"`[^`\n]+`", new)) == sorted(re.findall(r"`[^`\n]+`", old)), c
+        _anchors(base / f"CHANGELOG.{c}.md")
 
 
 if __name__ == "__main__":

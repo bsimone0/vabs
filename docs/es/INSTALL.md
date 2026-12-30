@@ -8,6 +8,19 @@ Plataformas y límites: [PLATFORMS.md](../en/PLATFORMS.md). Los mensajes del pro
 `/language en|it` en el chat, nombre italiano `/lingua it|en`, o `VABS_LANG=en|it`); los comandos y las opciones tienen nombre inglés e italiano (por ejemplo
 `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`). Traducción de los términos: [GLOSSARY.md](../GLOSSARY.md).
 
+**La forma más sencilla: un solo archivo.** Pregunta antes de empezar, descarga V.A.B.S en la carpeta `vabs` de tu carpeta personal, instala lo que falta y se puede volver a ejecutar para actualizar.
+
+**Windows:** guarda [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (clic derecho, «Guardar enlace como») y haz doble clic. Windows puede avisar de que el archivo es desconocido: no está firmado. Antes puedes abrirlo con el Bloc de notas y leerlo.
+
+**Linux (Debian, Ubuntu) y macOS** (con Homebrew), en la terminal:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+O paso a paso:
+
 ## Linux (Debian, Ubuntu y derivadas) — recomendado
 
 ```bash

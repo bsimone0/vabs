@@ -8,6 +8,19 @@
 चैट में `/language en|it`, इतालवी नाम `/lingua it|en`, या `VABS_LANG=en|it`); कमांड और विकल्पों के अंग्रेज़ी और इतालवी नाम हैं (जैसे
 `--diagnostics` = `--diagnostica`, `--checks` = `--controlli`)। शब्दों का अनुवाद: [GLOSSARY.md](../GLOSSARY.md)।
 
+**सबसे आसान तरीका: एक ही फ़ाइल।** यह शुरू करने से पहले पूछती है, V.A.B.S को आपके होम के `vabs` फ़ोल्डर में डाउनलोड करती है, जो नहीं है उसे इंस्टॉल करती है, और अपडेट के लिए इसे दोबारा चलाया जा सकता है।
+
+**Windows:** [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) सहेजें (राइट क्लिक, “लिंक को इस रूप में सहेजें”) और उस पर डबल क्लिक करें। Windows बता सकता है कि फ़ाइल अज्ञात है: उस पर हस्ताक्षर नहीं हैं। पहले इसे Notepad में खोलकर पढ़ सकते हैं।
+
+**Linux (Debian, Ubuntu) और macOS** (Homebrew के साथ), टर्मिनल में:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+या कदम दर कदम:
+
 ## Linux (Debian, Ubuntu और उनसे बने सिस्टम) — सुझाया गया
 
 ```bash

@@ -8,6 +8,19 @@
 `/language en|it` في المحادثة، والاسم الإيطالي `/lingua it|en`، أو `VABS_LANG=en|it`)؛ وللأوامر والخيارات أسماء إنجليزية وإيطالية (مثل
 `--diagnostics` = `--diagnostica` و`--checks` = `--controlli`). ترجمة المصطلحات: [GLOSSARY.md](../GLOSSARY.md).
 
+**أسهل طريقة: ملف واحد.** يسألك قبل أن يبدأ، وينزّل V.A.B.S في المجلد `vabs` داخل مجلدك الشخصي، ويثبّت ما ينقص، ويمكن تشغيله مرة أخرى للتحديث.
+
+**Windows:** احفظ [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (زر الفأرة الأيمن، «حفظ الرابط باسم») ثم انقر عليه نقرًا مزدوجًا. قد ينبّهك Windows إلى أن الملف غير معروف: فهو غير موقَّع. يمكنك أولًا فتحه بالمفكرة وقراءته.
+
+**Linux (Debian وUbuntu) وmacOS** (مع Homebrew)، في الطرفية:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+أو خطوة بخطوة:
+
 ## Linux ‏(Debian وUbuntu ومشتقاتهما) — موصى به
 
 ```bash

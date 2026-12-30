@@ -26,6 +26,8 @@ información, no asesoramiento legal; V.A.B.S no afirma cumplir el RGPD ni ningu
 | Las imágenes que le pides mirar (`view_image`) | a un proveedor gratuito que ve imágenes | solo cuando lo pides |
 | Las búsquedas web y las páginas públicas que lee el agente | a DuckDuckGo (o al SearXNG que configures) y a los sitios abiertos; ven la dirección IP del PC y el texto de la búsqueda, que puede contener partes de tu mensaje | solo para búsquedas y lectura de páginas (también de los invitados); en la app, el botón «Web» las desactiva para ti («Nunca») o busca con las palabras de cada mensaje que escribes («Siempre») |
 | Los textos de los botones de la app, para traducirlos (ningún dato tuyo) | a un proveedor de texto gratuito | solo cuando añades un idioma |
+| Tu ficha (Ajustes → Memoria), si la escribes | el modelo que te responde | en cada chat nuevo; nunca invitados ni incógnito |
+| Pregunta y respuesta, para la segunda opinión | otro proveedor de texto gratuito | solo si la activas (Ajustes → Modelos), cuando Claude está apagado |
 | Todo | a ninguna parte | con modelos locales de Ollama (sin conexión) |
 
 Las claves y los datos sensibles que V.A.B.S reconoce se ocultan antes de enviar; las imágenes no se pueden ocultar. `.agentignore`

@@ -24,7 +24,7 @@ Chat、Code 和“说话”的应用**(电脑上的窗口,或你的手机)、**�
 > **平台:**仅在 **Linux x86_64**(Debian 13,Python 3.13)的真实硬件上做过完整测试。**Windows 10/11 x64**
 > 为原生支持(无需 WSL),也支持 **macOS**(Apple Silicon);Windows **部分测试**,macOS **从未手动试用**(只有 GitHub 的 Mac 上的自动测试):功能与 Linux 相同(见下方
 > 表格),但 Windows 上没有完整沙箱(每条命令都会询问“是/否”)。详情:
-> [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)。
+> [docs/zh/PLATFORMS.md](docs/zh/PLATFORMS.md)。
 
 ## 为什么用 V.A.B.S
 
@@ -111,6 +111,19 @@ V.A.B.S 始终启动**官方、未经修改**的 `claude` 程序,从不读取、
 `git` 和**至少一个免费 API 密钥**(OpenRouter;Groq 和 Gemini 需先确认其条款,见下文)。
 不用本地模型时 4 GB 内存就够了。除了 Linux 上 `apt` 需要的 `sudo`,不需要管理员权限。
 
+**最简单的方法：只用一个文件。** 它会先询问再开始，把 V.A.B.S 下载到你主目录的 `vabs` 文件夹，安装缺少的程序；再次运行即可更新。
+
+**Windows：** 保存 [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd)（右键，“链接另存为”），然后双击。Windows 可能提示文件未知：它没有签名。你可以先用记事本打开看看内容。
+
+**Linux（Debian、Ubuntu）和 macOS**（需要 Homebrew），在终端中：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+或者一步一步安装：
+
 ### Linux(Debian、Ubuntu 及其衍生版)
 
 ```bash
@@ -143,7 +156,7 @@ open -e .env
 ```
 
 `setup.sh` 用 Homebrew 安装 Python 3.13、git 和 ripgrep,然后安装与 Linux 相同的经哈希校验的软件包。
-分步说明:[docs/en/MACOS.md](docs/en/MACOS.md)。
+分步说明:[docs/zh/MACOS.md](docs/zh/MACOS.md)。
 
 ### Windows 10/11 x64(在一台真实电脑(Windows 11 家庭版,4 GB)上部分测试)
 
@@ -160,10 +173,10 @@ notepad .env
 ```
 
 `-ExecutionPolicy Bypass` 只对该 PowerShell 进程有效。加上 `-Voice` 可同时安装语音。
-分步说明:[docs/en/WINDOWS.md](docs/en/WINDOWS.md)。
+分步说明:[docs/zh/WINDOWS.md](docs/zh/WINDOWS.md)。
 
 三个系统之间的差别:见 [Linux、macOS 和 Windows](#linux-macos-and-windows) 一节。
-完整指南、语音、更新、卸载和设置:**[docs/en/INSTALL.md](docs/zh/INSTALL.md)**。
+完整指南、语音、更新、卸载和设置:**[docs/zh/INSTALL.md](docs/zh/INSTALL.md)**。
 
 ## 免费 API 密钥
 
@@ -354,7 +367,7 @@ Chat 需要更多能力时,“在 Code 中继续”会打开 Code,并已填好�
 ## 配置
 
 密钥写在 `.env` 中(见上文,也可在聊天中用 `/key`,或在“设置 → 连接”中添加)。其他设置(沙箱限制、设备信任、本地模型
-内存):见 [docs/en/INSTALL.md](docs/zh/INSTALL.md) 中的 “Useful settings” 表。你在 `CLAUDE.md` 中给 Claude 的规则
+内存):见 [docs/zh/INSTALL.md](docs/zh/INSTALL.md) 中的 “Useful settings” 表。你在 `CLAUDE.md` 中给 Claude 的规则
 (全局和每个项目的)对 V.A.B.S 同样有效。
 
 <a id="linux-macos-and-windows"></a>
@@ -381,11 +394,11 @@ macOS:**从未手动试用**,只有 GitHub 的 Mac 上的自动测试。Windows:
 ## 已知限制
 
 - 只在 **Linux x86_64**(Debian 13,Python 3.13)的真实电脑上做过完整测试。Windows:部分测试,只在一台电脑上。
-  macOS 和 Linux ARM:只有 GitHub 机器上的自动测试([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md))。
+  macOS 和 Linux ARM:只有 GitHub 机器上的自动测试([docs/zh/PLATFORMS.md](docs/zh/PLATFORMS.md))。
 - **语音跟随界面语言**:英语使用 Piper 语音 `en_US-ljspeech-medium` 和
   `en_US-norman-medium`(公有领域)、Vosk 英语模型和唤醒语 “agent wake up”;使用 `/language it`
   时为意大利语语音(Paola、Riccardo、«agente svegliati»)。语音和模型在首次使用时下载,并校验 SHA-256
-  指纹。其他语言的唤醒语只用合成语音测试过;中文、印地语和阿拉伯语使用英语唤醒语,中文和印地语由浏览器的语音朗读(在 Android 应用中使用手机上已安装的语音)。添加的语言
+  指纹。其他语言的唤醒语只用合成语音测试过;阿拉伯语使用英语唤醒语。印地语以及含有拉丁字母单词的中文文本由浏览器的语音朗读(在 Android 应用中使用手机上已安装的语音)。添加的语言
   由免费模型翻译,而不是母语者。Claude 和免费模型被要求用界面语言回答:这是给模型的
   指令,模型偶尔可能不遵守。
 - 完整的命令沙箱仅限 Linux(见上方表格);电脑上的语音需要 Python 3.11+。
@@ -393,19 +406,19 @@ macOS:**从未手动试用**,只有 GitHub 的 Mac 上的自动测试。Windows:
 
 ## 文档
 
-| 文档 | English | Italiano |
+| 文档 | 中文 | Italiano |
 |---|---|---|
-| 概述 | [README.md](README.md) | [README.it.md](README.it.md) |
-| 完整指南(HTML 页面) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
-| 安装(Linux、Windows)、设置 | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
-| 平台和限制 | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
-| Windows 分步说明(在一台真实电脑(Windows 11 家庭版,4 GB)上部分测试) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
-| macOS 分步说明(尚未在真实 Mac 上测试) | [docs/en/MACOS.md](docs/en/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
-| 安全和隐私 | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
-| 参与贡献 | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
-| 更新记录 | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
+| 概述 | [README.zh.md](README.zh.md) | [README.it.md](README.it.md) |
+| 完整指南(HTML 页面) | [docs/guide.zh.html](docs/guide.zh.html) | [docs/guida.html](docs/guida.html) |
+| 安装(Linux、Windows)、设置 | [docs/zh/INSTALL.md](docs/zh/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
+| 平台和限制 | [docs/zh/PLATFORMS.md](docs/zh/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
+| Windows 分步说明(在一台真实电脑(Windows 11 家庭版,4 GB)上部分测试) | [docs/zh/WINDOWS.md](docs/zh/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| macOS 分步说明(尚未在真实 Mac 上测试) | [docs/zh/MACOS.md](docs/zh/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
+| 安全和隐私 | [SECURITY.zh.md](SECURITY.zh.md) | [SECURITY.it.md](SECURITY.it.md) |
+| 参与贡献 | [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
+| 更新记录 | [CHANGELOG.zh.md](CHANGELOG.zh.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
 | 第三方许可证 | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) |
-| 意英术语表 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| 意英术语表 | [docs/zh/GLOSSARY.md](docs/zh/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
 文档以意大利语撰写后再翻译:如果两个版本不一致,以意大利语版本为准。
 许可证为 [LICENSE](LICENSE) 中 GNU GPL 的官方英文文本,不作翻译。
@@ -419,7 +432,7 @@ source .venv/bin/activate
 for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | tail -1; done
 ```
 
-每个版本的变化:[CHANGELOG.md](CHANGELOG.md)。
+每个版本的变化:[CHANGELOG.zh.md](CHANGELOG.zh.md)。
 ## 免责声明
 
 V.A.B.S 是实验性软件,**按“原样”提供,不附带任何保证**([LICENSE](LICENSE) 第 15-16 条)。

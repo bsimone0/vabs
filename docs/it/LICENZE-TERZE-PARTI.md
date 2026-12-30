@@ -27,7 +27,7 @@ Tutte le licenze dei pacchetti sono compatibili con la GPL-3.0.
 | Licenza (metadati) | Pacchetti e versioni |
 |---|---|
 | GPL-3.0-or-later | piper-tts 1.9.0 (per questo anche V.A.B.S non può essere distribuito con licenze più permissive) |
-| MIT | annotated-types 0.8.0, anyio 4.16.0, coloredlogs 15.0.1, exceptiongroup 1.3.2, h11 0.16.0, humanfriendly 10.1, jiter 0.18.0 / 0.19.0, linkify-it-py 2.2.0, markdown-it-py 4.3.0, mdit-py-plugins 0.7.0, mdurl 0.1.2, onnxruntime 1.23.2 / 1.32.0, pathvalidate 3.3.1, platformdirs 4.12.4 / 4.14.9, pydantic 2.14.4, pydantic-core 2.50.5, rich 15.0.0, textual 8.2.8, typing-inspection 0.4.5 |
+| MIT | annotated-types 0.8.0, anyio 4.16.0, coloredlogs 15.0.1, exceptiongroup 1.3.2, h11 0.16.0, humanfriendly 10.1, jiter 0.18.0 / 0.19.0, linkify-it-py 2.2.0, markdown-it-py 4.3.0, mdit-py-plugins 0.7.0, mdurl 0.1.2, onnxruntime 1.23.2 / 1.32.0, pathvalidate 3.3.1, platformdirs 4.12.4 / 4.14.9, pydantic 2.14.4, pydantic-core 2.50.5, pypinyin 0.56.0, rich 15.0.0, textual 8.2.8, typing-inspection 0.4.5 |
 | MIT-0 | cffi 2.1.1 |
 | BSD-3-Clause | httpcore 1.0.9, httpx 0.29.0, idna 3.20, protobuf 7.36.2, psutil 7.2.2, pycparser 3.11 / 3.12, pypdf 7.4.2, python-dotenv 1.2.4 |
 | BSD-2-Clause | pygments 2.21.0 |
@@ -97,7 +97,8 @@ Pacchetti in più rispetto al programma base (quelli comuni sono nella tabella s
     scaricati con impronta SHA-256 fissata; per le altre lingue, stessa pagina letta il 2026-12-28:
     `vosk-model-small-es-0.42`, `vosk-model-small-fr-0.22`, `vosk-model-small-de-0.15`, `vosk-model-small-pt-0.3`,
     `vosk-model-small-ca-0.4`, `vosk-model-small-nl-0.22`, `vosk-model-small-pl-0.22`, `vosk-model-small-ru-0.22`
-    (Apache 2.0) e `vosk-model-small-cs-0.4-rhasspy` (MIT);
+    (Apache 2.0) e `vosk-model-small-cs-0.4-rhasspy` (MIT); lette il 2026-12-31: `vosk-model-small-cn-0.22` e
+    `vosk-model-small-hi-0.22` (Apache 2.0);
   - voci Piper e modelli Ollama: vedi le sezioni seguenti.
 - **Font** Hanken Grotesk (SIL Open Font License, Google Fonts): caricato dalle guide HTML da Google Fonts, non
   incluso nel repository.
@@ -292,12 +293,13 @@ piper-tts al primo uso: V.A.B.S non le include.
   - `de_DE-thorsten-medium`: Thorsten-Voice, CC0, base rdh CC0;
   - `pt_PT-tugão-medium`: dataset CC0 (OHF-Voice/voice-datasets), base Hi-Fi TTS CC BY 4.0;
   - verifica limitata ai MODEL_CARD: i termini sui modelli derivati e sull'audio prodotto non sono stati accertati.
-- **Voci delle lingue aggiunte su richiesta** (27), lette il 2026-12-28; nessuna è distribuita con il progetto, si scarica
+- **Voci delle lingue aggiunte su richiesta** (28), lette il 2026-12-28; nessuna è distribuita con il progetto, si scarica
   solo quella della lingua che aggiungi, con impronta. Sono solo voci dell'elenco `COMMERCIAL_USE.md` di Piper 1.9.0, cioè
   con registrazioni libere anche per la voce di partenza (tra parentesi la licenza del dataset):
   - dalla voce base rdh (CC0): `ar_JO-clartts-medium` (CC BY 4.0), `bg_BG-dimitar-medium`, `fi_FI-harri-medium`, `ne_NP-chitwan-medium`,
     `nl_NL-pim-medium`, `no_NO-talesyntese-medium`, `ro_RO-mihai-medium`, `ru_RU-denis-medium` (CC0);
   - dalla voce base Hi-Fi TTS (CC BY 4.0, da citare se si ridistribuisce): `cs_CZ-jirka-medium`, `hu_HU-anna-medium`, `pl_PL-gosia-medium`, `sk_SK-lili-medium` (CC0);
+    `zh_CN-chaowen-medium` (CC0, letta il 2026-12-31, con l'app in cinese);
     `et_EE-news-medium`, `eu_ES-maider-medium`, `vi_VN-vais1000-medium` (CC BY); `uk_UA-lada-medium` (Apache 2.0);
     `ca_ES-upc_ona-medium` (CC BY-SA 3.0 ES); `af_ZA-google-medium`, `bn_BD-google-medium`, `gu_IN-google-medium`,
     `kn_IN-google-medium`, `mr_IN-google-medium`, `si_LK-google-medium`, `ta_IN-google-medium` (CC BY-SA 4.0, bengalese anche licenza CMU);

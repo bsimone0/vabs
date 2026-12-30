@@ -33,6 +33,8 @@ LEGAL_NOTE = ("Nota: per gli URL V.A.B.S legge solo titolo e sottotitoli e non s
 INSTALL = {
     "ffmpeg": {"why": "fotogrammi e tracce dei video locali", "linux": "sudo apt install ffmpeg", "mac": "brew install ffmpeg",
                "win": "winget install Gyan.FFmpeg"},
+    "ffprobe": {"why": "durata dei video locali; fa parte di ffmpeg, che qui è incompleto", "linux": "sudo apt install ffmpeg",
+                "mac": "brew install ffmpeg", "win": "winget install Gyan.FFmpeg"},
     "yt-dlp": {"why": "sottotitoli dagli URL", "linux": "pipx install yt-dlp (o sudo apt install yt-dlp)", "mac": "brew install yt-dlp",
                "win": "winget install yt-dlp.yt-dlp"},
 }
@@ -181,8 +183,9 @@ async def analyze(router, source: str, local_path: Path | None, question: str = 
         ok, text = await asyncio.to_thread(_url_subs, source)
         text = (san.redact(text) if san is not None else text)
         return ok, text[:SUBS_CHARS + 400] + "\n" + LEGAL_NOTE
-    if not shutil.which("ffmpeg"):
-        return False, _hint("ffmpeg")
+    for name in ("ffmpeg", "ffprobe"):   # ffprobe a parte: c'è chi copia solo ffmpeg, e sembrava colpa del file
+        if not shutil.which(name):
+            return False, _hint(name)
     dur = await asyncio.to_thread(_duration, local_path)
     if dur <= 0:
         return False, "non riesco a leggere questo file come video (ffprobe)"

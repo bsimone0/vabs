@@ -1,6 +1,6 @@
 # Changelog
 
-**Language:** English · [Italiano](CHANGELOG.it.md)
+**Language:** English · [Italiano](CHANGELOG.it.md) · [中文](CHANGELOG.zh.md) · [हिन्दी](CHANGELOG.hi.md) · [Español](CHANGELOG.es.md) · [العربية](CHANGELOG.ar.md)
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/)
 (before 1.0, every minor version may change behavior).
@@ -8,6 +8,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- One file to install and to update: `vabs-install.cmd` on Windows (double click) and `vabs-install.sh` on Linux and macOS. It asks first, and installs Git and Python on Windows only if they are missing.
+- App: Settings → Memory, “Your card”: a few lines about who you are and how you want answers. The card is saved on this PC and every new chat sends it to the model that answers, online ones too; never to guests and never in incognito.
+- App: “Second opinion” in Settings → Models, when Claude is not on: another free model checks the answer and tells you if it disagrees. Off by default: it uses more quota, and the question goes to that model's provider too.
+- App: after a thumbs down on an answer from a free model, “Learn from this”: next time, for similar questions, V.A.B.S tries to have another model answer. It stays on this PC and nothing is sent.
+- App: “Preview” under an answer that contains a web page: you see it at once, without scripts and without network.
+- App: Settings → Jobs has some ready-made jobs to start from.
+- The program's messages (errors, confirmations, notices) also in Spanish, French, German, Portuguese, Chinese, Hindi and Arabic. Translated by an AI and checked automatically, not reviewed by native speakers; what is missing stays in English.
+- In Chinese V.A.B.S speaks with a voice on your PC, and the wake phrase is “助手醒醒”; in Hindi the wake phrase is “एजेंट जागो”. Tried only with synthetic voices.
+- Guide, Windows, macOS, platforms, glossary and the latest changes also in Chinese, Hindi, Spanish and Arabic.
 - App: answers are easier to read, with headings, lists, tables, quotes and links. A link always shows its real address and opens only after you say yes; images inside an answer are never loaded, because they could carry data out.
 - PDF, Word (.docx) and Excel (.xlsx) files can be read by every model, free and local ones included. What you would not see by opening the file (hidden rows and sheets, white or tiny text, tracked deletions, comments) is left out and reported; in PDFs it cannot be separated, so V.A.B.S warns you. The text counts as external content. Scans without text and password-protected files are not read, and it says so. New dependency: pypdf (BSD-3-Clause).
 - App on a new PC: it opens even without any key, says "Connect a model to get started" and takes you to the page with the free ones, also when the only key you added still has to be confirmed. The first password is chosen in the start window, no longer in the terminal.
@@ -32,7 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Text longer than 4,000 characters pasted in the app or in the terminal panel becomes an attachment: you can reread it, remove it or put it back in the box
 - Your ChatGPT subscription together with the other models: `./vabs.sh --chatgpt login` (sign-in on OpenAI's site, the way OpenAI provides for open-source programs). It uses up your plan, it is never used by guests, and at the limit the other models take over. Tested only against a simulated server, not yet with a real subscription
 - New languages on request: write “add Polish” (or `/lingua aggiungi polacco`, in English /language add Polish). After your Yes, V.A.B.S translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears in the app. There are 70 possible languages: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic, not by a native speaker. To remove it: “remove Polish”.
-- Wake phrase in Spanish (“agente despiértate”), French (“agent réveille-toi”), German (“agent wach auf”) and Portuguese (“assistente acorda”), tested with synthetic voices. `/lingua` (/language) accepts these languages too and changes phrase, voice, dictation and answers on the PC; the terminal's own texts stay in English there.
+- Wake phrase in Spanish (“agente despiértate”), French (“agent réveille-toi”), German (“agent wach auf”) and Portuguese (“assistente acorda”), tested with synthetic voices. `/lingua` (/language) accepts these languages too and changes phrase, voice, dictation and answers on the PC; the terminal's own texts follow the language too, and what is not translated yet stays in English.
 
 ### Changed
 - App on Linux: after an update the service restarts by itself when it is not working, and the chat continues. First it tries the new code by really starting it: if it does not start, the previous one keeps running.
@@ -52,6 +61,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 - Windows: two requests started at almost the same instant could be taken for one by "Undo" and "Regenerate".
+- Videos: when `ffprobe` is missing, V.A.B.S now says so and how to install it, instead of blaming the file.
+- Terminal in English: the notice that no valid API key is set no longer appears in Italian.
 - macOS: a process that a command had detached from itself could stay alive after the command ended. It is now closed, without touching anything outside that sandbox.
 - Android app: "Listen" stayed silent in the languages the PC has no voice for (Chinese, Hindi). The phone now reads, only with voices installed on it: the text does not leave for an online voice.
 - Android app: with the keyboard open, the box stays right above it on recent Android versions too.

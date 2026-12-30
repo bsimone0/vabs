@@ -7,6 +7,10 @@
 <meta name="claude:search" content="Complete guide to V.A.B.S, a coding assistant for app, phone, voice and terminal that uses free models and Claude as its brain. Shows who answers each request, security, all commands and start options, and a ready-made text to give the assistant so it checks its own tests. Sectioned user manual on a midnight-blue background.">
 <link rel="alternate" hreflang="it" href="guida.html">
 <link rel="alternate" hreflang="en" href="guide.html">
+<link rel="alternate" hreflang="zh" href="guide.zh.html">
+<link rel="alternate" hreflang="hi" href="guide.hi.html">
+<link rel="alternate" hreflang="es" href="guide.es.html">
+<link rel="alternate" hreflang="ar" href="guide.ar.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -71,7 +75,7 @@ pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-r
 footer{color:var(--soft);font-size:14px}
 .langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
 .langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
-.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs{flex-wrap:wrap;gap:6px}.langs a,.langs span{white-space:nowrap}.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
 .langs span{background:var(--panel);color:var(--ink);font-weight:600}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
 </style>
@@ -79,7 +83,7 @@ footer{color:var(--soft);font-size:14px}
 <body>
 <header class="band">
  <div class="wrap">
-  <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a></div>
+  <div class="langs" role="navigation" aria-label="Language / Lingua"><span aria-current="page">English</span><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a><a href="guide.zh.html" hreflang="zh" lang="zh">中文</a><a href="guide.hi.html" hreflang="hi" lang="hi">हिन्दी</a><a href="guide.es.html" hreflang="es" lang="es">Español</a><a href="guide.ar.html" hreflang="ar" lang="ar">العربية</a></div>
   <h1>V.A.B.S: everything it can do</h1>
   <p class="lead">A coding assistant you use from the keyboard, from your phone or by voice, on Linux, macOS, Windows, Android and iPhone. The free models do most of the work; Claude decides, reviews and does the hard parts, so your Claude usage lasts. Every change can be undone, and after every change V.A.B.S checks by itself that it has not broken anything.</p>
   <p class="note">The program's interface is in English or Italian, and the app also in Chinese, Hindi, Arabic, Spanish, French, German, Portuguese and the languages you add (English by default; switch with /language it or VABS_LANG=it, which also switches the voices). This guide shows commands and built-in phrases with their original Italian names, which always work, and the English meaning next to them; every command also has an English name (/undo, /key, --diagnostics…). Terms: <a href="GLOSSARY.md">IT/EN glossary</a>.</p>
@@ -193,12 +197,13 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Saved chats</b>: the <b>sidebar on the left</b> has a single list, grouped by date; under each title it says where you talked (Chat, or Code with its folder). One tap reopens a chat, search also looks inside the text (<code>Ctrl+K</code>), the three dots next to a title rename or delete it. On the phone it opens with the button at the top left; the pencil at the top right opens a <b>new chat</b>. Chats made before 0.8.0 are all in Code.</li>
    <li><b>Tools</b>: at the bottom of the sidebar there are Notes, Status (with usage), Help and PC off. Below them is <b>Settings</b>, with a Search box at the top: Look (the colours), Language, Alerts, Voice, Pasted text, Models, Connections, Skills, Permissions, Jobs (started from the chat, scheduled, watched folders), Phone, Memory, Saved chats, Privacy and Maintenance.</li>
     <li><b>Thinking</b>: the button above the box chooses how much the model thinks before answering (Automatic, Low, Medium, High, Maximum). More thinking is slower and uses more quota; it does not apply to voice. Next to it is <b>Web</b>: Automatic searches when needed, Always searches before every typed answer, Never does no searches and opens no pages, by voice too (commands in Code still use the network).</li>
-    <li><b>Memory</b>: V.A.B.S sums up finished chats and, when you mention an earlier one, searches those saved on the PC. Chats only see Chats, Code only the chats of the same folder. Turn it on and off in Settings → Memory. In <b>Saved chats</b> you delete all of them, only the Chats or only the Code ones; each takes its summary with it.</li>
+    <li><b>Memory</b>: V.A.B.S sums up finished chats and, when you mention an earlier one, searches those saved on the PC. Chats only see Chats, Code only the chats of the same folder. Turn it on and off in Settings → Memory. In <b>Saved chats</b> you delete all of them, only the Chats or only the Code ones; each takes its summary with it. In <b>Your card</b>, on the same page, you write who you are and how you want answers: models read it in every new chat, online ones too; never guests or incognito.</li>
    <li><b>Connections</b> (Settings, on the PC): paste another AI's key and V.A.B.S tells you whether it is free or paid. What costs money stays off until you allow spending; the cap is 30 requests a day and you can change it.</li>
    <li><b>Pasted text</b>: over 4,000 characters it becomes an attachment you can reread, remove or put back in the box. You can turn this off in Settings.</li>
    <li><b>Changes and folders</b> (Code): <b>View</b>, under the answer, shows file by file what the last request changed; the folder is changed with the button above the message box or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
    <li><b>App commands</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. <b>Leave</b>, to the right of Settings, removes admin powers from that device: it asks first, and you need the password to get back in.</li>
-   <li><b>Under every answer</b>: Copy, Listen (reads all of it with the PC's or the browser's voice; tap again to stop), Regenerate (redoes the last answer; if it had changed files, run commands or created notes and jobs, it asks first and puts everything back; when that is not possible the button is not there), the two thumbs to give feedback and the flag to report a problem. You write the feedback on GitHub, which is public, and send it yourself with your own account: the question and the answer are not copied.</li>
+   <li><b>Under every answer</b>: Copy, Listen (reads all of it with the PC's or the browser's voice; tap again to stop), Regenerate (redoes the last answer; if it had changed files, run commands or created notes and jobs, it asks first and puts everything back; when that is not possible the button is not there), the two thumbs to give feedback and the flag to report a problem. You write the feedback on GitHub, which is public, and send it yourself with your own account: the question and the answer are not copied. If the answer comes from a free model, with a thumbs down you can also tap <b>Learn from this</b>: next time, for similar questions, another model is tried, and nothing is sent. If the answer contains a web page, <b>Preview</b> shows it without scripts and without network.</li>
+   <li><b>Second opinion</b> (Settings → Models, when Claude is off): another free model checks the answer and tells you if it disagrees. Off by default: it uses more quota.</li>
    <li><b>Notifications</b>: they come only from the PWA ("V.A.B.S Web", installed from Chrome); the Android app and the PC app do not support them, so Alerts is not there.</li>
    <li><b>Android app</b> (optional): in the chat sidebar, <b>Settings → Phone → Phone app</b> shows the address, the token and the file to install; you build it yourself with <code>android/build.sh</code> (no Play Store). Set as the default assistant, the assistant button or gesture opens V.A.B.S already listening; "Ok Google, open V.A.B.S" works like for any app. Listening uses the interface language. There is no own wake word on the phone, and it cannot start when the phone is off: the PC must be on and Tailscale running. Calls, SMS and maps open only after your tap.</li>
   </ul>
@@ -208,7 +213,7 @@ footer{color:var(--soft);font-size:14px}
   <ul>
    <li><code>/voice</code> or the F4 key in the TUI: you speak, and when you stop the request starts by itself.</li>
    <li>Wake phrase "agent wake up" («agente svegliati» in Italian): <code>./vabs.sh --wake on</code>, try it with <code>--wake prova</code> (test).</li>
-   <li>The phrase follows the language chosen on the PC with /language (Italian name <code>/lingua</code>): Spanish «agente despiértate», French «agent réveille-toi», German «agent wach auf», Portuguese «assistente acorda»; Chinese, Hindi and Arabic use the English one; among the added ones, Polish «agencie obudź się», Russian «агент проснись», Dutch «assistent word wakker», Czech «agent probuď se», Catalan «agent desperta». The others use the English one. A phrase you chose yourself stays yours.</li>
+   <li>The phrase follows the language chosen on the PC with /language (Italian name <code>/lingua</code>): Spanish «agente despiértate», French «agent réveille-toi», German «agent wach auf», Portuguese «assistente acorda»; Chinese «助手醒醒», Hindi «एजेंट जागो»; Arabic uses the English one; among the added ones, Polish «agencie obudź się», Russian «агент проснись», Dutch «assistent word wakker», Czech «agent probuď se», Catalan «agent desperta». The others use the English one. A phrase you chose yourself stays yours.</li>
   </ul>
   <p class="note">Voice on the PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) requires <b>Python 3.11 or newer</b>. With Python 3.10 the rest of V.A.B.S works normally, but <code>setup_voice.sh</code>, <code>/voice</code> and <code>--wake on</code> stop and explain the reason: the voice packages for 3.10 would have known vulnerabilities. The voice of the phone app does not depend on this.</p>
   <h3>If something goes wrong, from the phone</h3>
@@ -228,6 +233,7 @@ footer{color:var(--soft);font-size:14px}
 <section class="band" id="windows"><div class="wrap cols">
  <div>
   <h2>Install on every system</h2>
+  <p><b>The simplest way, one file</b>: on Windows save <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd">vabs-install.cmd</a> and double-click it; on Linux and macOS download <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh">vabs-install.sh</a> and run <code>bash vabs-install.sh</code>. It asks first, then downloads V.A.B.S into the <code>vabs</code> folder of your home and installs what is missing; run it again to update.</p>
   <p><b>Linux</b> (tested): <code>./setup.sh</code> installs, <code>./update.sh</code> updates, <code>./uninstall.sh</code> removes services, autostart entries, <code>.venv</code> and logs (<code>--purge-data</code> also the data, after a confirmation). <code>.env</code> is never deleted.</p>
   <p><b>Windows 10/11 x64</b> (partly tested on a Windows 11 PC): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> updates, <code>-Autostart</code> only if you want it), then <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> removes it. No WSL and no administrator rights; the shell tool needs Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (not yet tested): with Homebrew, <code>./setup.sh</code> then <code>./vabs.sh</code>, as on Linux; voice with <code>./setup_voice.sh</code>. Step by step: MACOS.md.</p>
@@ -300,7 +306,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Paste this text into V.A.B.S (TUI or terminal, in the project folder, normal mode). It runs the checks that do not need you and reports the real results, without touching the files. The suite takes a few minutes.</p>
   <h3>What it can check by itself</h3>
   <ul>
-   <li><span class="tag y">yes</span> the 194 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
+   <li><span class="tag y">yes</span> the 197 automated test files in the <code>tests/</code> folder, the diagnostics, the integrity, Claude Code compatibility</li>
    <li><span class="tag y">yes</span> the answers without models (arithmetic, time), the routing declared in the ◆ lines</li>
    <li><span class="tag n">no</span> phone, notifications, voice, autostart, other PCs: they need your hands</li>
   </ul>
@@ -319,7 +325,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Guide updated on 28 December 2026, version 0.8.1 (translation of the Italian guide; if the two differ, the Italian version prevails). The tests also pass on macOS, Windows and Linux ARM in GitHub CI, with fake models; not every feature has been tried for real, and none on a real Mac or iPhone. On a real Windows 11 PC, installation, commands, scheduled jobs, speech output, opening the app window and uninstalling were tried, before the latest security fixes.</div></footer>
+<footer class="band"><div class="wrap">Guide updated on 31 December 2026, after version 0.8.1 (translation of the Italian guide; if the two differ, the Italian version prevails). The tests also pass on macOS, Windows and Linux ARM in GitHub CI, with fake models; not every feature has been tried for real, and none on a real Mac or iPhone. On a real Windows 11 PC, installation, commands, scheduled jobs, speech output, opening the app window and uninstalling were tried, before the latest security fixes.</div></footer>
 
 <script>
 {

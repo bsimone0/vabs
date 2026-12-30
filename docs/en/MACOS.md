@@ -1,6 +1,6 @@
 # V.A.B.S on macOS: step-by-step guide
 
-**Language:** English · [Italiano](../it/MACOS.md)
+**Language:** English · [Italiano](../it/MACOS.md) · [中文](../zh/MACOS.md) · [हिन्दी](../hi/MACOS.md) · [Español](../es/MACOS.md) · [العربية](../ar/MACOS.md)
 
 > **Status: never tried by hand on a real Mac.** The automatic tests run on GitHub's Macs.
 
@@ -17,7 +17,14 @@
 
 ## 2. Install
 
-Open **Terminal** in the folder where you want V.A.B.S:
+The simplest way, in **Terminal**: one file that asks first, downloads V.A.B.S into the `vabs` folder of your home and runs `setup.sh`. Run it again to update.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+Or by hand. Open **Terminal** in the folder where you want V.A.B.S:
 
 ```bash
 git clone https://github.com/bsimone0/vabs.git

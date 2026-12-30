@@ -97,8 +97,10 @@ def test_senza_chiavi_l_app_parte_lo_stesso():
                 try: p.wait(15)
                 except subprocess.TimeoutExpired: p.kill(); p.wait(15)
         # dal terminale invece lo dice e si ferma, come prima
-        r = subprocess.run([sys.executable, "main.py", "-p", "ciao"], cwd=casa, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
-        assert r.returncode == 1 and "Nessuna API key valida" in r.stdout, (r.returncode, r.stdout[-500:], r.stderr[-300:])
+        # in tutte e due le lingue: nella copia pubblica la frase è diversa e in inglese restava in italiano (fix306)
+        for lingua, frase in (("it", "Nessuna API key valida"), ("en", "No valid API key")):
+            r = subprocess.run([sys.executable, "main.py", "-p", "ciao"], cwd=casa, env={**e, "VABS_LANG": lingua}, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+            assert r.returncode == 1 and frase in r.stdout, (lingua, r.returncode, r.stdout[-500:], r.stderr[-300:])
 
 
 def test_con_la_sola_chiave_da_confermare_l_app_parte_e_non_spende():

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V.A.B.S 指南</title>
+<meta name="claude:search" content="Complete guide to V.A.B.S, a coding assistant for app, phone, voice and terminal that uses free models and Claude as its brain. Shows who answers each request, security, all commands and start options, and a ready-made text to give the assistant so it checks its own tests. Sectioned user manual on a midnight-blue background.">
+<link rel="alternate" hreflang="it" href="guida.html">
+<link rel="alternate" hreflang="en" href="guide.html">
+<link rel="alternate" hreflang="zh" href="guide.zh.html">
+<link rel="alternate" hreflang="hi" href="guide.hi.html">
+<link rel="alternate" hreflang="es" href="guide.es.html">
+<link rel="alternate" hreflang="ar" href="guide.ar.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: manuale d'uso, denso e ordinato, da consultare
+   IDEA una tavola d'atlante: il percorso di una richiesta come una rotta con stazioni
+   PICTURE la rotta dall'utente fino alla verifica, con le quattro corsie di chi risponde
+   COLOUR mare profondo #0a2540 in entrambi i temi, cielo #8fd3ff, bianco, rosa segnale #ff5c8a per ciò che è bloccato
+   TYPE Hanken Grotesk 300 molto grande per i titoli, Hanken Grotesk per il testo
+   LAYOUT titolo e conclusione in alto, rotta a tutta larghezza; sezioni a due colonne sopra 900px, una sotto */
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071b30;--panel:#0f2f50;--line:#24507a;--ink:#f3f8fc;--soft:#b9d3e8;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7ee0b5}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-weight:600;font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--soft);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--deep);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(max-width:900px){nav{position:static}}
+.route{display:grid;grid-template-columns:1fr 1.15fr 2.2fr 1.2fr 1fr;gap:0;margin-top:26px}
+.stop{position:relative;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-right:22px}
+.stop:not(:last-child)::after{content:"";position:absolute;right:-22px;top:50%;width:22px;height:2px;background:var(--sky)}
+.stop:not(:last-child)::before{content:"";position:absolute;right:-22px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--sky);transform:translateX(6px)}
+.stop b{display:block;font-size:17px;margin-bottom:4px}
+.stop small{display:block;color:var(--soft);font-size:14px;line-height:1.45}
+.lanes{display:grid;gap:8px;padding:10px;background:var(--deep)}
+.lane{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:9px 11px;border-radius:10px;background:var(--panel);border-left:4px solid var(--c)}
+.lane i{font-style:normal;font-weight:700;color:var(--c);white-space:nowrap;font-size:14px}
+.lane span{font-size:14px;color:var(--soft);line-height:1.4}
+@media(max-width:1000px){.route{grid-template-columns:1fr}.stop{margin:0 0 26px}.stop:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-26px;width:2px;height:26px}.stop:not(:last-child)::before{right:auto;left:calc(50% - 5px);top:auto;bottom:-26px;border-left-color:transparent;border-top-color:var(--sky);transform:translateY(6px)}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--deep)}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin:3px 0}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;background:var(--deep);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere;color:#dcefff}
+.alt code{background:var(--panel)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--sky);border-bottom:1px solid var(--line);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+@media(max-width:700px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.mode b{display:block;font-size:18px;color:var(--sky)}
+.block{border-left:4px solid var(--pink);padding:10px 14px;background:color-mix(in srgb,var(--pink) 10%,var(--panel));border-radius:0 10px 10px 0;margin:12px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.tag.y{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.tag.n{color:var(--pink);border-color:color-mix(in srgb,var(--pink) 50%,transparent)}
+pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:#dcefff;margin:0}
+.copy{font:600 15px "Hanken Grotesk",sans-serif;background:var(--sky);color:#06213b;border:0;border-radius:10px;padding:11px 18px;min-height:44px;cursor:pointer;margin:0 0 10px}
+.copy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.note{font-size:14px;color:var(--soft)}
+footer{color:var(--soft);font-size:14px}
+.langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
+.langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
+.langs{flex-wrap:wrap;gap:6px}.langs a,.langs span{white-space:nowrap}.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs span{background:var(--panel);color:var(--ink);font-weight:600}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="langs" role="navigation" aria-label="Language / Lingua"><a href="guide.html" hreflang="en" lang="en">English</a><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a><span aria-current="page">中文</span><a href="guide.hi.html" hreflang="hi" lang="hi">हिन्दी</a><a href="guide.es.html" hreflang="es" lang="es">Español</a><a href="guide.ar.html" hreflang="ar" lang="ar">العربية</a></div>
+  <h1>V.A.B.S：它能做什么</h1>
+  <p class="lead">一个你可以通过键盘、手机或语音在 Linux、macOS、Windows、Android 和 iPhone 上使用的编程助手。免费模型完成大部分工作；Claude 负责决策、审阅和处理困难部分，从而节省你的 Claude 使用额度。每个更改都可以撤销，并且在每次更改后，V.A.B.S 会自行检查是否破坏了任何内容。</p>
+  <p class="note">程序的界面提供英语或意大利语，应用程序还支持中文、印地语、阿拉伯语、西班牙语、法语、德语、葡萄牙语以及你添加的语言（默认英语；通过 /language it 或 VABS_LANG=it 切换，这也会切换语音）。本指南展示了命令和内置短语及其原始的意大利语名称（这些名称始终有效），旁边附有英文含义；每个命令也都有一个英文名称（/undo、/key、--diagnostics……）。术语：<a href="zh/GLOSSARY.md">IT/EN 术语表</a>。</p>
+  <div class="route" aria-label="Path of a request">
+   <div class="stop"><b>你</b><small>键盘（终端或 TUI）、手机上的应用、语音</small></div>
+   <div class="stop"><b>路由</b><small>根据请求、Claude 的限制和连接情况选择由谁来回答</small></div>
+   <div class="stop lanes">
+    <div class="lane" style="--c:#ffffff"><i>无模型</i><span>算术、时间和日期、「撤销上一次更改」（undo the last change）：零 token，永远正确</span></div>
+    <div class="lane" style="--c:#7ee0b5"><i>免费团队</i><span>问候、一般问题、阅读、总结、搜索（Gemini、Groq、OpenRouter、NVIDIA；电脑上的离线 Ollama）</span></div>
+    <div class="lane" style="--c:#8fd3ff"><i>Claude Haiku</i><span>阅读和解释代码；双重检查免费模型的回答</span></div>
+    <div class="lane" style="--c:#ff5c8a"><i>Sonnet · Opus</i><span>每一次代码修改（至少 Sonnet）；将困难任务交给具有最大推理能力的 Opus</span></div>
+   </div>
+   <div class="stop"><b>受保护的工具</b><small>文件和命令会通过安全检查；在每次修改前，会为 /annulla（撤销）做一个快照</small></div>
+   <div class="stop"><b>验证</b><small>相关测试、已知危险命令、敏感修改审查；如果失败，Claude 会修复它</small></div>
+  </div>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="#avvio">开始</a><a href="#chi-risponde">谁来回答</a><a href="#sicurezza">安全</a><a href="#telefono">手机与语音</a><a href="#windows">安装在每个系统上</a><a href="#memoria">内存</a><a href="#comandi">命令</a><a href="#opzioni">启动选项</a><a href="#cura">维护</a><a href="#autocontrollo">让 V.A.B.S 自我检查</a>
+</div></nav>
+
+<section class="band" id="avvio"><div class="wrap cols">
+ <div>
+  <h2>开始：四扇门，同一个 V.A.B.S</h2>
+  <p>在你想要工作的项目文件夹中：</p>
+  <ul>
+   <li><code>./vabs.sh</code>：经典终端。<code>./vabs.sh --tui</code>：面板界面（状态、提供商、上下文、RAM）。</li>
+   <li><code>./vabs.sh -p "domanda"</code>：单次请求，随后退出（"domanda" = 你的问题）。<code>--dir CARTELLA</code> 更改工作文件夹。</li>
+   <li><code>./vabs.sh --resume</code> 恢复上一个聊天；<code>--history</code> 列出它们。</li>
+  </ul>
+  <p>启动时，V.A.B.S 运行完整性检查（遇到严重错误将无法启动），按需启动 Ollama（其自己的服务器，以你的用户身份启动，能够识别 ~/.ollama/models 中的模型，并在 V.A.B.S 关闭时停止），并且每天制作一次其数据的备份。</p>
+ </div>
+ <div>
+  <h3>一次聊天持续 10 条回复</h3>
+  <p>每条回复都会显示 <code>[Turno N/10]</code>（第 N 轮，共 10 轮）；在第 8 轮和第 9 轮时它会警告你，在第 10 轮时它会完成工作并更新 <code>STATO.md</code>。然后输入 <code>/clear</code>：新聊天将从 <code>STATO.md</code> 以及先前聊天的总结重新开始，而不会丢失线索。在聊天中，在应用内，没有 <code>STATO.md</code>：已完成的聊天会留在列表中，你可以打开一个新的。</p>
+  <h3>与 Claude Code 相同的规则</h3>
+  <p>V.A.B.S 读取相同的 <code>CLAUDE.md</code> 文件（全局和每个项目，带有 <code>@imported</code> 文件）：你给 Claude 的规则同样适用于它。</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="chi-risponde"><div class="wrap cols">
+ <div>
+  <h2>谁来回答，以及原因</h2>
+  <p>路由会在消耗 Token 之前检查每条消息：</p>
+  <ul>
+   <li><b>算术、时间和日期</b>（«quanto fa 17 per 23» = "17 乘 23 等于多少"，«che ore sono» = "几点钟了"）：V.A.B.S 自行计算，不使用模型。</li>
+   <li><b>问候与致谢</b>：免费模型，单一回答。简短但不明确的消息会发送给免费模型，Haiku 会检查它们没有胡编乱造。</li>
+   <li><b>一般问题</b>（菜谱、文化、翻译）：免费模型，由 Haiku 审查；如果 Haiku 拒绝该回答，Claude 将进行回答，并且这些词汇将发送给 Claude，直到团队改进为止。</li>
+   <li><b>项目工作</b>：Claude。Haiku 用于阅读和解释，Sonnet 用于任何代码修改，Opus（推理级别 <code>xhigh</code>）用于困难任务，或者当你输入 «chiedi a Claude»（“询问 Claude”）时。</li>
+   <li><b>简短的后续跟进</b>（«continua» = "继续"，«riprendi» = "恢复"）：当时正在工作的模型会继续执行。</li>
+  </ul>
+ </div>
+ <div>
+  <h3>当 Claude 不可用时</h3>
+  <ul>
+   <li><b>达到每日上限</b>（<code>VABS_BUDGET_CLAUDE_USD_DAY</code> 在 <code>.env</code> 中，以美元计：默认为 5，除非你更改它）或达到 Claude 的限制：仅免费模型继续，随后 Claude 会带着期间发生的事情的总结恢复。</li>
+   <li><b>无网络连接</b>：本地模型回答（Ollama，qwen2.5:1.5b），速度较慢且较简单。</li>
+   <li><code>/cervello off</code>（关闭大脑）：出于选择，仅使用免费模型。</li>
+  </ul>
+  <h3>Claude 如何工作</h3>
+  <p>Claude 将大量阅读以及长篇或重复的任务委托给免费团队，每次处理一部分并提供带行号的摘录；它自己负责其余部分。如果团队弄错了，Claude 会自己回答并寻找更好的免费模型，包括本地模型（它会下载、测试并添加它，询问你“是/否”）。</p>
+  <p class="note">推理级别可以随时更改，无需重启会话。</p>
+ </div>
+</div></section>
+
+<section class="band" id="sicurezza"><div class="wrap">
+ <h2>安全：四种模式，某些操作始终被阻止</h2>
+ <div class="modes">
+  <div class="mode"><b>plan</b>读取项目并仅编写大纲：不作任何修改，甚至不询问。要执行它，请切换模式并输入“继续”。<code>/mode plan</code></div>
+  <div class="mode"><b>strict</b>对所有非只读的操作都询问“是/否”。<code>/mode strict</code></div>
+  <div class="mode"><b>normal</b>（默认）带有快照的自动写入；对有风险的命令进行“是/否”确认。<code>/mode normal</code></div>
+  <div class="mode"><b>auto</b>否 是/否。在文件夹内部的操作会自动执行；对于有外部影响的（系统、网络、<code>git push</code>、安装操作），你可以选择运行、跳过或停止。<code>/mode auto</code></div>
+ </div>
+ <p>在应用中，你可以通过输入框下方的盾牌图标更改模式，或者在 PC 上使用 <b>Shift+Tab</b>。在 <b>设置 → 权限</b> 中还有一个 <b>custom</b> 选项：你可以逐项决定 V.A.B.S 向你询问的内容，任何你回答“总是”的项都会保存在那里。管理员权限、用于命令的网络访问权限以及任何离开文件夹的操作每次都会进行询问。</p>
+ <p><b>Incognito</b>（“新聊天”旁边的幽灵图标，仅聊天模式）：没有任何内容保留在 PC 上；在线模型仍然会接收你所写的内容，除非你在 设置 → 隐私 中开启了“在无痕模式下，仅使用此 PC 上的模型”。</p>
+ <div class="block"><b>在所有模式下均被阻止：</b> 删除主目录或系统、写入磁盘、读取或复制机密信息（<code>.env</code>、ssh 密钥）、触碰 <code>.agentignore</code> 中列出的文件。这些规则同样适用于 Claude。</div>
+ <div class="cols">
+  <div>
+   <h3>你随时可以返回</h3>
+   <p>在每次更改之前（包括 Claude 和团队进行的更改），V.A.B.S 都会保存一个私有快照。输入 «annulla l'ultima modifica»（“撤销上一次更改”）或 <code>/annulla</code>：整个请求将被还原，并带有是/否提示。<code>/annulla lista</code> 显示最近的快照。</p>
+   <h3>每次更改后进行自动验证</h3>
+   <p>它会在沙盒内部运行与修改的文件相关的测试，无网络或密钥连接，并受内存和时间限制（在没有沙盒的地方，如 Windows，它们不会自行启动，V.A.B.S 会对此进行提示）；如果安全代码发生更改，它会尝试 27 个已知的危险命令，这些命令绝不能在未经确认的情况下通过；如果敏感文件发生更改，Haiku 会重新读取 diff。如果某个环节失败，Sonnet 会修复一次并重复验证过程。</p>
+  </div>
+  <div>
+   <h3>密钥与费用</h3>
+   <ul>
+    <li>密钥仅存放在 <code>.env</code> 中或加密保险库中；净化器会将其从发送给模型的所有内容中移除。</li>
+    <li>被判定为付费的提供商将被搁置，直到你在“设置 → 连接”中做出决定（进行配置检查、你确认账户没有账单、回复 &quot;payment required&quot;）；它无法控制提供商如何向你的账户计费。产生费用的功能只有在你连接并允许消费时才能工作：付费密钥、你的 ChatGPT 计划，或者使用你自己的 Anthropic API 密钥的 Claude（公共版本中关闭了 Claude 订阅登录）。Gemini 仅在运行 <code>./vabs.sh --gemini-terms</code> 之后使用。</li>
+    <li>仅在使用 <code>/allow-outside</code> 时才允许读取文件夹外部的内容。</li>
+   </ul>
+   <h3>设备</h3>
+   <p>拥有管理员密码的第一部手机是主设备。其他设备是访客：仅限应用，拥有自己的文件夹，在获得你批准之前无法访问 PC 的文件。在 设置 → 手机 中，设备分为“Android 应用”和“网页”：每个通道有一个主设备。</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="telefono"><div class="wrap cols">
+ <div>
+  <h2>手机与语音</h2>
+  <p>网页应用通过 Tailscale 并在 HTTPS 上运行。<code>./vabs.sh --web-setup</code> 会打印带有二维码的链接；你在首次启动时的应用窗口中选择密码，或者使用 <code>--admin-password</code>。</p>
+  <ul>
+   <li><b>Home</b>：当聊天记录为空时即为主页，带有圆圈、名称、状态和已使用的配额。在顶部，你始终可以在 <b>Chat</b>、<b>Code</b> 和 <b>说话</b> 之间进行选择。你的第一条消息将取代圆圈的位置。</li>
+   <li><b>说话</b>：轻轻一点即可立即倾听；它通过语音回答（Piper：英语使用 LJSpeech 或 Norman 的声音，意大利语使用 Paola 或 Riccardo；说“更改声音”）。它在你之前所处的位置（聊天或代码）中工作：该名称会在顶部保持柔和点亮，点击它即可返回输入状态。轻点齿轮图标可停止倾听或工作。回答结束后，它会继续倾听 7 秒钟。</li>
+   <li><b>Chat</b>（管理员）：提问、写作、网页搜索、照片和文件。它不运行任何命令，也看不到你的项目；它编写的文件保存在 <code>~/progetti/Chat</code> 中。当需要更多功能时，会出现 <b>在 Code 中继续</b>：它会打开代码模式并已填好你的请求，然后你只需发送即可。</li>
+   <li><b>Code</b>（管理员）：它在消息框上方显示的文件夹中工作：读取、修改和测试文件。轻点文件夹或模式可以对其进行更改。回答下方会显示它更改了多少文件，并带有 <b>查看</b>（查看）和 <b>撤销</b>（撤销）按钮。</li>
+   <li>在聊天和代码模式下，只有当你用语音说话时它才会用语音回答；如果你键入文字，它会以书面形式回答。</li>
+   <li>«… e avvisami»（“… 并通知我”）或 <code>/bg</code>：任务在后台运行（最多 2 个），你会收到一条打开结果的通知。</li>
+   <li><b>语言</b>: the app follows the phone or browser (cookie, then browser language, then the PC's); change it in <b>设置 → 语言</b> (Italian, English, Chinese, Hindi, Arabic, Spanish, French, German, Portuguese). The models answer in the chosen language.</li>
+   <li><b>更多语言</b> (admin): just ask, "add Polish", in Chat or in Code, or type /language add Polish (Italian name <code>/lingua aggiungi polacco</code>). V.A.B.S asks Yes/No, translates the app's texts with the free models, downloads a voice if there is a free one, and the language appears under <b>语言</b>. If it stops halfway, ask again and it goes on from there. There are 70: 27 have a voice of their own, the others use the phone's or the browser's. Translations are automatic and a sentence may sound odd; a spoken "yes" does not count in these languages, tap the button. To remove it: "remove Polish".</li>
+   <li><b>已保存的聊天</b>: the <b>sidebar on the left</b> has a single list, grouped by date; under each title it says where you talked (Chat, or Code with its folder). One tap reopens a chat, search also looks inside the text (<code>Ctrl+K</code>), the three dots next to a title rename or delete it. On the phone it opens with the button at the top left; the pencil at the top right opens a <b>new chat</b>. Chats made before 0.8.0 are all in Code.</li>
+   <li><b>工具</b>: at the bottom of the sidebar there are Notes, Status (with usage), Help and PC off. Below them is <b>设置</b>, with a Search box at the top: Look (the colours), Language, Alerts, Voice, Pasted text, Models, Connections, Skills, Permissions, Jobs (started from the chat, scheduled, watched folders), Phone, Memory, Saved chats, Privacy and Maintenance.</li>
+    <li><b>思考</b>: the button above the box chooses how much the model thinks before answering (Automatic, Low, Medium, High, Maximum). More thinking is slower and uses more quota; it does not apply to voice. Next to it is <b>网络</b>: Automatic searches when needed, Always searches before every typed answer, Never does no searches and opens no pages, by voice too (commands in Code still use the network).</li>
+    <li><b>记忆</b>: V.A.B.S sums up finished chats and, when you mention an earlier one, searches those saved on the PC. Chats only see Chats, Code only the chats of the same folder. Turn it on and off in 设置 → 记忆. In <b>已保存的聊天</b> you delete all of them, only the Chats or only the Code ones; each takes its summary with it. In <b>你的资料卡</b>, on the same page, you write who you are and how you want answers: models read it in every new chat, online ones too; never guests or incognito.</li>
+   <li><b>连接</b> (设置, on the PC): paste another AI's key and V.A.B.S tells you whether it is free or paid. What costs money stays off until you allow spending; the cap is 30 requests a day and you can change it.</li>
+   <li><b>粘贴的文本</b>: over 4,000 characters it becomes an attachment you can reread, remove or put back in the box. You can turn this off in 设置.</li>
+   <li><b>更改和文件夹</b> (Code): <b>查看</b>, under the answer, shows file by file what the last request changed; the folder is changed with the button above the message box or with <code>/cartella</code>, only inside <code>~/progetti</code> or folders allowed on the PC with <code>--web-cartelle</code>.</li>
+   <li><b>应用命令</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> open the matching panel. <b>退出</b>, to the right of 设置, removes admin powers from that device: it asks first, and you need the password to get back in.</li>
+   <li><b>每个回答下方</b>: Copy, Listen (reads all of it with the PC's or the browser's voice; tap again to stop), Regenerate (redoes the last answer; if it had changed files, run commands or created notes and jobs, it asks first and puts everything back; when that is not possible the button is not there), the two thumbs to give feedback and the flag to report a problem. You write the feedback on GitHub, which is public, and send it yourself with your own account: the question and the answer are not copied. If the answer comes from a free model, with a thumbs down you can also tap <b>从中学习</b>: next time, for similar questions, another model is tried, and nothing is sent. If the answer contains a web page, <b>预览</b> shows it without scripts and without network.</li>
+   <li><b>第二意见</b>（设置 → 模型，当 Claude 关闭时）：另一个免费模型会检查答案，如果不同意会告知你。默认关闭：它会消耗更多配额。</li>
+   <li><b>通知</b>：它们仅来自 PWA（从 Chrome 安装的“V.A.B.S Web”）；Android 应用和 PC 应用不支持通知，因此没有“警报”选项。</li>
+   <li><b>Android 应用</b>（可选）：在聊天侧边栏中，<b>设置 → 手机 → 手机应用</b> 会显示地址、令牌和要安装的文件；你需要使用 <code>android/build.sh</code> 自行构建（无 Play Store）。将其设为默认助手后，助手按钮或手势会直接打开 V.A.B.S 并处于监听状态；“Ok Google, open V.A.B.S” 对任何应用都有效。监听使用界面语言。手机上没有专属唤醒词，且手机关机时无法启动：PC 必须开机且 Tailscale 正在运行。通话、短信和地图仅在你点击后才会打开。</li>
+  </ul>
+ </div>
+ <div>
+  <h3>PC 上的语音</h3>
+  <ul>
+   <li>在 TUI 中使用 <code>/voice</code> 或 F4 键：你说话，停止时请求会自动开始。</li>
+   <li>唤醒短语 “agent wake up”（意大利语为 «agente svegliati»）：使用 <code>./vabs.sh --wake on</code>，可用 <code>--wake prova</code> 进行测试。</li>
+   <li>短语遵循在 PC 上通过 /language 选择的语言（意大利语名称为 <code>/lingua</code>）：西班牙语 «agente despiértate»，法语 «agent réveille-toi»，德语 «agent wach auf»，葡萄牙语 «assistente acorda»；中文 «助手醒醒»，印地语 «एजेंट जागो»；阿拉伯语使用英语版本；在添加的语言中，波兰语 «agencie obudź się»，俄语 «агент проснись»，荷兰语 «assistent word wakker»，捷克语 «agent probuď se»，加泰罗尼亚语 «agent desperta」。其他语言使用英语版本。你自己选择的短语将保留为你自己的。</li>
+  </ul>
+  <p class="note">PC 上的语音（faster-whisper, Vosk：<code>./setup_voice.sh</code>）需要 <b>Python 3.11 或更高版本</b>。如果使用 Python 3.10，V.A.B.S 的其他部分正常工作，但 <code>setup_voice.sh</code>、<code>/voice</code> 和 <code>--wake on</code> 会停止并解释原因：3.10 的语音包存在已知漏洞。手机应用的语音不依赖于此。</p>
+  <h3>如果出现问题，从手机端</h3>
+  <ul>
+   <li>应用中出现空白页面：检查 PC 地址是否正确且以 https 开头；5 秒后应用会显示最后一条错误信息。</li>
+   <li>再次要求管理员密码：你点击了设置旁边的“离开”，或者浏览器会话已过期（168 小时）。</li>
+   <li>语音没有响应：VOICE 条目由管理员开启。是/否卡住：按钮在 25 秒后重新启用。</li>
+   <li>回答缓慢：通常是免费模型（20-30 秒）；Groq 和 Gemini 保持关闭，直到你使用 <code>--groq-terms</code> 或 <code>--gemini-terms</code> 启用它们。</li>
+   <li>通知：它们仅来自从 Chrome 安装的 Web 应用（PWA），而不是来自 Android 应用；在设置中开启一次“警报”。</li>
+   <li>语言：它跟随手机或浏览器；在设置 → 语言中更改。</li>
+  </ul>
+  <h3>计划任务</h3>
+  <p>«Ogni lunedì alle 9 controlla i test e avvisami» ("每周一 9 点检查测试并通知我")：V.A.B.S 会准备任务，询问“是/否”以及在哪些设备上通知您。从命令行操作：<code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>，<code>--jobs</code>，<code>/jobs</code>。</p>
+ </div>
+</div></section>
+
+<section class="band" id="windows"><div class="wrap cols">
+ <div>
+  <h2>安装在每个系统上</h2>
+  <p><b>最简单的方法，一个文件</b>：在 Windows 上保存 <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd">vabs-install.cmd</a> 并双击它；在 Linux 和 macOS 上下载 <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh">vabs-install.sh</a> 并运行 <code>bash vabs-install.sh</code>。它会先询问，然后将 V.A.B.S 下载到您主目录的 <code>vabs</code> 文件夹中并安装缺失的内容；再次运行即可更新。</p>
+  <p><b>Linux</b> (已测试)：<code>./setup.sh</code> 进行安装，<code>./update.sh</code> 进行更新，<code>./uninstall.sh</code> 移除服务、自启动条目、<code>.venv</code> 和日志 (<code>--purge-data</code> 也会在确认后删除数据)。<code>.env</code> 永远不会被删除。</p>
+  <p><b>Windows 10/11 x64</b> (在 Windows 11 PC 上部分测试)：<code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> 更新，<code>-Autostart</code> 仅在您需要时使用)，然后运行 <code>.\vabs.cmd</code>；<code>uninstall.ps1</code> 将其移除。无需 WSL，也无需管理员权限；shell 工具需要 Git for Windows (Git Bash)。</p>
+  <p><b>macOS, Apple Silicon</b> (尚未测试)：使用 Homebrew，运行 <code>./setup.sh</code> 然后 <code>./vabs.sh</code>，与 Linux 上相同；语音功能使用 <code>./setup_voice.sh</code>。逐步操作请参考：MACOS.md。</p>
+  <p><b>Android</b>（已在三星手机上测试）：网页应用会在 Chrome 中打开并安装为“V.A.B.S Web”；还有一个可选应用（见“手机与语音”），需在 PC 上通过 <code>./android/build.sh</code> 构建。</p>
+  <p><b>桌面应用</b>（已在 Linux 上测试；Windows 仅测试了窗口打开；Mac 尚未测试）：安装后，不带参数运行 <code>vabs</code> 会在窗口中打开应用（一个真正的原生窗口，带有 V.A.B.S 的本地语音；如果未安装，则使用 Chrome/Chromium/Edge 的应用模式）。在装有 V.A.B.S 的计算机上，启动时会运行完整性检查和诊断，并在窗口中显示；在其他计算机上，使用 <code>--app-client</code> 安装，它会要求输入该计算机的地址。</p>
+  <p><b>iPhone</b>（尚未测试）：仅支持网页应用，通过 Safari 的“共享”→“添加到主屏幕”实现。没有原生应用，也没有系统助手（Apple 将两者都绑定到付费账户）。</p>
+  <p class="note">Windows 没有 <b>沙箱</b>，因此 V.A.B.S 采取失败关闭策略：每个 shell 命令都会询问是/否（即使在自动模式下），Claude 的 Bash 工具已关闭，服务、计划任务、语音唤醒和自启动使用任务计划程序和启动文件夹（macOS：launchd）。已在 Windows 11 PC 上尝试了安装、命令和计划任务；未尝试带聊天和麦克风的应用。macOS 仅在 GitHub 机器上测试。详情：PLATFORMS.md。</p>
+ </div>
+ <div>
+  <h3>保险库</h3>
+  <p><code>--vault-create FILE</code> 使用密码加密 <code>.env</code> 中的密钥（切勿使用 Claude 令牌）；在 Windows 上，<code>--dpapi</code> 将其绑定到你的 Windows 账户，无需密码。<code>--vault FILE</code> 使用它们，<code>--vault-check FILE</code> 列出它们但不显示内容，<code>--vault-forget-token FILE</code> 删除旧的 Claude 令牌。</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="memoria"><div class="wrap cols">
+ <div>
+  <h2>项目记忆</h2>
+  <ul>
+   <li><code>STATO.md</code>：目标、更改、决策和下一步，在每次改变内容的回复时更新。</li>
+   <li><code>VABS.md</code>：笔记（«ricorda che…» = “记住……”）和已关闭聊天的摘要；<code>/memory</code> 显示它。</li>
+   <li>在聊天开始时，Claude 会收到一张项目卡片：规则、代码地图和最近状态，少于 3,000 个令牌。</li>
+  </ul>
+ </div>
+ <div>
+  <h3>聊天</h3>
+  <p>已关闭的聊天会被压缩归档，并使用 <code>/resume</code> 恢复。<code>/copy</code> 复制最后一条回复，<code>/copy tutto</code>（全部）复制整个聊天。</p>
+ </div>
+</div></section>
+
+<section class="band" id="comandi"><div class="wrap">
+ <h2>聊天命令</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>命令</th><th>功能</th></tr></thead>
+  <tbody id="cmds"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="opzioni"><div class="wrap">
+ <h2>启动选项：<code>./vabs.sh …</code></h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>选项</th><th>功能</th></tr></thead>
+  <tbody id="opts"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="cura"><div class="wrap cols">
+ <div>
+  <h2>维护：主要由它自己完成</h2>
+  <ul>
+   <li><b>看门狗</b>：每隔一段时间重新运行诊断，并在没有模型的情况下修复它能修复的内容（冷却时间、免费替代品、服务）；其余部分交给 Claude。</li>
+   <li><b>新的免费模型</b>：每天一次，它会查找新的免费模型；<b>设置 → 模型 → 查找新模型</b> (或 <code>/maintain</code>) 会添加优质模型，移除已停用的模型并更新连接中的列表；<code>/maintain prova</code> 仅进行查找。“整理” (<code>/tune apply</code>) 会将回答效果最好的模型排在前面。</li>
+   <li><b>数据备份</b>：每天启动时备份一次，最近 7 次备份存放在 <code>~/.local/share/vabs/backups</code> 中，包含笔记（不含 <code>.env</code>）。备份位于同一磁盘上：请不时将其移出电脑。当前命令：<code>--backup</code>。</li>
+   <li><b>Claude Code 更新</b>：在每个新版本中，V.A.B.S 都会检查其使用的选项是否仍然存在（诊断 «claude-cli»）。</li>
+  </ul>
+ </div>
+ <div>
+  <h3>当出现问题时</h3>
+  <ul>
+   <li><code>./vabs.sh --diagnostica</code>（添加 <code>--live</code> 以测试提供商）以及 <code>--controlli</code>。</li>
+   <li><code>/ripara</code>（修复）：进行安全修复，然后由 Claude 进行测试。</li>
+   <li><code>/quota</code>：已使用的令牌数量及重置时间；<code>/quota riprova</code>（重试）可重置等待时间。</li>
+   <li><code>/chiave groq</code>（或 gemini、openrouter、nvidia），或通过“设置 → 连接”添加任何 AI 的密钥；仅由您本人输入。</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band alt" id="autocontrollo"><div class="wrap cols">
+ <div>
+  <h2>让 V.A.B.S 自行检查</h2>
+  <p>将此文本粘贴到 V.A.B.S（在项目文件夹中的 TUI 或终端，普通模式下）。它将运行无需人工干预的检查并报告真实结果，且不会触动文件。该套件运行需要几分钟。</p>
+  <h3>它可以自行检查的内容</h3>
+  <ul>
+   <li><span class="tag y">是</span>：<code>tests/</code> 文件夹中的 197 个自动化测试文件、诊断、完整性、Claude Code 兼容性</li>
+   <li><span class="tag y">是</span>：无需模型的回答（算术、时间）、◆ 行中声明的路由</li>
+   <li><span class="tag n">否</span>：手机、通知、语音、自动启动、其他电脑：这些需要您手动操作</li>
+  </ul>
+  <p class="note">测试使用虚拟模型且不联网：“全部绿色”表示代码符合测试预期，并不代表每一项功能都经过了实际验证。</p>
+  <h3>全面自检：执行每一项检查并进行自我修复</h3>
+  <p class="note"><b>仅在作者的开发环境中：</b>完整的自检会使用不随本发行版分发测试文档和脚本。这里 <code>/autocollaudo</code> 和 <code>--autocollaudo</code> 会说明这一点并不执行检查；旁边的健康检查随时可用。</p>
+  <p>在本发行版中，旁边的健康检查是让 V.A.B.S 进行自我验证的方法：它运行测试套件、诊断和完整性检查，并在不修改任何内容的情况下报告结果。</p>
+ </div>
+ <div>
+  <button class="copy" id="cp" type="button">复制 V.A.B.S 的文本</button>
+  <pre id="prompt">V.A.B.S 健康检查。请勿修改任何文件，也不要修复任何问题：只需报告结果。请用英文回复。 1) 运行 ./vabs.sh --controlli 和 ./vabs.sh --diagnostica，并报告所有带有 ATTENZIONE（警告）或 ERRORE（错误）的行（如果没有，请写入 "none"）。 2) 使用 run_bash 和 timeout 600 运行测试套件：for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) &lt; /dev/null | tail -1; done（这是 README 的 "Contributing and tests" 部分中的命令）。如果未能在规定时间内完成，请将测试列表拆分为两半，并依次运行这两半。 3) 对于每个测试，按原样报告其最后一行。然后写入：有多少测试通过（OK），对于每个失败的测试，列出名称以及从输出中复制的确切错误（单独使用 python -m tests.NAME 重新运行以查看完整错误）。 4) 以单独的一行结束：「ALL OK」或「PROBLEMS: …」。不要捏造结果：如果某个命令无法启动，请说明。</pre>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">指南更新于 2026 年 12 月 31 日,对应 0.8.1 之后的版本(译自意大利语指南;如有出入,以意大利语版本为准)。测试也在 GitHub CI 的 macOS、Windows 和 Linux ARM 上通过,使用的是模拟模型;并非每项功能都在真实环境中试过,也没有任何功能在真实的 Mac 或 iPhone 上试过。在一台真实的 Windows 11 电脑上试过安装、命令、计划任务、语音输出、打开应用窗口和卸载,时间早于最近的安全修复。</div></footer>
+
+<script>
+{
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const row = ([a, b]) => `<tr><td data-l="Command"><code>${esc(a)}</code></td><td data-l="What it does">${esc(b)}</td></tr>`;
+const cmds = [
+ ["/help", "命令列表"], ["/status", "免费模型状态"], ["/mode plan|strict|normal|auto", "它如何请求确认（参见安全）"],
+ ["/clear", "从头开始新聊天"], ["/new", "新聊天；上一个聊天保留在历史记录中"], ["/history [attive|chiuse|programmate]", "聊天历史记录（活动 | 已关闭 | 定时）"],
+ ["/resume [id|ultima]", "恢复已保存的聊天（ultima = 最近一个）"], ["/ctx", "对话摘要"], ["/copy [tutto|schermo]", "复制上一条回答、整个聊天（tutto）或屏幕（schermo）"],
+ ["/autocollaudo [rapido|ripristina]", "（仅限开发环境）自行运行所有检查（rapido = 快速），在自动模式下自我修复，如果情况变糟则恢复备份（ripristina = 恢复）"],
+ ["/annulla [lista]", "撤销对文件的最后一次更改（是/否）或显示快照（lista = 列表）"], ["/voice [lingua]", "使用麦克风听写请求（lingua = 语言）；停止说话时自动开始"],
+ ["/cervello [on|off]", "Claude（大脑）开启或关闭，使用情况"], ["/quota [riprova]", "已使用的 Token 与模型充值（riprova = 重试）"], ["/memory", "显示 VABS.md"],
+ ["/free [confirm X|all|recheck]", "哪些是免费的，哪些被搁置"], ["/providers", "提供商与模型"], ["/collegamenti", "（英语：/links）其他 AI 的密钥：免费或付费，开启或关闭"], ["/chiave NOME [togli|come]", "添加或移除免费提供商的密钥（NOME = 名称，togli = 移除，come = 如何操作）"],
+ ["/tune [apply]", "根据实际结果重新排序提供商"], ["/maintain [prova]", "寻找新的免费模型，替换退役模型并更新设置（prova = 仅查看）"],
+ ["/watch add|remove|list|check|summary", "监控文件和系统健康状况，不消耗 Token"], ["/jobs [on|off|remove|run NOME]", "定时任务"],
+ ["/bg [N]", "后台任务（Web 应用）"], ["/diagnostica [live]", "健康检查"], ["/ripara [solo]", "自我修复"],
+ ["/allow-outside", "允许读取文件夹外部的内容"], ["/quit", "退出"]
+];
+const opts = [
+ ["--tui", "面板界面"], ["-p \"…\"", "单次请求，随后退出"], ["--dir CARTELLA", "工作文件夹"], ["--mode plan|strict|normal|auto", "启动时的确认模式"],
+ ["--resume [ID]", "恢复聊天（无 ID 时为最近一个）"], ["--history", "聊天列表"], ["--diagnostica [--live]", "健康检查（0 正常，1 警告，2 错误）"],
+ ["--controlli", "启动时进行的完整性检查"], ["--backup", "立即备份数据"], ["--autocollaudo [rapido|ripristina]", "（仅限开发环境）完整自检（见下文）"], ["--web", "手机应用服务器"], ["--web-setup", "应用的链接和二维码"],
+ ["--admin-password", "应用中聊天和代码的密码"], ["--wake on|off|status|prova", "语音唤醒短语（prova = 测试）"],  ["--autostart on|off|status", "每次桌面登录时打开 V.A.B.S"], ["--desktop", "桌面快捷方式"], ["--ollama-permesso", "无需密码启动 Ollama 系统服务的规则（仅在 ~/.ollama/models 为空时需要）"],
+ ["--vault-create FILE", "将 .env 的密钥加密到本地保险库中（Windows 上使用 --dpapi）"], ["--vault-check FILE", "列出保险库中的密钥"], ["--vault-forget-token FILE", "删除旧的 Claude Token"], ["--gemini-terms", "Google 的 Gemini 条款：确认或撤销"], ["--vault FILE", "使用保险库的密钥"],
+ ["--jobs · --job-add · --job-remove", "定时任务（带 --schedule 和 --job-prompt）"], ["--maintain · --tune [--apply]", "免费模型维护"],
+ ["--watch …", "监控文件夹"], ["--free", "哪些是免费的，哪些被搁置"]
+];
+document.getElementById("cmds").innerHTML = cmds.map(row).join("");
+document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Command"', 'data-l="Option"')).join("");
+const lang = document.getElementById("lang");
+const keepAnchor = () => { lang.href = "guida.html" + location.hash; };
+addEventListener("hashchange", keepAnchor); keepAnchor();
+const btn = document.getElementById("cp");
+btn.addEventListener("click", async () => {
+ try { await navigator.clipboard.writeText(document.getElementById("prompt").textContent); btn.textContent = "已复制"; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById("prompt")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: press Ctrl+C"; }
+ setTimeout(() => { btn.textContent = "Copy the text for V.A.B.S"; }, 2500);
+});
+}
+</script>
+</body>
+</html>

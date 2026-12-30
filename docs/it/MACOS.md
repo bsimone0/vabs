@@ -17,7 +17,14 @@
 
 ## 2. Installazione
 
-Apri il **Terminale** nella cartella dove vuoi V.A.B.S:
+Il modo più semplice, nel **Terminale**: un file solo che prima chiede, scarica V.A.B.S nella cartella `vabs` della tua home e lancia `setup.sh`. Si rilancia per aggiornare.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+Oppure a mano. Apri il **Terminale** nella cartella dove vuoi V.A.B.S:
 
 ```bash
 git clone https://github.com/bsimone0/vabs.git

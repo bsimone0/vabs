@@ -656,7 +656,7 @@ class Commands:
 
     # ------------------------------------------------------------------ memoria di progetto
     async def _c_lingua(self, rest: str = "", *_: Any) -> CmdResult:
-        """Lingua di V.A.B.S sul PC, ricordata per i prossimi avvii: it, en e le aggiuntive (con queste il terminale resta in inglese). Senza
+        """Lingua di V.A.B.S sul PC, ricordata per i prossimi avvii: it, en e le aggiuntive (con queste ciò che non è tradotto resta in inglese). Senza
         argomento: quella attiva e le altre. «aggiungi»/«togli» passano dallo strumento add_language (stesse regole e stesso Sì/No)."""
         verb, _, what = rest.strip().partition(" ")
         if verb.lower() in ("aggiungi", "add", "togli", "remove"):
@@ -675,7 +675,9 @@ class Commands:
             return CmdResult([i18n.tr("✗ Lingua sconosciuta: {0} (ci sono: {1})").format(rest.strip()[:40], ", ".join(have))])
         lines = [i18n.tr("✓ Lingua: {0}").format(languages.names(code)[0])]
         if code not in i18n.LANGS:
-            lines.append(i18n.tr("risposte, voce e frase di avvio in questa lingua; i testi del terminale restano in inglese"))
+            own = code not in languages.LANGUAGES or code in languages.SHIPPED   # i messaggi del programma ci sono solo per le lingue di serie
+            lines.append(i18n.tr("risposte, voce, frase di avvio e messaggi in questa lingua; ciò che non è tradotto resta in inglese" if own else
+                                 "risposte, voce e frase di avvio in questa lingua; i testi del terminale restano in inglese"))
         lines += await asyncio.to_thread(switch_voice_language, code, getattr(self, "data", None))
         return CmdResult(lines)
 

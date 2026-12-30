@@ -8,6 +8,19 @@
 在聊天中用 `/language en|it`，意大利语名称为 `/lingua it|en`，或设置 `VABS_LANG=en|it`）；命令和选项都有英语和意大利语名称（例如
 `--diagnostics` = `--diagnostica`，`--checks` = `--controlli`）。术语对照：[GLOSSARY.md](../GLOSSARY.md)。
 
+**最简单的方法：只用一个文件。** 它会先询问再开始，把 V.A.B.S 下载到你主目录的 `vabs` 文件夹，安装缺少的程序；再次运行即可更新。
+
+**Windows：** 保存 [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd)（右键，“链接另存为”），然后双击。Windows 可能提示文件未知：它没有签名。你可以先用记事本打开看看内容。
+
+**Linux（Debian、Ubuntu）和 macOS**（需要 Homebrew），在终端中：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+或者一步一步安装：
+
 ## Linux（Debian、Ubuntu 及其衍生版）— 推荐
 
 ```bash

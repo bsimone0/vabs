@@ -9,6 +9,10 @@ body:
         A security problem must NOT be reported here: use the private report described in SECURITY.md.
         **Non incollare mai chiavi API, token, password o il contenuto di `.env`** (nemmeno dentro log o schermate).
         Un problema di sicurezza NON va segnalato qui: usa la segnalazione privata descritta in SECURITY.md.
+        **中文:** 切勿粘贴 API 密钥、令牌、密码或 `.env` 的内容;安全问题请按 SECURITY.md 私下报告。可以用中文填写。
+        **हिन्दी:** API कुंजी, टोकन, पासवर्ड या `.env` की सामग्री कभी न चिपकाएँ; सुरक्षा की समस्या SECURITY.md के अनुसार निजी तौर पर बताएँ। आप हिन्दी में लिख सकते हैं।
+        **Español:** nunca pegues claves API, tokens, contraseñas ni el contenido de `.env`; un problema de seguridad se comunica en privado, como explica SECURITY.md. Puedes escribir en español.
+        **العربية:** لا تلصق أبدًا مفاتيح API أو الرموز أو كلمات المرور أو محتوى `.env`؛ أما المشكلات الأمنية فيُبلَّغ عنها بشكل خاص كما في SECURITY.md. يمكنك الكتابة بالعربية.
   - type: textarea
     id: what
     attributes:

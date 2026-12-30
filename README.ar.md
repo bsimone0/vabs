@@ -24,7 +24,7 @@ Chat و Code و«تحدث»** (نافذة على الحاسوب، أو هاتف�
 > **المنصة:** اختُبر بالكامل على عتاد حقيقي فقط على **Linux x86_64** (Debian 13، Python 3.13). يعمل على **Windows 10/11 x64**
 > مباشرة (بلا WSL) وعلى **macOS** (Apple Silicon) أيضًا؛ Windows **مختبر جزئيًا**، و macOS **لم يُجرَّب يدويًا قط** (الاختبارات التلقائية فقط على أجهزة Mac لدى GitHub): الميزات نفسها كما في Linux (الجدول
 > أدناه)، لكن بلا عزل كامل على Windows (كل أمر يسأل نعم/لا). التفاصيل:
-> [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
+> [docs/ar/PLATFORMS.md](docs/ar/PLATFORMS.md).
 
 ## لماذا V.A.B.S
 
@@ -111,6 +111,19 @@ Chat و Code و«تحدث»** (نافذة على الحاسوب، أو هاتف�
 و `git` و**مفتاح API مجاني واحد على الأقل** (OpenRouter؛ و Groq و Gemini بعد تأكيد شروطهما، انظر أدناه).
 تكفي 4 غيغابايت من الذاكرة بلا نماذج محلية. لا حاجة إلى صلاحيات المسؤول إلا `sudo` لأجل `apt` على Linux.
 
+**أسهل طريقة: ملف واحد.** يسألك قبل أن يبدأ، وينزّل V.A.B.S في المجلد `vabs` داخل مجلدك الشخصي، ويثبّت ما ينقص، ويمكن تشغيله مرة أخرى للتحديث.
+
+**Windows:** احفظ [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (زر الفأرة الأيمن، «حفظ الرابط باسم») ثم انقر عليه نقرًا مزدوجًا. قد ينبّهك Windows إلى أن الملف غير معروف: فهو غير موقَّع. يمكنك أولًا فتحه بالمفكرة وقراءته.
+
+**Linux (Debian وUbuntu) وmacOS** (مع Homebrew)، في الطرفية:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+أو خطوة بخطوة:
+
 ### Linux (Debian و Ubuntu ومشتقاتهما)
 
 ```bash
@@ -143,7 +156,7 @@ open -e .env
 ```
 
 يثبّت `setup.sh` كلًا من Python 3.13 و git و ripgrep عبر Homebrew، ثم الحزم نفسها المتحقق من بصماتها كما في Linux.
-خطوة بخطوة: [docs/en/MACOS.md](docs/en/MACOS.md).
+خطوة بخطوة: [docs/ar/MACOS.md](docs/ar/MACOS.md).
 
 ### Windows 10/11 x64 (مختبر جزئيًا على حاسوب حقيقي (Windows 11 Home، 4 غيغابايت))
 
@@ -160,10 +173,10 @@ notepad .env
 ```
 
 يسري `-ExecutionPolicy Bypass` على عملية PowerShell تلك فقط. أضف `-Voice` لتثبيت الصوت أيضًا.
-خطوة بخطوة: [docs/en/WINDOWS.md](docs/en/WINDOWS.md).
+خطوة بخطوة: [docs/ar/WINDOWS.md](docs/ar/WINDOWS.md).
 
 ما الذي يختلف بين الأنظمة الثلاثة: قسم [Linux و macOS و Windows](#linux-macos-and-windows).
-الدليل الكامل والصوت والتحديثات وإزالة التثبيت والإعدادات: **[docs/en/INSTALL.md](docs/ar/INSTALL.md)**.
+الدليل الكامل والصوت والتحديثات وإزالة التثبيت والإعدادات: **[docs/ar/INSTALL.md](docs/ar/INSTALL.md)**.
 
 ## مفاتيح API مجانية
 
@@ -354,7 +367,7 @@ notepad .env
 ## الإعداد
 
 توضع المفاتيح في `.env` (القسم أعلاه، أو `/key` في المحادثة، أو الإعدادات ← الاتصالات). الإعدادات الأخرى (حدود العزل، الثقة بالأجهزة، ذاكرة النماذج
-المحلية): جدول «Useful settings» في [docs/en/INSTALL.md](docs/ar/INSTALL.md). القواعد التي تعطيها لـ Claude في `CLAUDE.md`
+المحلية): جدول «Useful settings» في [docs/ar/INSTALL.md](docs/ar/INSTALL.md). القواعد التي تعطيها لـ Claude في `CLAUDE.md`
 (العامة ولكل مشروع) تسري أيضًا على V.A.B.S.
 
 <a id="linux-macos-and-windows"></a>
@@ -381,11 +394,11 @@ macOS: **لم يُجرَّب يدويًا قط**، الاختبارات التل
 ## حدود معروفة
 
 - اختُبر بالكامل على حاسوب حقيقي فقط على **Linux x86_64** (Debian 13، Python 3.13). Windows: جزئيًا، على حاسوب واحد.
-  macOS و Linux ARM: الاختبارات التلقائية فقط على أجهزة GitHub ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
+  macOS و Linux ARM: الاختبارات التلقائية فقط على أجهزة GitHub ([docs/ar/PLATFORMS.md](docs/ar/PLATFORMS.md)).
 - **يتبع الصوت لغة الواجهة**: بالإنجليزية صوتا Piper `en_US-ljspeech-medium` و
   `en_US-norman-medium` (ملكية عامة)، ونموذج Vosk الإنجليزي وعبارة البدء «agent wake up»؛ ومع `/language it`
   الأصوات الإيطالية (Paola و Riccardo و«agente svegliati»). تُنزَّل الأصوات والنماذج عند أول استخدام مع التحقق من بصمات
-  SHA-256. اختُبرت عبارات البدء للغات الأخرى بأصوات اصطناعية فقط؛ وتستخدم الصينية والهندية والعربية العبارة الإنجليزية، ويقرأ صوت المتصفح بالصينية والهندية (وفي تطبيق Android الصوت المثبَّت على الهاتف). اللغات المضافة
+  SHA-256. اختُبرت عبارات البدء للغات الأخرى بأصوات اصطناعية فقط؛ وتستخدم العربية العبارة الإنجليزية. وفي الهندية، وفي الصينية حين يحتوي النص على كلمات بحروف لاتينية، يقرأ صوت المتصفح (وفي تطبيق Android الصوت المثبَّت على الهاتف). اللغات المضافة
   تترجمها النماذج المجانية لا متحدث أصلي. يُطلب من Claude والنماذج المجانية الرد بلغة الواجهة: وهي
   تعليمة قد يتجاهلها نموذج أحيانًا.
 - العزل الكامل للأوامر على Linux فقط (انظر الجدول أعلاه)؛ والصوت على الحاسوب يتطلب Python 3.11+.
@@ -393,19 +406,19 @@ macOS: **لم يُجرَّب يدويًا قط**، الاختبارات التل
 
 ## المستندات
 
-| المستند | English | Italiano |
+| المستند | العربية | Italiano |
 |---|---|---|
-| نظرة عامة | [README.md](README.md) | [README.it.md](README.it.md) |
-| الدليل الكامل (صفحة HTML) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
-| التثبيت (Linux و Windows) والإعدادات | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
-| المنصات والحدود | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
-| Windows خطوة بخطوة (مختبر جزئيًا على حاسوب حقيقي (Windows 11 Home، 4 غيغابايت)) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
-| macOS خطوة بخطوة (لم يُختبر بعد على Mac حقيقي) | [docs/en/MACOS.md](docs/en/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
-| الأمان والخصوصية | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
-| المساهمة | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
-| التغييرات | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
+| نظرة عامة | [README.ar.md](README.ar.md) | [README.it.md](README.it.md) |
+| الدليل الكامل (صفحة HTML) | [docs/guide.ar.html](docs/guide.ar.html) | [docs/guida.html](docs/guida.html) |
+| التثبيت (Linux و Windows) والإعدادات | [docs/ar/INSTALL.md](docs/ar/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
+| المنصات والحدود | [docs/ar/PLATFORMS.md](docs/ar/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
+| Windows خطوة بخطوة (مختبر جزئيًا على حاسوب حقيقي (Windows 11 Home، 4 غيغابايت)) | [docs/ar/WINDOWS.md](docs/ar/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| macOS خطوة بخطوة (لم يُختبر بعد على Mac حقيقي) | [docs/ar/MACOS.md](docs/ar/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
+| الأمان والخصوصية | [SECURITY.ar.md](SECURITY.ar.md) | [SECURITY.it.md](SECURITY.it.md) |
+| المساهمة | [CONTRIBUTING.ar.md](CONTRIBUTING.ar.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
+| التغييرات | [CHANGELOG.ar.md](CHANGELOG.ar.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
 | تراخيص الأطراف الثالثة | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) |
-| مسرد إيطالي/إنجليزي | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| مسرد إيطالي/إنجليزي | [docs/ar/GLOSSARY.md](docs/ar/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
 تُكتب المستندات بالإيطالية ثم تُترجم: إن اختلفت نسختان تُعتمد النسخة الإيطالية.
 الترخيص هو النص الإنجليزي الرسمي لـ GNU GPL في [LICENSE](LICENSE)، ولا يُترجم.
@@ -419,7 +432,7 @@ source .venv/bin/activate
 for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | tail -1; done
 ```
 
-ما الذي تغيّر في كل نسخة: [CHANGELOG.md](CHANGELOG.md).
+ما الذي تغيّر في كل نسخة: [CHANGELOG.ar.md](CHANGELOG.ar.md).
 ## إخلاء المسؤولية
 
 V.A.B.S برنامج تجريبي يُقدَّم **«كما هو» بلا أي ضمان** (القسمان 15-16 من [LICENSE](LICENSE)).

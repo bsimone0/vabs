@@ -7,6 +7,10 @@ body:
       value: |
         V.A.B.S must always work for free: a proposal that makes a paid service mandatory cannot be accepted.
         V.A.B.S deve sempre funzionare gratis: una proposta che rende obbligatorio un servizio a pagamento non può essere accettata.
+        **中文:** V.A.B.S 必须始终可以免费使用:要求付费服务的提议无法接受。可以用中文填写。
+        **हिन्दी:** V.A.B.S हमेशा मुफ़्त चलना चाहिए: जो प्रस्ताव किसी सशुल्क सेवा को ज़रूरी बनाए, वह स्वीकार नहीं हो सकता। आप हिन्दी में लिख सकते हैं।
+        **Español:** V.A.B.S tiene que funcionar siempre gratis: no se puede aceptar una propuesta que haga obligatorio un servicio de pago. Puedes escribir en español.
+        **العربية:** يجب أن يعمل V.A.B.S مجانًا دائمًا: لا يمكن قبول اقتراح يجعل خدمة مدفوعة إلزامية. يمكنك الكتابة بالعربية.
   - type: textarea
     id: problem
     attributes:

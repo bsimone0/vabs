@@ -278,7 +278,7 @@ def test_parere_apre_github_senza_la_chat():
     """Il parere lo scrive e lo invia la persona: nell'indirizzo ci sono solo giudizio, app, Chat o Code e lingua."""
     from urllib.parse import parse_qs, urlsplit
     corpo = _taglia("const RATE = ", "// FINE ASCOLTA E PARERE")
-    assert 'up.onclick = () => feedback("up"); down.onclick = () => feedback("down"); flag.onclick = () => feedback("flag");' in JS and "text" not in corpo.replace("textContent", "") and "api(" not in corpo and "fetch" not in corpo and "window.open" not in corpo
+    assert 'up.onclick = () => feedback("up"); down.onclick = () => feedback("down", learnRow === d); flag.onclick = () => feedback("flag");' in JS and "text" not in corpo.replace("textContent", "") and "api(" not in corpo and "fetch" not in corpo and "window.open" not in corpo
     o = _nodo(VOCE.replace('$ = () => ({classList: {contains: () => aperta}})', "$ = () => d") + r"""
       const el = () => ({focus() {}}), d = {open: false, close() {}, showModal() { this.vista = true; }, querySelector: el, querySelectorAll: () => []}, document = {body: {dataset: {kind: "chat"}}};
       """ + _taglia("const icon = p", "let readBtn") + _taglia("const ISSUE = ", "// FINE ASCOLTA E PARERE") + """console.log(JSON.stringify({html: ["up", "down", "flag"].map(k => { feedback(k); return d.innerHTML; }).join(""), vista: d.vista}));""")

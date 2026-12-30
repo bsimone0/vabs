@@ -1,0 +1,3 @@
+vabs.cmd -text
+vabs-install.cmd -text
+vabs-install.sh text eol=lf

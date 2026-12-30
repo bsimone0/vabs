@@ -8,6 +8,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Aggiunto
+- Un file solo per installare e aggiornare: `vabs-install.cmd` su Windows (doppio clic) e `vabs-install.sh` su Linux e macOS. Prima chiede, e su Windows installa Git e Python solo se mancano.
+- App: Impostazioni → Memoria, «La tua scheda»: poche righe su chi sei e come vuoi le risposte. La scheda è salvata su questo PC e ogni chat nuova la manda al modello che risponde, anche online; mai agli ospiti e mai in incognito.
+- App: «Secondo parere» in Impostazioni → Modelli, quando Claude non è acceso: un altro modello gratuito ricontrolla la risposta e ti avvisa se non è d'accordo. Spento di serie: consuma più quota, e la domanda va anche al fornitore di quel modello.
+- App: dopo un pollice giù a una risposta di un modello gratuito, «Impara da questa»: la prossima volta, per domande simili, V.A.B.S prova a far rispondere un altro modello. Resta su questo PC e non si invia niente.
+- App: «Anteprima» sotto una risposta che contiene una pagina web: la vedi subito, senza script e senza rete.
+- App: in Impostazioni → Lavori ci sono alcuni lavori pronti da cui partire.
+- I messaggi del programma (errori, conferme, avvisi) anche in spagnolo, francese, tedesco, portoghese, cinese, hindi e arabo. Tradotti da un'IA e controllati in automatico, non riletti da madrelingua; ciò che manca resta in inglese.
+- In cinese V.A.B.S parla con una voce sul tuo PC e la frase di avvio è «助手醒醒»; in hindi la frase di avvio è «एजेंट जागो». Provate solo con voci sintetiche.
+- Guida, Windows, macOS, piattaforme, glossario e le ultime modifiche anche in cinese, hindi, spagnolo e arabo.
 - App: risposte più leggibili, con titoli, elenchi, tabelle, citazioni e collegamenti. Un collegamento mostra sempre l'indirizzo vero e si apre solo dopo un tuo Sì; le immagini dentro una risposta non si caricano mai, perché potrebbero portare fuori dei dati.
 - I file PDF, Word (.docx) ed Excel (.xlsx) li leggono tutti i modelli, anche i gratuiti e quelli sul PC. Ciò che aprendo il file non vedresti (righe e fogli nascosti, testo bianco o minuscolo, revisioni cancellate, commenti) resta fuori e viene detto; nei PDF non si può separare, quindi V.A.B.S avvisa. Il testo vale come contenuto esterno. Scansioni senza testo e file con password non si leggono, e lo dice. Nuova libreria: pypdf (BSD-3-Clause).
 - App su un PC nuovo: si apre anche senza nessuna chiave, dice «Collega un modello per cominciare» e porta alla pagina con quelli gratuiti, anche quando l'unica chiave aggiunta va ancora confermata. La prima password si sceglie nella finestra d'avvio, non più nel terminale.
@@ -32,7 +41,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Un testo più lungo di 4.000 caratteri incollato nell'app o nel pannello del terminale diventa un allegato: si rilegge, si toglie o si rimette nella casella
 - Il tuo abbonamento ChatGPT insieme agli altri modelli: `./vabs.sh --chatgpt login` (accesso sul sito di OpenAI, la strada che OpenAI prevede per i programmi open source). Consuma il tuo piano, gli ospiti non lo usano mai e al limite continuano gli altri modelli. Provato solo con un finto server, non ancora con un abbonamento vero
 - Lingue nuove su richiesta: scrivi «aggiungi il polacco» (o `/lingua aggiungi polacco`). Dopo il tuo Sì, V.A.B.S traduce i testi dell'app con i modelli gratuiti, scarica una voce se ce n'è una libera, e la lingua compare nell'app. Le lingue possibili sono 70: 27 hanno una voce propria, le altre usano quella del telefono o del browser. Le traduzioni sono automatiche, non di un madrelingua. Si toglie con «togli il polacco».
-- Frase di avvio in spagnolo («agente despiértate»), francese («agent réveille-toi»), tedesco («agent wach auf») e portoghese («assistente acorda»), provate con voci sintetiche. `/lingua` accetta anche queste lingue e cambia sul PC frase, voce, dettatura e risposte; i testi del terminale lì restano in inglese.
+- Frase di avvio in spagnolo («agente despiértate»), francese («agent réveille-toi»), tedesco («agent wach auf») e portoghese («assistente acorda»), provate con voci sintetiche. `/lingua` accetta anche queste lingue e cambia sul PC frase, voce, dettatura e risposte; anche i testi del terminale seguono la lingua, e ciò che non è ancora tradotto resta in inglese.
 
 ### Cambiato
 - App su Linux: dopo un aggiornamento il servizio si riavvia da solo quando non sta lavorando, e la chat continua. Prima prova il codice nuovo accendendolo davvero: se non parte, resta acceso quello di prima.
@@ -52,6 +61,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ### Corretto
 - Windows: due richieste partite quasi nello stesso istante potevano essere prese per una sola da «Annulla» e «Rigenera».
+- Video: se manca `ffprobe`, V.A.B.S ora lo dice e spiega come installarlo, invece di dare la colpa al file.
+- Terminale in inglese: l'avviso che manca una chiave API valida non esce più in italiano.
 - macOS: un processo staccato da un comando poteva restare acceso dopo la fine del comando. Ora viene chiuso, senza toccare ciò che sta fuori da quella gabbia.
 - App Android: «Ascolta» restava muto nelle lingue per cui il PC non ha una voce (cinese, hindi). Ora legge il telefono, solo con le voci installate: il testo non va a una voce in rete.
 - App Android: con la tastiera aperta la casella resta subito sopra, anche sulle versioni recenti di Android.

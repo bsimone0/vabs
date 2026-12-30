@@ -117,6 +117,7 @@ VOICES: dict[str, tuple[str, str, str, int]] = {
     "ta": ("ta_IN-google-medium", "1a2c7e0e2aa79dc5992dd4c09a49e780d6604faa71b9e2219d0ea863c760f523", "f6eea46edf7d9b055b4630baa0f6b1ad86c09d858a981815780c61f906404846", 77),
     "uk": ("uk_UA-lada-medium", "12a880820fa1088643a46c8d483624ca7df7bdca945c3496f5f9fa4386c75317", "75fd595669f0777880f9a0d9d6548151ffe827e799fb67a069ce50af90a1993a", 63),
     "vi": ("vi_VN-vais1000-medium", "0567643f67b8329a46b3f0b549befc58e1e7e21ef558677768068d23a41d8471", "19240ab1eb13e5eb9c7dd00f9d1de5db08ff88d591c5008cbd24f1a25f51e13a", 63),
+    "zh": ("zh_CN-chaowen-medium", "83a5268616ad0aa2d3e2b67158824b5e23b24e0973473ce28859c059457b824e", "48477042ba5f07dc1f10ac535a25f21bb6a0f9c40581d2f6d0ce5f51a1d347a6", 63),   # pronuncia in vabs/mandarin.py
 }
 
 # codice: (modello Vosk, SHA-256 dello zip, MB, frase di avvio, parole-esca). Solo frasi provate il 2026-12-28 con voci sintetiche a tre velocità e
@@ -133,4 +134,7 @@ WAKE: dict[str, tuple[str, str, int, str, tuple[str, ...]]] = {
            ("agencja", "agencji", "agent", "obudził", "budzi", "budzą", "agenci")),
     "ru": ("vosk-model-small-ru-0.22", "961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4", 45, "агент проснись",
            ("агентство", "агенты", "проснулся", "проснулись", "проснулось")),
+    "zh": ("vosk-model-small-cn-0.22", "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba", 42, "助手 醒醒",
+           ("助理", "助手", "醒来", "醒", "起床", "叫醒", "帮手", "小", "了")),
+    "hi": ("vosk-model-small-hi-0.22", "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48", 43, "एजेंट जागो", ()),   # le esche stanno in wakeword.RECHECK: nel primo ascolto coprivano la frase con l'eco
 }

@@ -71,7 +71,9 @@ def speed() -> float:
 
 def voices_for(lang: str) -> tuple[str, ...]:
     """Voci locali di una lingua: le nostre o, per una lingua aggiunta, quella della tabella. = nessuna voce libera: parla il browser."""
-    from . import languages
+    from . import languages, mandarin
+    if lang == "zh" and not mandarin.available():
+        return ()   # chi ha aggiornato senza reinstallare le librerie: come prima, parla il browser
     return LANG_VOICES.get(lang) or languages.voices(lang)
 
 
@@ -146,7 +148,11 @@ def _voice(name: str | None = None) -> Any:
         PiperVoice = _piper().PiperVoice
         if len(_CACHE) >= 2:
             _CACHE.clear()   # al massimo due voci in RAM
-        _CACHE[name] = PiperVoice.load(str(_model(name)))
+        engine = PiperVoice.load(str(_model(name)))
+        if name.startswith("zh_"):
+            from . import mandarin
+            mandarin.prepare(engine)
+        _CACHE[name] = engine
     return _CACHE[name]
 
 
@@ -164,6 +170,10 @@ def synth(text: str, voice: str | None = None) -> bytes | None:
         voice = mine[0]   # mai una voce italiana o inglese (VABS_VOICE) per leggere un'altra lingua
     if not t or not available(voice):
         return None
+    if lang == "zh":
+        from . import mandarin
+        if not mandarin.sounds(t):
+            return None   # parole latine che questa voce non sa leggere: legge quella del browser
     with _LOCK:
         cfg = _piper().SynthesisConfig(length_scale=1.0 / speed())   # prima di wave.open, che chiudendosi vuoto
         engine = _voice(voice)                                       # copriva l'errore vero con «# channels not specified»

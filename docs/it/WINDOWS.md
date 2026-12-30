@@ -22,7 +22,9 @@ Installando Python spunta **«Add python.exe to PATH»** oppure lascia attivo il
 
 ## 2. Installare
 
-Apri **PowerShell** (non come amministratore) nella cartella dove vuoi V.A.B.S:
+Il modo più semplice: salva [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (tasto destro, «Salva link con nome») e fai doppio clic. Prima chiede, poi installa Git e Python solo per il tuo utente se mancano (con winget), scarica V.A.B.S in `%USERPROFILE%\vabs` e lancia `install.ps1`. Si rilancia per aggiornare. Il file non è firmato, quindi Windows può avvisare: se vuoi leggerlo prima, aprilo col Blocco note.
+
+Oppure a mano. Apri **PowerShell** (non come amministratore) nella cartella dove vuoi V.A.B.S:
 
 ```powershell
 git clone https://github.com/bsimone0/vabs.git

@@ -9,3 +9,4 @@ psutil>=5.9,<8            # monitor RAM/CPU nel pannello di stato
 pypdf>=7,<8              # testo dei PDF (vabs/documents.py); se manca si legge tutto il resto
 cryptography>=42,<52      # vault locale delle chiavi, cifrato con password (vabs/vault.py)
 piper-tts>=1.3,<2   # voce che risponde: sintesi locale, voci italiane gratuite
+pypinyin>=0.55,<1   # pronuncia della voce cinese (vabs/mandarin.py); se manca, in cinese parla il browser

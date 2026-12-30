@@ -109,6 +109,19 @@ Choose your system. Everywhere you need **Python 3.10–3.13** (3.11+ recommende
 `git` and **at least one free API key** (OpenRouter; Groq and Gemini after confirming their terms, see below).
 4 GB of RAM is enough without local models. No administrator rights are needed except `sudo` for `apt` on Linux.
 
+**The simplest way: one file.** It asks before starting, downloads V.A.B.S into the `vabs` folder of your home, installs what is missing and can be run again to update.
+
+**Windows:** save [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (right click, "Save link as") and double-click it. Windows may warn that the file is unknown: it is not signed. You can open it with Notepad and read it first.
+
+**Linux (Debian, Ubuntu) and macOS** (with Homebrew), in the terminal:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+Or step by step:
+
 ### Linux (Debian, Ubuntu and derivatives)
 
 ```bash
@@ -382,7 +395,7 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/language it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
-  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; Chinese, Hindi and Arabic use the English one, and in Chinese and Hindi the browser's voice reads (in the Android app, the phone's own installed voice). Added languages
+  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; Arabic uses the English one. In Hindi, and in Chinese when a text contains words in Latin letters, the browser's voice reads (in the Android app, the phone's own installed voice). Added languages
   are translated by the free models, not by a native speaker. Claude and the free models are instructed to reply in the interface language: it is an
   instruction to the model, which a model can occasionally ignore.
 - Full command sandbox only on Linux (see the table above); voice on the PC requires Python 3.11+.
@@ -405,7 +418,7 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 | IT/EN glossary | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
 The documents are written in Italian and translated: if two versions differ, the Italian version
-prevails. This page, installation, security, privacy and contributing are also in
+prevails. This page, the guide, installation, platforms, Windows, macOS, security, privacy, contributing, the glossary and the latest changes are also in
 [Chinese](README.zh.md), [Hindi](README.hi.md), [Spanish](README.es.md) and [Arabic](README.ar.md), translated by an AI and not reviewed by native speakers. The license is the official English text of the GNU GPL in [LICENSE](LICENSE), which is not translated.
 
 ## Contributing and tests

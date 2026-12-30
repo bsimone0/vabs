@@ -52,7 +52,9 @@ RECHECK = {"it": (("gente", "sveglia", "svegliami", "sveglio"),
            # qui le esche nel primo ascolto coprivano la frase giusta in una stanza con l'eco (due voci sintetiche a lingua: es da 26 a 51 su 60, pt da 51 a 55)
            "es": (("gente", "despierta", "despierto"),
                   ("la gente", "gerente", "despide", "temprano", "la", "despertarse", "despertar", "importante", "se", "es")),
-           "pt": ((), ("concorda", "gerente", "gente", "acordo", "de acordo", "de", "a", "o", "acordou", "cliente"))}
+           "pt": ((), ("concorda", "gerente", "gente", "acordo", "de acordo", "de", "a", "o", "acordou", "cliente")),
+           # due voci sintetiche, frase giusta 220 su 220 (con l'eco 43 su 100), scatti sbagliati da 2 a 0 su 120
+           "hi": (("जाग",), ("एजेंसी", "एजेंटों", "जागते", "जागता", "जाओ", "लोग", "को", "गया", "से", "देर", "जागा", "जगाओ"))}
 CHUNK = RATE // 4 * 2          # 0,25 s di audio a 16 bit
 THRESHOLD = 450.0              # RMS sotto cui è "silenzio" (prova: --wake prova)
 HANG = 6                       # blocchi (1,5 s) di ascolto dopo l'ultimo suono

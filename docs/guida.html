@@ -7,6 +7,10 @@
 <meta name="claude:search" content="Guida completa a V.A.B.S, un assistente di programmazione da app, telefono, voce e terminale che usa modelli gratuiti e Claude come cervello. Mostra chi risponde a ogni richiesta, la sicurezza, tutti i comandi e le opzioni di avvio, e un testo pronto da dare all'assistente per fargli controllare i propri test. Manuale d'uso a sezioni su fondo blu notte.">
 <link rel="alternate" hreflang="it" href="guida.html">
 <link rel="alternate" hreflang="en" href="guide.html">
+<link rel="alternate" hreflang="zh" href="guide.zh.html">
+<link rel="alternate" hreflang="hi" href="guide.hi.html">
+<link rel="alternate" hreflang="es" href="guide.es.html">
+<link rel="alternate" hreflang="ar" href="guide.ar.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -71,7 +75,7 @@ pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-r
 footer{color:var(--soft);font-size:14px}
 .langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
 .langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
-.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs{flex-wrap:wrap;gap:6px}.langs a,.langs span{white-space:nowrap}.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
 .langs span{background:var(--panel);color:var(--ink);font-weight:600}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
 </style>
@@ -79,7 +83,7 @@ footer{color:var(--soft);font-size:14px}
 <body>
 <header class="band">
  <div class="wrap">
-  <div class="langs" role="navigation" aria-label="Lingua / Language"><span aria-current="page">Italiano</span><a id="lang" href="guide.html" hreflang="en" lang="en">English</a></div>
+  <div class="langs" role="navigation" aria-label="Language / Lingua"><a id="lang" href="guide.html" hreflang="en" lang="en">English</a><span aria-current="page">Italiano</span><a href="guide.zh.html" hreflang="zh" lang="zh">中文</a><a href="guide.hi.html" hreflang="hi" lang="hi">हिन्दी</a><a href="guide.es.html" hreflang="es" lang="es">Español</a><a href="guide.ar.html" hreflang="ar" lang="ar">العربية</a></div>
   <h1>V.A.B.S: tutto quello che sa fare</h1>
   <p class="lead">Un assistente di programmazione che usi dalla tastiera, dal telefono o a voce, su Linux, macOS, Windows, Android e iPhone. I modelli gratuiti fanno il grosso del lavoro; Claude decide, rivede e fa le parti difficili, così il tuo uso di Claude dura. Ogni modifica si può annullare, e dopo ogni modifica V.A.B.S controlla da solo di non aver rotto niente.</p>
   <div class="route" aria-label="Percorso di una richiesta">
@@ -192,12 +196,13 @@ footer{color:var(--soft);font-size:14px}
    <li><b>Chat salvate</b>: il <b>pannello a sinistra</b> ha un elenco solo, diviso per data; sotto ogni titolo c'è scritto dove hai parlato (Chat, oppure Code con la cartella). Un tocco riapre una chat, la ricerca guarda anche nel testo (<code>Ctrl+K</code>), i tre puntini accanto al titolo la rinominano o la eliminano. Sul telefono si apre col pulsante in alto a sinistra; la matita in alto a destra apre una <b>chat nuova</b>. Le chat fatte prima della 0.8.0 sono tutte in Code.</li>
    <li><b>Strumenti</b>: in fondo al pannello delle chat ci sono Note, Stato (anche i consumi), Aiuto e Spegni PC. Sotto c'è <b>Impostazioni</b>, con una casella «Cerca» in alto: Aspetto (i colori), Lingua, Notifiche, Voce, Testo incollato, Modelli, Collegamenti, Skill, Permessi, Lavori (avviati dalla chat, a orario, cartelle tenute d'occhio), Telefono, Memoria, Chat salvate, Privacy e Manutenzione.</li>
     <li><b>Pensiero</b>: il pulsante sopra la casella sceglie quanto il modello pensa prima di rispondere (Automatico, Basso, Medio, Alto, Massimo). Più pensiero vuol dire più lento e più quota; a voce non vale. Accanto c'è <b>Web</b>: Automatico cerca quando serve, Sempre cerca prima di ogni risposta scritta, Mai non cerca e non apre pagine, nemmeno a voce (i comandi di Code usano ancora la rete).</li>
-    <li><b>Memoria</b>: V.A.B.S riassume le chat finite e, quando parli di una precedente, cerca in quelle salvate sul PC. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella. Si accende e si spegne in Impostazioni → Memoria. In <b>Chat salvate</b> si eliminano tutte, solo le Chat o solo quelle di Code; con ognuna va via il suo riassunto.</li>
+    <li><b>Memoria</b>: V.A.B.S riassume le chat finite e, quando parli di una precedente, cerca in quelle salvate sul PC. Le Chat vedono solo le Chat, Code solo le chat della stessa cartella. Si accende e si spegne in Impostazioni → Memoria. In <b>Chat salvate</b> si eliminano tutte, solo le Chat o solo quelle di Code; con ognuna va via il suo riassunto. In <b>La tua scheda</b>, nella stessa pagina, scrivi chi sei e come vuoi le risposte: la leggono i modelli a ogni chat nuova, anche quelli online; mai ospiti o incognito.</li>
    <li><b>Collegamenti</b> (Impostazioni, dal PC): incolli la chiave di un'altra IA e V.A.B.S ti dice se è gratis o a pagamento. Ciò che costa resta spento finché non permetti la spesa; il tetto è di 30 richieste al giorno e si cambia.</li>
    <li><b>Testo incollato</b>: oltre 4.000 caratteri diventa un allegato, che puoi rileggere, togliere o rimettere nella casella. Si spegne dalle Impostazioni.</li>
    <li><b>Modifiche e cartelle</b> (Code): <b>Vedi</b>, sotto la risposta, mostra file per file cosa ha cambiato l'ultima richiesta; la cartella si cambia dal pulsante sopra la casella o con <code>/cartella</code>, solo dentro <code>~/progetti</code> o in quelle autorizzate dal PC con <code>--web-cartelle</code>.</li>
    <li><b>Comandi dell'app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> aprono il pannello giusto. <b>Esci</b>, a destra di Impostazioni, toglie i poteri di admin a quel dispositivo: prima lo chiede, e per rientrare serve la password.</li>
-   <li><b>Sotto ogni risposta</b>: Copia, Ascolta (la legge tutta con la voce del PC o del browser; un altro tocco la ferma), Rigenera (rifà l'ultima risposta; se aveva cambiato dei file, lanciato comandi o creato note e lavori, prima chiede e rimette tutto com'era; se non si può, il pulsante non c'è), i due pollici per dare un parere e la bandierina per segnalare un problema. Il parere si scrive su GitHub, che è pubblico, e lo invii tu col tuo account: domanda e risposta non vengono copiate.</li>
+   <li><b>Sotto ogni risposta</b>: Copia, Ascolta (la legge tutta con la voce del PC o del browser; un altro tocco la ferma), Rigenera (rifà l'ultima risposta; se aveva cambiato dei file, lanciato comandi o creato note e lavori, prima chiede e rimette tutto com'era; se non si può, il pulsante non c'è), i due pollici per dare un parere e la bandierina per segnalare un problema. Il parere si scrive su GitHub, che è pubblico, e lo invii tu col tuo account: domanda e risposta non vengono copiate. Se la risposta è di un modello gratuito, col pollice giù puoi toccare anche <b>Impara da questa</b>: per domande simili la prossima volta prova un altro modello, senza inviare niente. Se la risposta contiene una pagina web, <b>Anteprima</b> la mostra senza script e senza rete.</li>
+   <li><b>Secondo parere</b> (Impostazioni → Modelli, quando Claude è spento): un altro modello gratuito ricontrolla la risposta e avvisa se non è d'accordo. Spento di serie: consuma più quota.</li>
    <li><b>Notifiche</b>: arrivano solo dalla PWA («V.A.B.S Web», installata da Chrome); l'app Android e quella del PC non le supportano, e lì la voce Notifiche non c'è.</li>
    <li><b>App Android</b> (facoltativa): nel pannello delle chat, <b>Impostazioni → Telefono → App telefono</b> dà l'indirizzo, il token e il file da installare; la compili tu con <code>android/build.sh</code> (niente Play Store). Scelta come assistente predefinito, il tasto o il gesto assistente apre V.A.B.S già in ascolto; «Ok Google, apri V.A.B.S» funziona come per ogni app. La lingua dell'ascolto è quella dell'interfaccia. Non c'è una parola di risveglio propria sul telefono, e a telefono spento non parte: serve il PC acceso e Tailscale. Chiamate, SMS e mappe si aprono solo con un tuo tocco.</li>
   </ul>
@@ -207,7 +212,7 @@ footer{color:var(--soft);font-size:14px}
   <ul>
    <li><code>/voice</code> o il tasto F4 nella TUI: parli, e al silenzio la richiesta parte da sola.</li>
    <li>Frase di avvio «agente svegliati»: <code>./vabs.sh --wake on</code>, provala con <code>--wake prova</code>.</li>
-   <li>La frase segue la lingua scelta sul PC con <code>/lingua</code>: inglese «agent wake up», spagnolo «agente despiértate», francese «agent réveille-toi», tedesco «agent wach auf», portoghese «assistente acorda»; cinese, hindi e arabo usano quella inglese; tra le lingue aggiunte, polacco «agencie obudź się», russo «агент проснись», olandese «assistent word wakker», ceco «agent probuď se», catalano «agent desperta». Le altre usano quella inglese. Una frase scelta da te resta la tua.</li>
+   <li>La frase segue la lingua scelta sul PC con <code>/lingua</code>: inglese «agent wake up», spagnolo «agente despiértate», francese «agent réveille-toi», tedesco «agent wach auf», portoghese «assistente acorda»; cinese «助手醒醒», hindi «एजेंट जागो»; l'arabo usa quella inglese; tra le lingue aggiunte, polacco «agencie obudź się», russo «агент проснись», olandese «assistent word wakker», ceco «agent probuď se», catalano «agent desperta». Le altre usano quella inglese. Una frase scelta da te resta la tua.</li>
   </ul>
   <p class="note">La voce sul PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) richiede <b>Python 3.11 o più recente</b>. Con Python 3.10 il resto di V.A.B.S funziona normalmente, ma <code>setup_voice.sh</code>, <code>/voice</code> e <code>--wake on</code> si fermano spiegando il motivo: i pacchetti della voce per 3.10 avrebbero vulnerabilità note. La voce dell'app sul telefono non dipende da questo.</p>
   <h3>Se qualcosa non va, dal telefono</h3>
@@ -227,6 +232,7 @@ footer{color:var(--soft);font-size:14px}
 <section class="band" id="windows"><div class="wrap cols">
  <div>
   <h2>Installare su ogni sistema</h2>
+  <p><b>Il modo più semplice, un file solo</b>: su Windows salva <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd">vabs-install.cmd</a> e fai doppio clic; su Linux e macOS scarica <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh">vabs-install.sh</a> e lancia <code>bash vabs-install.sh</code>. Prima chiede, poi scarica V.A.B.S nella cartella <code>vabs</code> della tua home e installa ciò che manca; si rilancia per aggiornare.</p>
   <p><b>Linux</b> (provato): <code>./setup.sh</code> installa, <code>./update.sh</code> aggiorna, <code>./uninstall.sh</code> toglie servizi, avvii automatici, <code>.venv</code> e log (<code>--purge-data</code> anche i dati, dopo una conferma). <code>.env</code> non viene mai cancellato.</p>
   <p><b>Windows 10/11 x64</b> (provato in parte su un PC con Windows 11): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> aggiorna, <code>-Autostart</code> solo se lo vuoi), poi <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo toglie. Niente WSL e niente privilegi di amministratore; lo strumento shell vuole Git for Windows (Git Bash).</p>
   <p><b>macOS, Apple Silicon</b> (non ancora provato): con Homebrew, <code>./setup.sh</code> poi <code>./vabs.sh</code>, come su Linux; voce con <code>./setup_voice.sh</code>. Passo per passo: MACOS.md.</p>
@@ -299,7 +305,7 @@ footer{color:var(--soft);font-size:14px}
   <p>Incolla questo testo in V.A.B.S (TUI o terminale, nella cartella del progetto, modalità normal). Esegue i controlli che non hanno bisogno di te e ti riporta i risultati veri, senza toccare i file. La suite dura qualche minuto.</p>
   <h3>Cosa può controllare da solo</h3>
   <ul>
-   <li><span class="tag y">sì</span> i 194 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
+   <li><span class="tag y">sì</span> i 197 file di test automatici della cartella <code>tests/</code>, la diagnostica, l'integrità, la compatibilità di Claude Code</li>
    <li><span class="tag y">sì</span> le risposte senza modelli (conti, ora), lo smistamento dichiarato nelle righe ◆</li>
    <li><span class="tag n">no</span> telefono, notifiche, voce, autoavvio, altri PC: servono le tue mani</li>
   </ul>
@@ -318,7 +324,7 @@ footer{color:var(--soft);font-size:14px}
  </div>
 </div></section>
 
-<footer class="band"><div class="wrap">Guida aggiornata al 28 dicembre 2026 (versione 0.8.1). I test passano anche su macOS, Windows e Linux ARM nella CI di GitHub, con modelli finti; non tutte le funzioni sono state provate dal vero, nessuna su un Mac o un iPhone veri. Su un PC Windows 11 vero sono state provate installazione, comandi, lavori programmati, sintesi vocale, apertura della finestra dell'app e disinstallazione, prima delle ultime correzioni di sicurezza.</div></footer>
+<footer class="band"><div class="wrap">Guida aggiornata al 31 dicembre 2026 (dopo la versione 0.8.1). I test passano anche su macOS, Windows e Linux ARM nella CI di GitHub, con modelli finti; non tutte le funzioni sono state provate dal vero, nessuna su un Mac o un iPhone veri. Su un PC Windows 11 vero sono state provate installazione, comandi, lavori programmati, sintesi vocale, apertura della finestra dell'app e disinstallazione, prima delle ultime correzioni di sicurezza.</div></footer>
 
 <script>
 {

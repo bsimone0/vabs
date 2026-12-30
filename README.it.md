@@ -112,6 +112,19 @@ Scegli il tuo sistema. Ovunque servono **Python 3.10–3.13** (consigliato 3.11+
 `git` e **almeno una chiave API gratuita** (OpenRouter; Groq e Gemini dopo aver confermato le loro condizioni, vedi
 sotto). Bastano 4 GB di RAM senza modelli locali. Non servono permessi di amministratore, salvo `sudo` per `apt` su Linux.
 
+**Il modo più semplice: un file solo.** Chiede prima di cominciare, scarica V.A.B.S nella cartella `vabs` della tua home, installa quello che manca e si può rilanciare per aggiornare.
+
+**Windows:** salva [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (tasto destro, «Salva link con nome») e fai doppio clic. Windows può avvisare che il file è sconosciuto: non è firmato. Prima puoi aprirlo col Blocco note e leggerlo.
+
+**Linux (Debian, Ubuntu) e macOS** (con Homebrew), nel terminale:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+Oppure passo per passo:
+
 ### Linux (Debian, Ubuntu e derivate)
 
 ```bash
@@ -386,7 +399,7 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 - **La voce segue la lingua dell'interfaccia**: in inglese le voci Piper `en_US-ljspeech-medium` e
   `en_US-norman-medium` (pubblico dominio), il modello inglese di Vosk e la frase «agent wake up»; con `/lingua it`
   quelle italiane (Paola, Riccardo, «agente svegliati»). Voci e modelli si scaricano al primo uso, con impronte SHA-256
-  controllate. Le frasi di avvio delle altre lingue sono state provate solo con voci sintetiche; cinese, hindi e arabo usano quella inglese, e in cinese e hindi legge la voce del browser (nell'app Android quella installata sul telefono). Le lingue aggiunte sono
+  controllate. Le frasi di avvio delle altre lingue sono state provate solo con voci sintetiche; l'arabo usa quella inglese. In hindi, e in cinese quando un testo contiene parole in lettere latine, legge la voce del browser (nell'app Android quella installata sul telefono). Le lingue aggiunte sono
   tradotte dai modelli gratuiti, non da un madrelingua. A Claude e ai modelli gratuiti si chiede di rispondere nella lingua dell'interfaccia: è un'istruzione al
   modello, che un modello può ogni tanto non rispettare.
 - Gabbia completa per i comandi solo su Linux (vedi la tabella sopra); la voce sul PC richiede Python 3.11+.
@@ -408,8 +421,8 @@ Solo su Linux: orari `cal:<…>`, `--ollama-permission` (altrove non servono).
 | Licenze di terze parti | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) |
 | Glossario IT/EN | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
-I documenti sono scritti in italiano e tradotti: in caso di differenze fa fede la versione italiana. Questa pagina c'è anche in
-[cinese](README.zh.md), [hindi](README.hi.md), [spagnolo](README.es.md) e [arabo](README.ar.md), tradotta da un'IA e non riletta da madrelingua. La
+I documenti sono scritti in italiano e tradotti: in caso di differenze fa fede la versione italiana. Questa pagina, la guida, installazione, piattaforme, Windows, macOS, sicurezza, privacy, contributi, glossario e ultime modifiche ci sono anche in
+[cinese](README.zh.md), [hindi](README.hi.md), [spagnolo](README.es.md) e [arabo](README.ar.md), tradotti da un'IA e non riletti da madrelingua. La
 licenza è il testo ufficiale inglese della GNU GPL in [LICENSE](LICENSE), che non è tradotto.
 
 ## Contribuire e test

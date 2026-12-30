@@ -24,7 +24,7 @@ V.A.B.S कोडिंग और PC सँभालने का सहाय�
 > **प्लेटफ़ॉर्म:** असली हार्डवेयर पर पूरी जाँच सिर्फ़ **Linux x86_64** (Debian 13, Python 3.13) पर हुई है। **Windows 10/11 x64** सीधे
 > चलता है (WSL के बिना) और **macOS** (Apple Silicon) भी; Windows की **आंशिक जाँच** हुई है, macOS **कभी हाथ से नहीं आज़माया गया** (सिर्फ़ GitHub के Mac पर स्वचालित जाँचें): सुविधाएँ Linux जैसी ही हैं (तालिका
 > नीचे), पर Windows पर पूरा सैंडबॉक्स नहीं है (हर कमांड हाँ/नहीं पूछता है)। विवरण:
-> [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)।
+> [docs/hi/PLATFORMS.md](docs/hi/PLATFORMS.md)।
 
 ## V.A.B.S क्यों
 
@@ -111,6 +111,19 @@ Claude के बिना V.A.B.S चैट में यह बता दे�
 `git` और **कम से कम एक मुफ़्त API कुंजी** (OpenRouter; Groq और Gemini उनकी शर्तों की पुष्टि के बाद, नीचे देखें)।
 स्थानीय मॉडल के बिना 4 GB RAM काफ़ी है। Linux पर `apt` के लिए `sudo` के अलावा एडमिन अधिकार नहीं चाहिए।
 
+**सबसे आसान तरीका: एक ही फ़ाइल।** यह शुरू करने से पहले पूछती है, V.A.B.S को आपके होम के `vabs` फ़ोल्डर में डाउनलोड करती है, जो नहीं है उसे इंस्टॉल करती है, और अपडेट के लिए इसे दोबारा चलाया जा सकता है।
+
+**Windows:** [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) सहेजें (राइट क्लिक, “लिंक को इस रूप में सहेजें”) और उस पर डबल क्लिक करें। Windows बता सकता है कि फ़ाइल अज्ञात है: उस पर हस्ताक्षर नहीं हैं। पहले इसे Notepad में खोलकर पढ़ सकते हैं।
+
+**Linux (Debian, Ubuntu) और macOS** (Homebrew के साथ), टर्मिनल में:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+या कदम दर कदम:
+
 ### Linux (Debian, Ubuntu और उनसे बने सिस्टम)
 
 ```bash
@@ -143,7 +156,7 @@ open -e .env
 ```
 
 `setup.sh` Homebrew से Python 3.13, git और ripgrep इंस्टॉल करता है, फिर Linux जैसे ही हैश-जाँचे पैकेज।
-क़दम दर क़दम: [docs/en/MACOS.md](docs/en/MACOS.md)।
+क़दम दर क़दम: [docs/hi/MACOS.md](docs/hi/MACOS.md)।
 
 ### Windows 10/11 x64 (एक असली PC (Windows 11 Home, 4 GB) पर आंशिक जाँच)
 
@@ -160,10 +173,10 @@ notepad .env
 ```
 
 `-ExecutionPolicy Bypass` सिर्फ़ उसी PowerShell प्रोसेस पर लागू होता है। आवाज़ भी इंस्टॉल करने के लिए `-Voice` जोड़ें।
-क़दम दर क़दम: [docs/en/WINDOWS.md](docs/en/WINDOWS.md)।
+क़दम दर क़दम: [docs/hi/WINDOWS.md](docs/hi/WINDOWS.md)।
 
 तीनों सिस्टम में क्या फ़र्क़ है: [Linux, macOS और Windows](#linux-macos-and-windows) भाग।
-पूरी गाइड, आवाज़, अपडेट, हटाना और सेटिंग्स: **[docs/en/INSTALL.md](docs/hi/INSTALL.md)**।
+पूरी गाइड, आवाज़, अपडेट, हटाना और सेटिंग्स: **[docs/hi/INSTALL.md](docs/hi/INSTALL.md)**।
 
 ## मुफ़्त API कुंजियाँ
 
@@ -354,7 +367,7 @@ PC पर रखते हैं। विवरण: [SECURITY.md](SECURITY.hi.m
 ## सेटिंग
 
 कुंजियाँ `.env` में जाती हैं (ऊपर का भाग, चैट में `/key`, या सेटिंग्स → कनेक्शन)। बाकी सेटिंग्स (सैंडबॉक्स की सीमाएँ, डिवाइस पर भरोसा, स्थानीय मॉडल की
-मेमोरी): [docs/en/INSTALL.md](docs/hi/INSTALL.md) में “Useful settings” तालिका। `CLAUDE.md` में Claude को दिए नियम
+मेमोरी): [docs/hi/INSTALL.md](docs/hi/INSTALL.md) में “Useful settings” तालिका। `CLAUDE.md` में Claude को दिए नियम
 (सबके लिए और हर प्रोजेक्ट के) V.A.B.S पर भी लागू होते हैं।
 
 <a id="linux-macos-and-windows"></a>
@@ -381,11 +394,11 @@ macOS: **कभी हाथ से नहीं आज़माया गया
 ## ज्ञात सीमाएँ
 
 - असली कंप्यूटर पर पूरी जाँच सिर्फ़ **Linux x86_64** (Debian 13, Python 3.13) पर। Windows: आंशिक, एक PC पर।
-  macOS और Linux ARM: सिर्फ़ GitHub की मशीनों पर स्वचालित जाँचें ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md))।
+  macOS और Linux ARM: सिर्फ़ GitHub की मशीनों पर स्वचालित जाँचें ([docs/hi/PLATFORMS.md](docs/hi/PLATFORMS.md))।
 - **आवाज़ इंटरफ़ेस की भाषा के साथ चलती है**: अंग्रेज़ी में Piper की आवाज़ें `en_US-ljspeech-medium` और
   `en_US-norman-medium` (सार्वजनिक डोमेन), Vosk का अंग्रेज़ी मॉडल और शुरुआती वाक्य “agent wake up”; `/language it` के साथ
   इतालवी वाली (Paola, Riccardo, «agente svegliati»)। आवाज़ें और मॉडल पहली बार में डाउनलोड होते हैं, SHA-256
-  फ़िंगरप्रिंट जाँचकर। बाकी भाषाओं के शुरुआती वाक्य सिर्फ़ कृत्रिम आवाज़ों से जाँचे गए; चीनी, हिन्दी और अरबी अंग्रेज़ी वाला वाक्य इस्तेमाल करते हैं, और चीनी व हिन्दी में ब्राउज़र की आवाज़ पढ़ती है (Android ऐप में फ़ोन पर इंस्टॉल की हुई आवाज़)। जोड़ी गई भाषाओं का
+  फ़िंगरप्रिंट जाँचकर। बाकी भाषाओं के शुरुआती वाक्य सिर्फ़ कृत्रिम आवाज़ों से जाँचे गए; अरबी में अंग्रेज़ी वाला वाक्य चलता है। हिन्दी में, और चीनी में जब पाठ में लैटिन अक्षरों वाले शब्द हों, ब्राउज़र की आवाज़ पढ़ती है (Android ऐप में फ़ोन पर इंस्टॉल की हुई आवाज़)। जोड़ी गई भाषाओं का
   अनुवाद मुफ़्त मॉडल करते हैं, कोई मातृभाषी नहीं। Claude और मुफ़्त मॉडलों को इंटरफ़ेस की भाषा में जवाब देने को कहा जाता है: यह
   मॉडल के लिए निर्देश है, जिसे मॉडल कभी-कभी अनदेखा कर सकता है।
 - कमांड का पूरा सैंडबॉक्स सिर्फ़ Linux पर (ऊपर की तालिका देखें); PC पर आवाज़ के लिए Python 3.11+ चाहिए।
@@ -393,19 +406,19 @@ macOS: **कभी हाथ से नहीं आज़माया गया
 
 ## दस्तावेज़
 
-| दस्तावेज़ | English | Italiano |
+| दस्तावेज़ | हिन्दी | Italiano |
 |---|---|---|
-| सार | [README.md](README.md) | [README.it.md](README.it.md) |
-| पूरी गाइड (HTML पेज) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
-| इंस्टॉलेशन (Linux, Windows), सेटिंग्स | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
-| प्लेटफ़ॉर्म और सीमाएँ | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
-| Windows क़दम दर क़दम (एक असली PC (Windows 11 Home, 4 GB) पर आंशिक जाँच) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
-| macOS क़दम दर क़दम (असली Mac पर अभी नहीं जाँचा) | [docs/en/MACOS.md](docs/en/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
-| सुरक्षा और गोपनीयता | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
-| योगदान | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
-| बदलाव | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
+| सार | [README.hi.md](README.hi.md) | [README.it.md](README.it.md) |
+| पूरी गाइड (HTML पेज) | [docs/guide.hi.html](docs/guide.hi.html) | [docs/guida.html](docs/guida.html) |
+| इंस्टॉलेशन (Linux, Windows), सेटिंग्स | [docs/hi/INSTALL.md](docs/hi/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
+| प्लेटफ़ॉर्म और सीमाएँ | [docs/hi/PLATFORMS.md](docs/hi/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
+| Windows क़दम दर क़दम (एक असली PC (Windows 11 Home, 4 GB) पर आंशिक जाँच) | [docs/hi/WINDOWS.md](docs/hi/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| macOS क़दम दर क़दम (असली Mac पर अभी नहीं जाँचा) | [docs/hi/MACOS.md](docs/hi/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
+| सुरक्षा और गोपनीयता | [SECURITY.hi.md](SECURITY.hi.md) | [SECURITY.it.md](SECURITY.it.md) |
+| योगदान | [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
+| बदलाव | [CHANGELOG.hi.md](CHANGELOG.hi.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
 | तीसरे पक्ष के लाइसेंस | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) |
-| IT/EN शब्दावली | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| IT/EN शब्दावली | [docs/hi/GLOSSARY.md](docs/hi/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
 दस्तावेज़ इतालवी में लिखे जाते हैं और फिर अनुवादित होते हैं: दो संस्करणों में अंतर हो तो इतालवी मान्य है।
 लाइसेंस [LICENSE](LICENSE) में GNU GPL का आधिकारिक अंग्रेज़ी पाठ है, जिसका अनुवाद नहीं किया जाता।
@@ -419,7 +432,7 @@ source .venv/bin/activate
 for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | tail -1; done
 ```
 
-हर संस्करण में क्या बदला: [CHANGELOG.md](CHANGELOG.md)।
+हर संस्करण में क्या बदला: [CHANGELOG.hi.md](CHANGELOG.hi.md)।
 ## अस्वीकरण
 
 V.A.B.S प्रायोगिक सॉफ़्टवेयर है जो **“जैसा है” वैसा, बिना किसी वारंटी के** दिया जाता है ([LICENSE](LICENSE) की धाराएँ 15-16)।

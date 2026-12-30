@@ -24,6 +24,8 @@ information, not legal advice; V.A.B.S does not claim compliance with the GDPR o
 | Images you ask it to look at (`view_image`) | one free provider with vision | only when you ask |
 | Web searches and public pages the agent reads | DuckDuckGo (or the SearXNG you set) and the sites opened; they see the PC's IP address and the search text, which may contain parts of your message | only for web searches / page reads (also for guests); in the app the “Web” button turns them off for you (“Never”) or searches with the words of each message you type (“Always”) |
 | The texts of the app's buttons, to translate (none of your data) | one free text provider | only when you add a language |
+| Your card (Settings → Memory), if you write one | the model that answers you | at every new chat; never guests or incognito |
+| Question and answer, for the second opinion | one more free text provider | only if you turn it on (Settings → Models), when Claude is off |
 | Everything | nowhere | with local Ollama models (offline) |
 
 Keys and sensitive data that V.A.B.S recognizes are masked before sending; images cannot be masked. `.agentignore`

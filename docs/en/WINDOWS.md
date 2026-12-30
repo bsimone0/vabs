@@ -1,6 +1,6 @@
 # V.A.B.S on Windows 10/11: step-by-step guide
 
-**Language:** English · [Italiano](../it/WINDOWS.md)
+**Language:** English · [Italiano](../it/WINDOWS.md) · [中文](../zh/WINDOWS.md) · [हिन्दी](../hi/WINDOWS.md) · [Español](../es/WINDOWS.md) · [العربية](../ar/WINDOWS.md)
 
 > **Status: partly tested on a real computer** (2026-12-24, Windows 11 Home, Celeron, 4 GB): installation, diagnostics, web app start, low-integrity commands, scheduled jobs, speech output, opening the app window and uninstalling. **Not yet tested:** chatting in the app, the microphone, `uninstall.ps1 -PurgeData`, and the versions after that day (only the automatic tests, on GitHub's machines).
 >
@@ -22,7 +22,9 @@ When you install Python, tick **"Add python.exe to PATH"** or leave the `py` lau
 
 ## 2. Install
 
-Open **PowerShell** (not as administrator) in the folder where you want V.A.B.S:
+The simplest way: save [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (right click, "Save link as") and double-click it. It asks first, then installs Git and Python for your user only if they are missing (with winget), downloads V.A.B.S into `%USERPROFILE%\vabs` and runs `install.ps1`. Run it again to update. The file is not signed, so Windows may warn you: open it with Notepad first if you want to read it.
+
+Or by hand. Open **PowerShell** (not as administrator) in the folder where you want V.A.B.S:
 
 ```powershell
 git clone https://github.com/bsimone0/vabs.git

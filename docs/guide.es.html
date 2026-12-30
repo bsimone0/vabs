@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de V.A.B.S</title>
+<meta name="claude:search" content="Complete guide to V.A.B.S, a coding assistant for app, phone, voice and terminal that uses free models and Claude as its brain. Shows who answers each request, security, all commands and start options, and a ready-made text to give the assistant so it checks its own tests. Sectioned user manual on a midnight-blue background.">
+<link rel="alternate" hreflang="it" href="guida.html">
+<link rel="alternate" hreflang="en" href="guide.html">
+<link rel="alternate" hreflang="zh" href="guide.zh.html">
+<link rel="alternate" hreflang="hi" href="guide.hi.html">
+<link rel="alternate" hreflang="es" href="guide.es.html">
+<link rel="alternate" hreflang="ar" href="guide.ar.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: manuale d'uso, denso e ordinato, da consultare
+   IDEA una tavola d'atlante: il percorso di una richiesta come una rotta con stazioni
+   PICTURE la rotta dall'utente fino alla verifica, con le quattro corsie di chi risponde
+   COLOUR mare profondo #0a2540 in entrambi i temi, cielo #8fd3ff, bianco, rosa segnale #ff5c8a per ciò che è bloccato
+   TYPE Hanken Grotesk 300 molto grande per i titoli, Hanken Grotesk per il testo
+   LAYOUT titolo e conclusione in alto, rotta a tutta larghezza; sezioni a due colonne sopra 900px, una sotto */
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071b30;--panel:#0f2f50;--line:#24507a;--ink:#f3f8fc;--soft:#b9d3e8;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7ee0b5}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-weight:600;font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--soft);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--deep);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(max-width:900px){nav{position:static}}
+.route{display:grid;grid-template-columns:1fr 1.15fr 2.2fr 1.2fr 1fr;gap:0;margin-top:26px}
+.stop{position:relative;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-right:22px}
+.stop:not(:last-child)::after{content:"";position:absolute;right:-22px;top:50%;width:22px;height:2px;background:var(--sky)}
+.stop:not(:last-child)::before{content:"";position:absolute;right:-22px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--sky);transform:translateX(6px)}
+.stop b{display:block;font-size:17px;margin-bottom:4px}
+.stop small{display:block;color:var(--soft);font-size:14px;line-height:1.45}
+.lanes{display:grid;gap:8px;padding:10px;background:var(--deep)}
+.lane{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:9px 11px;border-radius:10px;background:var(--panel);border-left:4px solid var(--c)}
+.lane i{font-style:normal;font-weight:700;color:var(--c);white-space:nowrap;font-size:14px}
+.lane span{font-size:14px;color:var(--soft);line-height:1.4}
+@media(max-width:1000px){.route{grid-template-columns:1fr}.stop{margin:0 0 26px}.stop:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-26px;width:2px;height:26px}.stop:not(:last-child)::before{right:auto;left:calc(50% - 5px);top:auto;bottom:-26px;border-left-color:transparent;border-top-color:var(--sky);transform:translateY(6px)}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--deep)}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin:3px 0}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;background:var(--deep);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere;color:#dcefff}
+.alt code{background:var(--panel)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--sky);border-bottom:1px solid var(--line);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+@media(max-width:700px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.mode b{display:block;font-size:18px;color:var(--sky)}
+.block{border-left:4px solid var(--pink);padding:10px 14px;background:color-mix(in srgb,var(--pink) 10%,var(--panel));border-radius:0 10px 10px 0;margin:12px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.tag.y{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.tag.n{color:var(--pink);border-color:color-mix(in srgb,var(--pink) 50%,transparent)}
+pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:#dcefff;margin:0}
+.copy{font:600 15px "Hanken Grotesk",sans-serif;background:var(--sky);color:#06213b;border:0;border-radius:10px;padding:11px 18px;min-height:44px;cursor:pointer;margin:0 0 10px}
+.copy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.note{font-size:14px;color:var(--soft)}
+footer{color:var(--soft);font-size:14px}
+.langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
+.langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
+.langs{flex-wrap:wrap;gap:6px}.langs a,.langs span{white-space:nowrap}.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs span{background:var(--panel);color:var(--ink);font-weight:600}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="langs" role="navigation" aria-label="Language / Lingua"><a href="guide.html" hreflang="en" lang="en">English</a><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a><a href="guide.zh.html" hreflang="zh" lang="zh">中文</a><a href="guide.hi.html" hreflang="hi" lang="hi">हिन्दी</a><span aria-current="page">Español</span><a href="guide.ar.html" hreflang="ar" lang="ar">العربية</a></div>
+  <h1>V.A.B.S: todo lo que puede hacer</h1>
+  <p class="lead">Un asistente de programación que usas desde el teclado, desde tu teléfono o por voz, en Linux, macOS, Windows, Android y iPhone. Los modelos gratuitos hacen la mayor parte del trabajo; Claude decide, revisa y hace las partes difíciles, por lo que tu uso de Claude perdura. Cada cambio se puede deshacer, y después de cada cambio V.A.B.S comprueba por sí mismo que no ha roto nada.</p>
+  <p class="note">La interfaz del programa está en inglés o italiano, y la aplicación también en chino, hindi, árabe, español, francés, alemán, portugués y los idiomas que añadas (inglés por defecto; cambia con /language it o VABS_LANG=it, que también cambia las voces). Esta guía muestra los comandos y frases integradas con sus nombres originales en italiano, que siempre funcionan, y el significado en inglés junto a ellos; cada comando también tiene un nombre en inglés (/undo, /key, --diagnostics…). Términos: <a href="es/GLOSSARY.md">Glosario IT/EN</a>.</p>
+  <div class="route" aria-label="Path of a request">
+   <div class="stop"><b>Tú</b><small>teclado (terminal o TUI), aplicación en el teléfono, voz</small></div>
+   <div class="stop"><b>Enrutamiento</b><small>elige quién responde según la solicitud, los límites de Claude y la conexión</small></div>
+   <div class="stop lanes">
+    <div class="lane" style="--c:#ffffff"><i>Sin modelo</i><span>aritmética, hora y fecha, «annulla l'ultima modifica» (deshacer el último cambio): cero tokens, siempre correcto</span></div>
+    <div class="lane" style="--c:#7ee0b5"><i>Equipo gratuito</i><span>saludos, preguntas generales, lectura, resúmenes, búsquedas (Gemini, Groq, OpenRouter, NVIDIA; Ollama sin conexión en el PC)</span></div>
+    <div class="lane" style="--c:#8fd3ff"><i>Claude Haiku</i><span>lectura y explicación de código; verifica las respuestas de los modelos gratuitos</span></div>
+    <div class="lane" style="--c:#ff5c8a"><i>Sonnet · Opus</i><span>cada cambio de código (al menos Sonnet); tareas difíciles a Opus con razonamiento máximo</span></div>
+   </div>
+   <div class="stop"><b>Herramientas protegidas</b><small>los archivos y comandos pasan por controles de seguridad; antes de cada cambio, una instantánea para /annulla (deshacer)</small></div>
+   <div class="stop"><b>Verificación</b><small>pruebas relacionadas, comandos peligrosos conocidos, revisión de cambios sensibles; si falla, Claude lo corrige</small></div>
+  </div>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="#avvio">Inicio</a><a href="#chi-risponde">Quién responde</a><a href="#sicurezza">Seguridad</a><a href="#telefono">Teléfono y voz</a><a href="#windows">Instalar en cada sistema</a><a href="#memoria">Memoria</a><a href="#comandi">Comandos</a><a href="#opzioni">Opciones de inicio</a><a href="#cura">Mantenimiento</a><a href="#autocontrollo">Deja que V.A.B.S se revise a sí mismo</a>
+</div></nav>
+
+<section class="band" id="avvio"><div class="wrap cols">
+ <div>
+  <h2>Inicio: cuatro puertas, el mismo V.A.B.S</h2>
+  <p>En la carpeta del proyecto en el que quieres trabajar:</p>
+  <ul>
+   <li><code>./vabs.sh</code>: terminal clásico. <code>./vabs.sh --tui</code>: interfaz de panel (estado, proveedores, contexto, RAM).</li>
+   <li><code>./vabs.sh -p "domanda"</code>: una única solicitud, luego sale ("domanda" = tu pregunta). <code>--dir CARTELLA</code> cambia la carpeta de trabajo.</li>
+   <li><code>./vabs.sh --resume</code> reanuda el último chat; <code>--history</code> los enumera.</li>
+  </ul>
+  <p>Al iniciar, V.A.B.S ejecuta las comprobaciones de integridad (con un error grave no arranca), inicia Ollama si es necesario (su propio servidor, iniciado como tu usuario, que ve los modelos en ~/.ollama/models, y se detiene cuando V.A.B.S se cierra), y una vez al día hace una copia de sus datos.</p>
+ </div>
+ <div>
+  <h3>Un chat dura 10 respuestas</h3>
+  <p>Cada respuesta muestra <code>[Turno N/10]</code> (turno N de 10); en la 8ª y 9ª te avisa, en la 10ª concluye el trabajo y actualiza <code>STATO.md</code>. Luego escribe <code>/clear</code>: el nuevo chat comienza de nuevo desde <code>STATO.md</code> y desde los resúmenes de los chats anteriores, sin perder el hilo. En Chat, en la aplicación, no hay <code>STATO.md</code>: el terminado permanece en la lista y abres uno nuevo.</p>
+  <h3>Las mismas reglas que Claude Code</h3>
+  <p>V.A.B.S lee los mismos archivos <code>CLAUDE.md</code> (globales y por proyecto, con los archivos <code>@imported</code>): las reglas que le das a Claude también se aplican a él.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="chi-risponde"><div class="wrap cols">
+ <div>
+  <h2>Quién responde, y por qué</h2>
+  <p>El enrutamiento analiza cada mensaje antes de gastar tokens:</p>
+  <ul>
+   <li><b>Aritmética, hora y fecha</b> («quanto fa 17 per 23» = "cuánto es 17 por 23", «che ore sono» = "qué hora es"): V.A.B.S los calcula, sin modelos.</li>
+   <li><b>Saludos y agradecimientos</b>: modelos gratuitos, una sola respuesta. Un mensaje corto pero poco claro va a los modelos gratuitos, y Haiku comprueba que no se hayan inventado cosas.</li>
+   <li><b>Preguntas generales</b> (recetas, cultura, traducciones): modelos gratuitos, revisados por Haiku; si Haiku rechaza la respuesta, Claude responde y esas palabras van a Claude hasta que el equipo mejore.</li>
+   <li><b>Trabajo en el proyecto</b>: Claude. Haiku para leer y explicar, Sonnet para cualquier cambio de código, Opus (razonamiento <code>xhigh</code>) para tareas difíciles o si escribes «chiedi a Claude» ("pregúntale a Claude").</li>
+   <li><b>Seguimientos cortos</b> («continua» = "continúa", «riprendi» = "reanuda"): quien estaba trabajando continúa.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Cuando Claude no está disponible</h3>
+  <ul>
+   <li><b>Límite diario alcanzado</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> en <code>.env</code>, en dólares: 5 a menos que lo cambies) o límite de Claude alcanzado: solo continúan los modelos gratuitos, luego Claude reanuda con un resumen de lo que sucedió mientras tanto.</li>
+   <li><b>Sin internet</b>: responde el modelo local (Ollama, qwen2.5:1.5b), más lento y sencillo.</li>
+   <li><code>/cervello off</code> (cerebro apagado): solo modelos gratuitos, por elección.</li>
+  </ul>
+  <h3>Cómo funciona Claude</h3>
+  <p>Claude delega lecturas grandes y tareas largas o repetitivas al equipo gratuito, una pieza a la vez y con extractos con números de línea; él hace el resto. Si el equipo se equivoca, Claude responde y busca por sí mismo un mejor modelo gratuito, incluidos los locales (lo descarga, lo prueba y lo añade, preguntándote Sí/No).</p>
+  <p class="note">El nivel de razonamiento cambia sobre la marcha, sin reiniciar la sesión.</p>
+ </div>
+</div></section>
+
+<section class="band" id="sicurezza"><div class="wrap">
+ <h2>Seguridad: cuatro modos, algunas cosas siempre bloqueadas</h2>
+ <div class="modes">
+  <div class="mode"><b>plan</b>Lee el proyecto y solo escribe el esquema: no cambia nada y ni siquiera pregunta. Para llevarlo a cabo, cambia de modo y escribe "go ahead". <code>/mode plan</code></div>
+  <div class="mode"><b>strict</b>Pide Sí/No para todo lo que no sea de solo lectura. <code>/mode strict</code></div>
+  <div class="mode"><b>normal</b> (predeterminado)Escritura automática con una instantánea; Sí/No para comandos arriesgados. <code>/mode normal</code></div>
+  <div class="mode"><b>auto</b>No Sí/No. Los comandos que se quedan en la carpeta se ejecutan solos; para aquellos con efectos externos (sistema, red, <code>git push</code>, instalaciones), eliges entre ejecutar, omitir o detener. <code>/mode auto</code></div>
+ </div>
+ <p>En la aplicación, el modo se cambia desde el escudo debajo del cuadro o, en un PC, con <b>Shift+Tab</b>. En <b>Ajustes → Permisos</b> también está <b>custom</b>: tú decides elemento por elemento lo que V.A.B.S te pide, y todo a lo que respondas «Siempre» («Siempre») termina ahí. Los derechos de administrador, el acceso de red para los comandos y cualquier cosa que salga de la carpeta se solicitan cada vez.</p>
+ <p><b>Incognito</b> (el fantasma junto a «Nuevo chat», solo chat): nada se queda en el PC; los modelos en línea siguen recibiendo lo que escribes, a menos que actives «In incognito, only the models on this PC» («En incógnito, solo los modelos de este PC») en Ajustes → Privacidad.</p>
+ <div class="block"><b>Bloqueado en todos los modos:</b> borrar el directorio principal o el sistema, escribir en discos, leer o copiar secretos (<code>.env</code>, claves ssh), tocar los archivos enumerados en <code>.agentignore</code>. También se aplica a Claude.</div>
+ <div class="cols">
+  <div>
+   <h3>Siempre puedes volver atrás</h3>
+   <p>Antes de cada cambio (incluidos los de Claude y los del equipo), V.A.B.S guarda una instantánea privada. Escribe «annulla l'ultima modifica» («deshacer el último cambio») o <code>/annulla</code>: toda la solicitud se revierte, con un Sí/No. <code>/annulla lista</code> muestra las instantáneas recientes.</p>
+   <h3>Verificación automática después de cada cambio</h3>
+   <p>Ejecuta las pruebas relacionadas con los archivos modificados, dentro del sandbox, sin red ni claves y con límites de memoria y tiempo (donde no hay sandbox, como en Windows, no se inician solos y V.A.B.S lo advierte); si el código de seguridad cambia, prueba 27 comandos peligrosos conocidos, que nunca deben pasar sin confirmación; si cambian archivos sensibles, Haiku vuelve a leer el diff. Si algo falla, Sonnet lo corrige una vez y se repite la verificación.</p>
+  </div>
+  <div>
+   <h3>Secretos y gastos</h3>
+   <ul>
+    <li>Las claves solo están en <code>.env</code> o en un almacén cifrado; el desinfectante las elimina de todo lo que va a los modelos.</li>
+    <li>Un proveedor que resulte ser de pago se aparta hasta que decidas en Ajustes → Conexiones (comprobaciones de configuración, tu confirmación de que la cuenta no tiene facturación, una respuesta de &quot;payment required&quot;); no puede controlar cómo un proveedor factura tu cuenta. Lo que cuesta dinero solo funciona si lo conectas y permites gastos: una clave de pago, tu plan de ChatGPT o Claude con tu propia clave de API de Anthropic (el inicio de sesión de suscripción de Claude está desactivado en la versión pública). Gemini solo se usa después de <code>./vabs.sh --gemini-terms</code>.</li>
+    <li>Lecturas fuera de la carpeta solo con <code>/allow-outside</code>.</li>
+   </ul>
+   <h3>Dispositivos</h3>
+   <p>El primer teléfono con la contraseña de administrador es el principal. Los demás son invitados: solo aplicación, una carpeta propia, sin archivos del PC hasta que los apruebes. En Ajustes → Teléfono, los dispositivos se dividen en «Android app» y «Web»: hay un dispositivo principal por canal.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="telefono"><div class="wrap cols">
+ <div>
+  <h2>Teléfono y voz</h2>
+  <p>La aplicación web pasa a través de Tailscale, sobre HTTPS. <code>./vabs.sh --web-setup</code> imprime el enlace con el código QR; eliges la contraseña en la ventana de la aplicación en el primer inicio, o con <code>--admin-password</code>.</p>
+  <ul>
+   <li><b>Home</b>: es el chat mientras aún está vacío, con el círculo, el nombre, el estado y la cuota utilizada. En la parte superior siempre eliges entre <b>Chat</b>, <b>Code</b> y <b>Hablar</b>. Tu primer mensaje toma el lugar del círculo.</li>
+   <li><b>Hablar</b>: un toque y escucha de inmediato; responde por voz (Piper: en inglés las voces LJSpeech o Norman, en italiano Paola o Riccardo; di «change voice»). Funciona donde estabas, en Chat o en Code: ese nombre permanece tenuemente iluminado en la parte superior, y al tocarlo vuelves a la escritura. Un toque en el engranaje detiene la escucha o el trabajo. Después de la respuesta, sigue escuchando durante 7 segundos.</li>
+   <li><b>Chat</b> (admin): preguntas, escritura, búsqueda web, fotos y archivos. No ejecuta comandos ni ve tus proyectos; los archivos que escribe se quedan en <code>~/progetti/Chat</code>. Cuando se necesita más, aparece <b>Continuar en Code</b>: abre Code con tu solicitud ya escrita, y la envías.</li>
+   <li><b>Code</b> (admin): trabaja en la carpeta que se muestra encima del cuadro de mensajes: lee, modifica y prueba los archivos. Un toque en la carpeta o en el modo los cambia. Debajo de la respuesta indica cuántos archivos ha modificado, con <b>Ver</b> y <b>Deshacer</b>.</li>
+   <li>En Chat y Code responde por voz solo si hablaste; si escribes, responde por escrito.</li>
+   <li>«… e avvisami» («… y avísame») o <code>/bg</code>: el trabajo se ejecuta en segundo plano (como máximo 2) y recibes una notificación que abre el resultado.</li>
+   <li><b>Idioma</b>: la app sigue el del teléfono o navegador (primero la cookie, luego el idioma del navegador y por último el del PC); cámbialo en <b>Ajustes → Idioma</b> (italiano, inglés, chino, hindi, árabe, español, francés, alemán, portugués). Los modelos responden en el idioma elegido.</li>
+   <li><b>Más idiomas</b> (admin): solo pide «añade polaco» en Chat o en Código, o escribe /language add Polish (nombre en italiano <code>/lingua aggiungi polacco</code>). V.A.B.S pregunta Sí/No, traduce los textos de la app con los modelos gratuitos, descarga una voz si hay una gratuita y el idioma aparece en <b>Idioma</b>. Si se detiene a mitad, vuelve a pedirlo y continuará desde ahí. Hay 70: 27 tienen voz propia, los demás usan la del teléfono o la del navegador. Las traducciones son automáticas y alguna frase puede sonar extraña; un «sí» hablado no cuenta en estos idiomas, toca el botón. Para eliminarlo: «elimina polaco».</li>
+   <li><b>Chats guardados</b>: la <b>barra lateral izquierda</b> tiene una única lista agrupada por fecha; bajo cada título se indica dónde hablaste (Chat, o Código con su carpeta). Un toque reabre un chat, la búsqueda también busca dentro del texto (<code>Ctrl+K</code>), y los tres puntos junto a un título permiten renombrarlo o eliminarlo. En el teléfono se abre con el botón arriba a la izquierda; el lápiz arriba a la derecha abre un <b>nuevo chat</b>. Los chats creados antes de la versión 0.8.0 están todos en Código.</li>
+   <li><b>Herramientas</b>: al fondo de la barra lateral están Notas, Estado (con el uso), Ayuda y Apagar PC. Debajo se encuentra <b>Ajustes</b>, con un cuadro de búsqueda arriba: Aspecto (los colores), Idioma, Alertas, Voz, Texto pegado, Modelos, Conexiones, Habilidades, Permisos, Tareas (iniciadas desde el chat, programadas, carpetas monitorizadas), Teléfono, Memoria, Chats guardados, Privacidad y Mantenimiento.</li>
+    <li><b>Pensamiento</b>: el botón situado sobre el cuadro elige cuánto piensa el modelo antes de responder (Automático, Bajo, Medio, Alto, Máximo). Más pensamiento es más lento y consume más cuota; no se aplica a la voz. Al lado está <b>Web</b>: Automático busca cuando es necesario, Siempre busca antes de cada respuesta escrita, Nunca no hace búsquedas ni abre páginas, tampoco por voz (los comandos en Código siguen usando la red).</li>
+    <li><b>Memoria</b>: V.A.B.S resume los chats finalizados y, cuando mencionas uno anterior, busca entre los guardados en el PC. Los chats solo ven chats, el código solo los chats de la misma carpeta. Actívalo y desactívalo en Ajustes → Memoria. En <b>Chats guardados</b> los eliminas todos, solo los chats o solo los de código; cada uno se lleva su resumen consigo. En <b>Tu ficha</b>, en la misma página, escribes quién eres y cómo quieres las respuestas: los modelos la leen en cada chat nuevo, también los online; nunca invitados o incógnito.</li>
+   <li><b>Conexiones</b> (Ajustes, en el PC): pega la clave de otra IA y V.A.B.S te dirá si es gratuita o de pago. Lo que cuesta dinero permanece desactivado hasta que permitas gastar; el límite es de 30 peticiones al día y puedes cambiarlo.</li>
+   <li><b>Texto pegado</b>: a partir de 4.000 caracteres se convierte en un adjunto que puedes releer, quitar o volver a poner en el cuadro. Se puede desactivar en Ajustes.</li>
+   <li><b>Cambios y carpetas</b> (Code): <b>Ver</b>, bajo la respuesta, muestra archivo por archivo lo que cambió la última petición; la carpeta se cambia con el botón situado sobre el cuadro de mensajes o con <code>/cartella</code>, solo dentro de <code>~/progetti</code> o de las carpetas permitidas en el PC con <code>--web-cartelle</code>.</li>
+   <li><b>Comandos de la app</b>: <code>/telefono</code>, <code>/dispositivi</code>, <code>/notifiche</code>, <code>/consumi</code>, <code>/esci-admin</code> abren el panel correspondiente. <b>Abandonar</b>, a la derecha de Ajustes, retira los poderes de administrador de ese dispositivo: pregunta primero y se necesita la contraseña para volver a entrar.</li>
+   <li><b>Bajo cada respuesta</b>: Copiar, Escuchar (lee todo el texto con la voz del PC o del navegador; vuelve a tocar para detener), Regenerar (rehace la última respuesta; si había cambiado archivos, ejecutado comandos o creado notas y tareas, pregunta primero y lo reestablece todo; cuando no es posible, el botón no aparece), los dos pulgares para dar opinión y la bandera para informar de un problema. Escribes los comentarios en GitHub, que es público, y los envías tú mismo con tu propia cuenta: la pregunta y la respuesta no se copian. Si la respuesta procede de un modelo gratuito, con el pulgar hacia abajo también puedes tocar <b>Aprender de esta</b>: la próxima vez, para preguntas similares, se probará con otro modelo y no se enviará nada. Si la respuesta contiene una página web, <b>Vista previa</b> la muestra sin scripts y sin red.</li>
+   <li><b>Segunda opinión</b> (Ajustes → Modelos, cuando Claude está desactivado): otro modelo gratuito comprueba la respuesta y te indica si no está de acuerdo. Desactivado por defecto: utiliza más cuota.</li>
+   <li><b>Notificaciones</b>: provienen únicamente de la PWA («V.A.B.S Web», instalada desde Chrome); la aplicación de Android y la de PC no las admiten, por lo que Alertas no se encuentra ahí.</li>
+   <li><b>Aplicación de Android</b> (opcional): en la barra lateral del chat, <b>Ajustes → Teléfono → Aplicación de teléfono</b> muestra la dirección, el token y el archivo para instalar; la compilas tú mismo con <code>android/build.sh</code> (sin Play Store). Configurada como asistente predeterminado, el botón o gesto del asistente abre V.A.B.S ya escuchando; «Ok Google, abre V.A.B.S» funciona como para cualquier aplicación. La escucha utiliza el idioma de la interfaz. No hay una palabra de activación propia en el teléfono, y no puede iniciarse cuando el teléfono está apagado: el PC debe estar encendido y Tailscale ejecutándose. Las llamadas, los SMS y los mapas se abren solo después de que pulses.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Voz en el PC</h3>
+  <ul>
+   <li><code>/voice</code> o la tecla F4 en la TUI: hablas y, cuando te detienes, la petición comienza por sí sola.</li>
+   <li>Frase de activación «agent wake up» («agente svegliati» en italiano): <code>./vabs.sh --wake on</code>, pruébala con <code>--wake prova</code> (prueba).</li>
+   <li>La frase sigue el idioma elegido en el PC con /language (nombre en italiano <code>/lingua</code>): español «agente despiértate», francés «agent réveille-toi», alemán «agent wach auf», portugués «assistente acorda»; chino «助手醒醒», hindi «एजेंट जागो»; el árabe utiliza la inglesa; entre las añadidas, polaco «agencie obudź się», ruso «агент проснись», holandés «assistent word wakker», checo «agent probuď se», catalán «agent desperta». Las demás utilizan la inglesa. Una frase que hayas elegido tú sigue siendo tuya.</li>
+  </ul>
+  <p class="note">La voz en el PC (faster-whisper, Vosk: <code>./setup_voice.sh</code>) requiere <b>Python 3.11 o posterior</b>. Con Python 3.10 el resto de V.A.B.S funciona con normalidad, pero <code>setup_voice.sh</code>, <code>/voice</code> y <code>--wake on</code> se detienen y explican el motivo: los paquetes de voz para la versión 3.10 tendrían vulnerabilidades conocidas. La voz de la aplicación del teléfono no depende de esto.</p>
+  <h3>Si algo va mal, desde el teléfono</h3>
+  <ul>
+   <li>Página en blanco en la aplicación: comprueba que la dirección del PC sea correcta y empiece por https; después de 5 segundos la aplicación muestra el último error.</li>
+   <li>Pide la contraseña de administración de nuevo: pulsaste «Salir» junto a Ajustes o la sesión del navegador expiró (168 horas).</li>
+   <li>La voz no responde: la entrada VOICE está activada por el administrador. Sí/No bloqueados: los botones se vuelven a habilitar después de 25 segundos.</li>
+   <li>Respuestas lentas: normalmente el modelo gratuito (20-30 segundos); Groq y Gemini permanecen desactivados hasta que los habilites con <code>--groq-terms</code> o <code>--gemini-terms</code>.</li>
+   <li>Notificaciones: proceden únicamente de la aplicación web (PWA) instalada desde Chrome, no de la aplicación de Android; activa Alertas en Ajustes una vez.</li>
+   <li>Idioma: sigue al del teléfono o navegador; cámbialo en Ajustes → Idioma.</li>
+  </ul>
+  <h3>Tareas programadas</h3>
+  <p>«Ogni lunedì alle 9 controlla i test e avvisami» («Todos los lunes a las 9 comprueba las pruebas y avísame»): V.A.B.S prepara la tarea, pregunta Sí/No y en qué dispositivos notificarte. Desde la línea de comandos: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>, <code>--jobs</code>, <code>/jobs</code>.</p>
+ </div>
+</div></section>
+
+<section class="band" id="windows"><div class="wrap cols">
+ <div>
+  <h2>Instalación en cualquier sistema</h2>
+  <p><b>La forma más sencilla, un solo archivo</b>: en Windows guarda <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd">vabs-install.cmd</a> y haz doble clic en él; en Linux y macOS descarga <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh">vabs-install.sh</a> y ejecuta <code>bash vabs-install.sh</code>. Pregunta primero, luego descarga V.A.B.S en la carpeta <code>vabs</code> de tu directorio personal e instala lo que falte; vuelve a ejecutarlo para actualizar.</p>
+  <p><b>Linux</b> (probado): <code>./setup.sh</code> instala, <code>./update.sh</code> actualiza, <code>./uninstall.sh</code> elimina los servicios, las entradas de inicio automático, <code>.venv</code> y los registros (<code>--purge-data</code> también los datos, previa confirmación). <code>.env</code> nunca se borra.</p>
+  <p><b>Windows 10/11 x64</b> (probado parcialmente en un PC con Windows 11): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> actualiza, <code>-Autostart</code> solo si lo deseas), después <code>.\vabs.cmd</code>; <code>uninstall.ps1</code> lo elimina. Sin WSL y sin derechos de administrador; la herramienta de consola necesita Git para Windows (Git Bash).</p>
+  <p><b>macOS, Apple Silicon</b> (aún no probado): con Homebrew, <code>./setup.sh</code> y luego <code>./vabs.sh</code>, como en Linux; voz con <code>./setup_voice.sh</code>. Paso a paso: MACOS.md.</p>
+  <p><b>Android</b> (probado en un Samsung): la aplicación web se abre en Chrome y se instala como "V.A.B.S Web"; también existe la aplicación opcional (ver "Teléfono y voz"), que se compila en el PC con <code>./android/build.sh</code>.</p>
+  <p><b>Aplicación de escritorio</b> (probada en Linux; en Windows solo se probó la apertura de la ventana; Mac aún no): tras la instalación, <code>vabs</code> sin argumentos abre la aplicación en una ventana (una ventana nativa real, con la voz local de V.A.B.S; si no está instalada, Chrome/Chromium/Edge en modo aplicación). En el ordenador con V.A.B.S, ejecuta comprobaciones de integridad y diagnósticos al iniciarse y los muestra en la ventana; en otro ordenador, instálala con <code>--app-client</code> y solicitará la dirección de ese equipo.</p>
+  <p><b>iPhone</b> (aún no probado): solo la aplicación web, desde Safari con Compartir → "Añadir a pantalla de inicio". No hay aplicación nativa ni asistente del sistema (Apple vincula ambos a una cuenta de pago).</p>
+  <p class="note">Windows <b>no tiene sandbox</b>, por lo que V.A.B.S falla de forma segura: cada comando de shell solicita Sí/No (también en modo automático), la herramienta Bash de Claude está desactivada, y los servicios, tareas programadas, activación por voz e inicio automático utilizan el Programador de tareas y la carpeta de Inicio (macOS: launchd). La instalación, los comandos y las tareas programadas se probaron en un PC con Windows 11; la aplicación con chat y el micrófono no. macOS solo en máquinas de GitHub. Detalles: PLATFORMS.md.</p>
+ </div>
+ <div>
+  <h3>Bóveda</h3>
+  <p><code>--vault-create FILE</code> cifra las claves de <code>.env</code> con una contraseña (nunca un token de Claude); en Windows <code>--dpapi</code> las vincula a tu cuenta de Windows en su lugar, sin contraseña. <code>--vault FILE</code> las utiliza, <code>--vault-check FILE</code> las enumera sin mostrarlas, <code>--vault-forget-token FILE</code> elimina un token de Claude antiguo.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="memoria"><div class="wrap cols">
+ <div>
+  <h2>Memoria del proyecto</h2>
+  <ul>
+   <li><code>STATO.md</code>: objetivo, cambios, decisiones y próximos pasos, actualizado en cada respuesta que modifica algo.</li>
+   <li><code>VABS.md</code>: notas («ricorda che…» = "recuerda que…") y resúmenes de los chats cerrados; <code>/memory</code> lo muestra.</li>
+   <li>Al empezar un chat, Claude recibe una ficha del proyecto: reglas, mapa del código y estado reciente, en menos de 3.000 tokens.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Chats</h3>
+  <p>Los chats cerrados se archivan comprimidos y se reanudan con <code>/resume</code>. <code>/copy</code> copia la última respuesta, <code>/copy tutto</code> (todo) el chat completo.</p>
+ </div>
+</div></section>
+
+<section class="band" id="comandi"><div class="wrap">
+ <h2>Comandos de chat</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Comando</th><th>Qué hace</th></tr></thead>
+  <tbody id="cmds"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="opzioni"><div class="wrap">
+ <h2>Opciones de inicio: <code>./vabs.sh …</code></h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Opción</th><th>Qué hace</th></tr></thead>
+  <tbody id="opts"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="cura"><div class="wrap cols">
+ <div>
+  <h2>Mantenimiento: mayormente automático</h2>
+  <ul>
+   <li><b>Watchdog</b>: de vez en cuando vuelve a ejecutar los diagnósticos y repara lo que puede sin modelos (tiempos de espera, sustitutos gratuitos, servicios); el resto se lo pasa a Claude.</li>
+   <li><b>Nuevos modelos gratuitos</b>: una vez al día busca nuevos modelos gratuitos; <b>Ajustes → Modelos → Look for new models</b> (o <code>/maintain</code>) añade los buenos, elimina los retirados y actualiza las listas en Connections; <code>/maintain prova</code> solo busca. “Poner en orden” (<code>/tune apply</code>) coloca primero los que mejor respondieron.</li>
+   <li><b>Copia de seguridad de datos</b>: una al día al inicio, las últimas 7 en <code>~/.local/share/vabs/backups</code>, notas incluidas (sin <code>.env</code>). Está en el mismo disco: de vez en cuando saca una del PC. Ahora mismo: <code>--backup</code>.</li>
+   <li><b>Actualizaciones de Claude Code</b>: en cada nueva versión, V.A.B.S comprueba que las opciones que utiliza sigan ahí (diagnósticos «claude-cli»).</li>
+  </ul>
+ </div>
+ <div>
+  <h3>Cuando algo va mal</h3>
+  <ul>
+   <li><code>./vabs.sh --diagnostica</code> (añade <code>--live</code> para probar los proveedores) y <code>--controlli</code>.</li>
+   <li><code>/ripara</code> (reparar): reparaciones seguras, luego Claude con las pruebas.</li>
+   <li><code>/quota</code>: tokens utilizados y cuándo se recargan; <code>/quota riprova</code> (reintentar) restablece las esperas.</li>
+   <li><code>/chiave groq</code> (o gemini, openrouter, nvidia), o Ajustes → Conexiones para cualquier IA: añade una clave; solo tú la escribes.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band alt" id="autocontrollo"><div class="wrap cols">
+ <div>
+  <h2>Deja que V.A.B.S se compruebe a sí mismo</h2>
+  <p>Pega este texto en V.A.B.S (TUI o terminal, en la carpeta del proyecto, modo normal). Ejecuta las comprobaciones que no te necesitan e informa de los resultados reales, sin tocar los archivos. La suite tarda unos minutos.</p>
+  <h3>Lo que puede comprobar por sí mismo</h3>
+  <ul>
+   <li><span class="tag y">sí</span> los 197 archivos de prueba automatizados en la carpeta <code>tests/</code>, los diagnósticos, la integridad, la compatibilidad con Claude Code</li>
+   <li><span class="tag y">sí</span> las respuestas sin modelos (aritmética, tiempo), el enrutamiento declarado en las líneas ◆</li>
+   <li><span class="tag n">no</span> teléfono, notificaciones, voz, inicio automático, otros PC: necesitan tus manos</li>
+  </ul>
+  <p class="note">Las pruebas utilizan modelos falsos y no usan red: "todo verde" significa que el código hace lo que las pruebas esperan, no que cada función haya sido probada realmente.</p>
+  <h3>Autoprueba completa: cada comprobación, y se repara a sí mismo</h3>
+  <p class="note"><b>Solo en el entorno de desarrollo del autor:</b> la autoevaluación completa utiliza documentos de prueba y scripts que no forman parte de esta distribución. Aquí <code>/autocollaudo</code> y <code>--autocollaudo</code> lo indican y no ejecutan comprobaciones; la comprobación de estado junto a esto funciona siempre.</p>
+  <p>En esta distribución, la comprobación de estado junto a esto es la forma de hacer que V.A.B.S se verifique a sí mismo: ejecuta la suite de pruebas, los diagnósticos y las comprobaciones de integridad, y muestra los resultados sin modificar nada.</p>
+ </div>
+ <div>
+  <button class="copy" id="cp" type="button">Copiar el texto para V.A.B.S</button>
+  <pre id="prompt">Comprobación de estado de V.A.B.S. NO modifiques ningún archivo y no arregles nada: limítate a informar los resultados. Responde en inglés. 1) Ejecuta ./vabs.sh --controlli y ./vabs.sh --diagnostica e informa todas las líneas con ATTENZIONE (advertencia) o ERRORE (error) (si no hay ninguna, escribe "none"). 2) Ejecuta la suite de pruebas con run_bash y timeout 600: for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) &lt; /dev/null | tail -1; done (es el comando de la sección "Contributing and tests" del README). Si no termina a tiempo, divide la lista de pruebas en dos mitades y ejecuta las dos mitades una tras otra. 3) Para cada prueba, informa su última línea tal como está. Luego escribe: cuántas pruebas están OK, y para cada prueba fallida el nombre y el error exacto copiado de la salida (vúelvela a ejecutar sola con python -m tests.NAME para ver el error completo). 4) Termina con una línea: "ALL OK" or "PROBLEMS: …". No inventes resultados: si un comando no arranca, dilo.</pre>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Guía actualizada el 31 de diciembre de 2026, después de la versión 0.8.1 (traducción de la guía italiana; si ambas difieren, prevalece la versión italiana). Las pruebas también pasan en macOS, Windows y Linux ARM en GitHub CI, con modelos falsos; no se ha probado de verdad cada función, y ninguna en un Mac o iPhone real. En un PC real con Windows 11 se probaron la instalación, los comandos, las tareas programadas, la salida de voz, la apertura de la ventana de la aplicación y la desinstalación, antes de los últimos arreglos de seguridad.</div></footer>
+
+<script>
+{
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const row = ([a, b]) => `<tr><td data-l="Command"><code>${esc(a)}</code></td><td data-l="What it does">${esc(b)}</td></tr>`;
+const cmds = [
+ ["/help", "lista de comandos"], ["/status", "estado de los modelos gratuitos"], ["/mode plan|strict|normal|auto", "cómo pide confirmación (ver Seguridad)"],
+ ["/clear", "nuevo chat desde cero"], ["/new", "nuevo chat; el anterior permanece en el historial"], ["/history [attive|chiuse|programmate]", "historial de chats (activo | cerrado | programado)"],
+ ["/resume [id|ultima]", "reanuda un chat guardado (ultima = el último)"], ["/ctx", "resumen de la conversación"], ["/copy [tutto|schermo]", "copia la última respuesta, todo el chat (tutto) o la pantalla (schermo)"],
+ ["/autocollaudo [rapido|ripristina]", "(solo en el entorno de desarrollo) ejecuta todas las comprobaciones por sí mismo (rapido = rápido), se autorrepara en modo automático, vuelve a la copia de seguridad (ripristina = restaurar) si las cosas empeoran"],
+ ["/annulla [lista]", "deshace el último cambio en los archivos (Sí/No) o muestra las instantáneas (lista = lista)"], ["/voice [lingua]", "dictar la solicitud con el micrófono (lingua = idioma); se inicia solo cuando dejas de hablar"],
+ ["/cervello [on|off]", "Claude (el cerebro) activado o desactivado, uso"], ["/quota [riprova]", "tokens usados y recarga de los modelos (riprova = reintentar)"], ["/memory", "muestra VABS.md"],
+ ["/free [confirm X|all|recheck]", "qué es gratuito y qué se deja de lado"], ["/providers", "proveedores y modelos"], ["/collegamenti", "(En inglés: /links) las claves de las otras IA: gratuitas o de pago, activadas o desactivadas"], ["/chiave NOME [togli|come]", "añade o elimina la clave de un proveedor gratuito (NOME = nombre, togli = eliminar, come = cómo)"],
+ ["/tune [apply]", "reordena los proveedores a partir de los resultados reales"], ["/maintain [prova]", "busca nuevos modelos gratuitos, reemplaza los retirados y actualiza la configuración (prova = solo buscar)"],
+ ["/watch add|remove|list|check|summary", "observa los archivos y la salud del sistema sin tokens"], ["/jobs [on|off|remove|run NOME]", "tareas programadas"],
+ ["/bg [N]", "tareas en segundo plano (aplicación web)"], ["/diagnostica [live]", "comprobación de estado"], ["/ripara [solo]", "autorreparación"],
+ ["/allow-outside", "permite lecturas fuera de la carpeta"], ["/quit", "sale"]
+];
+const opts = [
+ ["--tui", "interfaz de panel"], ["-p \"…\"", "una sola solicitud, luego sale"], ["--dir CARTELLA", "carpeta de trabajo"], ["--mode plan|strict|normal|auto", "modo de confirmación al iniciar"],
+ ["--resume [ID]", "reanuda un chat (sin ID, el último)"], ["--history", "lista de chats"], ["--diagnostica [--live]", "comprobación de estado (0 ok, 1 advertencia, 2 errores)"],
+ ["--controlli", "las comprobaciones de integridad realizadas al inicio"], ["--backup", "copia de seguridad de datos ahora"], ["--autocollaudo [rapido|ripristina]", "(solo en el entorno de desarrollo) autoevaluación completa (ver más abajo)"], ["--web", "servidor para la aplicación del teléfono"], ["--web-setup", "enlace y código QR de la aplicación"],
+ ["--admin-password", "contraseña de Chat y Code en la aplicación"], ["--wake on|off|status|prova", "frase de activación por voz (prova = prueba)"],  ["--autostart on|off|status", "abre V.A.B.S en cada inicio de sesión de escritorio"], ["--desktop", "acceso directo de escritorio"], ["--ollama-permesso", "regla para iniciar el servicio del sistema Ollama sin contraseña (solo necesaria si ~/.ollama/models está vacío)"],
+ ["--vault-create FILE", "encripta las claves de .env en un almacén local (--dpapi en Windows)"], ["--vault-check FILE", "lista las claves del almacén"], ["--vault-forget-token FILE", "elimina un token antiguo de Claude"], ["--gemini-terms", "términos de Google para Gemini: confirmar o revocar"], ["--vault FILE", "utiliza las claves de un almacén"],
+ ["--jobs · --job-add · --job-remove", "tareas programadas (con --schedule y --job-prompt)"], ["--maintain · --tune [--apply]", "mantenimiento de los modelos gratuitos"],
+ ["--watch …", "supervisión de una carpeta"], ["--free", "qué es gratuito y qué se deja de lado"]
+];
+document.getElementById("cmds").innerHTML = cmds.map(row).join("");
+document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Command"', 'data-l="Option"')).join("");
+const lang = document.getElementById("lang");
+const keepAnchor = () => { lang.href = "guida.html" + location.hash; };
+addEventListener("hashchange", keepAnchor); keepAnchor();
+const btn = document.getElementById("cp");
+btn.addEventListener("click", async () => {
+ try { await navigator.clipboard.writeText(document.getElementById("prompt").textContent); btn.textContent = "Copiado"; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById("prompt")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: press Ctrl+C"; }
+ setTimeout(() => { btn.textContent = "Copy the text for V.A.B.S"; }, 2500);
+});
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # Glossary / Glossario — IT ⇄ EN
 
+**Language / Lingua:** English · Italiano · [中文](zh/GLOSSARY.md) · [हिन्दी](hi/GLOSSARY.md) · [Español](es/GLOSSARY.md) · [العربية](ar/GLOSSARY.md)
+
 The program's interface and the documentation are in English and Italian. This glossary keeps the terms consistent
 across both languages and maps the Italian names of commands and options to the English ones.
 L'interfaccia del programma e la documentazione sono in inglese e in italiano. Questo glossario tiene coerenti i termini

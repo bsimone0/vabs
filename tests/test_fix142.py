@@ -67,8 +67,8 @@ def test_url_senza_ytdlp_dice_come_installarlo_e_non_scarica():
 
 
 def test_file_locale_fotogrammi_sottotitoli_e_agentignore():
-    if not shutil.which("ffmpeg"):
-        print("  (ffmpeg assente: prova saltata)")
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        print("  (ffmpeg o ffprobe assente: prova saltata)")
         return
     from vabs.agentignore import AgentIgnore
     from vabs.tools import ToolBox
@@ -91,6 +91,23 @@ def test_file_locale_fotogrammi_sottotitoli_e_agentignore():
             assert not res.ok
             res = asyncio.run(tb.execute("analyze_video", {"source": "../fuori.mp4"}))
             assert not res.ok
+
+
+def test_dice_quale_programma_manca():
+    """fix306: con ffmpeg ma senza ffprobe dava la colpa al file («non riesco a leggere questo file come video»)."""
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "prova.mp4"
+        f.write_bytes(b"non un video")
+        def prova(*presenti):
+            with mock.patch("shutil.which", lambda n: f"/usr/bin/{n}" if n in presenti else None), \
+                    mock.patch.object(video, "_run", lambda argv, timeout=120: subprocess.CompletedProcess(argv, 1, "", "")):
+                return asyncio.run(video.analyze(_router({}, []), "prova.mp4", f))
+        ok, text = prova("ffmpeg")
+        assert not ok and text.startswith("ffprobe non installato") and "→" in text and "non riesco" not in text, text
+        ok, text = prova()
+        assert not ok and text.startswith("ffmpeg non installato"), text
+        ok, text = prova("ffmpeg", "ffprobe")   # i programmi ci sono: allora è davvero il file
+        assert not ok and "non riesco a leggere questo file come video" in text, text
 
 
 def test_strumento_registrato_e_non_per_gli_ospiti():

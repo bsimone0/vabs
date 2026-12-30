@@ -5,6 +5,19 @@
 Piattaforme e limiti: [PIATTAFORME.md](PIATTAFORME.md). Lingua dei messaggi: inglese (di base) o italiano, nell'app anche altre (
 `/lingua it|en` nella chat, oppure `VABS_LANG=it|en`); comandi e opzioni hanno anche il nome inglese (`--diagnostics`…).
 
+**Il modo più semplice: un file solo.** Chiede prima di cominciare, scarica V.A.B.S nella cartella `vabs` della tua home, installa quello che manca e si può rilanciare per aggiornare.
+
+**Windows:** salva [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (tasto destro, «Salva link con nome») e fai doppio clic. Windows può avvisare che il file è sconosciuto: non è firmato. Prima puoi aprirlo col Blocco note e leggerlo.
+
+**Linux (Debian, Ubuntu) e macOS** (con Homebrew), nel terminale:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+Oppure passo per passo:
+
 ## Linux (Debian, Ubuntu e derivate) — consigliato
 
 ```bash

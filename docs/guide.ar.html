@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل V.A.B.S</title>
+<meta name="claude:search" content="Complete guide to V.A.B.S, a coding assistant for app, phone, voice and terminal that uses free models and Claude as its brain. Shows who answers each request, security, all commands and start options, and a ready-made text to give the assistant so it checks its own tests. Sectioned user manual on a midnight-blue background.">
+<link rel="alternate" hreflang="it" href="guida.html">
+<link rel="alternate" hreflang="en" href="guide.html">
+<link rel="alternate" hreflang="zh" href="guide.zh.html">
+<link rel="alternate" hreflang="hi" href="guide.hi.html">
+<link rel="alternate" hreflang="es" href="guide.es.html">
+<link rel="alternate" hreflang="ar" href="guide.ar.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: manuale d'uso, denso e ordinato, da consultare
+   IDEA una tavola d'atlante: il percorso di una richiesta come una rotta con stazioni
+   PICTURE la rotta dall'utente fino alla verifica, con le quattro corsie di chi risponde
+   COLOUR mare profondo #0a2540 in entrambi i temi, cielo #8fd3ff, bianco, rosa segnale #ff5c8a per ciò che è bloccato
+   TYPE Hanken Grotesk 300 molto grande per i titoli, Hanken Grotesk per il testo
+   LAYOUT titolo e conclusione in alto, rotta a tutta larghezza; sezioni a due colonne sopra 900px, una sotto */
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071b30;--panel:#0f2f50;--line:#24507a;--ink:#f3f8fc;--soft:#b9d3e8;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7ee0b5}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-weight:600;font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--soft);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--deep);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(max-width:900px){nav{position:static}}
+.route{display:grid;grid-template-columns:1fr 1.15fr 2.2fr 1.2fr 1fr;gap:0;margin-top:26px}
+.stop{position:relative;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-right:22px}
+.stop:not(:last-child)::after{content:"";position:absolute;right:-22px;top:50%;width:22px;height:2px;background:var(--sky)}
+.stop:not(:last-child)::before{content:"";position:absolute;right:-22px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--sky);transform:translateX(6px)}
+.stop b{display:block;font-size:17px;margin-bottom:4px}
+.stop small{display:block;color:var(--soft);font-size:14px;line-height:1.45}
+.lanes{display:grid;gap:8px;padding:10px;background:var(--deep)}
+.lane{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:9px 11px;border-radius:10px;background:var(--panel);border-left:4px solid var(--c)}
+.lane i{font-style:normal;font-weight:700;color:var(--c);white-space:nowrap;font-size:14px}
+.lane span{font-size:14px;color:var(--soft);line-height:1.4}
+@media(max-width:1000px){.route{grid-template-columns:1fr}.stop{margin:0 0 26px}.stop:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-26px;width:2px;height:26px}.stop:not(:last-child)::before{right:auto;left:calc(50% - 5px);top:auto;bottom:-26px;border-left-color:transparent;border-top-color:var(--sky);transform:translateY(6px)}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--deep)}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin:3px 0}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;background:var(--deep);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere;color:#dcefff}
+.alt code{background:var(--panel)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--sky);border-bottom:1px solid var(--line);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+@media(max-width:700px){.modes{grid-template-columns:minmax(0,1fr)}}
+.mode{padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.mode b{display:block;font-size:18px;color:var(--sky)}
+.block{border-left:4px solid var(--pink);padding:10px 14px;background:color-mix(in srgb,var(--pink) 10%,var(--panel));border-radius:0 10px 10px 0;margin:12px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.tag.y{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.tag.n{color:var(--pink);border-color:color-mix(in srgb,var(--pink) 50%,transparent)}
+pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:#dcefff;margin:0}
+.copy{font:600 15px "Hanken Grotesk",sans-serif;background:var(--sky);color:#06213b;border:0;border-radius:10px;padding:11px 18px;min-height:44px;cursor:pointer;margin:0 0 10px}
+.copy:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.note{font-size:14px;color:var(--soft)}
+footer{color:var(--soft);font-size:14px}
+.langs{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px;font-size:15px}
+.langs a,.langs span{padding:6px 12px;border-radius:99px;border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
+.langs{flex-wrap:wrap;gap:6px}.langs a,.langs span{white-space:nowrap}.langs a{text-decoration:none}.langs a:hover,.langs a:focus-visible{background:var(--panel);outline:none}
+.langs span{background:var(--panel);color:var(--ink);font-weight:600}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}}
+code,pre{direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="langs" role="navigation" aria-label="Language / Lingua"><a href="guide.html" hreflang="en" lang="en">English</a><a id="lang" href="guida.html" hreflang="it" lang="it">Italiano</a><a href="guide.zh.html" hreflang="zh" lang="zh">中文</a><a href="guide.hi.html" hreflang="hi" lang="hi">हिन्दी</a><a href="guide.es.html" hreflang="es" lang="es">Español</a><span aria-current="page">العربية</span></div>
+  <h1>V.A.B.S: كل ما يمكنه فعله</h1>
+  <p class="lead">مساعد برمجي تستخدمه من لوحة المفاتيح، أو من هاتفك، أو بالصوت، على Linux، وmacOS، وWindows، وAndroid، وiPhone. تقوم النواب المجانية بمعظم العمل؛ بينما يقرر Claude ويراجع ويقوم بالأجزاء الصعبة، لتدوم فترة استخدامك لـ Claude. يمكن التراجع عن أي تغيير، وبعد كل تغيير يتحقق V.A.B.S بنفسه من أنه لم يكسر أي شيء.</p>
+  <p class="note">واجهة البرنامج باللغتين الإنجليزية أو الإيطالية، والتطبيق متاح أيضاً باللغات الصينية، والهندية، والعربية، والإسبانية، والفرنسية، والألمانية، والبرتغالية، واللغات التي تضيفها (الإنجليزية بشكل افتراضي؛ يتم التبديل باستخدام /language it أو VABS_LANG=it، والذي يقوم أيضاً بتبديل الأصوات). يوضح هذا الدليل الأوامر والعبارات المضمنة بأسمائها الإيطالية الأصلية، والتي تعمل دائماً، مع المعنى الإنجليزي بجانبها؛ وكل أمر له أيضاً اسم إنجليزي (/undo، /key، --diagnostics…). المصطلحات: مسرد <a href="ar/GLOSSARY.md">IT/EN</a>.</p>
+  <div class="route" aria-label="Path of a request">
+   <div class="stop"><b>أنت</b><small>لوحة المفاتيح (الطرفية أو TUI)، تطبيق على الهاتف، الصوت</small></div>
+   <div class="stop"><b>التوجيه (Routing)</b><small>يختار من يجيب بناءً على الطلب، وحدود Claude، والاتصال</small></div>
+   <div class="stop lanes">
+    <div class="lane" style="--c:#ffffff"><i>بلا نموذج (No model)</i><span>العمليات الحسابية، الوقت والتاريخ، «annulla l'ultima modifica» (التراجع عن التغيير الأخير): صفر رموز (tokens)، صحيح دائماً</span></div>
+    <div class="lane" style="--c:#7ee0b5"><i>فريق مجاني</i><span>التحيات، الأسئلة العامة، القراءة، الملخصات، عمليات البحث (Gemini، Groq، OpenRouter، NVIDIA؛ Ollama دون اتصال بالإنترنت على الكمبيوتر الشخصي)</span></div>
+    <div class="lane" style="--c:#8fd3ff"><i>Claude Haiku</i><span>قراءة الشفرة البرمجية وشرحها؛ التحقق المزدوج من إجابات النماذج المجانية</span></div>
+    <div class="lane" style="--c:#ff5c8a"><i>Sonnet · Opus</i><span>كل تغيير في الشفرة البرمجية (Sonnet على الأقل)؛ المهام الصعبة إلى Opus بأقصى قدر من الاستدلال</span></div>
+   </div>
+   <div class="stop"><b>الأدوات المحمية</b><small>تمر الملفات والأوامر عبر الفحوصات الأمنية؛ قبل كل تغيير، لقطة شاشة لـ /annulla (تراجع)</small></div>
+   <div class="stop"><b>التحقق</b><small>الاختبارات ذات الصلة، الأوامر الخطيرة المعروفة، مراجعة التغييرات الحساسة؛ إذا فشل، يقوم Claude بإصلاحه</small></div>
+  </div>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="#avvio">البداية</a><a href="#chi-risponde">من يجيب</a><a href="#sicurezza">الأمان</a><a href="#telefono">الهاتف والصوت</a><a href="#windows">التثبيت على كل نظام</a><a href="#memoria">الذاكرة</a><a href="#comandi">الأوامر</a><a href="#opzioni">خيارات البدء</a><a href="#cura">الصيانة</a><a href="#autocontrollo">دع V.A.B.S يفحص نفسه</a>
+</div></nav>
+
+<section class="band" id="avvio"><div class="wrap cols">
+ <div>
+  <h2>البداية: أربعة أبواب، نفس نظام V.A.B.S</h2>
+  <p>في مجلد المشروع الذي تريد العمل عليه:</p>
+  <ul>
+   <li><code>./vabs.sh</code>: المحطة الطرفية التقليدية. <code>./vabs.sh --tui</code>: واجهة اللوحات (الحالة، المزودون، السياق، ذاكرة الوصول العشوائي RAM).</li>
+   <li><code>./vabs.sh -p "domanda"</code>: طلب واحد، ثم يتم الخروج ("domanda" = سؤالك). <code>--dir CARTELLA</code> يغير المجلد الحالي.</li>
+   <li><code>./vabs.sh --resume</code> يستأنف الدردشة الأخيرة؛ <code>--history</code> يسردها.</li>
+  </ul>
+  <p>عند البداية، يقوم V.A.B.S بإجراء فحوصات السلامة (مع حدوث خطأ جسيم لا يبدأ)، ويبدأ تشغيل Ollama إذا لزم الأمر (خادمه الخاص، الذي يتم تشغيله كمستخدم خاص بك، والذي يرى النماذج في ~/.ollama/models، ويتم إيقافه عند إغلاق V.A.B.S)، ويقوم مرة واحدة يومياً بعمل نسخة من بياناته.</p>
+ </div>
+ <div>
+  <h3>تستمر الدردشة لمدة 10 ردود</h3>
+  <p>يعرض كل رد <code>[Turno N/10]</code> (الدورة N من 10)؛ في الدورتين 8 و9 يحذرك، وفي الدورة 10 ينهي العمل ويحدث <code>STATO.md</code>. ثم اكتب <code>/clear</code>: تبدأ الدردشة الجديدة مرة أخرى من <code>STATO.md</code> ومن ملخصات الدردشة السابقة، دون فقدان السياق. في الدردشة، داخل التطبيق، لا يوجد <code>STATO.md</code>: يبقى الملف المكتمل في القائمة وتفتح ملفاً جديداً.</p>
+  <h3>نفس قواعد Claude Code</h3>
+  <p>يقرأ V.A.B.S نفس ملفات <code>CLAUDE.md</code> (العامة ولكل مشروع، مع ملفات <code>@imported</code>): القواعد التي تمنحها لـ Claude تنطبق عليه أيضاً.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="chi-risponde"><div class="wrap cols">
+ <div>
+  <h2>من يجيب، ولماذا</h2>
+  <p>ينظر التوجيه إلى كل رسالة قبل إنفاق الرموز (tokens):</p>
+  <ul>
+   <li><b>العمليات الحسابية، الوقت والتاريخ</b> («quanto fa 17 per 23» = "كم يساوي 17 ضرب 23"، «che ore sono» = "كم الساعة"): يحسبها V.A.B.S، بدون نماذج.</li>
+   <li><b>التحيات والشكر</b>: نماذج مجانية، إجابة واحدة. الرسالة القصيرة ولكن غير الواضحة تذهب إلى النماذج المجانية، ويتحقق Haiku من أنها لم تقم باختلاق الأمور.</li>
+   <li><b>الأسئلة العامة</b> (الوصفات، الثقافة، الترجمات): نماذج مجانية، مراجعة بواسطة Haiku؛ إذا رفض Haiku الإجابة، يجيب Claude وتذهب هذه الكلمات إلى Claude حتى يتحسن الفريق.</li>
+   <li><b>العمل على المشروع</b>: Claude. يقرا Haiku ويشرح، Sonnet لأي تغيير في الشفرة البرمجية، Opus (الاستدلال <code>xhigh</code>) للمهام الصعبة أو إذا كتبت «chiedi a Claude» ("اسأل Claude").</li>
+   <li><b>المتابعات القصيرة</b> («continua» = "تابع"، «riprendi» = "استأنف"): من كان يعمل يتابع العمل.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>عندما لا يكون Claude متاحاً</h3>
+  <ul>
+   <li><b>تم الوصول إلى الحد الأقصى اليومي</b> (<code>VABS_BUDGET_CLAUDE_USD_DAY</code> في <code>.env</code>، بالدولار: 5 ما لم تقم بتغييره) أو تم الوصول إلى حد Claude: تستمر النماذج المجانية فقط، ثم يستأنف Claude بملخص لما حدث في هذه الأثناء.</li>
+   <li><b>بدون إنترنت</b>: يجيب النموذج المحلي (Ollama، qwen2.5:1.5b)، بشكل أبطأ وأبسط.</li>
+   <li><code>/cervello off</code> (إيقاف الدماغ): النماذج المجانية فقط، عن طريق الاختيار.</li>
+  </ul>
+  <h3>كيف يعمل Claude</h3>
+  <p>يفوض Claude القراءات الكبيرة والمهام الطويلة أو المتكررة إلى الفريق المجاني، قطعة واحدة في كل مرة ومع مقطفات تحتوي على أرقام الأسطر؛ وهو يقوم بالباقي بنفسه. إذا أخطأ الفريق، يجيب Claude ويبحث بنفسه عن نموذج مجاني أفضل، بما في ذلك النماذج المحلية (يقوم بتنزيلها واختبارها وإضافتها، طالباً منك نعم/لا).</p>
+  <p class="note">يتم تغيير مستوى الاستدلال أثناء التنقل، دون إعادة تشغيل الجلسة.</p>
+ </div>
+</div></section>
+
+<section class="band" id="sicurezza"><div class="wrap">
+ <h2>الأمان: أربعة أوضاع، وبعض الأمور محظورة دائماً</h2>
+ <div class="modes">
+  <div class="mode"><b>plan</b>يقرأ المشروع ويكتب المخطط فقط: لا يغير شيئاً ولا يطلب حتى. لتنفيذه، قم بتغيير الوضع واكتب "امضِ قدماً". <code>/mode plan</code></div>
+  <div class="mode"><b>strict</b>يطلب نعم/لا لكل ما ليس للقراءة فقط. <code>/mode strict</code></div>
+  <div class="mode"><b>normal</b> (افتراضي) عمليات كتابة تلقائية مع لقطة شاشة؛ نعم/لا للأوامر المحفوفة بالمخاطر. <code>/mode normal</code></div>
+  <div class="mode"><b>auto</b> لا يوجد نعم/لا. الأوامر التي تبقى داخل المجلد تبدأ من تلقاء نفسها؛ أما تلك التي لها تأثيرات خارجية (النظام، الشبكة، <code>git push</code>، التثبيتات) فتختار بين التشغيل (run)، التخطي (skip) أو الإيقاف (stop). <code>/mode auto</code></div>
+ </div>
+ <p>في التطبيق يمكنك تغيير الوضع من الدرع الموجود أسفل المربع أو، على جهاز الكمبيوتر، باستخدام <b>Shift+Tab</b>. في <b>الإعدادات → الأذونات</b> يوجد أيضاً <b>custom</b>: أنت تقرر بنداً ببند ما يسألك عنه V.A.B.S، وأي شيء تجيب عليه بـ "دائمًا" ينتهي به المطاف هناك. حقوق المسؤول، الوصول إلى الشبكة للأوامر وأي شيء يغادر المجلد يتطلب السؤال في كل مرة.</p>
+ <p><b>Incognito</b> (الشبح بجوار "محادثة جديدة"، الدردشة فقط): لا يبقى شيء على الكمبيوتر؛ لا تزال النماذج عبر الإنترنت تتلقى ما تكتبه، ما لم تقم بتفعيل "In incognito, only the models on this PC" في الإعدادات → الخصوصية.</p>
+ <div class="block"><b>محظور في كل الأوضاع:</b> حذف المجلد الرئيسي أو النظام، الكتابة على الأقراص، قراءة أو نسخ الأسرار (<code>.env</code>، مفاتيح ssh)، لمس الملفات المدرجة في <code>.agentignore</code>. تنطبق هذه أيضاً على Claude.</div>
+ <div class="cols">
+  <div>
+   <h3>يمكنك دائماً العودة</h3>
+   <p>قبل كل تغيير (بما في ذلك تلك التي يقوم بها Claude والفريق) يحفظ V.A.B.S لقطة خاصة. اكتب «annulla l'ultima modifica» ("تراجع عن آخر تعديل") أو <code>/annulla</code>: يتم التراجع عن الطلب بالكامل، مع خيار نعم/لا. <code>/annulla lista</code> تعرض اللقطات الأخيرة.</p>
+   <h3>تحقق تلقائي بعد كل تغيير</h3>
+   <p>يقوم بتشغيل الاختبارات المتعلقة بالملفات المعدلة، داخل بيئة معزولة (sandbox)، بدون شبكة أو مفاتيح ومع حدود للذاكرة والوقت (حيث لا توجد بيئة معزولة، كما هو الحال في Windows، فهي لا تبدأ من تلقاء نفسها ويشير V.A.B.S إلى ذلك)؛ إذا تغير رمز الأمان فإنه يجرب 27 أمراً خطيراً معروفاً، والتي يجب ألا تمر أبداً دون تأكيد؛ إذا تغيرت ملفات حساسة يقوم Haiku بإعادة قراءة الفرق (diff). إذا فشل شيء ما، يقوم Sonnet بإصلاحه مرة واحدة ويتم تكرار التحقق.</p>
+  </div>
+  <div>
+   <h3>الأسرار والإنفاق</h3>
+   <ul>
+    <li>المفاتيح موجودة فقط في <code>.env</code> أو في خزنة مشفرة؛ يقوم المعقم (sanitizer) بإزالتها من كل ما يذهب إلى النماذج.</li>
+    <li>يتم وضع المزود الذي يتبين أنه مدفوع جانباً حتى تقرر ذلك في الإعدادات → الاتصالات (فحوصات التكوين، تأكيدك بأن الحساب لا يحتوي على فواتير، رد &quot;payment required&quot;)؛ لا يمكنه التحكم في كيفية فوترة المزود لحسابك. ما يكلف مالاً يعمل فقط إذا قمت بتوصيله وسمحت بالإنفاق: مفتاح مدفوع، خطة ChatGPT الخاصة بك، أو Claude باستخدام مفتاح Anthropic API الخاص بك (تسجيل دخول اشتراك Claude متوقف في النسخة العامة). يتم استخدام Gemini فقط بعد <code>./vabs.sh --gemini-terms</code>.</li>
+    <li>القراءة خارج المجلد تتم فقط باستخدام <code>/allow-outside</code>.</li>
+   </ul>
+   <h3>الأجهزة</h3>
+   <p>الهاتف الأول بكلمة مرور المسؤول هو الجهاز الرئيسي. الأجهزة الأخرى هي ضيوف: تطبيق فقط، مجلد خاص بهم، لا توجد ملفات للكمبيوتر حتى تقوم بالموافقة عليها. في الإعدادات → الهاتف يتم تقسيم الأجهزة إلى "Android app" و "الويب": يوجد جهاز رئيسي واحد لكل قناة.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="telefono"><div class="wrap cols">
+ <div>
+  <h2>الهاتف والصوت</h2>
+  <p>يعمل تطبيق الويب عبر Tailscale، عبر HTTPS. <code>./vabs.sh --web-setup</code> يطبع الرابط مع رمز QR؛ تختار كلمة المرور في نافذة التطبيق عند البدء الأول، أو باستخدام <code>--admin-password</code>.</p>
+  <ul>
+   <li><b>Home</b>: هي الدردشة بينما لا تزال فارغة، مع الدائرة، الاسم، الحالة والحصة المستخدمة. في الأعلى تختار دائماً بين <b>Chat</b>، <b>Code</b> و <b>تحدث</b>. رسالتك الأولى تأخذ مكان الدائرة.</li>
+   <li><b>تحدث</b>: نقرة واحدة ويستمع على الفور؛ يجيب بالصوت (Piper: باللغة الإنجليزية أصوات LJSpeech أو Norman، بالإيطالية Paola أو Riccardo؛ قل "change voice"). يعمل حيث كنت، في Chat أو في Code: يظل ذلك الاسم مضاءً بهدوء في الأعلى، والنقر عليه يعيدك إلى الكتابة. نقرة على الترس توقف الاستماع أو العمل. بعد الإجابة يستمر في الاستماع لمدة 7 ثوانٍ.</li>
+   <li><b>Chat</b> (مسؤول): أسئلة، كتابة، بحث في الويب، صور وملفات. لا يقوم بتشغيل أي أوامر ولا يرى مشاريعك؛ الملفات التي يكتبها تبقى في <code>~/progetti/Chat</code>. عندما تكون هناك حاجة للمزيد، يظهر <b>المتابعة في Code</b>: يفتح Code مع طلبك المكتوب بالفعل، وتقوم أنت بإرساله.</li>
+   <li><b>Code</b> (مسؤول): يعمل في المجلد المعروض فوق مربع الرسالة: يقرأ، يغير ويختبر الملفات. نقرة واحدة على المجلد أو على الوضع تغيرهما. تحت الإجابة يذكر عدد الملفات التي قام بتغييرها، مع <b>عرض</b> و <b>تراجع</b>.</li>
+   <li>في Chat و Code يجيب بالصوت فقط إذا تحدثت؛ إذا كتبت، فإنه يجيب كتابةً.</li>
+   <li>«… e avvisami» ("… وأعلمني") أو <code>/bg</code>: تعمل المهمة في الخلفية (بحد أقصى 2) وتتلقى إشعاراً يفتح النتيجة.</li>
+   <li><b>اللغة</b>: يتبع التطبيق لغة الهاتف أو المتصفح (ملفات تعريف الارتباط، ثم لغة المتصفح، ثم لغة جهاز الكمبيوتر)؛ يمكنك تغييرها من <b>الإعدادات ← اللغة</b> (الإيطالية، الإنجليزية، الصينية، الهندية، العربية، الإسبانية، الفرنسية، الألمانية، البرتغالية). تجيب النماذج باللغة المختارة.</li>
+   <li><b>المزيد من اللغات</b> (للمسؤول): فقط اطلب، "أضف البولندية"، في الدردشة أو في الكود، أو اكتب /language add Polish (الاسم بالإيطالية <code>/lingua aggiungi polacco</code>). يسأل V.A.B.S بنعم/لا، ويترجم نصوص التطبيق باستخدام النماذج المجانية، ويقوم بتنزيل صوت إذا كان هناك صوت مجاني، وتظهر اللغة تحت <b>اللغة</b>. إذا توقف في منتصف الطريق، اطلب مرة أخرى وسيستمر من حيث توقف. هناك 70 لغة: 27 منها لها صوت خاص بها، والأخرى تستخدم صوت الهاتف أو المتصفح. الترجمات تلقائية وقد تبدو الجملة غريبة؛ كلمة "نعم" المنطوقة لا تُحتسب في هذه اللغات، اضغط على الزر. لإزالتها: "remove Polish".</li>
+   <li><b>الدردشات المحفوظة</b>: يحتوي <b>الشريط الجانبي على اليسار</b> على قائمة واحدة، مرتبة حسب التاريخ؛ تحت كل عنوان يذكر المكان الذي تحدثت فيه (الدردشة، أو الكود مع المجلد الخاص به). نقرة واحدة تعيد فتح الدردشة، كما يبحث خيار البحث داخل النص (<code>Ctrl+K</code>)، وتعمل النقاط الثلاث بجوار العنوان على إعادة تسميته أو حذفه. على الهاتف، يفتح باستخدام الزر الموجود في أعلى اليسار؛ بينما يفتح القلم الموجود في أعلى اليمين <b>دردشة جديدة</b>. جميع الدردشات التي تم إنشاؤها قبل الإصدار 0.8.0 موجودة في الكود.</li>
+   <li><b>الأدوات</b>: في أسفل الشريط الجانبي توجد الملاحظات، الحالة (مع الاستخدام)، المساعدة، وإيقاف تشغيل الكمبيوتر. أسفلها توجد <b>الإعدادات</b>، مع مربع بحث في الأعلى: المظهر (الألوان)، اللغة، التنبيهات، الصوت، النص الملصق، النماذج، الاتصالات، المهارات، الأذونات، المهام (التي بدأت من الدردشة، المجدولة، المجلدات المراقبة)، الهاتف، الذاكرة، الدردشات المحفوظة، الخصوصية والصيانة.</li>
+    <li><b>التفكير</b>: يختار الزر الموجود فوق المربع مقدار تفكير النموذج قبل الإجابة (تلقائي، منخفض، متوسط، مرتفع، أقصى). المزيد من التفكير يعني بطئاً أكبر واستهلاكاً أكبر للحصة؛ لا ينطبق هذا على الصوت. بجانبه يوجد <b>الويب</b>: بحث تلقائي عند الحاجة، بحث دائم قبل كل إجابة مكتوبة، أو عدم البحث أبداً وعدم فتح أي صفحات، حتى عن طريق الصوت (الأوامر في الكود لا تزال تستخدم الشبكة).</li>
+    <li><b>الذاكرة</b>: يلخص V.A.B.S الدردشات المنتهية، وعندما تذكر دردشة سابقة، يبحث في تلك المحفوظة على الكمبيوتر. الدردشات ترى الدردشات فقط، والكود يرى فقط دردشات نفس المجلد. قم بتشغيلها وإيقافها من الإعدادات ← الذاكرة. في <b>الدردشات المحفوظة</b> يمكنك حذفها جميعاً، أو حذف الدردشات فقط أو دردشات الكود فقط؛ كل منها يأخذ ملخصه معه. في <b>بطاقتك</b>، في نفس الصفحة، تكتب من أنت وكيف تريد الإجابات: تقرأها النماذج في كل دردشة جديدة، حتى النماذج المتصلة بالإنترنت؛ لا يتم ذلك أبداً مع الضيوف أو في وضع التصفح المتخفي.</li>
+   <li><b>الاتصالات</b> (الإعدادات، على الكمبيوتر): الصق مفتاح ذكاء اصطناعي آخر وسيخبرك V.A.B.S ما إذا كان مجانياً أم مدفوعاً. ما يكلف مالاً يظل معطلاً حتى تسمح بالإنفاق؛ الحد الأقصى هو 30 طلباً في اليوم ويمكنك تغييره.</li>
+   <li><b>النص الملصق</b>: إذا تجاوز 4000 حرف، يصبح مرفقاً يمكنك إعادة قراءته أو إزالته أو إعادته إلى المربع. يمكنك إيقاف هذا من الإعدادات.</li>
+   <li><b>التغييرات والمجلدات</b> (الكود): <b>عرض</b>، أسفل الإجابة، يظهر ملفاً تلو الآخر ما غيره الطلب الأخير؛ يتم تغيير المجلد باستخدام الزر الموجود فوق مربع الرسالة أو باستخدام <code>/cartella</code>، فقط داخل <code>~/progetti</code> أو المجلدات المسموح بها على الكمبيوتر باستخدام <code>--web-cartelle</code>.</li>
+   <li><b>أوامر التطبيق</b>: <code>/telefono</code>، <code>/dispositivi</code>، <code>/notifiche</code>، <code>/consumi</code>، <code>/esci-admin</code> تفتح اللوحة المطابقة. <b>مغادرة</b>، على يمين الإعدادات، تزيل صلاحيات المسؤول من ذلك الجهاز: يسأل أولاً، وتحتاج إلى كلمة المرور للعودة.</li>
+   <li><b>تحت كل إجابة</b>: نسخ، استماع (يقرأ الإجابة كاملة بصوت الكمبيوتر أو المتصفح؛ اضغط مرة أخرى للإيقاف)، إعادة توليد (يعيد تنفيذ الإجابة الأخيرة؛ إذا كانت قد غيرت ملفات، أو شغلت أوامر، أو أنشأت ملاحظات ومهام، فإنه يسأل أولاً ويعيد كل شيء إلى حالته؛ عندما لا يكون ذلك ممكناً، لن يظهر الزر)، إبهامان لتقديم الملاحظات، وعلم للإبلاغ عن مشكلة. أنت تكتب الملاحظات على GitHub، وهو عام، وترسلها بنفسك باستخدام حسابك الخاص: لا يتم نسخ السؤال والإجابة. إذا كانت الإجابة تأتي من نموذج مجاني، يمكنك مع الإبهام لأسفل الضغط أيضاً على <b>التعلم من هذا</b>: في المرة القادمة، للأسئلة المشابهة، سيتم تجربة نموذج آخر، ولا يتم إرسال أي شيء. إذا كانت الإجابة تحتوي على صفحة ويب، <b>معاينة</b> تعرضها بدون نصوص برمجية وبدون شبكة.</li>
+   <li><b>رأي ثانٍ</b> (الإعدادات ← النماذج، عند إيقاف Claude): يقوم نموذج مجاني آخر بفحص الإجابة وإخبارك إذا كان يختلف معها. معطل افتراضيًا: لأنه يستهلك حصة أكبر.</li>
+   <li><b>الإشعارات</b>: تأتي فقط من تطبيق الويب (PWA) ("V.A.B.S Web"، المثبت من متصفح Chrome)؛ تطبيق أندرويد وتطبيق الحاسوب الشخصي لا يدعمانها، لذا التنبيهات (Alerts) غير موجودة هناك.</li>
+   <li><b>تطبيق أندرويد</b> (اختياري): في الشريط الجانبي للدردشة، يظهر <b>الإعدادات ← الهاتف ← تطبيق الهاتف</b> العنوان والرمز والملف المطلوب للتثبيت؛ تقوم ببنائه بنفسك باستخدام <code>android/build.sh</code> (لا يوجد على متجر Play). عند تعيينه كمساعد افتراضي، يفتح زر المساعد أو الإيماءة تطبيق V.A.B.S وهو في وضع الاستماع بالفعل؛ "Ok Google, open V.A.B.S" تعمل كما هو الحال مع أي تطبيق. يستخدم الاستماع لغة الواجهة. لا توجد كلمة تنشيط خاصة على الهاتف، ولا يمكنه البدء عندما يكون الهاتف مغلقًا: يجب أن يكون الحاسوب الشخصي قيد التشغيل وTailscale يعمل. المكالمات والرسائل القصيرة والخرائط تفتح فقط بعد النقر عليها.</li>
+  </ul>
+ </div>
+ <div>
+  <h3>الصوت على الحاسوب الشخصي</h3>
+  <ul>
+   <li><code>/voice</code> أو مفتاح F4 في واجهة TUI: تتحدث، وعندما تتوقف يبدأ الطلب من تلقاء نفسه.</li>
+   <li>عبارة التنشيط "agent wake up" («agente svegliati» بالإيطالية): <code>./vabs.sh --wake on</code>، جربها مع <code>--wake prova</code> (اختبار).</li>
+   <li>تتبع العبارة اللغة المختارة على الحاسوب الشخصي باستخدام /language (الاسم بالإيطالية <code>/lingua</code>): الإسبانية «agente despiértate»، الفرنسية «agent réveille-toi»، الألمانية «agent wach auf»، البرتغالية «assistente acorda»؛ الصينية «助手醒醒»، الهندية «एजेंट जागो»؛ العربية تستخدم العبارة الإنجليزية؛ من بين العبارات المضافة، البولندية «agencie obudź się»، الروسية «агент проснись»، الهولندية «assistent word wakker»، التشيكية «agent probuď se»، الكتالونية «agent desperta». البقية تستخدم العبارة الإنجليزية. العبارة التي اخترتها بنفسك تظل خاصة بك.</li>
+  </ul>
+  <p class="note">الصوت على الحاسوب الشخصي (faster-whisper, Vosk: <code>./setup_voice.sh</code>) يتطلب <b>Python 3.11 أو أحدث</b>. مع Python 3.10 يعمل باقي V.A.B.S بشكل طبيعي، ولكن <code>setup_voice.sh</code> و<code>/voice</code> و<code>--wake on</code> تتوقف وتشرح السبب: حزم الصوت لإصدار 3.10 قد تحتوي على ثغرات أمنية معروفة. صوت تطبيق الهاتف لا يعتمد على هذا.</p>
+  <h3>إذا حدث خطأ ما، من الهاتف</h3>
+  <ul>
+   <li>صفحة فارغة في التطبيق: تأكد من أن عنوان الحاسوب الشخصي صحيح ويبدأ بـ https؛ بعد 5 ثوانٍ يعرض التطبيق آخر خطأ.</li>
+   <li>يطلب كلمة مرور المسؤول مرة أخرى: لقد نقرت على "مغادرة" (Leave) بجوار الإعدادات أو انتهت صلاحية جلسة المتصفح (168 ساعة).</li>
+   <li>الصوت لا يستجيب: إدخال VOICE مفعل من قبل المسؤول. أزرار نعم/لا عالقة: يتم إعادة تفعيل الأزرار بعد 25 ثانية.</li>
+   <li>إجابات بطيئة: عادةً ما يكون النموذج المجاني (20-30 ثانية)؛ تظل Groq وGemini متوقفة حتى تقوم بتفعيلها باستخدام <code>--groq-terms</code> أو <code>--gemini-terms</code>.</li>
+   <li>الإشعارات: تأتي فقط من تطبيق الويب (PWA) المثبت من Chrome، وليس من تطبيق أندرويد؛ قم بتفعيل التنبيهات (Alerts) في الإعدادات مرة واحدة.</li>
+   <li>اللغة: تتبع الهاتف أو المتصفح؛ قم بتغييرها في الإعدادات ← اللغة.</li>
+  </ul>
+  <h3>المهام المجدولة</h3>
+  <p>«Ogni lunedì alle 9 controlla i test e avvisami» ("كل يوم اثنين الساعة 9 افحص الاختبارات وأخبرني"): يقوم V.A.B.S بإعداد المهمة، ويطلب نعم/لا وعلى أي أجهزة تريد تلقي الإشعارات. من سطر الأوامر: <code>--job-add NOME --schedule "daily 09:00" --job-prompt "…"</code>، <code>--jobs</code>، <code>/jobs</code>.</p>
+ </div>
+</div></section>
+
+<section class="band" id="windows"><div class="wrap cols">
+ <div>
+  <h2>التثبيت على أي نظام</h2>
+  <p><b>الطريقة الأبسط، ملف واحد</b>: على Windows احفظ <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd">vabs-install.cmd</a> وانقر عليه مرتين؛ على Linux وmacOS قم بتنزيل <a href="https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh">vabs-install.sh</a> وقم بتشغيل <code>bash vabs-install.sh</code>. يسأل أولاً، ثم يقوم بتنزيل V.A.B.S في مجلد <code>vabs</code> في مجلدك الرئيسي ويثبت ما ينقص؛ قم بتشغيله مرة أخرى للتحديث.</p>
+  <p><b>Linux</b> (تم اختباره): <code>./setup.sh</code> للتثبيت، <code>./update.sh</code> للتحديث، <code>./uninstall.sh</code> لإزالة الخدمات، إدخالات التشغيل التلقائي، <code>.venv</code> والسجلات (<code>--purge-data</code> تحذف البيانات أيضًا، بعد التأكيد). <code>.env</code> لا يتم حذفها أبدًا.</p>
+  <p><b>Windows 10/11 x64</b> (تم اختباره جزئيًا على حاسوب Windows 11): <code>powershell -ExecutionPolicy Bypass -File .\install.ps1</code> (<code>-Update</code> للتحديث، <code>-Autostart</code> فقط إذا كنت تريده)، ثم <code>.\vabs.cmd</code>؛ <code>uninstall.ps1</code> لإزالته. لا حاجة لـ WSL ولا حقوق مسؤول؛ أداة الصدفة (shell) تحتاج إلى Git for Windows (Git Bash).</p>
+  <p><b>macOS, Apple Silicon</b> (لم يتم اختباره بعد): باستخدام Homebrew، <code>./setup.sh</code> ثم <code>./vabs.sh</code>، كما في Linux؛ الصوت مع <code>./setup_voice.sh</code>. خطوة بخطوة: MACOS.md.</p>
+  <p><b>Android</b> (تم اختباره على جهاز Samsung): يفتح تطبيق الويب في Chrome ويتم تثبيته باسم "V.A.B.S Web"؛ يوجد أيضاً تطبيق اختياري (انظر "Phone and voice")، تقوم ببنائه على جهاز الكمبيوتر باستخدام <code>./android/build.sh</code>.</p>
+  <p><b>تطبيق سطح المكتب</b> (تم اختباره على Linux؛ على Windows تم اختبار فتح النافذة فقط؛ Mac لم يتم اختباره بعد): بعد التثبيت، يؤدي تشغيل <code>vabs</code> بدون وسائط إلى فتح التطبيق في نافذة (نافذة أصلية حقيقية، مع ميزة الصوت المحلي لـ V.A.B.S؛ إذا لم تكن مثبتة، يفتح في Chrome/Chromium/Edge في وضع التطبيق). على الكمبيوتر الذي يحتوي على V.A.B.S، يقوم بإجراء فحوصات السلامة والتشخيصات عند التشغيل ويعرضها في النافذة؛ على كمبيوتر آخر، قم بتثبيته باستخدام <code>--app-client</code> وسيطلب عنوان ذلك الكمبيوتر.</p>
+  <p><b>iPhone</b> (لم يتم اختباره بعد): تطبيق الويب فقط، من Safari عبر Share → "Add to Home Screen". لا يوجد تطبيق أصلي ولا مساعد نظام (Apple تربط كلاهما بحساب مدفوع).</p>
+  <p class="note">لا يحتوي Windows على <b>نظام حماية (sandbox)</b>، لذا يفشل V.A.B.S في حالة الإغلاق: يطلب كل أمر shell تأكيداً بنعم/لا (حتى في الوضع التلقائي)، ويتم إيقاف أداة Bash الخاصة بـ Claude، وتستخدم الخدمات والمهام المجدولة والتنبيه الصوتي والتشغيل التلقائي Task Scheduler ومجلد Startup (في macOS: launchd). تم تجربة التثبيت والأوامر والمهام المجدولة على جهاز Windows 11؛ أما التطبيق مع الدردشة والميكروفون فلم يتم تجربتهما. macOS متاح فقط على أجهزة GitHub. التفاصيل: PLATFORMS.md.</p>
+ </div>
+ <div>
+  <h3>الخزنة (Vault)</h3>
+  <p><code>--vault-create FILE</code> يقوم بتشفير مفاتيح <code>.env</code> بكلمة مرور (وليس رمز Claude أبداً)؛ على Windows، يقوم <code>--dpapi</code> بربطها بحساب Windows الخاص بك بدلاً من ذلك، بدون كلمة مرور. <code>--vault FILE</code> يستخدمها، <code>--vault-check FILE</code> يسردها دون عرضها، <code>--vault-forget-token FILE</code> يحذف رمز Claude القديم.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="memoria"><div class="wrap cols">
+ <div>
+  <h2>ذاكرة المشروع</h2>
+  <ul>
+   <li><code>STATO.md</code>: الهدف، التغييرات، القرارات والخطوات التالية، يتم تحديثه عند كل رد يغير شيئاً ما.</li>
+   <li><code>VABS.md</code>: ملاحظات («ricorda che…» = "تذكر أن…") وملخصات للدردشات المغلقة؛ <code>/memory</code> يعرضها.</li>
+   <li>في بداية الدردشة، يتلقى Claude بطاقة مشروع: القواعد، خريطة الكود والحالة الأخيرة، في أقل من 3000 رمز (token).</li>
+  </ul>
+ </div>
+ <div>
+  <h3>الدردشات</h3>
+  <p>يتم أرشفة الدردشات المغلقة مضغوطة واستئنافها باستخدام <code>/resume</code>. <code>/copy</code> ينسخ الإجابة الأخيرة، و<code>/copy tutto</code> (الكل) ينسخ الدردشة بأكملها.</p>
+ </div>
+</div></section>
+
+<section class="band" id="comandi"><div class="wrap">
+ <h2>أوامر الدردشة</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>الأمر</th><th>ما يفعله</th></tr></thead>
+  <tbody id="cmds"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="opzioni"><div class="wrap">
+ <h2>خيارات البدء: <code>./vabs.sh …</code></h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>الخيار</th><th>ما يفعله</th></tr></thead>
+  <tbody id="opts"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="cura"><div class="wrap cols">
+ <div>
+  <h2>الصيانة: تتم ذاتياً في الغالب</h2>
+  <ul>
+   <li><b>المراقب</b>: يقوم بين الحين والآخر بإعادة تشغيل التشخيصات وإصلاح ما يمكنه إصلاحه بدون نماذج (فترات التهدئة، البدائل المجانية، الخدمات)؛ ويحول الباقي إلى Claude.</li>
+   <li><b>نماذج مجانية جديدة</b>: يبحث مرة واحدة يومياً عن نماذج مجانية جديدة؛ <b>الإعدادات → النماذج → Look for new models</b> (أو <code>/maintain</code>) يضيف النماذج الجيدة، ويزيل المتقاعدة منها ويحدث القوائم في Connections؛ <code>/maintain prova</code> يقوم بالبحث فقط. "الترتيب" (<code>/tune apply</code>) يضع في المقدمة النماذج التي قدمت أفضل الإجابات.</li>
+   <li><b>نسخ احتياطي للبيانات</b>: مرة واحدة يومياً عند البدء، يتم حفظ آخر 7 نسخ في <code>~/.local/share/vabs/backups</code>، بما في ذلك الملاحظات (بدون <code>.env</code>). يتم الحفظ على نفس القرص: قم بنقل نسخة خارج الكمبيوتر من وقت لآخر. الآن: <code>--backup</code>.</li>
+   <li><b>تحديثات Claude Code</b>: عند كل إصدار جديد، يتحقق V.A.B.S من أن الخيارات التي يستخدمها لا تزال موجودة (تشخيصات «claude-cli»).</li>
+  </ul>
+ </div>
+ <div>
+  <h3>عند حدوث خطأ</h3>
+  <ul>
+   <li><code>./vabs.sh --diagnostica</code> (أضف <code>--live</code> لاختبار الموفرين) و <code>--controlli</code>.</li>
+   <li><code>/ripara</code> (إصلاح): إصلاحات آمنة، ثم Claude مع الاختبارات.</li>
+   <li><code>/quota</code>: الرموز المستخدمة وموعد إعادة شحنها؛ <code>/quota riprova</code> (إعادة المحاولة) يعيد ضبط فترات الانتظار.</li>
+   <li><code>/chiave groq</code> (أو gemini, openrouter, nvidia)، أو الإعدادات → الاتصالات لأي ذكاء اصطناعي: يضيف مفتاحاً؛ أنت فقط من تقوم بكتابته.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band alt" id="autocontrollo"><div class="wrap cols">
+ <div>
+  <h2>دع V.A.B.S يفحص نفسه</h2>
+  <p>انسخ هذا النص إلى V.A.B.S (TUI أو الطرفية، في مجلد المشروع، الوضع العادي). يقوم بتشغيل الفحوصات التي لا تحتاج إليك ويبلغ عن النتائج الحقيقية، دون المساس بالملفات. تستغرق المجموعة بضع دقائق.</p>
+  <h3>ما يمكنه فحصه ذاتياً</h3>
+  <ul>
+   <li><span class="tag y">نعم</span> ملفات الاختبار الآلي الـ 197 في مجلد <code>tests/</code>، التشخيصات، السلامة، توافق Claude Code</li>
+   <li><span class="tag y">نعم</span> الإجابات بدون نماذج (الحساب، الوقت)، التوجيه المعلن في أسطر ◆</li>
+   <li><span class="tag n">لا</span> الهاتف، الإشعارات، الصوت، التشغيل التلقائي، أجهزة الكمبيوتر الأخرى: تحتاج إلى تدخلك اليدوي</li>
+  </ul>
+  <p class="note">تستخدم الاختبارات نماذج وهمية وبدون شبكة: "all green" تعني أن الكود يقوم بما تتوقعه الاختبارات، وليس أنه تم تجربة كل ميزة بشكل فعلي.</p>
+  <h3>اختبار ذاتي كامل: كل فحص، ويقوم بإصلاح نفسه</h3>
+  <p class="note"><b>فقط في بيئة تطوير المؤلف:</b> يستخدم الاختبار الذاتي الكامل مستندات ونصوص اختبار ليست جزءاً من هذا التوزيع. هنا <code>/autocollaudo</code> و <code>--autocollaudo</code> تشير إلى ذلك ولا تُجري أي فحوصات؛ أما فحص السلامة الموجود بجانب هذا فيعمل دائماً.</p>
+  <p>في هذا التوزيع، فحص السلامة الموجود بجانب هذا هو الطريقة التي تجعل V.A.B.S يتحقق من نفسه: فهو يُشغل مجموعة الاختبارات، والتشخيصات، وفحوصات السلامة، ويُبلغ عن النتائج دون تعديل أي شيء.</p>
+ </div>
+ <div>
+  <button class="copy" id="cp" type="button">انسخ النص الخاص بـ V.A.B.S</button>
+  <pre id="prompt">فحص سلامة V.A.B.S. لا تقم بتعديل أي ملف ولا تصلح أي شيء: فقط أبلغ عن النتائج. أجب باللغة الإنجليزية. 1) قم بتشغيل ./vabs.sh --controlli و ./vabs.sh --diagnostica وأبلغ عن جميع الأسطر التي تحتوي على ATTENZIONE (تحذير) أو ERRORE (خطأ) (إذا لم تكن هناك أي منها، اكتب "none"). 2) قم بتشغيل مجموعة الاختبارات باستخدام run_bash ومهلة 600: for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) &lt; /dev/null | tail -1; done (وهو أمر قسم "المساهمة والاختبارات" في ملف README). إذا لم ينتهِ في الوقت المحدد، قسّم قائمة الاختبارات إلى نصفين وقم بتشغيل النصفين واحداً تلو الآخر. 3) لكل اختبار، أبلغ عن سطره الأخير كما هو. ثم اكتب: كم عدد الاختبارات التي نجحت (OK)، ولكل اختبار فاشل، اكتب الاسم والخطأ الدقيق المنسوخ من المخرجات (قم بتشغيله مرة أخرى بمفرده باستخدام python -m tests.NAME لرؤية الخطأ الكامل). 4) اختم بسطر واحد: "ALL OK" أو "PROBLEMS: …". لا تختلق نتائج: إذا لم يبدأ أمر ما، فاذكر ذلك.</pre>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">تم تحديث الدليل في 31 ديسمبر 2026، بعد الإصدار 0.8.1 (ترجمة للدليل الإيطالي؛ إذا اختلف الاثنان، تسود النسخة الإيطالية). الاختبارات تجتاز أيضاً على macOS و Windows و Linux ARM في GitHub CI، باستخدام نماذج وهمية؛ لم يتم تجربة كل ميزة بشكل حقيقي، ولا شيء منها على جهاز Mac أو iPhone حقيقي. على جهاز Windows 11 حقيقي، تم تجربة التثبيت، والأوامر، والمهام المجدولة، ومخرجات الصوت، وفتح نافذة التطبيق، وإلغاء التثبيت، قبل آخر إصلاحات الأمان.</div></footer>
+
+<script>
+{
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const row = ([a, b]) => `<tr><td data-l="Command"><code>${esc(a)}</code></td><td data-l="What it does">${esc(b)}</td></tr>`;
+const cmds = [
+ ["/help", "قائمة الأوامر"], ["/status", "حالة النماذج المجانية"], ["/mode plan|strict|normal|auto", "كيف يطلب التأكيد (انظر الأمان)"],
+ ["/clear", "محادثة جديدة من الصفر"], ["/new", "محادثة جديدة؛ تبقى السابقة في السجل"], ["/history [attive|chiuse|programmate]", "سجل المحادثات (نشطة | مغلقة | مجدولة)"],
+ ["/resume [id|ultima]", "يستأنف محادثة محفوظة (ultima = الأخيرة)"], ["/ctx", "ملخص المحادثة"], ["/copy [tutto|schermo]", "ينسخ الإجابة الأخيرة، أو المحادثة بأكملها (tutto)، أو الشاشة (schermo)"],
+ ["/autocollaudo [rapido|ripristina]", "(بيئة التطوير فقط) يُشغل جميع الفحوصات بنفسه (rapido = سريع)، ويصلح نفسه في الوضع التلقائي، ويعود إلى النسخة الاحتياطية (ripristina = استعادة) إذا ساءت الأمور"],
+ ["/annulla [lista]", "يتراجع عن آخر تغيير في الملفات (نعم/لا) أو يعرض اللقطات (lista = قائمة)"], ["/voice [lingua]", "أملِ الطلب باستخدام الميكروفون (lingua = اللغة)؛ يبدأ من تلقاء نفسه عندما تتوقف عن الكلام"],
+ ["/cervello [on|off]", "Claude (العقل) تشغيل أو إيقاف، الاستخدام"], ["/quota [riprova]", "الرموز (tokens) المستخدمة وإعادة شحن النماذج (riprova = إعادة المحاولة)"], ["/memory", "يعرض VABS.md"],
+ ["/free [confirm X|all|recheck]", "ما هو مجاني وما هو مخصص جانباً"], ["/providers", "المزودون والنماذج"], ["/collegamenti", "(بالإنجليزية: /links) مفاتيح الذكاء الاصطناعي الأخرى: مجانية أو مدفوعة، تشغيل أو إيقاف"], ["/chiave NOME [togli|come]", "يضيف أو يزيل مفتاح مزود مجاني (NOME = الاسم، togli = إزالة، come = كيف)"],
+ ["/tune [apply]", "يعيد ترتيب المزودين بناءً على النتائج الحقيقية"], ["/maintain [prova]", "يبحث عن نماذج مجانية جديدة، ويستبدل النماذج المتقاعدة ويحدث الإعدادات (prova = بحث فقط)"],
+ ["/watch add|remove|list|check|summary", "يراقب الملفات وسلامة النظام بدون رموز (tokens)"], ["/jobs [on|off|remove|run NOME]", "المهام المجدولة"],
+ ["/bg [N]", "مهام الخلفية (تطبيق الويب)"], ["/diagnostica [live]", "فحص السلامة"], ["/ripara [solo]", "الإصلاح الذاتي"],
+ ["/allow-outside", "يسمح بالقراءة خارج المجلد"], ["/quit", "خروج"]
+];
+const opts = [
+ ["--tui", "واجهة اللوحة"], ["-p \"…\"", "طلب واحد، ثم يخرج"], ["--dir CARTELLA", "مجلد العمل"], ["--mode plan|strict|normal|auto", "وضع التأكيد عند البدء"],
+ ["--resume [ID]", "يستأنف محادثة (بدون معرف يستأنف الأخيرة)"], ["--history", "قائمة المحادثات"], ["--diagnostica [--live]", "فحص السلامة (0 سليم، 1 تحذير، 2 أخطاء)"],
+ ["--controlli", "فحوصات السلامة التي تتم عند البدء"], ["--backup", "نسخ احتياطي للبيانات الآن"], ["--autocollaudo [rapido|ripristina]", "(بيئة التطوير فقط) اختبار ذاتي كامل (انظر أدناه)"], ["--web", "خادم لتطبيق الهاتف"], ["--web-setup", "رابط ورمز QR للتطبيق"],
+ ["--admin-password", "كلمة مرور المحادثة والكود في التطبيق"], ["--wake on|off|status|prova", "عبارة التنبيه الصوتي (prova = اختبار)"],  ["--autostart on|off|status", "يفتح V.A.B.S عند كل تسجيل دخول لسطح المكتب"], ["--desktop", "اختصار سطح المكتب"], ["--ollama-permesso", "قاعدة لبدء خدمة نظام Ollama بدون كلمة مرور (مطلوبة فقط إذا كان ~/.ollama/models فارغاً)"],
+ ["--vault-create FILE", "يشفر مفاتيح .env في خزنة محلية (--dpapi على Windows)"], ["--vault-check FILE", "يسرد مفاتيح الخزنة"], ["--vault-forget-token FILE", "يحذف رمز Claude القديم"], ["--gemini-terms", "شروط Google لـ Gemini: تأكيد أو إلغاء"], ["--vault FILE", "يستخدم مفاتيح الخزنة"],
+ ["--jobs · --job-add · --job-remove", "المهام المجدولة (مع --schedule و --job-prompt)"], ["--maintain · --tune [--apply]", "صيانة النماذج المجانية"],
+ ["--watch …", "مراقبة مجلد"], ["--free", "ما هو مجاني وما هو مخصص جانباً"]
+];
+document.getElementById("cmds").innerHTML = cmds.map(row).join("");
+document.getElementById("opts").innerHTML = opts.map(([a, b]) => row([a, b]).replace('data-l="Command"', 'data-l="Option"')).join("");
+const lang = document.getElementById("lang");
+const keepAnchor = () => { lang.href = "guida.html" + location.hash; };
+addEventListener("hashchange", keepAnchor); keepAnchor();
+const btn = document.getElementById("cp");
+btn.addEventListener("click", async () => {
+ try { await navigator.clipboard.writeText(document.getElementById("prompt").textContent); btn.textContent = "تم النسخ"; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById("prompt")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected: press Ctrl+C"; }
+ setTimeout(() => { btn.textContent = "Copy the text for V.A.B.S"; }, 2500);
+});
+}
+</script>
+</body>
+</html>

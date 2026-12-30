@@ -24,7 +24,7 @@ las pausas de más de 1,5 s están acortadas. [La misma ejecución en vídeo](do
 > **Plataforma:** probado a fondo en hardware real solo en **Linux x86_64** (Debian 13, Python 3.13). **Windows 10/11 x64** funciona
 > de forma nativa (sin WSL) y **macOS** (Apple Silicon) también; Windows está **probado en parte**, macOS **nunca a mano** (solo las pruebas automáticas, en los Mac de GitHub): mismas funciones que en Linux (tabla
 > más abajo), pero sin jaula completa en Windows (cada comando pregunta Sí/No). Detalles:
-> [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md).
+> [docs/es/PLATFORMS.md](docs/es/PLATFORMS.md).
 
 ## Por qué V.A.B.S
 
@@ -111,6 +111,19 @@ Elige tu sistema. En todos necesitas **Python 3.10–3.13** (mejor 3.11 o superi
 `git` y **al menos una clave API gratuita** (OpenRouter; Groq y Gemini tras confirmar sus condiciones, ver abajo).
 Bastan 4 GB de RAM sin modelos locales. No hacen falta permisos de administrador, salvo `sudo` para `apt` en Linux.
 
+**La forma más sencilla: un solo archivo.** Pregunta antes de empezar, descarga V.A.B.S en la carpeta `vabs` de tu carpeta personal, instala lo que falta y se puede volver a ejecutar para actualizar.
+
+**Windows:** guarda [vabs-install.cmd](https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.cmd) (clic derecho, «Guardar enlace como») y haz doble clic. Windows puede avisar de que el archivo es desconocido: no está firmado. Antes puedes abrirlo con el Bloc de notas y leerlo.
+
+**Linux (Debian, Ubuntu) y macOS** (con Homebrew), en la terminal:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/bsimone0/vabs/main/vabs-install.sh
+bash vabs-install.sh
+```
+
+O paso a paso:
+
 ### Linux (Debian, Ubuntu y derivados)
 
 ```bash
@@ -143,7 +156,7 @@ open -e .env
 ```
 
 `setup.sh` instala Python 3.13, git y ripgrep con Homebrew, y luego los mismos paquetes verificados que en Linux.
-Paso a paso: [docs/en/MACOS.md](docs/en/MACOS.md).
+Paso a paso: [docs/es/MACOS.md](docs/es/MACOS.md).
 
 ### Windows 10/11 x64 (probado en parte en un PC real (Windows 11 Home, 4 GB))
 
@@ -160,10 +173,10 @@ notepad .env
 ```
 
 `-ExecutionPolicy Bypass` vale solo para ese proceso de PowerShell. Añade `-Voice` para instalar también la voz.
-Paso a paso: [docs/en/WINDOWS.md](docs/en/WINDOWS.md).
+Paso a paso: [docs/es/WINDOWS.md](docs/es/WINDOWS.md).
 
 Qué cambia entre los tres sistemas: sección [Linux, macOS y Windows](#linux-macos-and-windows).
-Guía completa, voz, actualizaciones, desinstalación y ajustes: **[docs/en/INSTALL.md](docs/es/INSTALL.md)**.
+Guía completa, voz, actualizaciones, desinstalación y ajustes: **[docs/es/INSTALL.md](docs/es/INSTALL.md)**.
 
 ## Claves API gratuitas
 
@@ -354,7 +367,7 @@ el PC. Detalles: [SECURITY.md](SECURITY.es.md#privacy).
 ## Configuración
 
 Las claves van en `.env` (sección de arriba, `/key` en el chat, o Ajustes → Conexiones). Otros ajustes (límites de la jaula, confianza de los dispositivos, memoria de los modelos
-locales): tabla «Useful settings» en [docs/en/INSTALL.md](docs/es/INSTALL.md). Las reglas que das a Claude en `CLAUDE.md`
+locales): tabla «Useful settings» en [docs/es/INSTALL.md](docs/es/INSTALL.md). Las reglas que das a Claude en `CLAUDE.md`
 (globales y por proyecto) valen también para V.A.B.S.
 
 <a id="linux-macos-and-windows"></a>
@@ -381,11 +394,11 @@ Solo en Linux: horarios `cal:<…>`, `--ollama-permission` (en los demás no hac
 ## Límites conocidos
 
 - Probado a fondo en un ordenador real solo en **Linux x86_64** (Debian 13, Python 3.13). Windows: en parte, en un solo PC.
-  macOS y Linux ARM: solo las pruebas automáticas, en las máquinas de GitHub ([docs/en/PLATFORMS.md](docs/en/PLATFORMS.md)).
+  macOS y Linux ARM: solo las pruebas automáticas, en las máquinas de GitHub ([docs/es/PLATFORMS.md](docs/es/PLATFORMS.md)).
 - **La voz sigue el idioma de la interfaz**: en inglés, las voces Piper `en_US-ljspeech-medium` y
   `en_US-norman-medium` (dominio público), el modelo inglés de Vosk y la frase de activación «agent wake up»; con `/language it`
   las italianas (Paola, Riccardo, «agente svegliati»). Voces y modelos se descargan la primera vez, comprobando sus huellas
-  SHA-256. Las frases de activación de los demás idiomas se probaron solo con voces sintéticas; chino, hindi y árabe usan la inglesa, y en chino y hindi lee la voz del navegador (en la app de Android, la voz instalada en el teléfono). Los idiomas añadidos
+  SHA-256. Las frases de activación de los demás idiomas se probaron solo con voces sintéticas; el árabe usa la inglesa. En hindi, y en chino cuando un texto contiene palabras en letras latinas, lee la voz del navegador (en la app de Android, la voz instalada en el teléfono). Los idiomas añadidos
   los traducen los modelos gratuitos, no un hablante nativo. A Claude y a los modelos gratuitos se les pide responder en el idioma de la interfaz: es una
   instrucción que un modelo a veces puede ignorar.
 - Jaula completa para los comandos solo en Linux (ver la tabla de arriba); la voz en el PC requiere Python 3.11+.
@@ -393,19 +406,19 @@ Solo en Linux: horarios `cal:<…>`, `--ollama-permission` (en los demás no hac
 
 ## Documentación
 
-| Documento | English | Italiano |
+| Documento | Español | Italiano |
 |---|---|---|
-| Resumen | [README.md](README.md) | [README.it.md](README.it.md) |
-| Guía completa (página HTML) | [docs/guide.html](docs/guide.html) | [docs/guida.html](docs/guida.html) |
-| Instalación (Linux, Windows), ajustes | [docs/en/INSTALL.md](docs/en/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
-| Plataformas y límites | [docs/en/PLATFORMS.md](docs/en/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
-| Windows paso a paso (probado en parte en un PC real (Windows 11 Home, 4 GB)) | [docs/en/WINDOWS.md](docs/en/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
-| macOS paso a paso (aún sin probar en un Mac real) | [docs/en/MACOS.md](docs/en/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
-| Seguridad y privacidad | [SECURITY.md](SECURITY.md) | [SECURITY.it.md](SECURITY.it.md) |
-| Contribuir | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
-| Cambios | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
+| Resumen | [README.es.md](README.es.md) | [README.it.md](README.it.md) |
+| Guía completa (página HTML) | [docs/guide.es.html](docs/guide.es.html) | [docs/guida.html](docs/guida.html) |
+| Instalación (Linux, Windows), ajustes | [docs/es/INSTALL.md](docs/es/INSTALL.md) | [docs/it/INSTALLAZIONE.md](docs/it/INSTALLAZIONE.md) |
+| Plataformas y límites | [docs/es/PLATFORMS.md](docs/es/PLATFORMS.md) | [docs/it/PIATTAFORME.md](docs/it/PIATTAFORME.md) |
+| Windows paso a paso (probado en parte en un PC real (Windows 11 Home, 4 GB)) | [docs/es/WINDOWS.md](docs/es/WINDOWS.md) | [docs/it/WINDOWS.md](docs/it/WINDOWS.md) |
+| macOS paso a paso (aún sin probar en un Mac real) | [docs/es/MACOS.md](docs/es/MACOS.md) | [docs/it/MACOS.md](docs/it/MACOS.md) |
+| Seguridad y privacidad | [SECURITY.es.md](SECURITY.es.md) | [SECURITY.it.md](SECURITY.it.md) |
+| Contribuir | [CONTRIBUTING.es.md](CONTRIBUTING.es.md) | [CONTRIBUTING.it.md](CONTRIBUTING.it.md) |
+| Cambios | [CHANGELOG.es.md](CHANGELOG.es.md) | [CHANGELOG.it.md](CHANGELOG.it.md) |
 | Licencias de terceros | [docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md) | [docs/it/LICENZE-TERZE-PARTI.md](docs/it/LICENZE-TERZE-PARTI.md) |
-| Glosario IT/EN | [docs/GLOSSARY.md](docs/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| Glosario IT/EN | [docs/es/GLOSSARY.md](docs/es/GLOSSARY.md) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 
 Los documentos se escriben en italiano y se traducen: si dos versiones difieren, prevalece la italiana.
 La licencia es el texto oficial en inglés de la GNU GPL en [LICENSE](LICENSE), que no se traduce.
@@ -419,7 +432,7 @@ source .venv/bin/activate
 for t in tests/test_*.py; do python -m tests.$(basename "$t" .py) < /dev/null | tail -1; done
 ```
 
-Qué cambió en cada versión: [CHANGELOG.md](CHANGELOG.md).
+Qué cambió en cada versión: [CHANGELOG.es.md](CHANGELOG.es.md).
 ## Descargo de responsabilidad
 
 V.A.B.S es software experimental que se ofrece **«tal cual», sin ninguna garantía** (secciones 15-16 de la [LICENSE](LICENSE)).

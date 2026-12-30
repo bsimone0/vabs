@@ -7,6 +7,10 @@ body:
       value: |
         **This page is public.** Do not paste private questions or answers, names, paths, keys, tokens or passwords: describe them in your own words.
         **Questa pagina è pubblica.** Non incollare domande o risposte private, nomi, percorsi, chiavi, token o password: descrivile con parole tue.
+        **中文:** 此页面是公开的。请勿粘贴私人问题或回答、姓名、路径、密钥、令牌或密码:用自己的话描述。可以用中文填写。
+        **हिन्दी:** यह पेज सार्वजनिक है। निजी सवाल या जवाब, नाम, पथ, कुंजियाँ, टोकन या पासवर्ड न चिपकाएँ: अपने शब्दों में बताएँ। आप हिन्दी में लिख सकते हैं।
+        **Español:** esta página es pública. No pegues preguntas ni respuestas privadas, nombres, rutas, claves, tokens ni contraseñas: descríbelo con tus palabras. Puedes escribir en español.
+        **العربية:** هذه الصفحة عامة. لا تلصق أسئلة أو أجوبة خاصة أو أسماء أو مسارات أو مفاتيح أو رموزًا أو كلمات مرور: صِفها بكلماتك. يمكنك الكتابة بالعربية.
   - type: input
     id: rating
     attributes:

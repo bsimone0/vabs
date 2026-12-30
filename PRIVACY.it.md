@@ -24,6 +24,8 @@ un'informazione, non una consulenza legale; V.A.B.S non dichiara la conformità 
 | Immagini che gli chiedi di guardare (`view_image`) | un provider gratuito con visione | solo quando lo chiedi |
 | Ricerche web e pagine pubbliche lette dall'agente | DuckDuckGo (o il SearXNG che imposti) e i siti aperti; vedono l'IP del PC e il testo della ricerca, che può contenere parti del tuo messaggio | solo per ricerche / letture di pagine (anche per gli ospiti); nell'app il pulsante «Web» le spegne per te («Mai») o cerca con le parole di ogni tuo messaggio scritto («Sempre») |
 | I testi dei pulsanti dell'app, da tradurre (nessun dato tuo) | un provider gratuito di testo | solo quando aggiungi una lingua |
+| La tua scheda (Impostazioni → Memoria), se la scrivi | il modello che ti risponde | a ogni chat nuova; mai ospiti o incognito |
+| Domanda e risposta, per il secondo parere | un altro fornitore di testo gratuito | solo se lo accendi (Impostazioni → Modelli), quando Claude è spento |
 | Tutto | da nessuna parte | con i modelli locali di Ollama (offline) |
 
 Le chiavi e i dati sensibili che V.A.B.S riconosce vengono oscurati prima dell'invio; le immagini non si possono

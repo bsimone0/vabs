@@ -1,6 +1,6 @@
 # Platforms: requirements and limits
 
-**Language:** English · [Italiano](../it/PIATTAFORME.md)
+**Language:** English · [Italiano](../it/PIATTAFORME.md) · [中文](../zh/PLATFORMS.md) · [हिन्दी](../hi/PLATFORMS.md) · [Español](../es/PLATFORMS.md) · [العربية](../ar/PLATFORMS.md)
 
 | | Linux x86_64 | Linux ARM (aarch64) | macOS | Windows 10/11 x64 | Android | iPhone |
 |---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ every command asks Yes/No. No RAM/process limits. Services, jobs and autostart u
 with an explanation (no fallback without hashes). On Windows use Python from python.org, not the Microsoft Store one.
 
 **Language:** the interface is in English or Italian on every platform; the app also in Chinese, Hindi, Arabic, Spanish, French, German, Portuguese and the languages you add (English by default, `/language` or `/lingua`,
-`VABS_LANG`). The documentation is in English and Italian.
+`VABS_LANG`). The documentation is in English and Italian, and the main pages also in Chinese, Hindi, Spanish and Arabic.
 
 ## Why Windows has no sandbox, and what V.A.B.S does about it
 
