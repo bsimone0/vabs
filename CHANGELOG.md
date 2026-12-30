@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- App: answers are easier to read, with headings, lists, tables, quotes and links. A link always shows its real address and opens only after you say yes; images inside an answer are never loaded, because they could carry data out.
+- PDF, Word (.docx) and Excel (.xlsx) files can be read by every model, free and local ones included. What you would not see by opening the file (hidden rows and sheets, white or tiny text, tracked deletions, comments) is left out and reported; in PDFs it cannot be separated, so V.A.B.S warns you. The text counts as external content. Scans without text and password-protected files are not read, and it says so. New dependency: pypdf (BSD-3-Clause).
 - App on a new PC: it opens even without any key, says "Connect a model to get started" and takes you to the page with the free ones, also when the only key you added still has to be confirmed. The first password is chosen in the start window, no longer in the terminal.
 - App: "Regenerate" also after commands, notes and scheduled jobs, when everything they did can be put back (on Linux, inside the sandbox, without network). It asks first and lists what goes away.
 - App: Settings → Jobs shows the work started from the chat and the folders being watched, next to the scheduled jobs.
@@ -54,6 +56,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Windows: on a slow or busy PC the app said it could not start when the checks took more than a minute. Now it waits and says so.
 - Windows: `install.ps1 -Voice` also downloads the voices, and the diagnostics no longer suggests running it again.
 - App, voice: a phone call or unplugged headphones stop the answer instead of skipping to the next piece.
+- "... and notify me" (work in the background) was promised in every language but understood only in Italian. Now it works in all the app's languages.
 - App on Linux: with Ollama off, the trial of the new code always failed and the service did not restart after an update.
 - Free models that use up their space thinking are no longer rejected at the first try.
 - "What did we say…" and similar questions now search the earlier chats in more of the ways people ask, in all the app's languages.

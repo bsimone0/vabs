@@ -29,7 +29,7 @@ Tutte le licenze dei pacchetti sono compatibili con la GPL-3.0.
 | GPL-3.0-or-later | piper-tts 1.9.0 (per questo anche V.A.B.S non può essere distribuito con licenze più permissive) |
 | MIT | annotated-types 0.8.0, anyio 4.16.0, coloredlogs 15.0.1, exceptiongroup 1.3.2, h11 0.16.0, humanfriendly 10.1, jiter 0.18.0 / 0.19.0, linkify-it-py 2.2.0, markdown-it-py 4.3.0, mdit-py-plugins 0.7.0, mdurl 0.1.2, onnxruntime 1.23.2 / 1.32.0, pathvalidate 3.3.1, platformdirs 4.12.4 / 4.14.9, pydantic 2.14.4, pydantic-core 2.50.5, rich 15.0.0, textual 8.2.8, typing-inspection 0.4.5 |
 | MIT-0 | cffi 2.1.1 |
-| BSD-3-Clause | httpcore 1.0.9, httpx 0.29.0, idna 3.20, protobuf 7.36.2, psutil 7.2.2, pycparser 3.11 / 3.12, python-dotenv 1.2.4 |
+| BSD-3-Clause | httpcore 1.0.9, httpx 0.29.0, idna 3.20, protobuf 7.36.2, psutil 7.2.2, pycparser 3.11 / 3.12, pypdf 7.4.2, python-dotenv 1.2.4 |
 | BSD-2-Clause | pygments 2.21.0 |
 | BSD-3-Clause | pywebview 6.2.1 (finestra nativa dell'app desktop, opzionale: `requirements-app.lock`) |
 | LGPL-2.1-or-later | PyGObject 3.58.2 (solo Linux, opzionale, installato da PyPI; pycairo 1.29.2: LGPL-2.1-only OR MPL-1.1) |

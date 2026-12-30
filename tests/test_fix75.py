@@ -25,11 +25,11 @@ def test_catalogo_e_prove_automatiche():
         return
     items = autotest.catalog(ROOT)
     ids = [i.id for i in items]
-    assert len(items) >= 116 and {"A1", "M1", "N4", "O14", "Z5"} <= set(ids)
-    m1 = next(i for i in items if i.id == "M1")
-    assert m1.sec.startswith("M") and "avvia.sh" in m1.how and "<code>" not in m1.how
+    assert len(items) >= 116 and {"A1", "P4", "N4", "O14", "Z5"} <= set(ids) and "M1" not in ids   # la chiavetta è ritirata da fix128
+    p2 = next(i for i in items if i.id == "P2")
+    assert p2.sec.startswith("P") and "prova.txt" in p2.how and "<code>" not in p2.how
     sc = autotest.scripted_ids(ROOT)
-    assert {"B1", "D5", "G2", "J3", "A4", "B10", "A1", "C8"} <= sc and "M1" not in sc
+    assert {"B1", "D5", "G2", "J3", "A4", "B10", "A1", "C8"} <= sc and "P2" not in sc
     assert "test_fix75" in autotest.suite_names(ROOT)
 
 

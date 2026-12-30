@@ -20,7 +20,7 @@ from vabs import background, i18n
 HANDLE = r"""
 let fresh = false;
 let aiEl = null, aiBuf = "", thinkEl = null, lastAi = "", replay = false; const tools = [], read = [];
-function stick() { return true; } function md(s) { return esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>"); } function plain(s) { return s; }
+function stick() { return true; } function md(s) { return esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>"); } function mdPaint(el, s) { el.innerHTML = md(s); } function plain(s) { return s; }
 function copyRow() {} function say(t) { read.push(t); } function paintSub() {} function isMeta() { return false; }
 const bolle = () => said.map((x, i) => [x[0], $("riga" + i).innerHTML || x[1], $("riga" + i).c.has("ko")]);
 """

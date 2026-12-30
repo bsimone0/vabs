@@ -94,8 +94,8 @@ def test_mac_vero_setsid():
         print("SALTATO: serve un Mac vero (CI)"); return
     assert sandbox_os.mac_available(), sandbox_os.why_not()
     with tempfile.TemporaryDirectory(dir=Path.home()) as t:
-        d = Path(t); fuori, pid_fuori = _staccato(d)
-        cmd = ("/usr/bin/perl -MPOSIX=setsid -e 'exit if fork; setsid(); open F,\">\",\"pid.tmp\"; print F $$; close F; rename \"pid.tmp\",\"pid\"; sleep 40' "
+        d = Path(t); fuori, pid_fuori = _staccato(d, 600)   # sul Mac della CI la prova dura quasi un minuto
+        cmd = ("/usr/bin/perl -MPOSIX=setsid -e 'exit if fork; setsid(); open F,\">\",\"pid.tmp\"; print F $$; close F; rename \"pid.tmp\",\"pid\"; sleep 300' "
                "</dev/null >/dev/null 2>&1; while [ ! -f pid ]; do sleep 0.1; done")
         qui = os.getcwd(); os.chdir(d)
         try:
@@ -104,7 +104,13 @@ def test_mac_vero_setsid():
             pid = int((d / "pid").read_text()); assert _vivo(pid), "il processo staccato non è sopravvissuto: la prova non prova niente"
             os.kill(pid, signal.SIGKILL); (d / "pid").unlink()
             assert sandbox.run(cmd, d, timeout=30)[0] == 0
-            assert _morto(int((d / "pid").read_text()), 2) and _vivo(pid_fuori)
+            pid = int((d / "pid").read_text())
+            if not _morto(pid, 2):
+                import ctypes
+                lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib"); chiedi = lambda p, op, via: lib.sandbox_check(p, op, 1, ctypes.c_char_p(os.fsencode(str(via))))
+                os.kill(pid, signal.SIGKILL)
+                raise AssertionError(("il processo staccato è sopravvissuto", pid in sandbox_os._my_pids(), chiedi(pid, b"file-read-data", "/private/tmp/x"), chiedi(pid, b"file-write-data", d.resolve() / "x"), chiedi(pid, b"file-read-data", Path.home() / ".ssh/x")))
+            assert _vivo(pid_fuori), "chiuso anche un processo fuori dalla gabbia"
         finally:
             os.chdir(qui); fuori.kill(); fuori.wait()
 

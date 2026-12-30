@@ -266,7 +266,7 @@ def test_uscita_di_un_comando():
     box.router.san.add_secret(LUNGA, "KEY")
     (d / "dati.txt").write_text("x" * 100 + LUNGA + "\n", encoding="utf-8")
     chi = "$(echo ZGF0aS50eHQ= | base64 -d)"   # «dati.txt», senza nominarlo
-    for c in ("base64 ", "rev ", "od -c ", "od -An -tx1 ", "base64 -w0 "):
+    for c in ("base64 -i ", "rev ", "od -c ", "od -An -tx1 ") if sys.platform == "darwin" else ("base64 ", "rev ", "od -c ", "od -An -tx1 ", "base64 -w0 "):   # il base64 del Mac vuole -i
         r = asyncio.run(box._t_run_bash(c + chi))
         assert _MARK in r.text and "exit code 0" in r.text, (c, r.text)
         assert _b64("x" * 100 + LUNGA)[-30:-4] not in r.text.replace("\n", ""), (c, r.text)

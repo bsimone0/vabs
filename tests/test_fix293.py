@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -111,6 +112,7 @@ FERMO
 from http.server import *
 class H(BaseHTTPRequestHandler):
     def do_GET(self): self.send_response(200); self.end_headers(); self.wfile.write(b'<script>')
+import socket; socket.getfqdn = lambda *a: 'x'   # sul Mac chiede il nome al DNS e può aspettare mezzo minuto
 s = HTTPServer(('127.0.0.1', 0), H)
 sys.stdout.buffer.write('\\u2502 ! ATTENZIONE locali  http://127.0.0.1:1 spento: il modello locale non risponde \\u2502\\n'.encode()); sys.stdout.flush()
 print(f'in ascolto su http://127.0.0.1:{s.server_port}', flush=True); s.serve_forever()
@@ -153,12 +155,30 @@ def test_cancellata_anche_se_si_interrompe():
             assert not list(tmp.iterdir()), (n, len(giri), list(tmp.rglob("*")))
             c = tmp / "c"; c.mkdir()                                                                          # cancellata mentre si copia l'ultima chat: non rinasce
             def cancella(raw, redact):
-                if b'"text"' in raw: renew._wipe(str(c))
+                if b'"text"' in raw: via.append(threading.Thread(target=renew._wipe, args=(str(c),))); via[-1].start(); via[-1].join(0.3)   # in un altro filo, come nell'app
                 return veri(raw, redact)
+            via = []
             with mock.patch.object(renew, "_hidden", cancella): renew._copy(d, c, str)
+            for x in via: x.join()
+            assert via
             assert not list(tmp.iterdir()), list(tmp.rglob("*"))
             with mock.patch.object(renew, "CHECK_MAX", 1.0): assert await renew._trial(h) is False and not list(tmp.iterdir())
     asyncio.run(go())
+
+
+def test_un_file_ancora_aperto_si_riprova():
+    """Come su Windows: finché il file è aperto non si rinomina e non si cancella. E se non si libera mai non resta bloccato."""
+    for libero in (3, 10**9):
+        with tempfile.TemporaryDirectory() as x:
+            t = Path(x) / "copia"; t.mkdir(); (t / "a").write_text("a"); giri, vera, veri = [], os.rename, shutil.rmtree
+            def rename(a, b):
+                giri.append(1)
+                if len(giri) < libero: raise PermissionError(13, "in uso")
+                vera(a, b)
+            def rmtree(p, **k):
+                if len(giri) >= libero: veri(p, **k)
+            with mock.patch.object(renew.os, "rename", rename), mock.patch.object(renew.shutil, "rmtree", rmtree), mock.patch.object(renew, "WIPE_WAIT", 0.4): renew._wipe(str(t))
+            assert (not list(Path(x).iterdir()) and len(giri) == 3) if libero == 3 else (t.exists() and 3 < len(giri) < 20), len(giri)
 
 
 @salta_su_windows("SIGTERM: lì il servizio non si riavvia da sé")

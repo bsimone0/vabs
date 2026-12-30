@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from tests.test_step11 import env, run
 from tests.test_fix288 import _log, _spy, _turn, _web
-from vabs import core, i18n_en, i18n_web, i18n_world, languages, notes, redo, safety, sandbox, scheduler, undo
+from vabs import core, i18n_en, i18n_web, i18n_world, languages, notes, osservice, redo, safety, sandbox, scheduler, undo
 
 HTML = (ROOT / "vabs/web_static/index.html").read_text(encoding="utf-8")
 GABBIA = sys.platform.startswith("linux") and sandbox.available() and undo.enabled()   # altrove un comando resta com'era: niente Rigenera
@@ -37,9 +37,15 @@ def casa(kind="code"):
     """L'app con strumenti, note e lavori programmati veri in cartelle usa e getta; di finto ci sono i modelli e systemd."""
     os.chdir(ROOT)   # la cartella dell'app di prima non c'è più
     with env() as e:
-        calls = []
+        calls = []; unita = [e.root / "units" / f"vabs-{{}}.{x}" for x in ("service", "timer")]   # Mac e Windows: stessi due file finti, mai launchd o schtasks veri
+        def accendi(nome, *a, **k):
+            for p in unita: p.parent.mkdir(exist_ok=True); Path(str(p).format(nome)).write_text("x")
+            return True, "finto"
+        def spegni(nome, *a, **k):
+            calls.append(("disable", "--now", f"vabs-{nome}.timer")); [Path(str(p).format(nome)).unlink(missing_ok=True) for p in unita]; return True
         with mock.patch.dict(os.environ, {"VABS_NOTES": str(e.root / "vault"), "VABS_MEMORY": ""}), \
-             mock.patch.object(scheduler, "UNIT_DIR", e.root / "units"), mock.patch.object(scheduler, "_systemctl", lambda *a: (calls.append(a) or (True, ""))):
+             mock.patch.object(scheduler, "UNIT_DIR", e.root / "units"), mock.patch.object(scheduler, "_systemctl", lambda *a: (calls.append(a) or (True, ""))), \
+             mock.patch.object(osservice, "install", accendi), mock.patch.object(osservice, "remove", spegni):
             w = _spy(_web(e)); w.calls, w.root = calls, e.root
             w.ui.harmless = lambda cmd: w.tb._planned("run_bash", {"command": cmd})
             real = w.ag.router.stream; w.ag.router.stream = lambda *a, temperature=None, **k: real(*a, **k)

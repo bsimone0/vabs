@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import esterni, oscompat, rules, sandbox_os
+from . import attachments, documents, esterni, oscompat, rules, sandbox_os
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
@@ -61,7 +61,7 @@ def _fn(name: str, description: str, props: dict[str, Any], required: list[str])
 
 _S, _I, _B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 TOOL_SCHEMAS: list[dict[str, Any]] = [
-    _fn("read_file", "Legge un file di testo con righe numerate. Per file grandi restituisce testa, coda e struttura: usa start/end per le righe mancanti.",
+    _fn("read_file", "Legge un file di testo, PDF, Word (.docx) o Excel (.xlsx) con righe numerate. Per file grandi restituisce testa, coda e struttura: usa start/end per le righe mancanti.",
         {"path": _S, "start": {**_I, "description": "prima riga (1-based)"}, "end": {**_I, "description": "ultima riga inclusa"}}, ["path"]),
     _fn("list_dir", "Elenca file e cartelle (i file protetti non compaiono). depth 1-3.",
         {"path": {**_S, "description": "default '.'"}, "depth": _I}, []),
@@ -200,6 +200,8 @@ class ToolBox(ExtTools):
         if not p.is_file():
             return ToolResult(f"ERRORE: '{path}' è una cartella (usa list_dir).", False)
         size = p.stat().st_size
+        if (ext := p.suffix.lower()) in documents.KINDS or (ext in documents.OTHERS and self.guard.is_probably_binary(p)):
+            return await self._read_document(p, start, end)
         if size > MAX_READ_BYTES:
             return ToolResult(f"ERRORE: file troppo grande ({size / 1e6:.1f} MB). Usa grep o run_bash con `sed -n 'A,Bp'`.", False)
         if self.guard.is_probably_binary(p):
@@ -211,6 +213,17 @@ class ToolBox(ExtTools):
         if esterni.is_attachment(self.rel(p)):
             self.watch.saw(p.name)
             body = esterni.wrap(body, "allegato " + p.name)
+        return ToolResult(f"# {self.rel(p)}\n{body}", summary=f"{self.rel(p)} ({len(text.splitlines())} righe)")
+
+    async def _read_document(self, p: Path, start: Any, end: Any) -> ToolResult:
+        """PDF, Word ed Excel. Sempre contenuto esterno, ovunque stiano: di solito li ha scritti qualcun altro."""
+        try:
+            text = await asyncio.to_thread(documents.read, p, attachments.MAX_BYTES)
+        except documents.Bad as e:
+            return ToolResult(f"ERRORE: non riesco a leggere '{self.rel(p)}': {e}.", False, summary=f"{p.name}: non leggibile")
+        a, b = (int(x) if x not in (None, "") else None for x in (start, end))
+        self.watch.saw(p.name)
+        body = esterni.wrap(view_file(self._filtered(text), a, b, self.read_tokens), "documento " + p.name)
         return ToolResult(f"# {self.rel(p)}\n{body}", summary=f"{self.rel(p)} ({len(text.splitlines())} righe)")
 
     def _filtered(self, text: str) -> str:

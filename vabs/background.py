@@ -19,7 +19,17 @@ MAX_RUNNING = 2
 KEEP_DONE = 20
 _RX = [re.compile(r"^\s*(in\s+(background|sottofondo))\s*[:,]?\s*", re.I),
        re.compile(r"[\s,;.]*\b(e\s+)?(avvisami|avvertimi|fammi\s+sapere)(\s+quando\s+(hai\s+finito|finisci|è\s+pronto|e'\s+pronto))?\s*[.!]*\s*$", re.I),
-       re.compile(r"[\s,;.]*\bin\s+(background|sottofondo)\s*[.!]*\s*$", re.I)]
+       re.compile(r"[\s,;.]*\bin\s+(background|sottofondo)\s*[.!]*\s*$", re.I),
+       # l'app in inglese prometteva «... and notify me» ma si capiva solo l'italiano. «let me know» da solo no: si dice di continuo.
+       re.compile(r"[\s,;.]*\b(and\s+)?(notify\s+me(\s+when\s+(you\s+are|you're|it's|it\s+is)?\s*(done|finished|ready))?"
+                  r"|(let\s+me\s+know|tell\s+me)\s+when\s+(you\s+are|you're|it's|it\s+is)\s+(done|finished|ready))\s*[.!]*\s*$", re.I),
+       re.compile(r"[\s,;.]*\b(y\s+)?av[ií]same(\s+cuando\s+(termines|acabes|est[ée]\s+listo))?\s*[.!]*\s*$", re.I),
+       re.compile(r"[\s,;.]*\b(et\s+)?(pr[ée]viens|avertis)-moi(\s+quand\s+(tu\s+as\s+fini|c['’]est\s+(pr[êe]t|fini)))?\s*[.!]*\s*$", re.I),
+       re.compile(r"[\s,;.]*\b(und\s+)?(benachrichtige\s+mich|sag\s+mir\s+bescheid|gib\s+mir\s+bescheid)(,?\s+wenn\s+(du\s+fertig\s+bist|es\s+fertig\s+ist))?\s*[.!]*\s*$", re.I),
+       re.compile(r"[\s,;.]*\b(e\s+)?(avisa-me|me\s+avis[ae])(\s+quando\s+(terminar(es)?|acabar(es)?|estiver\s+pronto))?\s*[.!]*\s*$", re.I),
+       re.compile(r"[\s,;.，；。]*(并|然后|再)?(在?(完成|做完|结束)(后|之后|了)?)?(请)?通知我\s*[.!。！]*\s*$"),
+       re.compile(r"[\s,;.।]*(और\s+)?((पूरा|ख़त्म|खत्म)\s+(होने|हो\s+जाने)\s+पर\s+)?मुझे\s+सूचित\s+(करो|करें|करना|कर\s+देना)\s*[.!।]*\s*$"),
+       re.compile(r"[\s,;.،؛]*(و\s*)?(أبلغني|أخبرني|أعلمني)\s+(عند\s+(الانتهاء|الانتهاء\s+منه)|عندما\s+تنتهي)\s*[.!]*\s*$")]
 
 
 def strip_request(text: str) -> str | None:

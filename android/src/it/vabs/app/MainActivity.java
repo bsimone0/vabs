@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         String sc = u.getScheme() == null ? "" : u.getScheme();
         try {
             switch (sc) {
-                case "https":
+                case "https": case "http":   // gli indirizzi nelle risposte (aperti dopo un Sì) vanno al browser
                     if (origin.equals(originOf(u))) return false;
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                     return true;

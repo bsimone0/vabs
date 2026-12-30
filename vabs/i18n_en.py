@@ -2999,6 +2999,7 @@ WEB = {
     "Chiudere la chat in incognito?\nSparisce e non si può recuperare.": "Close the incognito chat?\nIt disappears and can't be recovered.",
     "la chat in incognito è ancora aperta": "the incognito chat is still open",
     "V.A.B.S si è spento o riavviato: la chat in incognito è finita e non ne resta niente": "V.A.B.S was shut down or restarted: the incognito chat is over and nothing is left of it",
+    "Aprire questo indirizzo nel browser? Chi lo gestisce vede tutto ciò che c'è scritto.": "Open this address in the browser? Whoever runs it can see everything written in it.",
     "Risposta buona": "Good answer",
     "Risposta da migliorare": "Could be better",
     "Segnala un problema": "Report a problem",

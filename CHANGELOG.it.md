@@ -8,6 +8,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Aggiunto
+- App: risposte più leggibili, con titoli, elenchi, tabelle, citazioni e collegamenti. Un collegamento mostra sempre l'indirizzo vero e si apre solo dopo un tuo Sì; le immagini dentro una risposta non si caricano mai, perché potrebbero portare fuori dei dati.
+- I file PDF, Word (.docx) ed Excel (.xlsx) li leggono tutti i modelli, anche i gratuiti e quelli sul PC. Ciò che aprendo il file non vedresti (righe e fogli nascosti, testo bianco o minuscolo, revisioni cancellate, commenti) resta fuori e viene detto; nei PDF non si può separare, quindi V.A.B.S avvisa. Il testo vale come contenuto esterno. Scansioni senza testo e file con password non si leggono, e lo dice. Nuova libreria: pypdf (BSD-3-Clause).
 - App su un PC nuovo: si apre anche senza nessuna chiave, dice «Collega un modello per cominciare» e porta alla pagina con quelli gratuiti, anche quando l'unica chiave aggiunta va ancora confermata. La prima password si sceglie nella finestra d'avvio, non più nel terminale.
 - App: «Rigenera» anche dopo comandi, note e lavori programmati, quando tutto ciò che hanno fatto si può rimettere com'era (su Linux, nella gabbia, senza rete). Prima chiede, ed elenca che cosa se ne va.
 - App: Impostazioni → Lavori mostra i lavori avviati dalla chat e le cartelle tenute d'occhio, accanto a quelli a orario.
@@ -54,6 +56,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Windows: su un PC lento o occupato l'app diceva di non poter partire se i controlli superavano il minuto. Ora aspetta e lo dice.
 - Windows: `install.ps1 -Voice` scarica anche le voci, e la diagnostica non consiglia più di rilanciarlo.
 - App, voce: una telefonata o le cuffie staccate fermano la risposta invece di saltare al pezzo dopo.
+- «… e avvisami» (lavoro in background) si capiva solo in italiano, anche se l'app lo prometteva in inglese. Ora vale in tutte le lingue dell'app.
 - App su Linux: con Ollama spento la prova del codice nuovo falliva sempre e il servizio non si riavviava dopo un aggiornamento.
 - I modelli gratuiti che finiscono lo spazio ragionando non vengono più scartati al primo tentativo.
 - «Che cosa ci siamo detti…» e domande simili ora cercano nelle chat precedenti in più modi di dirlo, in tutte le lingue dell'app.

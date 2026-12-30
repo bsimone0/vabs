@@ -14,7 +14,7 @@ SMALL_LIMIT = 12_000      # sotto questi token di ingresso il modello è «picco
 ALTRI = "altri_strumenti"
 
 ESSENTIAL = {
-    "read_file": "Legge un file (start/end = righe).",
+    "read_file": "Legge file, PDF, docx, xlsx.",
     "list_dir": "Elenca una cartella.",
     "find_files": "Cerca file per nome (glob).",
     "grep": "Cerca una regex nei file.",

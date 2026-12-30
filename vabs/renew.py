@@ -41,6 +41,7 @@ AUTO_OFF = "Col riavvio la modalità auto si è spenta: riaccendila se ti serve"
 # Fuori apposta: chiavi, password, token, dispositivi, notifiche, ChatGPT; lavori programmati e controlli a tempo; collegamenti e condizioni dei
 # fornitori (senza, la prova non può usare nessun modello). Questi ultimi li legge già `--controlli`, che guarda i dati veri.
 TRIAL = "vabs-prova-"
+WIPE_WAIT = 2.0                  # secondi per cancellare la copia se un file è ancora aperto (Windows)
 COPY = ("lang", "web_kind", "web_think", "web_search", "web_folders.json", "wake.json", "permits.json", "orchestrator.json", "triage.json", "claude.json", "claude_cli.json",
         "claude_models.json", "core_quota.json", "skills_off.json", "skills_learned.json", "memory_done.json", "models_discovered.json", "free_live.json")
 COPY_MAX, COPY_FILE, COPY_TIME = 10 * 2**20, 2 * 2**20, 5.0   # in tutto, per file, secondi
@@ -186,13 +187,18 @@ def _copy(src: Path, dst: Path, redact: Callable[[str], str]) -> None:
 
 
 def _wipe(t: str) -> None:
-    """Prima cambia nome: chi ci stesse ancora scrivendo non trova più la cartella e non la ricrea."""
-    gone = t + "-via"
-    try:
-        os.rename(t, gone)
-    except OSError:
-        gone = t
-    shutil.rmtree(gone, ignore_errors=True)
+    """Prima cambia nome: chi ci stesse ancora scrivendo non trova più la cartella e non la ricrea. Su Windows un file ancora aperto (la copia
+    va avanti in un altro filo) non lascia né rinominare né cancellare: si riprova per WIPE_WAIT secondi, poi ci pensa `sweep`."""
+    gone, end = t + "-via", time.monotonic() + WIPE_WAIT
+    while True:
+        try:
+            os.rename(t, gone)
+        except OSError:
+            shutil.rmtree(t, ignore_errors=True)
+        shutil.rmtree(gone, ignore_errors=True)
+        if not (os.path.lexists(t) or os.path.lexists(gone)) or time.monotonic() >= end:
+            return
+        time.sleep(0.05)
 
 
 def sweep() -> None:
