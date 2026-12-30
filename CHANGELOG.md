@@ -51,6 +51,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- macOS: a process that a command had detached from itself could stay alive after the command ended. It is now closed, without touching anything outside that sandbox.
 - Android app: "Listen" stayed silent in the languages the PC has no voice for (Chinese, Hindi). The phone now reads, only with voices installed on it: the text does not leave for an online voice.
 - Android app: with the keyboard open, the box stays right above it on recent Android versions too.
 - In a new chat, a request could be mistaken for one of the notes in memory and not be carried out.

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -43,7 +44,7 @@ def test_ogni_gabbia_ha_il_suo_segno():
     with tempfile.TemporaryDirectory() as d:
         a, b = (sandbox_os.mac_wrap(["/bin/bash", "-c", "true"], d) for _ in range(2))
         ultima = [x[x.index("-p") + 1].strip().splitlines()[-1] for x in (a, b)]
-        assert ultima[0] != ultima[1] and all(u.startswith('(deny file-read-data (literal "/private/tmp/.vabs-gabbia-') for u in ultima), ultima
+        assert ultima[0] != ultima[1] and all(re.match(r'\(deny file-read-data \(literal "[^"]*/\.cache/vabs-gabbia-[0-9a-f]{16}"\)\)$', u) for u in ultima), ultima
 
 
 def test_si_chiudono_solo_quelli_di_questa_gabbia():
@@ -58,10 +59,11 @@ def test_si_chiudono_solo_quelli_di_questa_gabbia():
             def dentro(p):
                 visti.append(p); return p == pid and _vivo(p)
             assert sandbox_os.mac_sweep(argv, d, dentro) >= 1
-            mio.wait(5); assert _morto(pid) and _vivo(fuori) and fuori in visti and os.getpid() not in visti
+            mio.wait(5); assert _morto(pid) and _vivo(fuori) and fuori in visti
             # senza segno, o se il sistema non risponde, non si tocca nessuno
             assert sandbox_os.mac_sweep(["/bin/bash", "-c", "true"], d, lambda p: True) == 0
             assert sandbox_os.mac_sweep(argv, d, lambda p: 1 / 0) == 0 and _vivo(fuori)
+            assert sandbox_os.mac_sweep(argv, d, lambda p: p in (fuori, os.getpid())) == 0 and _vivo(fuori)   # fix304: segno sparito = tutti sembrano dentro
             if sys.platform != "darwin":
                 assert sandbox_os.mac_sweep(argv, d) == 0
         finally:
@@ -106,13 +108,32 @@ def test_mac_vero_setsid():
             assert sandbox.run(cmd, d, timeout=30)[0] == 0
             pid = int((d / "pid").read_text())
             if not _morto(pid, 2):
-                import ctypes
-                lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib"); chiedi = lambda p, op, via: lib.sandbox_check(p, op, 1, ctypes.c_char_p(os.fsencode(str(via))))
-                os.kill(pid, signal.SIGKILL)
-                raise AssertionError(("il processo staccato è sopravvissuto", pid in sandbox_os._my_pids(), chiedi(pid, b"file-read-data", "/private/tmp/x"), chiedi(pid, b"file-write-data", d.resolve() / "x"), chiedi(pid, b"file-read-data", Path.home() / ".ssh/x")))
+                elencato = pid in sandbox_os._my_pids(); os.kill(pid, signal.SIGKILL)   # prima si guarda, poi si chiude
+                raise AssertionError(("il processo staccato è sopravvissuto", elencato))
+            assert not list((Path.home() / ".cache").glob("vabs-gabbia-*")), "segni rimasti nella home"
             assert _vivo(pid_fuori), "chiuso anche un processo fuori dalla gabbia"
         finally:
             os.chdir(qui); fuori.kill(); fuori.wait()
+
+
+def test_mac_vero_solo_questa_gabbia():
+    """fix304: più processi staccati che ne creano altri si chiudono tutti; chi è libero e chi sta in un'altra gabbia resta."""
+    if not VERO:
+        print("SALTATO: serve un Mac vero (CI)"); return
+    with tempfile.TemporaryDirectory(dir=Path.home()) as t, tempfile.TemporaryDirectory(dir=Path.home()) as t2:
+        d = Path(t).resolve(); libero, _ = _staccato(d, 600)
+        altra = subprocess.Popen(sandbox_os.mac_wrap(["/bin/sleep", "600"], t2), cwd=t2, start_new_session=True)
+        argv = sandbox_os.mac_wrap(["/bin/bash", "-c", "for i in 1 2 3; do /usr/bin/perl -MPOSIX=setsid -e 'exit if fork; setsid(); while (1) { "
+                                    "if (!fork) { setsid(); open F,\">>\",\"pids\"; print F \"$$\\n\"; close F; sleep 300; exit } sleep 1 }' </dev/null >/dev/null 2>&1; done; sleep 2.5"], d)
+        try:
+            assert subprocess.run(argv, cwd=d, timeout=60).returncode == 0
+            assert sandbox_os.mac_sweep(argv, d) >= 6
+            time.sleep(1.5); pids = [int(x) for x in (d / "pids").read_text().split()]
+            assert len(pids) >= 3 and not [p for p in pids if _vivo(p)], pids
+            assert _vivo(libero.pid) and _vivo(altra.pid), "chiuso anche chi non c'entra"
+        finally:
+            for p in (libero, altra):
+                p.kill(); p.wait()
 
 
 def test_mac_vero_copie_dei_programmi():

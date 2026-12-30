@@ -32,7 +32,8 @@ from typing import Any, Callable, Iterable
 IS_MAC = sys.platform == "darwin"
 IS_WIN = os.name == "nt"
 _state: dict[str, Any] = {}
-BOX_MARK = "/private/tmp/.vabs-gabbia-"   # mai creato, è solo un nome
+BOX_MARK = "vabs-gabbia-"   # nome dei due file che esistono solo durante mac_sweep
+BOX_TWIN = "-ok"
 MAC_ESCAPES = ("/usr/bin/open", "/usr/bin/osascript", "/bin/launchctl")
 
 
@@ -108,6 +109,11 @@ def mac_profile(root: str | Path, home: str | Path, tools: Iterable[str] = (), h
     return "\n".join(out) + "\n"
 
 
+def _mark_dir() -> str:
+    """Nella home, dove nessuna gabbia scrive: in /private/tmp un comando potrebbe togliere il segno, e senza segno tutti sembrano dentro."""
+    return _real(Path.home() / ".cache")
+
+
 def mac_wrap(argv: list[str], root: str | Path, guard: Any = None, net: bool = False, git_rw: bool = False,
              ro: Iterable[str | Path] = ()) -> list[str]:
     from . import sandbox
@@ -115,16 +121,18 @@ def mac_wrap(argv: list[str], root: str | Path, guard: Any = None, net: bool = F
     home = Path.home()
     files, dirs = sandbox.masks(rootp, guard)
     prof = mac_profile(rootp, home, sandbox.home_tools(home), [*files, *dirs], net, git_rw, [tempfile.gettempdir()], ro, bool(_state.get("mac_extra")))
-    prof += f"(deny file-read-data (literal {_q(BOX_MARK + secrets.token_hex(8))}))\n"   # il segno di QUESTA gabbia (vedi mac_sweep)
+    mark = os.path.join(_mark_dir(), BOX_MARK + secrets.token_hex(8))   # il segno di QUESTA gabbia (vedi mac_sweep)
+    prof += f"(allow file-read* (literal {_q(mark + BOX_TWIN)}))\n(deny file-write* (literal {_q(mark)}) (literal {_q(mark + BOX_TWIN)}))\n(deny file-read-data (literal {_q(mark)}))\n"
     # sandbox-exec non ripulisce l'ambiente (bwrap riceve jail_env): un lanciatore FUORI dalla gabbia lo filtra
     launch = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(sandbox._INSTALL_DIR)!r}); "
               "from vabs.sandbox_os import _mac_exec; _mac_exec(sys.argv[1:])"]
     return [*launch, "/usr/bin/sandbox-exec", "-p", prof, *argv]
 
 
-def _mac_inside(mark: str, root: str) -> Callable[[int], bool]:
-    """Dice se un processo è nella gabbia di `mark`: non può leggere il segno (che nessun altro vieta) ma può scrivere nel progetto
-    (un'altra app isolata da macOS non può). Lo chiede al sistema, senza aprire niente."""
+def _mac_inside(mark: str) -> Callable[[int], bool]:
+    """Dice se un processo è nella gabbia di `mark`: non può leggere il segno ma può leggere il suo gemello (chi è libero legge tutti e due,
+    un'altra app isolata da macOS nessuno dei due). I due file devono ESISTERE: di un percorso che non c'è `sandbox_check` risponde «vietato»
+    per qualunque processo, e così non si trovava mai nessuno (visto su un Mac vero)."""
     import ctypes
     lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
     lib.sandbox_check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]   # il percorso è un argomento variabile: su Apple Silicon va lasciato fuori
@@ -136,7 +144,7 @@ def _mac_inside(mark: str, root: str) -> Callable[[int], bool]:
 
     def inside(pid: int) -> bool:
         return lib.sandbox_check(pid, b"file-read-data", kind, ctypes.c_char_p(os.fsencode(mark))) == 1 \
-            and lib.sandbox_check(pid, b"file-write-data", kind, ctypes.c_char_p(os.fsencode(os.path.join(root, "vabs-prova")))) == 0
+            and lib.sandbox_check(pid, b"file-read-data", kind, ctypes.c_char_p(os.fsencode(mark + BOX_TWIN))) == 0
     return inside
 
 
@@ -149,14 +157,19 @@ def mac_sweep(argv: list[str], root: str | Path, inside: Callable[[int], bool] |
     """chi si stacca dal gruppo (setsid) sopravviveva al comando. Si chiudono tutti i processi rimasti in QUELLA gabbia, a giri finché
     non ce ne sono più (uno può crearne altri mentre si chiude). Ritorna quanti. Mai eccezioni: se il sistema non risponde resta come prima."""
     found = re.search(re.escape(BOX_MARK) + r"[0-9a-f]{16}", "\n".join(map(str, argv)))
+    mark = os.path.join(_mark_dir(), found[0]) if found else ""
     if not found or not (IS_MAC or inside):
         return 0
-    done = 0
+    done, files = 0, [] if inside else [mark, mark + BOX_TWIN]
     try:
-        test = inside or _mac_inside(found[0], _real(root))
+        if files:
+            os.makedirs(_mark_dir(), exist_ok=True)
+        for f in files:
+            os.close(os.open(f, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))   # nome già occupato = si rinuncia
+        test = inside or _mac_inside(mark)
         for _ in range(20):
             left = [p for p in _my_pids() if test(p)]
-            if not left:
+            if not left or test(os.getpid()):   # noi siamo fuori: se risultiamo dentro il segno è sparito, e non si chiude nessuno
                 break
             for p in left:
                 try:
@@ -167,6 +180,12 @@ def mac_sweep(argv: list[str], root: str | Path, inside: Callable[[int], bool] |
             time.sleep(0.02)
     except Exception:  # noqa: BLE001
         pass
+    finally:
+        for f in files:
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
     return done
 
 
