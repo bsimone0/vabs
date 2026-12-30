@@ -49,6 +49,13 @@ if ($Update) {
     if (-not (Test-Path (Join-Path $Root ".git"))) { Die "-Update vuole una copia presa con git clone (qui manca .git)." }
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Die "manca git (installa Git for Windows)." }
     $dirty = & git status --porcelain --untracked-files=no
+    if ("$dirty" -eq " M providers.json") {   # modelli cambiati dall'app con una versione vecchia
+        $vp = Join-Path $Root ".venv\Scripts\python.exe"
+        if (-not (Test-Path $vp)) { $vp = Find-Python }
+        Info "i modelli scelti da te passano in providers.local.json..."
+        if ($vp) { & $vp -m vabs.providers --sposta }
+        $dirty = & git status --porcelain --untracked-files=no
+    }
     if ($dirty) { Die "ci sono modifiche locali non salvate: salvale o annullale prima di aggiornare." }
     Info "aggiorno il codice (git pull --ff-only)..."
     & git pull --ff-only
@@ -151,6 +158,9 @@ if ($Voice) {   # voce anche su Windows (stessi pacchetti e hash di Linux/macOS)
     }
     Info "voce: scarico il modello di trascrizione 'small' (una volta sola, poi offline)..."
     & $venvPy -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
+    Info "voce: scarico le voci che rispondono (impronte verificate, una volta sola)..."
+    & $venvPy -c "from vabs import i18n, tts; tts.ensure(i18n.web_lang())"
+    if ($LASTEXITCODE -ne 0) { Warn "voci non scaricate adesso: ci riprova l'app al primo avvio." }
     Info "voce pronta. Microfono diverso dal primo trovato: variabile VABS_MIC_DEVICE (nome come in ffmpeg -list_devices)."
 }
 

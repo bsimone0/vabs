@@ -339,7 +339,7 @@ def test_e_chi_ragiona_molto_non_e_scarso():
     with tempfile.TemporaryDirectory() as d:
         r = _disc_router({"gemini-pensa": "thinker", "gemini-infinito": "endless", "gemini-muto": "empty"})
         txt = "\n".join(run(selfimprove.discover(r, None, Path(d))))
-        assert "✓ gemini-pensa" in txt and "gemini-infinito (ragiona troppo: 2000 token" in txt and "gemini-muto (risposta vuota)" in txt, txt
+        assert "✓ gemini-pensa" in txt and "gemini: non lo so, li lascio dove sono" in txt and "): gemini-infinito" in txt and "gemini-muto (risposta vuota)" in txt, txt   # fix293: chi non finisce neanche con più spazio non è «scartato»
         txt = "\n".join(run(selfimprove.discover(r, None, Path(d))))
         assert "gemini-muto" in txt and "gemini-infinito" not in txt, txt   # il guasto del momento si riprova al prossimo giro, chi non finisce mai fra una settimana
         txt = "\n".join(run(selfimprove.discover(r, None, Path(d))))

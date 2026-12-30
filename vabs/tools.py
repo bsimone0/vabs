@@ -26,7 +26,7 @@ from . import esterni, oscompat, rules, sandbox_os
 from .agentignore import AccessDenied, AgentIgnore
 from .context import truncate_text, truncate_tool_output, view_file
 from .results import ToolResult
-from .sanitizer import _PH_RE
+from .sanitizer import _PH_RE, is_distinctive
 from . import sandbox
 from .safety import classify_command, risky_parts, uses_git
 from . import kinds, memory, permits, undo
@@ -40,6 +40,9 @@ JUNK_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cach
 MAX_READ_BYTES = 5_000_000
 MAX_CMD_FILES = 20   # file nominati in un comando da filtrare per intero
 MAX_CMD_BYTES = 2_000_000   # … e quanto testo in tutto (oltre, resta il filtro normale sull'uscita)
+MAX_CMD_VALUES = 300   # valori di quei file da cercare anche trasformati
+MAX_FOUND_BYTES, MAX_FOUND_WALK = 200_000, 5_000   # file cercati da `find`/`xargs` o scritti con una variabile
+CONFIG_EXT = {".yml", ".yaml", ".json", ".toml", ".ini", ".cfg", ".conf", ".env", ".properties", ".xml", ".txt"}   # … prima questi
 MAX_GREP_FILE_BYTES = 1_500_000
 _SENSITIVE_ENV = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL|PRIVATE)", re.I)
 
@@ -116,6 +119,7 @@ class ToolBox(ExtTools):
         self.web = ""                   # scelta dell'utente sul web (webtools.CHOICES); «off» vale per ogni strada
         self.kind = kinds.CODE          # «chat» = solo CHAT_TOOLS e solo la sua cartella
         self.private = False            # chat in incognito
+        self.track = False              # a qualcuno serve sapere come si disfa un comando («Rigenera» nell'app: lo accende Agent)
         self.asks: Any = None           # voce di permits.KINDS -> l'utente vuole che gli si chieda? (solo l'app, con «Personalizzato»)
         self.scoped: Any = None         # async (titolo, dettaglio, permits.Offer) -> bool: Sì/No con «in questa chat» e «sempre» (solo l'app)
         self.choose: Any = None         # G9b: async (titolo, [(id, etichetta)], preselezionati) -> list[id] | None (scelta multipla)
@@ -134,6 +138,11 @@ class ToolBox(ExtTools):
         """In «piano» questo strumento si può usare?"""
         cmd = str(args.get("command") or "")
         return name in kinds.PLAN_TOOLS and (name != "run_bash" or (bool(cmd) and classify_command(cmd, "strict", self.root, self.guard).level == "auto"))
+
+    @property
+    def web_now(self) -> str:
+        """in incognito solo sul PC le parole non vanno nemmeno a un motore di ricerca, salvo «Web: sempre» scelto dall'utente."""
+        return "off" if kinds.LOCAL_ONLY.get() and self.web != "on" else self.web
 
     @property
     def kind(self) -> str:
@@ -209,6 +218,28 @@ class ToolBox(ExtTools):
         f = getattr(getattr(self.router, "san", None), "redact_file", None)
         return f(text) if callable(f) else text
 
+    def _files_meant(self, command: str, words: list[str]) -> list[Path]:
+        """file che il comando non nomina per intero: `find -name '*.yml' -exec`, `xargs`, `$f`, `${d}/c.yml`."""
+        names = [re.sub(r"\$\{[^}]*\}|\$\w+", "*", w) for w in words]
+        every = "*" in names or bool(re.search(r"\b(?:find|fd|xargs)\b|\bgrep\s+-\w*[rR]", command))
+        if not every and names == words:
+            return []
+        seen: list[Path] = []
+        for cur, dirs, names_here in os.walk(self.root):   # non _walk: controllare .agentignore a ogni voce costa secondi, e qui si legge solo per nascondere
+            dirs[:] = sorted(d for d in dirs if d not in JUNK_DIRS)
+            seen += [Path(cur, n) for n in sorted(names_here)]
+            if len(seen) >= MAX_FOUND_WALK:
+                break
+        seen.sort(key=lambda p: p.suffix.lower() not in CONFIG_EXT)
+        tails = [n.rsplit("/", 1)[-1] for n in names if n.strip("*./{}")]
+        return [p for p in seen if any(fnmatch.fnmatch(p.name, t) for t in tails)] + (seen if every else [])
+
+    def _safe_output(self, command: str, out: str) -> str:
+        """L'uscita di un comando prima del taglio (che può dividere un valore a metà)."""
+        known = getattr(getattr(self.router, "san", None), "redact_known", None)
+        out = self._hide_file_lines(command, out)
+        return known(out) if callable(known) else out
+
     def _hide_file_lines(self, command: str, out: str) -> str:
         """`sed -n`, `tail`, `head`… mostrano un pezzo di file senza la riga col nome della chiave. Si filtrano per intero
         i file nominati nel comando e le righe che ne risultano oscurate si oscurano anche nell'uscita."""
@@ -232,7 +263,18 @@ class ToolBox(ExtTools):
                             files[p.resolve()] = None
             except (OSError, ValueError, NotImplementedError, RuntimeError):
                 continue
+        left, sure = min(left, MAX_FOUND_BYTES), set(files)
+        try:
+            for p in self._files_meant(command, words):
+                if len(files) >= MAX_CMD_FILES or left <= 0:
+                    break
+                if p.is_file() and p.resolve() not in files and p.stat().st_size <= left:
+                    left -= p.stat().st_size
+                    files[p.resolve()] = None
+        except (OSError, ValueError, NotImplementedError, RuntimeError):
+            pass
         hidden: dict[str, str] = {}
+        values: dict[str, str] = {}
         for p in files:
             try:
                 text = p.read_text(encoding="utf-8", errors="replace")
@@ -242,10 +284,18 @@ class ToolBox(ExtTools):
             if done != text:
                 for x, y in zip(text.split("\n"), done.split("\n")):
                     if x != y and x.strip():
-                        hidden[x.strip()] = y.strip()
-                        hidden.update(_hidden_values(x.strip(), y.strip()))   # `cut`, `awk`: solo il valore, senza la riga
+                        if p in sure or is_distinctive(x.strip()):
+                            hidden[x.strip()] = y.strip()
+                        found = _hidden_values(x.strip(), y.strip())   # `cut`, `awk`: solo il valore, senza la riga
+                        if p not in sure:   # file solo supposto: una parola comune non va nascosta in tutta l'uscita
+                            found = {v: ph for v, ph in found.items() if is_distinctive(v)}
+                        hidden.update(found)
+                        values.update((v, ph.split("_")[1]) for v, ph in found.items())
         if not hidden:
             return out
+        coded = getattr(getattr(self.router, "san", None), "redact_coded", None)
+        if callable(coded):   # `base64 creds.yml`, `rev`, `od`
+            out = coded(out, dict(itertools.islice(values.items(), MAX_CMD_VALUES)))
         # corte (5-7): solo come parola intera; meno di 5: solo se sono l'intera riga
         some = [re.escape(k) if len(k) >= 8 else rf"(?<!\w){re.escape(k)}(?!\w)" for k in sorted(hidden, key=len, reverse=True) if len(k) >= 5]
         rx = re.compile("|".join(some)) if some else None
@@ -451,6 +501,9 @@ class ToolBox(ExtTools):
         risk = classify_command(command, how, self.root, self.guard)
         if risk.level == "blocked":
             return ToolResult("BLOCCATO: " + "; ".join(risk.reasons) + ". Non eseguirò questo comando: scegli un'alternativa sicura.", False, summary="bloccato")
+        if sandbox.available() and not risk.host and (why := await asyncio.to_thread(   # prima del Sì/No
+                sandbox.half_delete, command, self.root, self.guard, sandbox.keeps_rules(self.mode, risk.level, command))):
+            return ToolResult("ERRORE: " + why, False, summary="non eseguito: si sarebbe fermato a metà")
         if self.mode == "normal" and risk.level == "auto" and self.watch.unasked() and classify_command(command, "strict", self.root, self.guard).level != "auto":
             risk.escalate("confirm", self.watch.title("comando che non è di sola lettura"))
         leaves_box = risk.host   # prima della riga sotto: su Windows ogni comando diventa «host» solo per chiedere
@@ -485,8 +538,11 @@ class ToolBox(ExtTools):
                                      permits.for_command(command, risk, self.mode, self, lost)):
                 return ToolResult("L'utente ha RIFIUTATO l'esecuzione del comando. Non ripeterlo e NON ottenere lo stesso effetto in altro modo (altro comando, python/node, altro strumento): continua senza, proponi un'alternativa che non fa la stessa cosa, o chiedi.", False, refused=True, summary="rifiutato")
         secs = max(1, min(int(timeout or 60), 600))
+        look = snap = None
+        if self.track and self.snapshots and await asyncio.to_thread(sandbox.sealed, command, risk, self.root):
+            look = await asyncio.to_thread(undo.look, self.root)
         if self.snapshots:
-            await undo.asnapshot(self.root, "run_bash " + command[:150])
+            snap = await undo.asnapshot(self.root, "run_bash " + command[:150])
         bash = oscompat.find_bash()
         if bash is None:   # Windows senza Git Bash: meglio dirlo che crollare
             return ToolResult("ERRORE: bash non è disponibile su questo computer (su Windows installa Git for Windows, che "
@@ -495,6 +551,7 @@ class ToolBox(ExtTools):
         argv = [bash, "-c", command]
         boxed = sandbox.available() and not risk.host
         before: dict = {}
+        old_rules = await asyncio.to_thread(rules.seen, self.root) if sandbox.watches_rules(self.mode, risk) else None
         journal = None
         recovered = await asyncio.to_thread(sandbox.recover, self.root)   # comando ucciso prima della pulizia
         if boxed:   #/93: isolamento vero; rete solo se il comando la chiede ed è stato deciso
@@ -503,6 +560,8 @@ class ToolBox(ExtTools):
                 keep = sandbox.keeps_rules(self.mode, risk.level, command)
                 if keep:
                     await asyncio.to_thread(sandbox.note_rules, before, self.root)
+                if old_rules is not None:   # così vale anche se il comando viene ucciso (registro delle pulizie)
+                    before["seen"] = old_rules
                 journal = sandbox.arm(self.root, before)
                 argv = await asyncio.to_thread(sandbox.wrap, argv, self.root, self.guard, risk.net, uses_git(command), keep)
             except sandbox.SandboxIncomplete as e:   # fail-closed: protezione incompleta = comando rifiutato
@@ -546,6 +605,8 @@ class ToolBox(ExtTools):
                     oscompat.kill_tree(proc.pid, hard=True)
             except (ProcessLookupError, PermissionError, OSError):
                 pass
+            if boxed and sandbox.KILL_GROUP:   # Mac, anche chi si è staccato dal gruppo (setsid)
+                sandbox_os.mac_sweep(argv, self.root)
 
         async def drain() -> None:  # svuota la pipe dopo il kill, così il trasporto si chiude pulito
             try:
@@ -572,12 +633,14 @@ class ToolBox(ExtTools):
                 await proc.wait()
                 sandbox.enforce_protected(self.root, before)
                 sandbox.disarm(journal)
+            elif old_rules is not None:
+                rules.hold_changes(self.root, old_rules)
             raise
         rc = proc.returncode
         if boxed and sandbox.KILL_GROUP:   # Mac: niente resta in sottofondo, e prima della pulizia
             kill()
         oscompat.close_job(job)   # Windows: idem per il comando a integrità bassa
-        text = await asyncio.to_thread(self._hide_file_lines, command, buf.decode("utf-8", errors="replace").rstrip())
+        text = await asyncio.to_thread(self._safe_output, command, buf.decode("utf-8", errors="replace").rstrip())
         text = truncate_tool_output(text, self.output_tokens)
         notes = []
         if timed_out:
@@ -587,9 +650,18 @@ class ToolBox(ExtTools):
         notes.append(f"[exit code {rc}]")
         undone = await asyncio.to_thread(sandbox.enforce_protected, self.root, before) if boxed else []
         sandbox.disarm(journal)
+        if old_rules is not None and (held := before.get("held", []) if boxed else await asyncio.to_thread(rules.hold_changes, self.root, old_rules)):
+            yes, no = await rules.ask(self.root, self.confirm)
+            left = rules.held_now(held)
+            if yes:
+                notes.append("[regole cambiate dal comando, approvate dall'utente: " + ", ".join(yes) + "]")
+            if left:
+                notes.append("[" + sandbox._rules_notice(self.root, left) + "]")
         if recovered:
             notes.append("[" + sandbox._recovered(recovered) + "]")
-        if undone:   # file usati fuori dalla gabbia creati dal comando → tolti
-            notes.append("[" + sandbox._notice(undone) + "]")
+        aside = before.get("aside", [])   # in node_modules, .venv: lo si dice, ma il comando è riuscito
+        if undone or aside:   # file usati fuori dalla gabbia creati dal comando → tolti
+            notes.append("[" + sandbox._notice([*undone, *aside]) + "]")
         ok = rc == 0 and not timed_out and not overflow and not undone
-        return ToolResult((text + "\n" if text else "") + "\n".join(notes), ok, summary=f"exit {rc}" if not timed_out else "timeout")
+        back = await asyncio.to_thread(undo.touched, self.root, snap, look) if look and boxed and not (timed_out or overflow or undone or recovered) else None
+        return ToolResult((text + "\n" if text else "") + "\n".join(notes), ok, summary=f"exit {rc}" if not timed_out else "timeout", back=back)

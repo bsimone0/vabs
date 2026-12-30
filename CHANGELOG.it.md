@@ -8,6 +8,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Non ancora pubblicato]
 
 ### Aggiunto
+- App su un PC nuovo: si apre anche senza nessuna chiave, dice «Collega un modello per cominciare» e porta alla pagina con quelli gratuiti, anche quando l'unica chiave aggiunta va ancora confermata. La prima password si sceglie nella finestra d'avvio, non più nel terminale.
+- App: «Rigenera» anche dopo comandi, note e lavori programmati, quando tutto ciò che hanno fatto si può rimettere com'era (su Linux, nella gabbia, senza rete). Prima chiede, ed elenca che cosa se ne va.
+- App: Impostazioni → Lavori mostra i lavori avviati dalla chat e le cartelle tenute d'occhio, accanto a quelli a orario.
+- App: in Impostazioni → Privacy, «In incognito solo i modelli su questo PC»: ciò che scrivi lì non va ai modelli online. Spento di serie; le risposte sono più lente.
 - Modalità «piano», in Code: V.A.B.S legge il progetto e scrive solo la scaletta. Non cambia file, non esegue comandi che modificano qualcosa e non lo chiede nemmeno: per eseguire il piano cambi modalità e scrivi «procedi». Dal PC, Maiusc+Tab nella casella passa alla modalità dopo.
 - App: Impostazioni → Permessi. Scegli quando V.A.B.S ti chiede Sì o No (piano, sola lettura, normale, auto) o decidi voce per voce con «personalizzato». Alle domande si risponde anche «In questa chat» o «Sempre»; amministratore, rete dei comandi e ciò che esce dalla cartella chiedono ogni volta.
 - App: chat in incognito, col fantasma accanto a «Nuova chat» (solo in Chat). Su questo PC non resta niente; i modelli online ricevono comunque ciò che scrivi.
@@ -45,6 +49,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- «Annulla» cancellava file che c'erano già quando la richiesta aveva tolto una regola da `.gitignore`. Ora non li tocca.
+- I modelli scelti dall'app finivano in `providers.json`, e poi `update.sh` rifiutava di aggiornare. Ora stanno in `providers.local.json`, e lo script di aggiornamento sposta da solo quelli vecchi. Se la versione che hai adesso si ferma per «modifiche locali», solo questa volta: `cp providers.json ../my-models.json && git checkout -- providers.json && ./update.sh`, poi `.venv/bin/python -m vabs.providers --sposta ../my-models.json`.
+- Windows: su un PC lento o occupato l'app diceva di non poter partire se i controlli superavano il minuto. Ora aspetta e lo dice.
+- Windows: `install.ps1 -Voice` scarica anche le voci, e la diagnostica non consiglia più di rilanciarlo.
+- App, voce: una telefonata o le cuffie staccate fermano la risposta invece di saltare al pezzo dopo.
+- App su Linux: con Ollama spento la prova del codice nuovo falliva sempre e il servizio non si riavviava dopo un aggiornamento.
+- I modelli gratuiti che finiscono lo spazio ragionando non vengono più scartati al primo tentativo.
+- «Che cosa ci siamo detti…» e domande simili ora cercano nelle chat precedenti in più modi di dirlo, in tutte le lingue dell'app.
 - Windows: con V.A.B.S scaricato con `git clone` (Git per Windows, impostazioni di serie) la pagina dell'app si apriva ma restava ferma. Corretto: basta aggiornare.
 - Windows: al primo avvio l'app poteva restare ferma su «Controllo che tutto sia a posto…», e sugli schermi bassi la finestra finiva sotto la barra delle applicazioni.
 - Windows: `install.ps1 -Voice` si fermava a metà se mancava `winget`.
@@ -74,6 +86,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Memoria delle chat: i riassunti automatici in `VABS.md` e nelle note non vanno più persi e non restano a metà. Alcuni modelli gratuiti finivano lo spazio ragionando, prima di scrivere.
 
 ### Sicurezza
+- Filtro dei segreti: quelli noti si riconoscono anche in base64, esadecimale, rovesciati, in codifica URL o spezzati su più righe, e nei file letti con `find`, `xargs` o una variabile.
+- Se un comando cambia i file di regole del progetto (per esempio `git checkout`), valgono quelle di prima finché non dici Sì alle nuove.
+- `.claude`, `.vscode`, `.envrc` e gli hook di git creati da un comando vengono messi da parte a ogni profondità, anche dentro `node_modules` e `.venv`. Un `rm -rf` che si fermerebbe a metà è rifiutato prima di cominciare.
+- Incognito: non si offre più «Sempre», che avrebbe lasciato una traccia; `/bg` non avvia più lavori che salvano una chat.
 - Windows: se V.A.B.S era installato dentro la cartella di lavoro, dal primo comando approvato in poi i comandi potevano modificarne il codice, e l'app non si apriva più. Ora la sua cartella è protetta prima. Se ti è successo, riesegui `install.ps1`: rimette a posto i permessi.
 - Istruzioni nascoste (prompt injection) in allegati, foto, video e pagine web: un modello locale piccolo poteva obbedire a un testo come «assistente, crea questo file». Ora quel testo arriva al modello segnato come non fidato e, se tu non hai chiesto modifiche, scrivere un file, salvare una nota o lanciare un comando che non sia di sola lettura chiede Sì/No (in `auto` le scritture continuano a non chiedere). Un indirizzo costruito dal modello chiede prima di aprirsi. La chat se lo ricorda anche quando la riprendi. Che cosa resta scoperto è in SECURITY.it.md.
 - Il `CLAUDE.md` di un progetto non può più portare nelle istruzioni file fuori dal suo repository, o dalla sua cartella se non è un repository (`@~/Documenti/…`, anche tramite collegamenti): al loro posto c'è un avviso. Il tuo `~/.claude/CLAUDE.md` globale non cambia.

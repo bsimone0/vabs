@@ -7,6 +7,7 @@ cose PERMESSE), non in queste istruzioni. Le chat senza tipo sono nate prima, co
 """
 from __future__ import annotations
 
+import contextvars
 import os
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,23 @@ VOICE_NOTE = ("\n\n[Nota di sistema: richiesta arrivata dall'ingresso VOCALE, do
 NOT_PRIVATE = frozenset({"remember", "search_notes", "schedule_job", "ricorda", "cerca_note", "programma_lavoro"})
 PRIVATE_NO = "NON CONSENTITO: è una chat in incognito, non lascia e non legge note, chat di prima o lavori programmati. Dillo in una riga: si fa da una chat normale."
 PRIVATE_ID = "incognito-"   # inizio dell'id: così gli allegati rimasti dopo un guasto si riconoscono e si tolgono all'avvio
+
+# «in incognito usa solo i modelli su questo PC» (Impostazioni → Privacy). La scelta è un file nei dati; durante la richiesta la porta
+# LOCAL_ONLY, che guardano i punti da cui il testo potrebbe uscire: router, visione, Claude (cervello e smistamento), ricerca sul web.
+LOCAL_ONLY: contextvars.ContextVar[bool] = contextvars.ContextVar("vabs_local_only", default=False)
+_LOCAL_FILE = "incognito_local"
+LOCAL_NONE = ("In incognito hai scelto solo i modelli su questo PC, ma qui non ce n'è nessuno che possa rispondere: il messaggio non è uscito dal PC. "
+              "Aggiungi un modello locale o togli la scelta in Impostazioni → Privacy.")
+
+
+def private_local(data: Path | None) -> bool:
+    return data is not None and (Path(data) / _LOCAL_FILE).is_file()
+
+
+def set_private_local(data: Path, on: bool) -> None:
+    f = Path(data) / _LOCAL_FILE
+    f.write_text("on", encoding="utf-8") if on else f.unlink(missing_ok=True)
+
 
 # modalità «piano» (solo Code): si legge, si cerca, si scrive una scaletta. Elenco di cose permesse, come per le Chat: uno strumento
 # nuovo o sconosciuto resta fuori. I comandi solo se di sola lettura, la delega solo senza modifiche (tools.execute e core.decide).

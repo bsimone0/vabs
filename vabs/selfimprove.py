@@ -20,6 +20,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from .providers import BUILTIN, TASKS, load_config, save_config
@@ -297,7 +298,7 @@ async def maintain(router: Any, free: Any, apply: bool = False, data: Path | Non
         if apply and not c.gone:
             lines.append(f"  {c.provider}/{c.model} non risponde adesso: lo lascio, può essere un guasto del momento")
             continue
-        good = [m for m in catalogs.get(c.provider, []) if tried.get(f"{c.provider}/{m}", {}).get("state") not in _REJECTED]   # chi è appena stato scartato non è un sostituto
+        good = [m for m in catalogs.get(c.provider, []) if tried.get(f"{c.provider}/{m}", {}).get("state") not in (*_REJECTED, _UNSURE)]   # chi è appena stato scartato non è un sostituto; né chi non si sa se risponde
         cands = candidates(c.provider, c.model, good, cur, spec.model_pattern)
         lines.append(f"  sostituti per {c.model}: {', '.join(cands) or 'nessuno (catalogo non disponibile)'}")
         if _owner_decides(spec):
@@ -365,11 +366,14 @@ async def refresh_from_catalog(router: Any, free: Any, provider: str, n: int = 3
 DISCOVER_FILE = "models_discovered.json"
 DISCOVER_EVERY = 86400.0       # in automatico al massimo una volta al giorno
 TEAM_MAX = 8                   # modelli per fornitore, al massimo, quando si aggiungono da soli
-DISCOVER_MAX = 8               # modelli provati per provider a ogni giro (1-2 richieste minime ciascuno)
+DISCOVER_MAX = 8               # modelli provati per provider a ogni giro (1-2 richieste minime ciascuno, 3 per chi ragiona molto)
 DISCOVER_SLOW_MS = 20_000      # oltre: troppo lento per una chat
 _SKIP_DAYS = 7                 # «non gratuito» / «non disponibile»: non si riprova prima di una settimana
 PROBE_TOKENS = 2000            # con 200 chi ragiona li finiva prima di rispondere e veniva scartato come «scarso»
+PROBE_MORE = 4000              # secondo e ultimo tentativo per chi li finisce tutti ragionando; con di più supererebbe comunque DISCOVER_SLOW_MS
+_UNSURE = "non_so"             # neanche così ha risposto: né buono né scartato. Si riprova fra _SKIP_DAYS, per non spendere ogni giorno la quota gratuita
 _EMPTY = "risposta vuota"
+_CUT = "ragiona a lungo: i token finiscono prima della risposta"
 _REJECTED = ("non_gratuito", "non_disponibile", "lento", "scarso", "senza_strumenti")
 _TOOL = [{"type": "function", "function": {"name": "ora_attuale", "description": "Restituisce l'ora attuale",
                                             "parameters": {"type": "object", "properties": {}}}}]
@@ -403,31 +407,58 @@ def _verdict(exc: Exception) -> tuple[str, str]:
     return "errore", f"{type(exc).__name__} {code or ''}".strip()
 
 
+def _answer(r: Any, room: int) -> tuple[str, bool]:
+    """(testo, tagliata mentre ragionava). chi finisce i token prima di rispondere non ha sbagliato; «vuota e basta» è un'altra cosa."""
+    if not r.choices:
+        return "", False
+    msg, end = r.choices[0].message, getattr(r.choices[0], "finish_reason", None)
+    text = msg.content or ""
+    think = any(isinstance(x, str) and x.strip() for x in (getattr(msg, "reasoning_content", None), getattr(msg, "reasoning", None))) or "<think" in text
+    used = getattr(getattr(r, "usage", None), "completion_tokens", 0)
+    full = end == "length" or (isinstance(used, int) and used >= room) or (think and not end)   # non tutti i fornitori dicono «length»
+    return text, full and "42" not in text and (think or not text.strip())
+
+
+def _least(provider: str, model: str) -> dict[str, Any]:
+    """come chiedere a un modello di ragionare il meno possibile ({} = con lui non si sa). Le famiglie sono quelle di llm_router."""
+    from .llm_router import SHORT_ANSWER, _less_reasoning, _more_reasoning
+    who = SimpleNamespace(provider=SimpleNamespace(name=provider), model=model, no_think=False)
+    return _less_reasoning(who, 0) or _more_reasoning(who, "low", SHORT_ANSWER)   # type: ignore[arg-type]
+
+
 async def _probe(slot: Any, model: str, timeout: float) -> tuple[str, str, int]:
     opt = getattr(slot.client, "with_options", None)
     cli = opt(max_retries=0, timeout=timeout) if callable(opt) else slot.client
-    t0 = time.monotonic()
-    try:
-        r = await cli.chat.completions.create(model=model, max_tokens=PROBE_TOKENS,
-                                              messages=[{"role": "user", "content": "Quanto fa 6 per 7? Solo il numero."}])
-    except Exception as exc:  # noqa: BLE001 — ogni errore è un esito
-        st, why = _verdict(exc)
-        return st, why, int((time.monotonic() - t0) * 1000)
-    ms = int((time.monotonic() - t0) * 1000)
+    room, less, again = PROBE_TOKENS, {}, False
+    while True:
+        t0 = time.monotonic()
+        try:
+            r = await cli.chat.completions.create(model=model, max_tokens=room, **less,
+                                                  messages=[{"role": "user", "content": "Quanto fa 6 per 7? Solo il numero."}])
+        except Exception as exc:  # noqa: BLE001 — ogni errore è un esito; al secondo tentativo no: il modello c'è e ragionava
+            st, why = (_UNSURE, _CUT) if again else _verdict(exc)
+            return st, why, int((time.monotonic() - t0) * 1000)
+        ms = int((time.monotonic() - t0) * 1000)
+        try:
+            text, cut = _answer(r, room)
+        except (AttributeError, IndexError, TypeError):   # risposta inattesa (stream, formato diverso): non è un esito «ok»
+            return "errore", "risposta in formato inatteso", ms
+        if not cut:
+            break
+        if not again:   # una volta sola, con meno ragionamento dove si sa come chiederlo e più spazio dove i token richiesti non contano nella quota
+            less, room = _least(slot.provider.name, model), PROBE_TOKENS if getattr(slot.provider, "max_output_tokens", 0) else PROBE_MORE
+        if again or (not less and room == PROBE_TOKENS):
+            return _UNSURE, _CUT, ms
+        again = True
     if ms > DISCOVER_SLOW_MS:
         return "lento", f"{ms / 1000:.0f} s", ms
-    try:
-        text = (r.choices[0].message.content or "") if r.choices else ""
-        cut = bool(r.choices) and getattr(r.choices[0], "finish_reason", "") == "length"
-    except (AttributeError, IndexError, TypeError):   # risposta inattesa (stream, formato diverso): non è un esito «ok»
-        return "errore", "risposta in formato inatteso", ms
-    if not text.strip():   # non è una risposta sbagliata: o pensa senza fine, o è un guasto del momento («errore» si riprova al prossimo giro)
-        return ("scarso", f"ragiona troppo: {PROBE_TOKENS} token senza rispondere", ms) if cut else ("errore", _EMPTY, ms)
+    if not text.strip():   # non è una risposta sbagliata: è un guasto del momento («errore» si riprova al prossimo giro)
+        return (_UNSURE, _CUT, ms) if again else ("errore", _EMPTY, ms)
     if "42" not in text:
         return "scarso", f"risposta sbagliata ({text.strip()[:20]!r})", ms
     if slot.provider.supports_tools:
         try:
-            await cli.chat.completions.create(model=model, max_tokens=PROBE_TOKENS, tools=_TOOL,
+            await cli.chat.completions.create(model=model, max_tokens=PROBE_TOKENS, tools=_TOOL, **less,
                                               messages=[{"role": "user", "content": "Che ore sono? Usa lo strumento."}])
         except Exception as exc:  # noqa: BLE001
             st, why = _verdict(exc)
@@ -459,7 +490,8 @@ async def discover(router: Any, free: Any, data: Path | None = None, apply: bool
 
         def fresh(m: str) -> bool:
             k = known.get(f"{spec.name}/{m}")
-            return not (k and k.get("state") in ("non_gratuito", "non_disponibile", "lento", "scarso")
+            return not (k and k.get("state") in ("non_gratuito", "non_disponibile", "lento", "scarso", _UNSURE)
+                        and not str(k.get("why")).startswith("ragiona troppo")   # scartati dalla prova vecchia, si riprovano subito
                         and now - float(k.get("t", 0)) < _SKIP_DAYS * 86400)
         pool = [m for m in dict.fromkeys(catalogs[spec.name]) if m not in cur and not _UNUSABLE.search(m)
                 and (not spec.model_pattern or re.search(spec.model_pattern, m)) and fresh(m)]
@@ -476,10 +508,13 @@ async def discover(router: Any, free: Any, data: Path | None = None, apply: bool
             if st == "ok":
                 found.setdefault(spec.name, []).append(m)
         ok = found.get(spec.name, [])
-        others = [f"{m} ({known[f'{spec.name}/{m}']['why']})" for m in pool if m not in ok]
+        unsure = [m for m in pool if known[f"{spec.name}/{m}"]["state"] == _UNSURE]
+        others = [f"{m} ({known[f'{spec.name}/{m}']['why']})" for m in pool if m not in ok and m not in unsure]
         if pool:
             lines.append(f"  nuovi per {spec.name}: " + (", ".join(f"✓ {m}" for m in ok) or "nessuno buono")
                          + (" · scartati: " + "; ".join(others) if others else ""))
+        if unsure:
+            lines.append(f"  {spec.name}: non lo so, li lascio dove sono (ragionano a lungo, la prova finisce prima della risposta): {', '.join(unsure)}")
     if data is not None:
         from .config import atomic_write
         try:

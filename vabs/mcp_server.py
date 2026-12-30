@@ -256,6 +256,10 @@ class Team:
                      ask_secret=None, data=self.data, unattended=True)
         res = await tb.execute("remember", {"note": str(nota)})
         self._log("ricorda", res.ok, 0)
+        if sock := os.getenv("VABS_CORE_SOCK", ""):   # a V.A.B.S serve sapere quale nota è nata, per poterla togliere con «Rigenera»
+            from . import oscompat
+            with contextlib.suppress(OSError, ValueError, asyncio.TimeoutError):
+                await oscompat.perm_request(sock, {"kind": "made", "back": {} if res.refused else res.back}, 10, os.getenv(oscompat.TOKEN_ENV, ""))
         return res.text if res.ok or res.text.startswith("ERRORE") else "ERRORE: " + res.text
 
     async def cerca_web(self, query: str, n: int = 6) -> str:

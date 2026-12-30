@@ -14,10 +14,17 @@ non il modello: è deterministico e non costa token.
 """
 from __future__ import annotations
 
+import asyncio
+import difflib
+import hashlib
+import json
 import os
 import re
+import time
 from pathlib import Path
+from typing import Any, Awaitable, Callable
 
+from . import oscompat
 from .agentignore import AgentIgnore, case_insensitive_fs
 
 TURN_LIMIT = 10
@@ -25,6 +32,9 @@ WARN_FROM = 8                 # avviso alla 8ª e alla 9ª risposta
 MAX_CHARS = 9000              # regole in tutto (≈ 2600 token)
 MAX_FILE = 64_000             # CLAUDE.md più grandi = ignorati (non sono istruzioni); degli import si legge la FINE
 _IMPORT = re.compile(r"(?:(?<=\s)|^)@((?:~|\.{1,2})?/?[\w./-]+\.\w+)")
+
+
+IGNORED = "(import ignorato"
 
 
 def global_file() -> Path | None:
@@ -37,7 +47,7 @@ def global_file() -> Path | None:
 def project_files(cwd: str | Path) -> list[Path]:
     """CLAUDE.md da / verso la cartella di lavoro (le regole più vicine vengono per ultime, come in Claude Code)."""
     cwd = Path(cwd).resolve()
-    found = [d / "CLAUDE.md" for d in [cwd, *cwd.parents] if (d / "CLAUDE.md").is_file()]
+    found = [f for d in [cwd, *cwd.parents] if (f := d / "CLAUDE.md").is_file() or _held(f)]   # anche se un comando l'ha tolto
     return list(reversed(found))
 
 
@@ -67,13 +77,14 @@ def _expand(p: Path, seen: set[Path], depth: int = 0, guard: AgentIgnore | None 
     rp = p.resolve()
     if rp in seen:
         return []
-    if within is not None and not rp.is_relative_to(within):
-        return [(rp, f"(import ignorato: {p.name} è fuori dal progetto; spostalo dentro o importalo dal CLAUDE.md globale)")] if rp.is_file() else []
+    held = _held(p) or _held(rp)
+    if held is None and within is not None and not rp.is_relative_to(within):
+        return [(rp, f"{IGNORED}: {p.name} è fuori dal progetto; spostalo dentro o importalo dal CLAUDE.md globale)")] if rp.is_file() else []
     seen.add(rp)
-    text = _read(rp, tail=depth > 0)
+    text = (held["old"] and HELD_NOTE + held["old"]) if held else _read(rp, tail=depth > 0)
     if not text:
         return []
-    out = [(rp, text)]
+    out = [(rp if within is None or rp.is_relative_to(within) else Path(os.path.abspath(p)), text)]
     if depth < 2 and not _big(rp):   # nella coda di un file grande «@x» è storia, non un import
         for m in _IMPORT.finditer(text):
             ref = Path(m.group(1)).expanduser()
@@ -142,6 +153,185 @@ def is_rule_file(cwd: str | Path, path: str | Path, known: "list[Path] | None" =
         except OSError:
             pass
     return False
+
+
+# ---- regole cambiate da un comando (git checkout, merge, stash… le devono poter scrivere): il file resta com'è, ma finché
+# l'utente non dice sì vale il testo di prima. Se poi il file lo cambia lui (o una scrittura approvata) torna a valere da solo.
+HELD_FILE, ARMED_DIR = "regole_in_attesa.json", "regole_prima"   # nella cartella dati, coperta nella gabbia
+HELD_NOTE = "(un comando ha cambiato questo file e l'utente non ha ancora approvato la versione nuova: vale questa, di prima)\n"
+_cache: tuple[Any, dict[str, dict[str, Any]]] = (None, {})
+_refused: set[tuple[str, str]] = set()   # (file, impronta): già chiesto e rifiutato in questa chat
+
+
+def _data() -> Path:
+    from .config import data_dir
+    custom = os.getenv("VABS_RULES_DIR", "").strip()   # i test: mai nei dati veri (come VABS_UNDO_DIR)
+    return Path(custom) if custom else data_dir()
+
+
+def _key(p: str | Path) -> str:
+    return os.path.normcase(os.path.abspath(p))
+
+
+def _held_all() -> dict[str, dict[str, Any]]:
+    global _cache
+    f = _data() / HELD_FILE
+    try:
+        s = f.stat()
+        stamp = (str(f), s.st_mtime_ns, s.st_size, s.st_ino)
+        if _cache[0] != stamp:
+            _cache = (stamp, {str(k): v for k, v in json.loads(f.read_text(encoding="utf-8")).items() if isinstance(v, dict) and "now" in v})
+        return _cache[1]
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _mark(p: str | Path) -> str:
+    """Impronta di ciò che c'è a quel percorso ("" = nessun file); per un link conta anche dove porta."""
+    try:
+        if not os.path.isfile(p):
+            return ""
+        s = os.stat(p)
+        link = os.readlink(p) if os.path.islink(p) else ""
+        return (f"{s.st_size}:{s.st_mtime_ns}" if s.st_size > 5_000_000 else hashlib.sha256(Path(p).read_bytes()).hexdigest()) + link
+    except OSError:
+        return "?"
+
+
+def _held(p: str | Path) -> dict[str, Any] | None:
+    got = _held_all().get(_key(p))
+    return got if got and (got["now"] == _mark(p) or os.path.islink(p)) else None   # la destinazione di un link la può scrivere un altro comando
+
+
+def _plain(p: Path) -> str:
+    """Il testo del file come varrebbe adesso (un link che esce dal progetto non vale: vedi _expand)."""
+    if os.path.islink(p) and p != global_file() and not p.resolve().is_relative_to(_project_root(p)):
+        return ""
+    return _read(p, tail=p.name.lower() not in _RULE_NAMES)
+
+
+def _update(change: Callable[[dict[str, dict[str, Any]]], None]) -> None:
+    from . import oscompat
+    from .config import atomic_write
+    f = _data() / HELD_FILE
+    with open(f.with_suffix(".lock"), "a+", encoding="ascii") as lock:   # l'app e il lanciatore dei comandi di Claude insieme
+        oscompat.lock_file(lock)
+        d = {k: v for k, v in _held_all().items() if _held(k) and os.path.isdir(v.get("root", ""))}
+        change(d)
+        if d or f.exists():
+            atomic_write(f, json.dumps(d, ensure_ascii=False))
+
+
+def _watched(top: Path) -> list[Path]:
+    from .sandbox import _rule_names
+    outside = {f for _label, f, text in sources(top) if text.startswith(IGNORED)}   # un @import fuori dal progetto non vale: nemmeno si legge
+    return [p for p in dict.fromkeys([*rule_files(top), *_rule_names(top)]) if p not in outside]
+
+
+def seen(root: str | Path) -> dict[str, list[Any]]:
+    """Prima di un comando che può scrivere le regole: {file: [impronta, testo in vigore]}."""
+    top = Path(root).resolve()
+    out = {}
+    for p in _watched(top):
+        held = _held(p)
+        out[str(p)] = [_mark(p), held["old"] if held else _plain(p)]
+    return out
+
+
+def hold_changes(root: str | Path, before: dict[str, list[Any]]) -> list[str]:
+    """Dopo il comando: i file di regole cambiati, creati o tolti restano in attesa del sì. I loro percorsi."""
+    top = Path(root).resolve()
+    todo = list(dict.fromkeys([*map(Path, before), *_watched(top)]))
+    here = {_key(p) for p in rule_files(top)}
+    texts = {t for _m, t in before.values() if t}
+    held: dict[str, dict[str, Any]] = {}
+    back: list[str] = []
+    for p in todo:   # cresce: gli @import di un file cambiato, se nuovi, vanno approvati anche loro
+        mark, (was, old) = _mark(p), before.get(str(p), ["", ""])
+        if mark == was or _key(p) in held or (_key(p) not in here and not p.parent.is_dir()):   # sottocartella tolta: con lei le sue regole
+            continue
+        new = _plain(p)
+        if new == old:   # `git stash pop`: è tornato com'era
+            back.append(_key(p))
+        elif old or _key(p) in here or new not in texts:   # «mv sub altrove»: le stesse regole, non nuove
+            held[_key(p)] = {"path": str(p), "root": str(top), "now": mark, "old": old}
+            todo += [r for m in _IMPORT.finditer(new) if top in (r := (p.resolve().parent / Path(m.group(1)).expanduser()).resolve()).parents
+                     and r.name.lower() not in _AUTO_NOTES and str(r) not in before]
+    if held or back:
+        _update(lambda d: ([d.pop(k, None) for k in back], d.update(held)) and None)
+    return [v["path"] for v in held.values()]
+
+
+def waiting(cwd: str | Path) -> list[Path]:
+    """Le regole in attesa che varrebbero in questa cartella e che l'utente non ha già rifiutato in questa chat."""
+    data = _held_all()
+    if not data:
+        return []
+    top = Path(cwd).resolve()
+    here = {_key(p) for p in [*rule_files(top), *(d / "CLAUDE.md" for d in (top, *top.parents)), *filter(None, [global_file()])]}
+    return [Path(v["path"]) for k, v in data.items() if k in here and _held(k) and (k, _mark(k)) not in _refused]
+
+
+def held_now(paths: list[str]) -> list[str]:
+    return [p for p in paths if _held(p)]
+
+
+def arm(root: str | Path) -> None:
+    """Per un comando che gira fuori dalla gabbia al posto del lanciatore (exec): dopo, il confronto lo fa settle()."""
+    from .config import atomic_write
+    folder = _data() / ARMED_DIR
+    folder.mkdir(exist_ok=True, mode=0o700)
+    atomic_write(folder / f"{os.getpid()}-{time.time_ns()}.json",
+                 json.dumps({"root": str(Path(root).resolve()), "pid": os.getpid(), "seen": seen(root)}, ensure_ascii=False))
+
+
+def settle(root: str | Path) -> list[str]:
+    done: list[str] = []
+    for f in sorted((_data() / ARMED_DIR).glob("*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            if d["root"] != str(Path(root).resolve()):
+                continue
+            if d["pid"] != os.getpid() and time.time() - f.stat().st_mtime < 86_400 and oscompat.pid_alive(int(d["pid"])):
+                continue   # il comando è ancora in corso
+            done += hold_changes(root, d["seen"])
+            f.unlink(missing_ok=True)
+        except (OSError, ValueError, KeyError, TypeError):
+            f.unlink(missing_ok=True)
+    return done
+
+
+def again() -> None:
+    """Chat nuova: ciò che era stato rifiutato si può richiedere."""
+    _refused.clear()
+
+
+async def ask(cwd: str | Path, confirm: Callable[[str, str], Awaitable[Any]]) -> tuple[list[str], list[str]]:
+    """Chiede all'utente se le regole cambiate da un comando valgono. (approvate, rifiutate)."""
+    top = Path(cwd).resolve()
+    yes: list[str] = []
+    no: list[str] = []
+    for _ in range(8):   # un sì può portarsi dietro un @import cambiato anche lui
+        files = await asyncio.to_thread(waiting, top)
+        if not files:
+            break
+        shown = {_key(p): _mark(p) for p in files}
+        same_text = {p.resolve() for p in files if os.path.islink(p)}   # CLAUDE.md → AGENTS.md: una volta sola
+        files = [p for p in files if p not in same_text]
+        names = [p.relative_to(top).as_posix() if top in p.parents else str(p) for p in files]
+        body = []
+        for p, name in zip(files, names):
+            old, new = (_held(p) or {"old": ""})["old"], _plain(p)
+            body.append("".join(ln.rstrip("\n") + "\n" for ln in difflib.unified_diff(old.splitlines(True), new.splitlines(True), f"a/{name}", f"b/{name}", n=1)))
+        ok = bool(await confirm(f"Un comando ha cambiato le regole ({', '.join(names)}): seguire quelle nuove?",
+                                "Con No il file resta com'è, ma continuano a valere le regole di prima.\n\n" + "\n".join(body)))
+        same = {k for k, m in shown.items() if _mark(k) == m}   # cambiato mentre rispondeva: si richiede
+        if ok:
+            _update(lambda d: [d.pop(k, None) for k in same] and None)
+        else:
+            _refused.update((k, shown[k]) for k in shown)
+        (yes if ok else no).extend(names)
+    return yes, no
 
 
 def load(cwd: str | Path, max_chars: int = MAX_CHARS) -> str:

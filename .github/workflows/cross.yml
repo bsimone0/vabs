@@ -14,7 +14,7 @@ permissions:
   contents: read
 concurrency:
   group: cross-${{ github.event_name }}-${{ github.ref }}   # un push non annulla il giro settimanale
-  cancel-in-progress: true
+  cancel-in-progress: false   # il 29/12/2026 un push ha fermato Windows a 178 file su 180: ora il giro in corso finisce, il nuovo aspetta
 jobs:
   test:
     if: github.repository == 'bsimone0/vabs'   # solo la copia pubblica (runner gratuiti)

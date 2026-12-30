@@ -5,6 +5,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 [[ -d .git ]] || { echo "✗ serve una copia presa con git clone (qui manca .git)"; exit 1; }
+if [[ "$(git status --porcelain --untracked-files=no)" == " M providers.json" ]]; then   # modelli cambiati dall'app con una versione vecchia
+  PY=.venv/bin/python; [[ -x "$PY" ]] || PY=python3
+  echo "i modelli scelti da te passano in providers.local.json:"
+  "$PY" -m vabs.providers --sposta || { echo "✗ non riesco a spostarli: niente è stato cambiato"; exit 1; }
+fi
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "✗ modifiche locali non salvate: salvale o annullale prima"; exit 1; }
 git pull --ff-only || { echo "✗ git pull non riuscito: niente è stato cambiato"; exit 1; }
 [[ -x .venv/bin/python ]] || { echo "✗ manca .venv: prima installa con ./setup.sh"; exit 1; }

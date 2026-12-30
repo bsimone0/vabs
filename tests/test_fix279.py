@@ -205,7 +205,7 @@ def test_api_tools():
         c, r = await T(act="retry"); assert r["waiting"] == 0 and r["team"][0]["state"] == "ok" and r["text"], r
         w.cmds.jobs.add(scheduler.Job("novita", "daily 09:00", "leggi")); fatto = []
         with mock.patch.object(scheduler, "next_runs", lambda: {"novita": "domani"}), mock.patch.object(scheduler, "uninstall", lambda n: fatto.append(n) or ["✓"]), mock.patch.object(scheduler, "install", lambda j: ["✗ systemd non c'è"]):
-            c, r = await w.req("GET", "/api/tools"); assert r["jobs"] == [{"name": "novita", "when": "daily 09:00", "what": "leggi", "action": "agent", "on": True, "next": "domani"}], r
+            c, r = await w.req("GET", "/api/tools"); assert r["jobs"] == [{"name": "novita", "when": "daily 09:00", "what": "leggi", "action": "agent", "write": False, "on": True, "next": "domani"}], r
             c, r = await T(act="job_off", name="novita"); assert c == 200 and not r["jobs"][0]["on"] and fatto == ["novita"], r
             c, r = await T(act="job_on", name="novita"); assert c == 400 and "systemd" in r["error"], r   # se non riesce lo dice
             assert not w.cmds.jobs.get("novita").enabled   # fix281: e non lo mostra acceso

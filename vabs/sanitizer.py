@@ -1,9 +1,9 @@
 """
 vabs/sanitizer.py — Middleware di privacy (ingresso/uscita) per le API cloud.
 
-IN USCITA verso l'LLM  : redact()/redact_messages() sostituiscono segreti e dati personali
+IN USCITA verso l'LLM  : redact/redact_messages sostituiscono segreti e dati personali
                          con segnaposto stabili e reversibili: [REDACTED_KEY_1], [REDACTED_IP_2]...
-IN ENTRATA dall'LLM    : restore()/restore_obj()/StreamRestorer rimettono i valori originali
+IN ENTRATA dall'LLM    : restore/restore_obj/StreamRestorer rimettono i valori originali
                          (testo in streaming, argomenti dei tool, percorsi, comandi...).
 
 La mappa segnaposto -> originale vive SOLO in RAM: non viene mai scritta su disco né loggata.
@@ -15,7 +15,8 @@ Cosa oscura:
   - JWT, header "Bearer ...", password dentro URL (scheme://user:PASS@host)
   - assegnazioni tipo password=..., "api_key": "...", TOKEN: ... (.env, YAML, JSON, shell)
   - gli stessi nomi con valore su più righe (triple virgolette, blocchi YAML «|» e «>»)
-  - valori letterali delle variabili d'ambiente sensibili e dei file .env
+  - valori letterali delle variabili d'ambiente sensibili e dei file .env, anche trasformati: base64, base32,
+    esadecimale e decimale, rovesciati, codifica URL, spezzati su più righe, viste di od/hexdump/xxd
   - email, indirizzi IPv4 (privati e pubblici; loopback/0.0.0.0 esclusi) e IPv6 in forma estesa
   - /home/<utente> e il nome utente locale
 
@@ -32,6 +33,7 @@ import json
 import os
 import re
 from collections import Counter
+from itertools import compress
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -83,7 +85,9 @@ _SECRET_NAME = (
     r"|access[_\-]?key|private[_\-]?key|credential))(?P<name>[A-Za-z0-9_.\-]+)"
 )
 _ASSIGN_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9_.\-])" + _SECRET_NAME +
+    # «class TokenStore:» con la docstring sotto non è una chiave. Si scarta qui, prima di leggere: così un
+    # «password=…» scritto DENTRO la docstring si vede ancora
+    r"(?i)(?<![A-Za-z0-9_.\-])(?!(?<=\bclass )\w+:[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(?:\"{3}|'{3}|\"[^\"\r\n]* [^\"\r\n]*\"|'[^'\r\n]* [^'\r\n]*'))" + _SECRET_NAME +
     # chiave tra virgolette anche con \" (JSON nel JSON) e d["password"]; annotazione «: str =». A capo solo se
     # segue una virgoletta o un valore solo sulla riga (prima «if not password:\n    return» diventava segreto)
     r"(?P<sep>(?:\\*[\"'])?\]?(?:[ \t]*:[ \t]*(?:str|bytes|Optional\[str\]|str \| None)[ \t]*=[ \t]*"
@@ -152,6 +156,60 @@ _HOME_RE = re.compile(r"(?:(?<=/home/)|(?<=/Users/)|(?<=(?i:\\users\\))|(?<=(?i:
                       r"|[\w.\-]+(?:'\w+)*(?: (?:[A-Z][\w.\-]*(?:'\w+)*|\([\w.\-]+\))){0,3}(?=[\"\r\n]|'(?!\w)|$)"
                       r"|[\w.\-]+(?:'\w+)*)")
 
+# valori noti TRASFORMATI. Sotto gli 8 caratteri i valori di un .env sono quasi sempre impostazioni (true, 5432, test12) e
+# in base64 ne resterebbero 7 caratteri certi: troppo pochi. Una parola o un numero soli («production», «20261230») contano da 16.
+_CODED_MIN, _CODED_WORD = 8, 16
+_WORD_RE = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|\d+")
+_B64 = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+_WS = b" \t\r\n\x0b\x0c"
+_HEXSEP = _WS + b":,-'\""
+_URLSAFE = bytes.maketrans(b"-_", b"+/")
+_KEEP = {d: bytes(c not in d for c in range(256)) for d in (_WS, _HEXSEP, b"\0")}
+# a inizio riga: posizione (`od`, `hexdump`, `xxd`), numero (`cat -n`, read_file), file e numero (`grep -n`)
+_HEAD_RE = re.compile(rb"(?m)^[ \t]*(?:[0-9a-f]{6,16}:?(?=[ \t])|\d{1,7}\t|[|>#]{1,2}(?=[ \t])|[^\s:]{1,200}:(?:\d{1,7}:)?)[ \t]*")
+_DIFF_HEAD_RE = re.compile(rb"(?m)^[+\- ]")
+_DUMP_RE = re.compile(rb"(?m)^([ \t]*[0-9a-f]{6,16}(?::[ ](?:[0-9a-f]+ )*[0-9a-f]+(?=  |\r?$)|(?:[ \t]+[0-9a-f]{2,22})+(?=[ \t]*(?:[|>]|\r?$))))([^\r\n]*)")
+_DUMP_BARE_RE = re.compile(rb"(?m)^(?:[ \t]+[0-9a-f]{2,22}){2}")   # `od -An`
+_ESC_RE = re.compile(rb"%([0-9a-fA-F]{2})|\\x([0-9a-fA-F]{2})|\\u00([0-9a-fA-F]{2})|\\([^\w\s])")   # URL, Python, JSON, shell
+
+
+def is_distinctive(v: str) -> bool:
+    """Un valore che non si trova per caso in un testo qualunque."""
+    return len(v) >= _CODED_MIN and len(set(v)) >= 5 and not (len(v) < _CODED_WORD and _WORD_RE.fullmatch(v))
+
+
+def _blank(m: re.Match[bytes]) -> bytes:
+    return b" " * len(m.group(0))
+
+
+def _unescape(m: re.Match[bytes]) -> bytes:   # stessa lunghezza: il carattere dietro a byte nulli, che poi si saltano
+    code, uni, char = m.group(1) or m.group(2), m.group(3), m.group(4)
+    return (bytes([int(code, 16)]) if code else chr(int(uni, 16)).encode() if uni else char).rjust(len(m.group(0)), b"\0")
+
+
+def _cores(value: bytes, bits: int, alphabet: bytes) -> list[tuple[bytes, int, int]]:
+    """base64/base32 di «value» in mezzo ad altro testo: per ogni allineamento i caratteri che dipendono solo da lui, e se
+    quello prima e quello dopo ne contengono un pezzo."""
+    out, n = [], int.from_bytes(value, "big")
+    for k in range(bits // 2 if bits == 6 else bits):
+        a, end = -(-8 * k // bits), 8 * (k + len(value))
+        b = end // bits
+        out.append((bytes(alphabet[n >> (end - bits * (i + 1)) & (1 << bits) - 1] for i in range(a, b)), int(8 * k % bits > 0), int(end % bits > 0)))
+    return out
+
+
+def _words(value: bytes, size: int, fmt: str) -> list[tuple[bytes, int, int]]:
+    """Come lo scrivono `od` e `hexdump`: parole di «size» byte, il meno significativo per primo."""
+    out = []
+    for k in range(size):
+        body = value[k: k + (len(value) - k) // size * size]
+        if len(body) >= 6:
+            w = len(fmt % 0)
+            out.append(("".join(fmt % int.from_bytes(body[i:i + size], "little") for i in range(0, len(body), size)).encode(),
+                        w * (k > 0), w * (len(body) + k < len(value))))
+    return out
+
+
 _ASSIGN_SKIP_PREFIX = ("os.", "process.", "env.", "self.", "config.", "settings.", "args.", "$", "<", "%", "{{")
 _ASSIGN_SKIP_VALUES = {"true", "false", "none", "null", "undefined", "required", "optional", "string", "continue", "return", "raise"}
 
@@ -179,6 +237,7 @@ class Sanitizer:
         self._counters: Counter[str] = Counter()
         self._literals: dict[str, str] = {}  # valore -> kind
         self._lit_re: re.Pattern[str] | None = None
+        self._coded: dict[str, list[tuple[bytes, int, int, str]]] | None = None
         self.stats: Counter[str] = Counter()
         self._env_files = [Path(p) for p in env_files]
 
@@ -200,7 +259,7 @@ class Sanitizer:
         if len(value) < 5 or value in self._literals:
             return
         self._literals[value] = kind
-        self._lit_re = None
+        self._lit_re = self._coded = None
 
     def refresh_env(self) -> None:
         """Rilegge os.environ e i file .env: da richiamare dopo load_dotenv()."""
@@ -222,12 +281,12 @@ class Sanitizer:
                     if val and len(val) >= 6 and val.lower() not in _ASSIGN_SKIP_VALUES:
                         self.add_secret(val, "ENV")
 
-    def _placeholder(self, kind: str, original: str) -> str:
-        ph = self._fwd.get(original)
+    def _placeholder(self, kind: str, original: str, key: str = "") -> str:
+        ph = self._fwd.get(key or original)
         if ph is None:
             self._counters[kind] += 1
             ph = f"[REDACTED_{kind}_{self._counters[kind]}]"
-            self._fwd[original] = ph
+            self._fwd[key or original] = ph
             self._rev[ph] = original
         self.stats[kind] += 1
         return ph
@@ -256,7 +315,100 @@ class Sanitizer:
 
         return pattern.sub(repl, text)
 
-    def redact(self, text: str) -> str:
+    @staticmethod
+    def _forms(values: dict[str, str]) -> dict[str, list[tuple[bytes, int, int, str]]]:
+        """come può comparire un valore noto, per vista: (forma, caratteri in più prima e dopo, tipo)."""
+        out: dict[str, list[tuple[bytes, int, int, str]]] = {"t": [], "h": [], "dump": [], "u": []}
+        for v, kind in values.items():
+            if kind in ("USER", "EMAIL", "IP") or len(v) < 5:
+                continue
+            raw = v.encode("utf-8", "surrogatepass")
+            out["u"] += [(x, 0, 0, kind) for x in {raw, raw.replace(b" ", b"+")}]
+            if not is_distinctive(v):
+                continue
+            text, solid = [*_cores(raw, 6, _B64), *_cores(raw, 5, _B64[:26] + b"234567")], "".join(v.split())
+            if is_distinctive(solid):
+                text.append((solid[::-1].encode("utf-8", "surrogatepass"), 0, 0))
+            if len(solid) >= _CODED_WORD and re.search(r"\d", v) and re.search(r"[^\W\d]", v):   # spezzato (`fold`): solo se è da chiave
+                text.append((raw, 0, 0))
+            if b" " in raw:   # URL: «una+frase+segreta»
+                text.append((raw.replace(b" ", b"+"), 0, 0))
+            out["t"] += [(x.translate(_URLSAFE, _WS), a, b, kind) for x, a, b in text]
+            out["h"] += [(raw.hex().encode(), 0, 0, kind), ("".join(map(str, raw)).encode(), 0, 0, kind)]   # anche in decimale (`od -tu1`)
+            out["dump"] += [(x, a, b, kind) for x, a, b in ((b"".join(b"%03o" % c for c in raw), 0, 0), *_words(raw, 2, "%06o"),
+                                                           *(w for n in (2, 4, 8) for w in _words(raw, n, f"%0{2 * n}x")))]
+        return out
+
+    def redact_coded(self, text: str, values: dict[str, str] | None = None) -> str:
+        """i valori noti (o quelli dati: {valore: tipo}) scritti in un'altra forma. Le viste hanno la stessa lunghezza del
+        testo, meno i separatori: da una posizione trovata si torna al testo vero senza cercare due volte."""
+        if not self.enabled or not text:
+            return text
+        if values is None:
+            forms = self._coded = self._coded or self._forms(self._literals)
+        else:
+            forms = self._forms(values)
+        if not forms["u"]:
+            return text
+        raw = text.encode("utf-8", "surrogatepass")
+        base = raw.replace(b"\\n", b"  ")   # a capo dentro una stringa JSON o Python
+        spans: list[tuple[int, int, str, re.Pattern[bytes] | None]] = []
+
+        def look(flat: bytes, needles: list[tuple[bytes, int, int, str]], drop: bytes, head: re.Pattern[bytes] | None = None, eol: bool = False) -> None:
+            packed, pos = flat.translate(None, drop), None
+            for x, a, b, kind in needles:
+                i = packed.find(x)
+                while i >= 0:
+                    pos = pos or list(compress(range(len(flat)), flat.translate(_KEEP[drop])))
+                    start, end = pos[max(0, i - a)], pos[min(len(pos), i + len(x) + b) - 1] + 1
+                    if drop == b"\0":   # il «%7» di «%73» sta prima della posizione trovata
+                        start = pos[i - 1] + 1 if i else 0
+                    if eol:   # a destra c'è lo stesso testo in chiaro, a pezzi
+                        end = (raw.find(b"\n", end) + 1 or len(raw) + 1) - 1
+                    while start and raw[start] & 0xC0 == 0x80:   # mai a metà di un carattere
+                        start -= 1
+                    while end < len(raw) and raw[end] & 0xC0 == 0x80:
+                        end += 1
+                    if drop != b"\0" or raw[start:end] != x:   # in chiaro: non è affare di questa funzione
+                        spans.append((start, end, kind, head))
+                    i = packed.find(x, i + len(x))
+
+        low = base.lower()
+        for head in [None] + [_HEAD_RE] * bool(_HEAD_RE.search(base)) + [_DIFF_HEAD_RE] * bool(_HUNK_RE.search(text)):
+            flat = head.sub(_blank, base) if head else base
+            look(flat.translate(_URLSAFE), forms["t"], _WS, head)
+            look(flat.lower().replace(b"0x", b"  "), forms["h"], _HEXSEP, head)
+        dump, rows = _DUMP_RE.subn(lambda m: _HEAD_RE.sub(_blank, m.group(1)) + b" " * len(m.group(2)), low)
+        if rows or _DUMP_BARE_RE.search(low):
+            look(dump, forms["h"] + forms["dump"], _HEXSEP, _HEAD_RE, eol=rows > 0)
+        plain = _ESC_RE.sub(_unescape, raw)
+        if plain != raw:
+            look(_ESC_RE.sub(_unescape, plain), forms["u"], b"\0")   # due volte: %2540
+        if not spans:
+            return text
+        out, done = [], 0
+        for start, end, kind, head in sorted(spans, key=lambda s: (s[0], -s[1])):
+            if end > done:
+                start = max(start, done)
+                out += [raw[done:start], self._hide_span(raw[start:end], kind, head)]
+                done = end
+        return (b"".join(out) + raw[done:]).decode("utf-8", "surrogatepass")
+
+    def _hide_span(self, span: bytes, kind: str, head_re: re.Pattern[bytes] | None) -> bytes:
+        """Un segnaposto per riga: a capo, numeri di riga e posizioni restano, così un file si può riscrivere com'era."""
+        whole, out = span.decode("utf-8", "surrogatepass"), []
+        for i, line in enumerate(whole.split("\n")):
+            m = head_re.match(line.encode("utf-8", "surrogatepass")) if i and head_re else None
+            head = m.group(0).decode("utf-8", "surrogatepass") if m else line[: len(line) - len(line.lstrip())]
+            body = line[len(head):].rstrip("\r")
+            tail = line[len(head) + len(body):]
+            body = self.restore(body)   # può contenere un segnaposto già messo (la colonna del testo di un dump)
+            # chiave per posizione: due pezzi corti uguali non devono dire di esserlo
+            out.append(head + (self._placeholder(kind, body, f"{whole}\0{i}" if "\n" in whole else "") if body else "") + tail)
+        return "\n".join(out).encode("utf-8", "surrogatepass")
+
+    def redact_known(self, text: str) -> str:
+        """Solo i valori noti, in chiaro o trasformati."""
         if not self.enabled or not text:
             return text
         if self._literals:
@@ -266,6 +418,13 @@ class Sanitizer:
             text = self._lit_re.sub(
                 lambda m: self._placeholder(self._literals[m.group(0)], m.group(0)), text
             )
+            text = self.redact_coded(text)
+        return text
+
+    def redact(self, text: str) -> str:
+        if not self.enabled or not text:
+            return text
+        text = self.redact_known(text)
         text = self._sub(text, _PEM_RE, "PRIVKEY")
         text = self._redact_blocks(text)
         text = self._sub(text, _URLCRED_RE, "PASSWORD", group=1)

@@ -22,6 +22,8 @@ if not _os.environ.get("VABS_TEST_TMP"):
     _atexit.register(_shutil.rmtree, _tmp, True)
 # fix100: archivi di annullamento SOLO nella cartella temporanea del giro (prima finivano in ~/.local/share/vabs/undo)
 _os.environ["VABS_UNDO_DIR"] = _os.path.join(_os.environ["VABS_TEST_TMP"], "undo")
+_os.environ["VABS_RULES_DIR"] = _os.path.join(_os.environ["VABS_TEST_TMP"], "regole")   # fix295: lo stesso per le regole in attesa
+_os.makedirs(_os.environ["VABS_RULES_DIR"], exist_ok=True)
 
 # fix259: mai scrivere nella cartella «Esecuzione automatica» vera (un test aveva lasciato vabs-web.cmd su Windows)
 _os.environ["VABS_STARTUP_DIR"] = _os.path.join(_os.environ["VABS_TEST_TMP"], "Startup")

@@ -181,6 +181,7 @@ class WatchReport:
     changed: bool = False
     alerts: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    dirs: list[tuple[str, dict[str, int]]] = field(default_factory=list)   # quanti file nuovi, modificati e tolti, per cartella
 
     @property
     def interesting(self) -> bool:
@@ -205,6 +206,7 @@ def check(cfg: WatchConfig, commit: bool = True, with_health: bool = True, paths
             if any(d.values()):
                 rep.changed = True
                 parts.append(digest(path, d, old_rec.get("ts")))
+                rep.dirs.append((path, {k: len(v) for k, v in d.items()}))
             if truncated:
                 rep.notes.append(f"{path}: oltre {MAX_FILES} voci, controllo parziale: restringi la cartella")
         if commit or old_rec is None:

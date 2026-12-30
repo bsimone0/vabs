@@ -256,7 +256,7 @@ class FreeGuard:
         return out
 
     def _check_sources(self) -> list[Violation]:
-        files = [self.home / "main.py", self.home / "providers.json", self.data / "jobs.json"]
+        files = [self.home / "main.py", self.home / "providers.json", self.home / "providers.local.json", self.data / "jobs.json"]
         files += [p for p in sorted((self.home / "vabs").glob("*.py")) if p.name not in ("freeguard.py", "chatgpt.py", "collegamenti.py")]
         out: list[Violation] = []
         for f in files:

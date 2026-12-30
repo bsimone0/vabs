@@ -107,11 +107,11 @@ grave.
 - **Permisos recordados** («En este chat», «Siempre»): valen para un tipo de acción o para ese comando en esa carpeta. Con
   «Ejecutar comandos» desactivado, un comando también puede escribir archivos. Los permisos de administrador, la red de los comandos y lo que sale de
   la carpeta nunca se recuerdan. «En este chat» dura hasta que eliminas ese chat o cambias de modo, aunque el servicio se reinicie (no en incógnito).
-- **Incógnito**: no queda nada en el PC, pero los modelos en línea reciben el texto, los archivos que pides crear se quedan, y el chat se ve
+- **Incógnito**: no queda nada en el PC, pero los modelos en línea reciben el texto (salvo que en Ajustes → Privacidad elijas usar en incógnito solo los modelos de este PC), los archivos que pides crear se quedan, y el chat se ve
   en los demás dispositivos de administrador abiertos en ese momento. Si el servicio se reinicia, se pierde.
 - **macOS**: la prohibición de `open` y `osascript` se puede saltar con una copia del programa.
-- **Filtro de secretos**: no reconoce un secreto transformado (`base64`, `rev`), partido, o leído de un archivo que el
-  comando no nombra (variables, scripts). No tengas claves reales en el proyecto: usa `.agentignore`.
+- **Filtro de secretos**: reconoce los secretos conocidos también en `base64`, `base32`, hexadecimal, al revés, con codificación URL o partidos en varias
+  líneas. No reconoce un secreto transformado dos veces, disfrazado (`rot13`, signos entre los caracteres), dividido en trozos lejanos o de menos de 8 caracteres. No tengas claves reales en el proyecto: usa `.agentignore`.
 - **Autoprueba** (`--autocollaudo`): ejecuta las pruebas de V.A.B.S fuera del aislamiento. Úsala solo en una copia de confianza.
 - El bloqueo de redes privadas por IPv6 se probó en una red simulada, no con un router real.
 - Sin un `systemd-run --user --scope` que funcione no hay límites de memoria ni de procesos, solo el tiempo máximo.

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import collegamenti
+from .kinds import LOCAL_ONLY
 
 MAX_BYTES = 8 * 2**20
 MAGIC = ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF87a", "image/gif"),
@@ -113,7 +114,7 @@ async def describe(router: Any, p: Path, question: str = "", offline: bool | Non
     errors: list[str] = []
     by_prov = getattr(router, "_by_provider", {})
     for prov, client, model, local in candidates(router):
-        if offline and not local:
+        if (offline or LOCAL_ONLY.get()) and not local:   # in incognito, se l'utente vuole solo il PC, nemmeno le immagini escono
             continue
         if hasattr(router, "_terms_ok") and not router._terms_ok(prov):
             continue

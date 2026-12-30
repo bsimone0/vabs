@@ -666,4 +666,4 @@ def apply(home: str | Path, model: str) -> str:
         cur["models"] = [model, *cur.get("models", [])] if known.get(model, 0.0) > best else [*cur.get("models", []), model]
         validate_new_provider(cur)
     save_config(home, cfg)
-    return f"✓ {model} aggiunto al provider locale «{PROVIDER}» (providers.json): usato quando i modelli cloud gratuiti non bastano"
+    return f"✓ {model} aggiunto al provider locale «{PROVIDER}» (providers.local.json): usato quando i modelli cloud gratuiti non bastano"

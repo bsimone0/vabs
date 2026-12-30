@@ -39,7 +39,7 @@ from .commands import CORE_ROWS, HELP_ROWS, Commands, suggest
 from .core import make as make_core
 from .escalate import ClaudeBridge
 from .freeguard import FreeGuard, FreeGuardLocked
-from .llm_router import AllProvidersFailed
+from .llm_router import AllProvidersFailed, NobodyToAsk
 from .sessions import SessionStore
 from .tools import ToolBox, ToolResult
 
@@ -591,7 +591,8 @@ class VabsApp(App[None]):
         except FreeGuardLocked:
             self.show_lock()
         except AllProvidersFailed as e:
-            self.w_chat.write(Panel(self.router.san.redact(str(e)) + "\n\n/status per i cooldown · aggiungi un'altra chiave in .env · riprova tra poco.",
+            self.w_chat.write(Panel(self.router.san.redact(str(e)), border_style="red") if isinstance(e, NobodyToAsk) else
+                              Panel(self.router.san.redact(str(e)) + "\n\n/status per i cooldown · aggiungi un'altra chiave in .env · riprova tra poco.",
                                     title="Tutti i provider hanno fallito", border_style="red"))
         except Exception as e:  # noqa: BLE001
             self.w_chat.write(Text(f"Errore: {type(e).__name__}: {self.router.san.redact(str(e))}", style="red"))

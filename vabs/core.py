@@ -288,9 +288,10 @@ WEB_TOOLS = frozenset({f"mcp__{MCP_NAME}__cerca_web", f"mcp__{MCP_NAME}__leggi_p
 _TURN_TAG = re.compile(r"^\s*\[Turno \d+/\d+\]\s*|\n\s*\[Turno \d+/\d+\]\s*$")
 
 
-async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[bool, str, dict[str, Any] | None]:
+async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any], back: dict[str, str] | None = None) -> tuple[bool, str, dict[str, Any] | None]:
     """(consentito, motivo, input riscritto o None). un Bash permesso gira dentro la sandbox (sandbox.py), così
-    .agentignore vale anche per script, glob e link che il classificatore non può vedere."""
+    .agentignore vale anche per script, glob e link che il classificatore non può vedere. `back`: qui finisce il foglio su cui il
+    lanciatore scriverà se il comando si può disfare; vuoto = no."""
     from . import memory
     voice = perms is not None and memory.no_password(perms.confirm)   # chi parla senza password non legge le chat di prima
     if voice and tool == "Read" and Path(str(inp.get("file_path") or "")).name == memory.FILE:
@@ -306,6 +307,7 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
     from .safety import classify_command
     cmd = str(inp.get("command") or "")
     risk = classify_command(cmd, perms.mode, perms.root, perms.guard)
+    watch = sandbox.watches_rules(perms.mode, risk)
     from . import oscompat
     if oscompat.IS_WIN:   # niente gabbia né lanciatore che toglie le credenziali → fail-closed
         return False, oscompat.CLAUDE_BASH_REFUSED, None
@@ -313,16 +315,19 @@ async def decide_full(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tu
         # senza gabbia (macOS, Linux senza bwrap) il comando ereditava le credenziali di Claude/Anthropic
         # (CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY…). Su POSIX passa dal lanciatore --host che le toglie.
         if os.name == "posix":
-            return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd, root=perms.root)}
+            return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd, root=perms.root, watch_rules=watch)}
         return ok, why, None
     if risk.host:   # fuori dalla gabbia per decisione dell'utente, ma senza le credenziali di Claude
-        return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd, root=perms.root)}
+        return ok, why, {**inp, "command": sandbox.wrap_host_shell(cmd, root=perms.root, watch_rules=watch)}
     # lanciatore fuori dalla gabbia (python -m vabs.sandbox): isola, dà la rete solo se decisa, poi toglie i file
     # protetti creati dal comando (hook git, .claude/…)
     from .safety import uses_git
-    return ok, why, {**inp, "command": sandbox.wrap_shell(cmd, perms.root, perms.guard, net=risk.net,
+    paper = None
+    if back is not None and await asyncio.to_thread(sandbox.sealed, cmd, risk, perms.root) and (paper := await asyncio.to_thread(undo.ticket, perms.root)):
+        back["seen"] = paper
+    return ok, why, {**inp, "command": sandbox.wrap_shell(cmd, perms.root, perms.guard, net=risk.net, seen=paper or "",
                                                           git_rw=uses_git(cmd),   # .git ro se non è git
-                                                          keep_rules=sandbox.keeps_rules(perms.mode, risk.level, cmd))}
+                                                          keep_rules=sandbox.keeps_rules(perms.mode, risk.level, cmd), watch_rules=watch)}
 
 
 def _planned(perms: Perms, tool: str, inp: dict[str, Any]) -> bool:
@@ -423,6 +428,10 @@ async def decide(perms: Perms | None, tool: str, inp: dict[str, Any]) -> tuple[b
                 return False, "rifiutato dall'utente: non ottenere lo stesso effetto per altra via"
         if risk.level == "blocked":
             return False, "bloccato: " + "; ".join(risk.reasons)[:300]
+        from . import sandbox
+        if sandbox.available() and not risk.host and (stop := await asyncio.to_thread(
+                sandbox.half_delete, cmd, perms.root, perms.guard, sandbox.keeps_rules(perms.mode, risk.level, cmd))):
+            return False, stop
         if risk.level != "auto" and perms.mode == "auto":   # modalità auto, opzioni solo se esce dalla cartella
             from . import automode
             why = automode.auto_reason(cmd, perms.root, perms.guard, risk)   # host/rete = decisione esplicita
@@ -466,6 +475,7 @@ class ClaudeCore:
         self.binary = binary or find_claude()
         self.model = model or os.getenv("VABS_CORE_MODEL", "sonnet")
         self.effort = effort or EFFORT_NORMAL or None
+        self.done: list[tuple[str, dict[str, Any] | None]] = []   # (strumento, come si disfa) della richiesta in corso
         self.quota: dict[str, Any] = {}      # ultimo rate_limit_event: uso reale dell'abbonamento (finestre 5 ore / 7 giorni)
         self.python = python or sys.executable
         self.timeout = float(os.getenv("VABS_CLAUDE_TIMEOUT", "1800"))
@@ -651,9 +661,21 @@ class ClaudeCore:
                 if box is None or name is None:
                     return {"ok": False, "message": "ERRORE: strumento non disponibile da questo ingresso"}
                 r = await box.execute(name, req.get("args") if isinstance(req.get("args"), dict) else {})
+                if name == "schedule_job":
+                    self.done.append(("programma_lavoro", {} if r.refused else r.back))
                 text = str(r.text or "")   # prima si tagliava a 2000 caratteri senza dirlo
                 return {"ok": bool(r.ok), "message": text if len(text) <= BRIDGE_MAX else text[:BRIDGE_MAX] + "\n…[TRONCATO: chiedi una parte per volta]"}
-            ok, why, new = await decide_full(self.perms, str(req.get("tool_name") or ""), req.get("input") or {})
+            if req.get("kind") == "made":   # «ricorda» lavora nel processo MCP
+                self.done.append(("ricorda", req["back"] if isinstance(req.get("back"), dict) else None))
+                return {"ok": True}
+            tool, inp, back = str(req.get("tool_name") or ""), req.get("input") or {}, {}
+            box = getattr(self.perms, "box", None)
+            counts = tool == "Bash" and getattr(box, "track", False) and not box._planned("run_bash", inp)   # quelli di sola lettura no, come in WebUI.used
+            ok, why, new = await decide_full(self.perms, tool, inp, back if counts else None)
+            if not ok:   # rifiutato: non ha fatto niente
+                self.done.append((tool.removeprefix(f"mcp__{MCP_NAME}__"), {}))
+            elif counts:
+                self.done.append((tool, back or None))
             ans: dict[str, Any] = {"ok": ok, "message": why}
             if new is not None:
                 ans["input"] = new   # es. Bash riscritto dentro la sandbox
@@ -710,6 +732,8 @@ class ClaudeCore:
     # ------------------------------------------------------------------ una richiesta
     async def ask(self, text: str, ui: Any, redact: Callable[[str], str] | None = None, effort: str | None = None,
                   model: str | None = None) -> Outcome:
+        if kinds.LOCAL_ONLY.get():   # ultima porta, se una strada nuova si dimentica di guardare prima
+            return Outcome(False, "in incognito hai scelto solo i modelli su questo PC", limited=True)
         if not self.available:
             return Outcome(False, "Claude Code non è installato (comando 'claude' non trovato).", limited=True)
         async with self._lock:
@@ -748,8 +772,18 @@ class ClaudeCore:
                 self.paused_until = max(self.paused_until, reset or time.time() + PAUSE_MIN * 60)
             return out
 
+    def _settle(self, ui: Any = None) -> None:
+        """dice alla pagina come si disfa ciò che Claude ha fatto in questa richiesta. Un comando ancora in corso ha il foglio bianco."""
+        done, self.done = self.done, []
+        for name, back in done:
+            if back and "seen" in back:
+                back = undo.stamped(back["seen"])
+            if ui is not None and (did := getattr(ui, "did", None)) is not None:
+                did(name, back)
+
     async def _ask(self, text: str, ui: Any, red: Callable[[str], str]) -> Outcome:
         t0 = time.monotonic()
+        self._settle()   # fogli di una richiesta interrotta
         turn = _Turn()
         texts: list[str] = []
         final, ok, turns, cost, got_result = "", False, 0, None, False
@@ -795,7 +829,7 @@ class ClaudeCore:
                         elif c.get("type") == "tool_use":
                             ui.notice(f"claude ▸ {c.get('name')} {_short(c.get('input'))}")
                             if (used := getattr(ui, "used", None)) is not None:
-                                used(str(c.get("name")))
+                                used(str(c.get("name")), c.get("input") if isinstance(c.get("input"), dict) else {})
                 elif kind == "user" and web_ids:   # gli indirizzi trovati da Claude si possono aprire senza domande
                     body = (ev.get("message") or {}).get("content")
                     for c in body if isinstance(body, list) else []:
@@ -829,6 +863,8 @@ class ClaudeCore:
             self.proc = None
             self._log(False, time.monotonic() - t0, 0, None, turn, cancelled=True)
             raise
+        if got_result:
+            await asyncio.to_thread(self._settle, ui)
         err = ""
         if not got_result:   # stdout chiuso senza risultato: processo morto, la prossima richiesta riparte con --resume
             if self.proc is p:

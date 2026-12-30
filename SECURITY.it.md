@@ -109,11 +109,11 @@ dell'autore non copre la colpa grave.
 - **Permessi ricordati** («In questa chat», «Sempre»): valgono per tipo di azione o per quel comando in quella cartella. Con
   «Eseguire comandi» spento, un comando può anche scrivere file. Amministratore, rete dei comandi e ciò che esce dalla
   cartella non si ricordano mai. «In questa chat» vale fino a quando elimini quella chat o cambi modalità, anche se il servizio si riavvia (non in incognito).
-- **Incognito**: niente resta sul PC, ma i modelli online ricevono il testo, i file che chiedi di creare restano, e la chat
+- **Incognito**: niente resta sul PC, ma i modelli online ricevono il testo (a meno che accendi «In incognito solo i modelli su questo PC» in Impostazioni → Privacy), i file che chiedi di creare restano, e la chat
   si vede dagli altri dispositivi admin aperti in quel momento. Se il servizio si riavvia, va persa.
 - **macOS**: il divieto su `open` e `osascript` si aggira con una copia del programma.
-- **Filtro dei segreti**: non riconosce un segreto trasformato (`base64`, `rev`), spezzato, o letto da un file che il
-  comando non nomina (variabili, script). Non tenere chiavi vere nel progetto: usa `.agentignore`.
+- **Filtro dei segreti**: riconosce i segreti noti anche in `base64`, `base32`, esadecimale, rovesciati, in codifica URL o spezzati su più
+  righe. Non riconosce un segreto trasformato due volte, camuffato (`rot13`, segni fra i caratteri), diviso in pezzi lontani o più corto di 8 caratteri. Non tenere chiavi vere nel progetto: usa `.agentignore`.
 - **Autocollaudo** (`--autocollaudo`): lancia fuori dalla gabbia i test di V.A.B.S stesso. Usalo solo su una copia di
   cui ti fidi.
 - Il blocco delle reti private in IPv6 è provato in una rete simulata, non con un router vero.

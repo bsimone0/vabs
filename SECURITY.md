@@ -106,11 +106,11 @@ negligence.
 - **Remembered permissions** ("In this chat", "Always"): they cover a kind of action or that command in that folder. With
   "Run commands" off, a command can also write files. Administrator rights, network access for commands and anything leaving
   the folder are never remembered. "In this chat" lasts until you delete that chat or change mode, even if the service restarts (not in incognito).
-- **Incognito**: nothing stays on the PC, but online models receive the text, files you ask for stay, and the chat is visible
+- **Incognito**: nothing stays on the PC, but online models receive the text (unless you turn on “In incognito, only the models on this PC” in Settings → Privacy), files you ask for stay, and the chat is visible
   on other admin devices open at that moment. If the service restarts, it is lost.
 - **macOS**: the ban on `open` and `osascript` can be bypassed with a copy of the program.
-- **Secret filter**: it does not recognise a secret that is transformed (`base64`, `rev`), split, or read from a file the
-  command does not name (variables, scripts). Do not keep real keys in the project: use `.agentignore`.
+- **Secret filter**: known secrets are also recognised in `base64`, `base32`, hexadecimal, reversed, URL-encoded or broken over several
+  lines. It does not recognise a secret transformed twice, disguised (`rot13`, separators between the characters), split into distant pieces, or shorter than 8 characters. Do not keep real keys in the project: use `.agentignore`.
 - **Self-test** (`--autocollaudo`): it runs V.A.B.S's own tests outside the sandbox. Use it only on a copy you trust.
 - The block on private networks over IPv6 was tried in a simulated network, not with a real router.
 - Without a working `systemd-run --user --scope` there are no memory/process limits, only the timeout.

@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
 import re
+import secrets
 import shutil
+import stat as statmod
 import subprocess
 import tempfile
 import time
@@ -29,16 +32,18 @@ SHOW_MAX = 300_000          # byte: oltre, un file non si mostra nel diff
 EXCLUDES = ["allegati/incognito-*/", ".git/", ".venv/", "venv/", "node_modules/", "__pycache__/", "*.pyc", ".vabs/", "logs/",
             ".env", ".env.*", "*.vault", ".mypy_cache/", ".pytest_cache/"]   # niente segreti né roba rigenerabile
 MAX_FILES = 20000
+LOOK_MAX = 50_000           # voci di una cartella oltre cui non si guarda che cosa ha toccato un comando
 _TURN: dict[str, tuple[str, str]] = {}   # cartella -> (id, testo) della richiesta in corso (si annulla la richiesta intera)
+_MISSED: dict[str, str] = {}   # cartella -> id della richiesta a cui è mancata un'istantanea: non si può disfare per intero
 
 
 def _turn_file(root: Path) -> Path:
     return git_dir(root).with_suffix(".turn")
 
 
-def begin_turn(root: Path | str, text: str) -> None:
+def begin_turn(root: Path | str, text: str) -> str:
     """Nuova richiesta dell'utente: le istantanee che seguono appartengono a lei. Scritta anche su file:
-    le deleghe di Claude girano nel processo MCP e devono finire nella STESSA richiesta."""
+    le deleghe di Claude girano nel processo MCP e devono finire nella STESSA richiesta. Ritorna il suo id."""
     turn = (f"{time.time():.6f}", " ".join((text or "").split())[:80])
     _TURN[str(Path(root).resolve())] = turn
     try:
@@ -47,6 +52,7 @@ def begin_turn(root: Path | str, text: str) -> None:
         f.write_text(turn[0] + "\n" + turn[1], encoding="utf-8")
     except OSError:
         pass
+    return turn[0]
 
 
 def _turn_of(root: Path) -> tuple[str, str]:
@@ -131,13 +137,16 @@ def git_dir(root: Path) -> Path:
     return undo_base() / (hashlib.sha1(str(Path(root).resolve()).encode(), usedforsecurity=False).hexdigest()[:16] + ".git")
 
 
-def _git(root: Path, *args: str, inp: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:
+def _git(root: Path, *args: str, inp: bytes | None = None, check: bool = True, index: Path | None = None,
+         work: Path | None = None) -> subprocess.CompletedProcess:
     root = Path(root).resolve()
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_DIR=str(git_dir(root)), GIT_WORK_TREE=str(root), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    env.update(GIT_DIR=str(git_dir(root)), GIT_WORK_TREE=str(work or root), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    if index is not None:
+        env["GIT_INDEX_FILE"] = str(index)
     cmd = ["git", "-c", "user.name=vabs", "-c", "user.email=vabs@localhost", "-c", "commit.gpgsign=false",
-           "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "--literal-pathspecs", *args]
-    p = subprocess.run(cmd, cwd=root, env=env, input=inp, capture_output=True, timeout=30)
+           "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", *([] if work else ["--literal-pathspecs"]), *args]   # check-ignore non lo accetta
+    p = subprocess.run(cmd, cwd=work or root, env=env, input=inp, capture_output=True, timeout=30)
     if check and p.returncode != 0:
         raise RuntimeError(p.stderr.decode(errors="replace").strip()[:300] or f"git {args[0]} fallito")
     return p
@@ -169,12 +178,12 @@ def _rev(root: Path, ref: str) -> str:
     return p.stdout.decode().strip() if p.returncode == 0 else ""
 
 
-def _current_tree(root: Path) -> str:
-    files = _git(root, "ls-files", "-z", "-c", "-o", "--exclude-standard").stdout.count(b"\0")
+def _current_tree(root: Path, index: Path | None = None) -> str:
+    files = _git(root, "ls-files", "-z", "-c", "-o", "--exclude-standard", index=index).stdout.count(b"\0")
     if files > MAX_FILES:
         raise RuntimeError(f"cartella troppo grande per le istantanee ({files} file)")
-    _git(root, "add", "-A")
-    return _git(root, "write-tree").stdout.decode().strip()
+    _git(root, "add", "-A", index=index)
+    return _git(root, "write-tree", index=index).stdout.decode().strip()
 
 
 def snapshot(root: Path | str, label: str) -> str | None:
@@ -195,6 +204,7 @@ def snapshot(root: Path | str, label: str) -> str | None:
         _git(root, "update-ref", REF, sha)
         return sha
     except (OSError, RuntimeError, subprocess.SubprocessError):
+        _MISSED[str(root.resolve())] = _turn_of(root)[0]
         return None
 
 
@@ -214,11 +224,31 @@ def _info(root: Path, sha: str) -> tuple[float, str, str, str]:
     return (float(ts) if ts.isdigit() else 0.0), label, turn, ttext
 
 
-def _changes(root: Path, sha: str, tree: str) -> list[tuple[str, str]]:
-    """(stato, file) per tornare da `tree` (attuale) a `sha`: A = file nuovo da togliere, M/D = da ripristinare."""
+def _was_ignored(root: Path, sha: str, paths: list[str]) -> set[str]:
+    """fra questi file, quelli che le regole .gitignore dell'istantanea escludevano: c'erano già, solo che non si vedevano."""
+    olds = [p for p in _git(root, "ls-tree", "-r", "-z", "--name-only", sha).stdout.decode("utf-8", "surrogateescape").split("\0") if p.rpartition("/")[2] == ".gitignore"]
+    if not paths or not olds:
+        return set()
+    with tempfile.TemporaryDirectory(prefix="vabs-regole-") as t:
+        for p in olds:
+            (Path(t) / p).parent.mkdir(parents=True, exist_ok=True)
+            (Path(t) / p).write_bytes(_git(root, "cat-file", "blob", f"{sha}:{p}").stdout)
+        r = _git(root, "check-ignore", "--no-index", "--stdin", "-z", inp="\0".join("./" + p for p in paths).encode("utf-8", "surrogateescape"), check=False, work=Path(t))
+    if r.returncode not in (0, 1):   # non si sa: nel dubbio non si toglie niente
+        return set(paths)
+    return {p[2:] for p in r.stdout.decode("utf-8", "surrogateescape").split("\0")} & set(paths)
+
+
+def _changes(root: Path, sha: str, tree: str, hidden: bool = False) -> list[tuple[str, str]]:
+    """(stato, file) per tornare da `tree` (attuale) a `sha`: A = file nuovo da togliere, M/D = da ripristinare. se nel frattempo è cambiato
+    un .gitignore, un file di prima che non è più ignorato non è nuovo: «annulla» lo cancellava (`hidden` = lo si vuole vedere lo stesso)."""
     out = _git(root, "diff-tree", "-r", "--no-renames", "--name-status", "-z", sha + "^{tree}", tree).stdout.decode(errors="replace")
     parts = out.split("\0")
-    return [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2) if parts[i]]
+    ch = [(parts[i], parts[i + 1]) for i in range(0, len(parts) - 1, 2) if parts[i]]
+    if hidden or not any(p.rpartition("/")[2] == ".gitignore" for _, p in ch):
+        return ch
+    keep = _was_ignored(root, sha, [p for st, p in ch if st == "A"])
+    return [(st, p) for st, p in ch if st != "A" or p not in keep]
 
 
 def preview(root: Path | str) -> dict[str, Any] | None:
@@ -272,17 +302,148 @@ def _apply(root: Path, pv: dict[str, Any]) -> list[str]:
     return [f"↩ ripristinato: {p}" for p in back] + [f"✗ tolto (era nuovo): {p}" for p in gone]
 
 
-def redo_turn(root: Path | str, paths: list[str]) -> str | None:
+def redo_turn(root: Path | str, paths: list[str], commands: list[dict[str, Any]] | tuple = (), mine: str = "") -> str | None:
     """ «Rigenera», a fine richiesta: "" = non ha scritto niente (scritture rifiutate); l'id della richiesta = i file si possono rimettere
-    com'erano; None = qualcosa non è fra le istantanee, quindi la risposta non si rifà."""
+    com'erano; None = qualcosa non è fra le istantanee, quindi la risposta non si rifà. `commands`: ciò che dice touched di ogni comando;
+    `mine`: l'id avuto da begin_turn (se intanto nella cartella è cominciata un'altra richiesta non si sa più di chi sono le modifiche)."""
     root = Path(root)
     try:
-        if not all(covered(root, p) for p in dict.fromkeys(paths)):
-            return None
+        if not _ok_root(root) or any(Path(p).name in (".gitignore", ".gitattributes") for p in paths) or not all(covered(root, p) for p in dict.fromkeys(paths)):
+            return None   # con regole di esclusione nuove, un file di prima sembrerebbe nato adesso
         turn, head = _turn_of(root)[0], _rev(root, REF)
-        return None if not turn else turn if head and _info(root, head)[2] == turn else ""
+        if not turn or (mine and turn != mine) or _MISSED.get(str(root.resolve())) == turn:
+            return None
+        born = {d for c in commands for d in c["new"]}   # cartelle vuote: git non le conosce, quindi restore() non le toglie e non le ricrea
+        if {d for c in commands for d in c["was"]} - born or any((root / d).is_dir() and not any((root / d).iterdir()) for d in born):
+            return None
+        return turn if head and _info(root, head)[2] == turn else None if commands else ""
     except (OSError, RuntimeError, subprocess.SubprocessError):
         return None
+
+
+# ------------------------------------------------------------------ che cosa ha toccato un comando nella gabbia
+_BASE = re.compile(r"\.(db3?|sqlite[23]?|mdb|rdb|aof)$|-(wal|shm|journal)$", re.I)   # un database può averlo aperto un altro programma
+
+
+def look(root: Path | str) -> dict[str, tuple[int, ...]] | None:
+    """Ogni voce della cartella, anche ignorata: tipo e permessi; per i file pure byte, inode, quanti nomi ha e ctime, che cambia a ogni tocco e
+    che un programma non può rimettere. None = troppe voci, o una cartella che non si legge."""
+    top, todo = os.fspath(root), [""]
+    try:
+        seen: dict[str, tuple[int, ...]] = {"": (os.lstat(top).st_mode,)}
+        while todo:
+            d = todo.pop()
+            with os.scandir(os.path.join(top, d)) as it:
+                for e in it:
+                    s, p = e.stat(follow_symlinks=False), f"{d}/{e.name}" if d else e.name
+                    if statmod.S_ISDIR(s.st_mode):
+                        seen[p] = (s.st_mode,)
+                        if p != ".git":   # quello del progetto: in sola lettura per i comandi che non sono git (sandbox.sealed)
+                            todo.append(p)
+                    else:
+                        seen[p] = (s.st_mode, s.st_size, s.st_ino, s.st_nlink, s.st_ctime_ns)
+            if len(seen) > LOOK_MAX:
+                return None
+        return seen
+    except OSError:
+        return None
+
+
+def _made_by_git() -> tuple[int, int]:
+    """Permessi che git dà ai file che ricrea: (normale, eseguibile o cartella). ValueError se non si sa."""
+    m = re.search(r"^Umask:\s*([0-7]+)$", Path("/proc/self/status").read_text(encoding="ascii", errors="replace"), re.M)
+    if m is None:
+        raise ValueError("umask sconosciuta")
+    return 0o666 & ~int(m.group(1), 8), 0o777 & ~int(m.group(1), 8)
+
+
+def touched(root: Path | str, sha: str | None, before: dict[str, tuple[int, ...]] | None) -> dict[str, list[str]] | None:
+    """Ciò che un comando ha cambiato si può rimettere com'era? `before` = look() di prima, `sha` = l'istantanea presa subito dopo. Sì solo se
+    ogni voce toccata sta fra le istantanee con gli stessi byte e gli stessi permessi, prima e dopo: niente file ignorati, .git, file con due
+    nomi (l'altro può stare altrove), code, socket, database. {"new": cartelle nate, "was": cartelle vuote che non lo sono più}; None = no."""
+    root = Path(root)
+    time.sleep(0.02)   # chi il comando aveva lasciato in sottofondo ha già avuto il segnale di chiusura: il tempo di finire
+    after = look(root)
+    if not sha or before is None or after is None or any(not (statmod.S_ISREG(v[0]) or statmod.S_ISDIR(v[0]) or statmod.S_ISLNK(v[0])) for v in before.values()):
+        return None
+    times = [v[4] for v in before.values() if len(v) > 1]
+    if times and not any(t % 10**7 for t in times):   # disco con ore approssimate (FAT): un tocco può non vedersi
+        return None
+    diff = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+    try:
+        plain, full = _made_by_git()
+        with tempfile.TemporaryDirectory(prefix="vabs-indice-") as t:   # indice a parte: su quello vero può lavorare un altro processo
+            index = Path(t) / "index"
+            if (git_dir(root) / "index").is_file():
+                shutil.copyfile(git_dir(root) / "index", index)
+            now = _current_tree(root, index)
+        want: list[tuple[str, int]] = []
+        for tree, side in ((sha, before), (now, after)):
+            for p in diff & side.keys():
+                v = side[p]
+                mode = statmod.S_IMODE(v[0])
+                if statmod.S_ISDIR(v[0]):
+                    if mode != full or p.rpartition("/")[2] == ".git":
+                        return None
+                    continue
+                if _BASE.search(p) or "\n" in p or not (statmod.S_ISLNK(v[0]) or (statmod.S_ISREG(v[0]) and v[3] == 1 and mode in (plain, full))):
+                    return None
+                if side is after and statmod.S_ISREG(v[0]):
+                    with open(root / p, "rb") as f:
+                        if f.read(16) == b"SQLite format 3\0":
+                            return None
+                want.append((f"{tree}:{p}", v[1]))
+        if not {p for _, p in _changes(root, sha, now, hidden=True)} <= diff:   # es. un file di prima che adesso non è più ignorato: sembrerebbe nuovo, e verrebbe tolto
+            return None
+        got = _git(root, "cat-file", "--batch-check=%(objecttype) %(objectsize)", inp="".join(s + "\n" for s, _ in want).encode("utf-8", "surrogateescape"))
+        if got.stdout.decode(errors="replace").splitlines() != [f"blob {n}" for _, n in want]:
+            return None
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        return None
+    was, still = _empty(before), _empty(after)
+    return {"new": sorted(p for p, v in after.items() if p not in before and statmod.S_ISDIR(v[0])), "was": sorted(was - still)}
+
+
+def _empty(side: dict[str, tuple[int, ...]]) -> set[str]:
+    return {p for p, v in side.items() if p and statmod.S_ISDIR(v[0])} - {p.rpartition("/")[0] for p in side}
+
+
+def ticket(root: Path | str) -> str | None:
+    """Un comando di Claude gira in un altro processo (sandbox.run): il foglio su cui scriverà com'è andata. None = niente istantanea."""
+    sha = snapshot(root, "Claude Bash")
+    if sha is None:
+        return None
+    try:
+        f = undo_base() / f"esito-{secrets.token_hex(8)}"
+        f.touch(0o600)
+        return f"{f}:{sha}"
+    except OSError:
+        return None
+
+
+def stamp(paper: str, root: Path | str, before: dict[str, tuple[int, ...]] | None) -> None:
+    """Dal processo del comando, quando è finito. Se la risposta si è chiusa prima il foglio non c'è più, e non si ricrea."""
+    f, _, sha = paper.rpartition(":")
+    os.environ["VABS_UNDO_DIR"] = os.path.dirname(f)
+    done = touched(root, sha, before)
+    try:
+        if done is not None:
+            with open(f, "r+", encoding="utf-8") as out:
+                json.dump(done, out)
+    except OSError:
+        pass
+
+
+def stamped(paper: str) -> dict[str, list[str]] | None:
+    """Che cosa c'è scritto sul foglio, che poi si butta. Bianco = comando ancora in corso, fermato, o che non si può disfare."""
+    f = Path(paper.rpartition(":")[0])
+    try:
+        got = json.loads(f.read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) and {"new", "was"} <= got.keys() else None
+    except (OSError, ValueError):
+        return None
+    finally:
+        f.unlink(missing_ok=True)
 
 
 def last_turn(root: Path | str, turn: str) -> dict[str, Any] | None:

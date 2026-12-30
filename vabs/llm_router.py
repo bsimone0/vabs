@@ -53,6 +53,7 @@ from openai import (
 
 from .lean_tools import ALTRI, SMALL_LIMIT, bare, compact, extra_from, hidden_call
 from .config import vabs_home
+from .kinds import LOCAL_NONE, LOCAL_ONLY
 from .freeguard import FreeGuard, FreeGuardLocked
 from .providers import BUILTIN, BUILTIN_ORDER, ProviderSpec, is_local_url, load_providers
 from . import budget as tetti, chatgpt, collegamenti, netcheck, provider_terms
@@ -74,11 +75,16 @@ OFFLINE_NONE = ("Nessuna connessione a internet e nessun modello locale configur
 
 
 # provider esclusi per il compito in corso (contesto asyncio): la chat ospite dell'app web esclude Gemini
+_HOSTED = re.compile(r"[:-]cloud$", re.I)   # Ollama: questi nomi passano dal PC ma rispondono i server di Ollama
 EXCLUDE: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar("vabs_router_exclude", default=frozenset())
 
 
 class AllProvidersFailed(RuntimeError):
     pass
+
+
+class NobodyToAsk(AllProvidersFailed):
+    """non c'è nessuno a cui chiedere (niente chiavi, tetto raggiunto, solo il PC e il PC non ha modelli): riprovare non serve, il testo dice che cosa fare."""
 
 
 class EmptyResponse(RuntimeError):
@@ -380,6 +386,7 @@ class LLMRouter:
             and not any(m.startswith("model:") and m[6:] in s.model.lower() for m in EXCLUDE.get())   # modelli esclusi (Gemma per gli ospiti)
             and not (any(m.startswith("allow:") for m in EXCLUDE.get()) and "allow:" + s.model not in EXCLUDE.get())   # ospiti = solo modelli dell'allowlist (ID esatto)
             and not (s.local and "local" in EXCLUDE.get())   # niente modelli sul PC per gli ospiti
+            and (not LOCAL_ONLY.get() or (s.local and not _HOSTED.search(s.model)))   # incognito solo sul PC
         )
 
     def _pick(self, task: str, est_tokens: int, tried: set[int], need_tools: bool, local_only: bool = False,
@@ -441,7 +448,7 @@ class LLMRouter:
         Se c'è un remoto grande utilizzabile va a lui anche quando il primo in ordine è piccolo: non si comprime."""
         now = time.monotonic()
         ordered = [s for p in self._order(task) for s in self._by_provider[p]]
-        local_only = self.offline or bool(tetti.free_over(self.log_path))
+        local_only = self.offline or LOCAL_ONLY.get() or bool(tetti.free_over(self.log_path))
         if local_only:
             ordered = [s for s in ordered if s.local] + [s for s in self.slots if s.local and s not in ordered]
         usable = [s for s in ordered if s.available(now) and self._allowed(s)]
@@ -579,11 +586,13 @@ class LLMRouter:
             if self.guard.stuck:
                 raise FreeGuardLocked([v for bad in self.guard.aside.values() for v in bad])   # niente da usare finché l'utente non decide
         if not self.slots:
-            raise AllProvidersFailed("Nessuna chiave: aggiungine una da Impostazioni → Collegamenti o con ./vabs.sh --collegamenti aggiungi.")
+            raise NobodyToAsk("Non c'è ancora un modello che possa rispondere: collegane uno da Impostazioni → Collegamenti (ce ne sono di gratuiti) o con ./vabs.sh --collegamenti aggiungi.")
         over = tetti.free_over(self.log_path)   # tetto dei gratuiti scelto dall'utente
         if over and not any(s.local for s in self.slots):
-            raise AllProvidersFailed("STOP: " + over)
-        local_budget_only = bool(over)             # restano solo i modelli sul PC (senza quote)
+            raise NobodyToAsk("STOP: " + over)
+        if LOCAL_ONLY.get() and not any(s.local and self._allowed(s) for s in self.slots):
+            raise NobodyToAsk(LOCAL_NONE)
+        local_budget_only = bool(over) or LOCAL_ONLY.get()   # restano solo i modelli sul PC (senza quote)
         safe = self.san.redact_messages(messages)
         est = estimate_tokens(safe, tools)
         lean = compact(tools, extra_from(messages, preload))   # strumenti ridotti per gli slot piccoli
@@ -600,7 +609,7 @@ class LLMRouter:
             self.offline = offline
             yield {"type": "notice", "message": OFFLINE_ON if offline else OFFLINE_OFF}
         if offline and not any(s.local for s in self.slots):
-            raise AllProvidersFailed(OFFLINE_NONE)
+            raise NobodyToAsk(OFFLINE_NONE)
 
         while True:
             slot, again = again or self._pick(task, est, tried, bool(tools), local_only=offline or local_budget_only,
@@ -615,7 +624,7 @@ class LLMRouter:
                     await asyncio.sleep(wait + 0.5)
                     tried.clear()
                     continue
-                hint = ("\n" + OFFLINE_HINT) if offline else ""
+                hint = ("\n" + (OFFLINE_HINT if offline else LOCAL_NONE)) if offline or LOCAL_ONLY.get() else ""
                 raise AllProvidersFailed("Tutti i provider hanno fallito." + hint + "\n" + "\n".join(errors[-8:] or self.status_text()))
             if (slot.local or collegamenti.reserve(slot.provider.name, task)) and not offline:   # prima di spendere si aspetta un gratuito
                 wait = self._remote_wait(task, est, bool(tools), est_small)

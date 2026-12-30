@@ -332,7 +332,7 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 :is(#mdBox,#peBox,#jbBox,#cuBox,#meBox,#arBox){display:flex;flex-direction:column;gap:10px;text-align:start}.orow:disabled{cursor:default;opacity:1}:is(#meBox,#arBox) .orow:disabled{opacity:.5}.orow.run svg.ic{color:var(--cy);animation:orun 1.2s linear infinite}@keyframes orun{to{transform:rotate(1turn)}}
 .res{padding:12px 14px;font-size:14px;line-height:1.5}.res p{margin:0 0 8px;overflow-wrap:anywhere}.res ul{margin:0 0 10px;padding-inline-start:20px;overflow-wrap:anywhere}.res>:last-child{margin-bottom:0}.res pre{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,monospace;color:var(--soft)}
 #opts summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;color:var(--cy)}#opts summary::before{content:"›";margin-inline-end:8px;font-size:18px}#opts details[open]>summary::before{transform:rotate(90deg)}#opts details>div{display:flex;flex-direction:column;gap:10px}
-#lkBox,#skBox,#opts [data-o=privacy]{text-align:start}:is(#lkBox,#skBox,#meBox,#arBox,#opts [data-o=privacy])>.sys{align-self:stretch;max-width:none;margin:0;text-align:start;font-size:13.5px;line-height:1.5}#lkKey{text-align:start}
+#lkBox,#skBox,#opts [data-o=privacy]{text-align:start}:is(#lkBox,#skBox,#jbBox,#meBox,#arBox,#opts [data-o=privacy],#opts [data-o=lingua])>.sys{align-self:stretch;max-width:none;margin:0;text-align:start;font-size:13.5px;line-height:1.5}#lkKey{text-align:start}
 .lk{border:1px solid var(--edge);border-radius:16px;background:var(--fill)}.lk+.lk,#lkBox h3+.lk{margin-top:0}#lkBox,#skBox{display:flex;flex-direction:column;gap:10px}
 .lkh{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 0}.lkn,.lkn:hover{flex:1;min-width:0;min-height:60px;padding:8px 0 8px 14px;text-align:left;color:var(--txt)!important;white-space:normal}
 .lkn b{font-size:15px;font-weight:600;margin-inline-end:6px}.lkd p,.lkn small{overflow-wrap:anywhere}.lkn small,.lkd small,.lkd p{display:block;margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--soft);font-weight:400}
@@ -503,7 +503,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <div class="obody">
   <nav id="oNav" aria-label="Impostazioni">
     <h3>App</h3><button data-s="aspetto"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Aspetto</span></button><button data-s="lingua"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.2 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9s1.2-6.400 3.800-9z"/></svg><span>Lingua</span></button><button data-s="notifiche"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg><span>Notifiche</span></button><button data-s="voce"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voce</span></button><button data-s="chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM15 5h3v15H6V5h3"/><path d="M9 12h6M9 16h4"/></svg><span>Testo incollato</span></button>
-    <h3>Modelli e strumenti</h3><button data-s="modelli"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span>Modelli</span></button><button data-s="collegamenti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12h6M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 0 10h-3"/></svg><span>Collegamenti</span></button><button data-s="skill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.2 5.6 .700-4.1 3.9 1.1 5.6L12 15.6 7 18.400l1.100-5.6L4 8.900l5.600-.7z"/></svg><span>Skill</span></button><button data-s="permessi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span>Permessi</span></button><button data-s="lavori"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 13v3l2 1"/></svg><span>Lavori programmati</span></button>
+    <h3>Modelli e strumenti</h3><button data-s="modelli"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span>Modelli</span></button><button data-s="collegamenti"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12h6M10 7H7a5 5 0 0 0 0 10h3M14 7h3a5 5 0 0 1 0 10h-3"/></svg><span>Collegamenti</span></button><button data-s="skill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.2 5.6 .700-4.1 3.9 1.1 5.6L12 15.6 7 18.400l1.100-5.6L4 8.900l5.600-.7z"/></svg><span>Skill</span></button><button data-s="permessi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span>Permessi</span></button><button data-s="lavori"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 13v3l2 1"/></svg><span>Lavori</span></button>
     <h3>Dispositivi e dati</h3><button data-s="telefono"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Telefono</span></button><button data-s="memoria"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.500 4A3 3 0 0 0 6.500 7a3.500 3.500 0 0 0-2 6 3.500 3.500 0 0 0 3 5.500A2.500 2.500 0 0 0 12 18V6.500A2.500 2.500 0 0 0 9.500 4zM14.500 4a3 3 0 0 1 3 3 3.500 3.500 0 0 1 2 6 3.500 3.500 0 0 1-3 5.500A2.500 2.500 0 0 1 12 18"/></svg><span>Memoria</span></button><button data-s="archivio"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 4h18v4H3zM10 12h4"/></svg><span>Chat salvate</span></button><button data-s="privacy"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Privacy</span></button><button data-s="cura"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6a4 4 0 0 0-5 5L4 16.500V20h3.500l5.500-5.500a4 4 0 0 0 5-5l-2.500 2.500-3-.500-.500-3z"/></svg><span>Manutenzione</span></button>
   </nav>
   <section data-o="aspetto" hidden><h2 class="oh">Aspetto</h2>
@@ -511,6 +511,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   </section>
   <section data-o="lingua" hidden><h2 class="oh">Lingua</h2>
     <div class="langs" id="langs" role="group" aria-label="Lingua"><button data-l="en"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg> English</button><button data-l="it"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg> Italiano</button><button data-l="es"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/></svg> Español</button><button data-l="fr"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002654"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE1126"/></svg> Français</button><button data-l="de"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="14" fill="#000"/><rect y="13" width="60" height="14" fill="#DD0000"/><rect y="26" width="60" height="14" fill="#FFCE00"/></svg> Deutsch</button><button data-l="pt"><svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#DA291C"/><rect width="24" height="40" fill="#046A38"/><circle cx="24" cy="20" r="7" fill="#FFE900"/></svg> Português</button></div>
+    <p class="sys aa" style="margin-top:14px">Ne vuoi un'altra? Chiedila in chat, per esempio: «aggiungi il polacco».</p>
   </section>
   <section data-o="notifiche" hidden><h2 class="oh">Notifiche</h2>
     <button class="orow" id="cPush" role="switch" aria-checked="false"><span><b>Notifiche su questo dispositivo</b><small>i Sì/No da dare, le risposte lente e i lavori finiti, anche ad app chiusa</small></span><i class="tog"></i></button>
@@ -528,7 +529,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <section data-o="collegamenti" hidden><h2 class="oh">Collegamenti</h2><div id="lkBox"></div></section>
   <section data-o="skill" hidden><h2 class="oh">Skill</h2><div id="skBox"></div></section>
   <section data-o="permessi" hidden><h2 class="oh">Permessi</h2><div id="peBox"></div></section>
-  <section data-o="lavori" hidden><h2 class="oh">Lavori programmati</h2><div id="jbBox"></div></section>
+  <section data-o="lavori" hidden><h2 class="oh">Lavori</h2><div id="jbBox"></div></section>
   <section data-o="telefono" hidden><h2 class="oh">Telefono</h2>
     <button class="orow aa" id="cDev"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><span><b>Dispositivi</b><small>chi può entrare: approva, togli, rinomina</small></span></button>
     <button class="orow aa" id="cPhone"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>App telefono</b><small>come installarla, indirizzo e codice per entrare</small></span></button>
@@ -539,6 +540,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <section data-o="privacy" hidden><h2 class="oh">Privacy</h2>
     <a class="orow" href="/privacy.html" target="_blank" rel="noopener"><span><b>Informativa sulla privacy</b><small>quali dati escono da questo PC, verso chi e perché</small></span></a>
     <button class="orow aa" id="cScreen" role="switch" aria-checked="false"><span><b>Controllo di schermo e mouse</b><small>V.A.B.S può usare il PC al posto tuo e chiede Sì/No a ogni azione. Si accende solo dall'app aperta sul PC, se è un dispositivo principale; si spegne da qualsiasi dispositivo</small></span><i class="tog"></i></button>
+    <button class="orow aa" id="cLocal" role="switch" aria-checked="false"><span><b>In incognito solo i modelli su questo PC</b><small>ciò che scrivi non va ai modelli online né ai motori di ricerca (a meno che scegli «Web sempre»). Rispondono più lenti e sanno meno</small></span><i class="tog"></i></button>
     <p class="sys">Conversazioni, note e chiavi restano su questo PC. Ai modelli online va solo ciò che serve per rispondere, senza chiavi né password riconosciute.</p>
   </section>
   <section data-o="cura" hidden><h2 class="oh">Manutenzione</h2><div id="cuBox"></div></section>
@@ -715,12 +717,13 @@ function copyRow(el, text) {   // sotto ogni risposta, come nelle app delle IA: 
 const icon = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const AGAIN = icon(`<path d="M20 5v5h-5M4 19v-5h5"/><path d="M19.500 10A8 8 0 0 0 5.600 7.600M4.500 14a8 8 0 0 0 13.900 2.400"/>`);
 function redoOff() { log.querySelectorAll(".redo").forEach(b => b.remove()); }
+const redoAsk = d => { const f = d.ask.join(", ") + (d.more ? ` + ${d.more}` : ""), n = (d.notes || []).map(x => `«${x}»`).join(", "), j = (d.jobs || []).join(", "); return n || j ? T("Prima di rifare la risposta tolgo ciò che aveva creato. Va bene?") + " " + [n && `${T("Note")}: ${n}`, j && `${T("Lavori programmati")}: ${j}`, f && `${T("File che tornano com'erano")}: ${f}`].filter(Boolean).join(" · ") : T("Rimetto com'erano questi file e rifaccio la risposta?") + " " + f; };
 function redoOn() {   // solo sotto l'ultima risposta, e solo se il server dice che si può rifare (l'ha scritta un modello; se ha cambiato dei file, prima li rimette com'erano)
   redoOff(); const r = [...log.querySelectorAll(".ract")].pop(); if (!r) return;   // riaprendo la pagina il ruolo arriva dopo: chi può rifare lo controlla il server
  
   const b = document.createElement("button"); b.className = "bare ico redo"; b.title = T("Rigenera"); b.setAttribute("aria-label", b.title); b.innerHTML = AGAIN; r.children[1].after(b);
   b.onclick = async () => { if (busy) return; b.disabled = true; let d = {}; const go = async o => { try { return await api("/api/send", {redo: true, ...o, ...kd.here}); } catch (e) { return {}; } };
-    d = await go({}); if (d.ask) { const f = d.ask.join(", ") + (d.more ? ` + ${d.more}` : ""); if (!await ask(T("Rimetto com'erano questi file e rifaccio la risposta?") + " " + f, {yes: "Rigenera"})) { b.disabled = false; return; } d = await go({files: true}); }
+    d = await go({}); if (d.ask) { if (!await ask(redoAsk(d), {yes: "Rigenera"})) { b.disabled = false; return; } d = await go({files: true}); }
     if (d.ok) { lastVoice = false; setBusy(true); } else { b.disabled = false; tell(d.error || "non riuscito: riprova"); } };
 }
 function redoCut() {   // la risposta scartata sparisce da ogni pagina aperta; la domanda resta
@@ -848,7 +851,7 @@ async function say(text, all) {   // prima la voce umana del PC (Piper), se manc
         await ttsAudio.play(); if (!all) played++; await ended;
         if (id !== sayId) return true;
         if (all && ttsAudio.error) break;   // pezzo rotto: da qui in poi legge il browser
-        if (all && !ttsAudio.ended) { stopTalk(); return true; }   // in pausa da fuori (telefonata, tasto delle cuffie): si ferma, non salta al pezzo dopo
+        if (!ttsAudio.ended && !ttsAudio.error) { stopTalk(); if (hudOn) hudState(); return true; }   // in pausa da fuori (telefonata, tasto delle cuffie): si ferma, non salta al pezzo dopo; anche le risposte a voce, e in Parla il microfono aspetta un tocco
         if (all) played++;
       }
     } catch (e) { /* rete o audio bloccato */ }
@@ -1177,9 +1180,10 @@ function renderUsage(u) {
   $("#uBody").innerHTML = h;
 }
 // la riga sotto il nome: pronto (o al lavoro) e quota usata del piano Claude. Si chiede quando la home compare, mai a tempo: il servizio deve potersi spegnere
+let empty = false;   // nessun modello collegato (appena installato): la riga porta ai Collegamenti
 let quota = null;   // la finestra più piena, da 0 a 1; null = non si sa
 function paintHome() {
-  if (online) put($("#gPr"), T(busy ? "Elaboro" : "Pronto"));
+  if (online) put($("#gPr"), T(busy ? "Elaboro" : empty && role.admin ? "Collega un modello per cominciare" : "Pronto"));
   const q = $("#gQ"); put(q, quota === null ? "" : T(`quota usata ${Math.round(quota * 100)}%`)); q.className = quota >= .9 ? "e" : quota >= .7 ? "w" : "";
 }
 async function homeLoad() {
@@ -1367,7 +1371,7 @@ const setMode = to => modeGo = modeGo.then(async () => {   // to = la modalità 
 function kindSeen(s) {   // stato del server, a ogni giro e dopo ogni cambio (anche fatto da un altro dispositivo)
   const was = kd.now, now = !s.guest && (s.kind === "chat" || s.kind === "code") ? s.kind : "", body = document.body, m = MODES[s.mode];
   kd.now = now; body.dataset.kind = s.guest ? "guest" : now || "old"; body.dataset.mode = s.mode || "";
-  kd.priv = now === "chat" && s.private === true; if (kd.priv) body.dataset.priv = "1"; else delete body.dataset.priv; $("#kPriv").setAttribute("aria-pressed", kd.priv);
+  kd.priv = now === "chat" && s.private === true; if (kd.priv) body.dataset.priv = "1"; else delete body.dataset.priv; put($("#hPriv span"), T(s.private_local ? "Quando la chiudi sparisce: niente nell'elenco, nella memoria o nei registri. Rispondono solo i modelli su questo PC." : "Quando la chiudi sparisce: niente nell'elenco, nella memoria o nei registri. I modelli online ricevono comunque ciò che scrivi.")); $("#kPriv").setAttribute("aria-pressed", kd.priv);
   put($("#kMode b"), m ? T(m[0]) : s.mode || ""); pickSeen("think", s.think); pickSeen("web", s.web);
   const cwd = String(s.cwd || ""), here = now ? {kind: now, cwd, ...(now === "chat" ? {private: kd.priv} : {})} : {}; put($("#kDir b"), cwd.replace(/[\\/]+$/, "").split(/[\\/]/).pop());   // il servizio può stare su Windows
   if (placeOf(here) !== placeOf(kd.here)) { kd.here = here; if (kd.own && kd.wrote) kd.wrote = here; }   // la cartella intera, due progetti possono chiamarsi uguale; cambiata da qui = la bozza la segue
@@ -1526,9 +1530,9 @@ $("#nQ").onkeydown = e => { if (e.key === "Enter") openNotes(); };
 $("#nClose").onclick = () => { $("#notes").style.display = "none"; if (oFull()) toolsLoad(); };   // aperte da Impostazioni → Memoria: si torna lì, coi conti aggiornati
 $("#nAdd").onclick = async () => { const t = $("#nNew").value.trim(); if (!t) return;
   const r = await api("/api/notes" + noteQs(), {text: t}); if (r.error) tell2(r.error); else { $("#nNew").value = ""; renderNotes(r); } };
-$("#cUsage").onclick = $("#gStat").onclick = openUsage; $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
+$("#cUsage").onclick = openUsage; $("#gStat").onclick = () => empty ? openOpts("collegamenti", true) : openUsage(); $("#uRef").onclick = openUsage; $("#uClose").onclick = () => { $("#usage").style.display = "none"; };
 // Impostazioni, una pagina sola: i pulsanti di lato portano al punto giusto. Aspetto e Lingua restano due voci, ognuna col suo contenuto e basta (chiesto dall'utente il 28/12)
-const OPTS = {aspetto: "Aspetto", lingua: "Lingua", notifiche: "Notifiche", voce: "Voce", chat: "Testo incollato", modelli: "Modelli", collegamenti: "Collegamenti", skill: "Skill", permessi: "Permessi", lavori: "Lavori programmati", telefono: "Telefono", memoria: "Memoria", archivio: "Chat salvate", privacy: "Privacy", cura: "Manutenzione"};
+const OPTS = {aspetto: "Aspetto", lingua: "Lingua", notifiche: "Notifiche", voce: "Voce", chat: "Testo incollato", modelli: "Modelli", collegamenti: "Collegamenti", skill: "Skill", permessi: "Permessi", lavori: "Lavori", telefono: "Telefono", memoria: "Memoria", archivio: "Chat salvate", privacy: "Privacy", cura: "Manutenzione"};
 let oWait = 0;
 function oMsg(t, bad) { const m = $("#oMsg"); m.textContent = T(t || ""); m.classList.toggle("err", !!bad); clearTimeout(oWait); if (t && !bad && t !== "un momento…") oWait = setTimeout(() => { m.textContent = ""; }, 6000); }
 let oEl = null, oGoal = "";   // dove ha chiesto di andare: si resta lì anche se ciò che sta sopra arriva dopo, finché non scorre da sé
@@ -1557,7 +1561,7 @@ document.querySelectorAll("#oNav button").forEach(b => { b.title = T(OPTS[b.data
 $("#opts").addEventListener("scroll", oSeen, {passive: true});
 for (const t of ["wheel", "touchmove", "pointerdown", "keydown"]) $("#opts").addEventListener(t, () => { oGoal = ""; }, {passive: true, capture: true});
 // CERCA NELLE IMPOSTAZIONI: nei nomi, nelle spiegazioni e in queste altre parole con cui si cerca una voce
-const OKEY = {aspetto: "tema colori scuro chiaro sfondo", lingua: "traduzione inglese italiano", notifiche: "avvisi suono", voce: "microfono parlare ascolto", chat: "incolla copia allegato", modelli: "intelligenza artificiale gratis", collegamenti: "chiave API account abbonamento a pagamento", skill: "istruzioni competenze", permessi: "sì no conferme chiedere sempre autorizzare modalità", lavori: "ogni giorno orario automatico promemoria", telefono: "Android installa QR password dispositivo", memoria: "ricordi note riassunti", archivio: "cancella elimina cronologia conversazioni", privacy: "dati sicurezza schermo mouse", cura: "aggiorna ripara problemi diagnosi"};
+const OKEY = {aspetto: "tema colori scuro chiaro sfondo", lingua: "traduzione inglese italiano", notifiche: "avvisi suono", voce: "microfono parlare ascolto", chat: "incolla copia allegato", modelli: "intelligenza artificiale gratis", collegamenti: "chiave API account abbonamento a pagamento", skill: "istruzioni competenze", permessi: "sì no conferme chiedere sempre autorizzare modalità", lavori: "ogni giorno orario automatico promemoria sottofondo cartelle file cambiati", telefono: "Android installa QR password dispositivo", memoria: "ricordi note riassunti", archivio: "cancella elimina cronologia conversazioni", privacy: "dati sicurezza schermo mouse", cura: "aggiorna ripara problemi diagnosi"};
 const bare = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 let oHits = [];
 function oSearch(q) {   // prima chi ha le parole nel nome, poi chi le ha nella spiegazione o nella sezione
@@ -1618,6 +1622,7 @@ async function linkDo(body) {
   try { d = await api("/api/links", body, 60000); } catch (e) { d = {error: "il PC non risponde"}; }
   if (d.error) { oMsg(d.error, true); return d; }
   if (d.links) { lk = d; if (d.added) lkOpen = d.added; linksPaint(); }
+  if (empty) try { empty = !!(await api("/api/state")).empty; paintHome(); } catch (e) {}
   oMsg(d.text || ""); return d;
 }
 function linkLine(r) {   // una riga: com'è messo adesso
@@ -1708,23 +1713,25 @@ $("#skBox").addEventListener("click", e => { if (e.target.closest("[data-a=reloa
 // i comandi diventati pulsanti (/maintain, /tune, /quota riprova, /cervello, /jobs, /diagnostica, /ripara, /schermo off)
 const TBOX = ["#mdBox", "#peBox", "#jbBox", "#cuBox", "#meBox", "#arBox"];
 let tl = null, tlErr = "", tlOpen = "", tlArm = "", tlWait = 0, scArm = false;
-const TI = {search: `<circle cx="11" cy="11" r="7"/><path d="M16.500 16.500L21 21"/>`, order: `<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>`, retry: `<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>`, health: `<path d="M3 12h4l3-7 4 14 3-7h4"/>`, see: `<path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3"/>`, forget: `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>`, repair: `<path d="M14.500 6a4 4 0 0 0-5 5L4 16.500V20h3.500l5.500-5.500a4 4 0 0 0 5-5l-2.500 2.500-3-.500-.500-3z"/>`};
+const TI = {search: `<circle cx="11" cy="11" r="7"/><path d="M16.500 16.500L21 21"/>`, order: `<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>`, retry: `<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>`, health: `<path d="M3 12h4l3-7 4 14 3-7h4"/>`, see: `<path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3"/>`, forget: `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>`, watch: `<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>`, watch_add: `<path d="M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500h5"/>`, selftest: `<path d="M4 6l2 2 3-3M4 13l2 2 3-3M4 19.500h5M12 7h8M12 14h8M12 19.500h8"/>`, repair: `<path d="M14.500 6a4 4 0 0 0-5 5L4 16.500V20h3.500l5.500-5.500a4 4 0 0 0 5-5l-2.500 2.500-3-.500-.500-3z"/>`};
 const SV_BIN = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>`;
 const STATE = {ok: ["free", "Pronto"], wait: ["paid", "In pausa"], off: ["q", "Spento"]};
 const waiting = a => tl.done.state === "attesa" && (!a || tl.done.act === a);
-const tool = (a, name, small) => `<button class="orow${waiting(a) ? " run" : ""}" data-a="${a}"${waiting() ? " disabled" : ""}><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${waiting(a) ? TI.retry : TI[a]}</svg><span><b>${name}</b><small>${small}</small></span></button>`;
-async function toolsLoad() {
+const tool = (a, name, small, run = waiting(a)) => `<button class="orow${run ? " run" : ""}" data-a="${a}"${run || waiting() ? " disabled" : ""}><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${run ? TI.retry : TI[a]}</svg><span><b>${name}</b><small>${small}</small></span></button>`;
+async function toolsLoad(quiet) {
   if (!tl) for (const q of TBOX) $(q).textContent = "carico…";
   let d; try { d = await api("/api/tools"); } catch (e) { d = {error: "il PC non risponde"}; }
   if (d.status === 404) d.error = OLD_SRV;
   tlErr = d.error || "";
   if (tlErr) { tl = null; for (const q of TBOX) boxErr(q, tlErr); return oJump(); }
-  toolsTake(d); oJump();
+  toolsTake(d, quiet === true); oJump();
 }
-function toolsTake(d) {
-  const was = tl && waiting() ? tl.done.act : ""; tl = d; toolsPaint(); clearTimeout(tlWait);
+const tlBusy = () => (tl.bg || []).some(j => j.state === "run") || !!(tl.selftest && tl.selftest.on);
+function toolsTake(d, quiet) {
+  const was = tl && waiting() ? tl.done.act : "", same = quiet && JSON.stringify(d) === JSON.stringify(tl); tl = d; if (!same) toolsPaint(); clearTimeout(tlWait);
   if (waiting()) { if (oFull()) tlWait = setTimeout(toolsLoad, 2500); }   // si chiede a che punto è solo mentre lavora e la pagina è aperta
   else if (was) { oMsg(d.done.state === "errore" ? "non ci sono riuscito: guarda i dettagli" : "finito", d.done.state === "errore"); if (was === "search") linksLoad(); }
+  if (!waiting() && tlBusy() && oFull()) tlWait = setTimeout(() => toolsLoad(true), 5000);   // un lavoro o le prove in corso; si ridisegna solo se è cambiato qualcosa
 }
 async function toolDo(body) {
   oMsg("un momento…"); let d;
@@ -1740,12 +1747,31 @@ function toolDone(...acts) {   // com'è andata: prima in parole semplici, poi l
   else if (d.act === "search") h = (li("Aggiunti", d.added) + li("Tolti: il fornitore non li offre più", d.gone) || `<p>Niente di nuovo da aggiungere.</p>`) + li("Non rispondono adesso: li lascio dove sono", d.mute) + li("Da guardare", d.warn);
   else if (d.act === "order") h = `<p>${d.ok ? "Ordine aggiornato." : "L'ordine va già bene, o i dati sono ancora pochi."}</p>`;
   else if (d.act === "health") h = d.bad.length ? num("{n} controlli a posto", d.ok) + li("Da guardare", d.bad) : num("Tutto a posto: {n} controlli", d.ok);
+  else if (d.act === "watch") h = (li("Cambiati dall'ultima volta", d.dirs.map(x => x.path + ": " + [["nuovi: {n}", x.added], ["modificati: {n}", x.modified], ["tolti: {n}", x.removed]].filter(v => v[1]).map(v => T(v[0]).replace("{n}", v[1])).join(", "))) || `<p>Nessun file cambiato dall'ultima volta.</p>`) + li("Da guardare", d.bad);
   else h = (d.ok ? num("Riparati: {n}", d.ok) : "") + (li("Da sistemare", d.bad) || (d.ok ? "" : `<p>Niente da riparare.</p>`)) + (d.ask ? `<div class="lkd" style="padding:0 0 8px"><div class="bts"><button class="pri" data-a="ask">Falli correggere a V.A.B.S</button></div></div>` : "");
   return `<div class="lk res">${h}${(d.lines || []).length ? `<details data-m="d${d.act}"${more["d" + d.act] ? " open" : ""}><summary>Dettagli</summary><pre class="ct">${esc(d.lines.join("\n"))}</pre></details>` : ""}</div>`;
 }
+// /bg, /watch e /autocollaudo
+const BGS = {run: ["paid", "In corso"], ok: ["free", "Finito"], err: ["q", "Non riuscito"], stop: ["q", "Fermato"]};
+const DOES = {maintain: "controlla che i modelli rispondano e avvisa se qualcosa non va", watch: "guarda le cartelle tenute d'occhio e la salute del PC", watchdog: "ripara da solo ciò che è sicuro sistemare"};
+function bgCard(j) {
+  const n = "bg:" + j.id, open = tlOpen === n, d = new Date(j.at * 1000), o = {hour: "2-digit", minute: "2-digit"}; if (d.toDateString() !== new Date().toDateString()) Object.assign(o, {day: "numeric", month: "long"});
+  return `<div class="lk" data-n="${n}"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">${esc(j.name)}</b><i class="plan ${BGS[j.state][0]}">${BGS[j.state][1]}</i><small>${T("iniziato: {n}").replace("{n}", d.toLocaleString(PAGE, o))}</small></button>${j.state === "run" ? `<button data-a="bg_stop">Ferma</button>` : ""}</div>${open ? `<div class="lkd">${j.what !== j.name ? `<p class="ct">${esc(j.what)}</p>` : ""}${j.text ? `<pre class="ct">${esc(j.state === "ok" ? plain(j.text) : j.text)}</pre>` : ""}<p>${j.state === "run" ? "Alla fine arriva un avviso e qui trovi la risposta." : j.cut ? "Il resto è nella sua chat, fra quelle salvate." : "La sua chat è fra quelle salvate."}</p></div>` : ""}</div>`;
+}
+function watchPaint(w) {
+  return !w.dirs.length && !w.here ? "" : `<h3>Cartelle tenute d'occhio</h3>`
+    + few(w.dirs.map(x => `<div class="lk" data-n="${esc(x.id)}"><div class="lkh"><div class="lkn"><b class="ct">${esc(x.path.split(/[\\/]/).pop() || x.path)}</b><small class="ct"><span dir="ltr">${esc(x.path)}</span></small></div><button class="bare ico" data-a="watch_remove" title="Non guardarla più" aria-label="Non guardarla più">${SV_BIN}</button></div></div>`), "wt")
+    + (w.dirs.length ? tool("watch", "Guarda che cosa è cambiato", waiting("watch") ? "un momento…" : "i file nuovi, modificati e tolti dall'ultima volta, e se il PC ha problemi. Non usa i modelli") + toolDone("watch") : "")
+    + (w.here ? tool("watch_add", "Tieni d'occhio la cartella in uso", `<span class="ct" dir="ltr" style="overflow-wrap:anywhere">${esc(w.here)}</span>`) : "");
+}
+function selftestPaint(s) {
+  return tool("selftest", "Prova tutto", s.on ? "prove in corso: puoi chiudere la pagina, alla fine arriva un avviso" : "V.A.B.S rifà tutte le sue prove. Dura a lungo e consuma i modelli: prima ti chiede", s.on || waiting("selftest"))
+    + (tlArm !== "selftest" || s.on ? "" : `<div class="lk res"><p>Dura da mezz'ora a qualche ora. Usa i modelli veri: consuma la quota di quelli gratuiti, il tuo piano Claude e, se hai permesso la spesa, anche le chiavi a pagamento.</p><p>«Solo le prove» non corregge niente e intanto puoi lavorare. «Prove e correzioni» consuma di più e cambia da solo il codice di V.A.B.S senza chiederti Sì/No: prima ne fa una copia, e la rimette se qualcosa peggiora. Intanto non usare V.A.B.S.</p><div class="lkd" style="padding:0"><div class="bts"><button data-a="st_parallelo">Solo le prove</button><button data-a="st_completo">Prove e correzioni</button><button data-a="no">Annulla</button></div></div></div>`)
+    + (s.lines.length ? `<details data-m="dself"${more.dself ? " open" : ""}><summary>${s.on ? "A che punto sono" : "Com'è andata l'ultima volta"}</summary><div class="lk res"><pre class="ct" style="margin:0">${esc(s.lines.join("\n"))}</pre></div></details>` : "");
+}
 function jobCard(j) {
   const open = tlOpen === j.name;
-  return `<div class="lk" data-n="${esc(j.name)}"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">${esc(j.name)}</b><small class="ct">${esc(j.when)}</small></button>${sw(j.on, "job")}</div>${open ? `<div class="lkd">${j.what ? `<p class="ct">${esc(j.what)}</p>` : ""}${j.next ? `<p><span>Prossima volta</span>: <span class="ct">${esc(j.next)}</span></p>` : ""}<div class="bts"><button data-a="job_run">Esegui adesso</button><button data-a="job_remove">${tlArm === j.name ? "tocca ancora per eliminare" : "Elimina"}</button></div></div>` : ""}</div>`;
+  return `<div class="lk" data-n="${esc(j.name)}"><div class="lkh"><button class="bare lkn" data-a="open" aria-expanded="${open}"><b class="ct">${esc(j.name)}</b><small class="ct">${esc(j.when)}</small></button>${sw(j.on, "job")}</div>${open ? `<div class="lkd">${j.what ? `<p class="ct">${esc(j.what)}</p><p>${j.write ? "Può cambiare i file." : "Legge e basta: non cambia i file."}</p>` : DOES[j.action] ? `<p>${DOES[j.action]}</p>` : ""}${j.next ? `<p><span>Prossima volta</span>: <span class="ct">${esc(j.next)}</span></p>` : ""}<div class="bts"><button data-a="job_run">Esegui adesso</button><button data-a="job_remove">${tlArm === j.name ? "tocca ancora per eliminare" : "Elimina"}</button></div></div>` : ""}</div>`;
 }
 function toolsPaint() {
   const last = tl.last ? new Date(tl.last * 1000).toLocaleDateString(PAGE || LANG, {day: "numeric", month: "long"}) : "";
@@ -1753,10 +1779,11 @@ function toolsPaint() {
     + toolDone("search") + tool("order", "Metti in ordine", "prima chi finora ha risposto meglio") + toolDone("order") + (tl.waiting ? tool("retry", "Riprova quelli in pausa", T("{n} aspettano che si ricarichi la quota gratuita").replace("{n}", tl.waiting)) : "")
     + (tl.claude === null ? "" : `<button class="orow" data-a="claude" role="switch" aria-checked="${tl.claude}"><span><b class="ct">Claude</b><small>acceso risponde lui e passa agli altri ciò che può; spento rispondono solo gli altri modelli</small></span><i class="tog"></i></button>`)
     + few(tl.team.map(m => `<div class="lk"><div class="lkh"><div class="lkn"><b class="ct">${esc(m.name)}</b><i class="plan ${STATE[m.state][0]}">${STATE[m.state][1]}</i><small>${m.local ? `<span>modelli su questo PC</span>: ` : ""}<span class="ct">${esc(m.models.join(", "))}</span></small></div></div></div>`), "md");
-  $("#jbBox").innerHTML = tl.jobs.map(jobCard).join("") || `<p class="sys">Nessun lavoro programmato. Chiedilo in chat, per esempio: «ogni giorno alle 9 controlla gli aggiornamenti».</p>`;
+  $("#jbBox").innerHTML = (tl.bg ? `<h3>Avviati dalla chat</h3>` + (few(tl.bg.map(bgCard), "bg") || `<p class="sys">Nessuno. Per avviarne uno scrivi in chat «/bg» e che cosa fare: la chat resta libera e alla fine arriva un avviso.</p>`) + `<h3>A orario</h3>` : "")
+    + (tl.jobs.map(jobCard).join("") || `<p class="sys">Nessun lavoro programmato. Chiedilo in chat, per esempio: «ogni giorno alle 9 controlla gli aggiornamenti».</p>`) + (tl.watch ? watchPaint(tl.watch) : "");
   $("#cuBox").innerHTML = tool("health", "Controllo di salute", waiting("health") ? "un momento…" : "chiavi, modelli, strumenti, voce, memoria: non spende e non cambia niente") + toolDone("health")
-    + tool("repair", "Ripara", waiting("repair") ? "un momento…" : "sistema da solo ciò che è sicuro sistemare e dice cosa resta") + toolDone("repair");
-  $("#cScreen").setAttribute("aria-checked", tl.screen); permPaint(); savedPaint();
+    + tool("repair", "Ripara", waiting("repair") ? "un momento…" : "sistema da solo ciò che è sicuro sistemare e dice cosa resta") + toolDone("repair") + (tl.selftest ? selftestPaint(tl.selftest) : "");
+  $("#cScreen").setAttribute("aria-checked", tl.screen); $("#cLocal").setAttribute("aria-checked", tl.private_local); permPaint(); savedPaint();
 }
 // quando chiedere Sì/No. In «personalizzato» finisce ciò che si permette per sempre dalla scheda della domanda
 function permPaint() {
@@ -1793,6 +1820,7 @@ async function wipeChats(kind) {
   await toolsLoad(); sideLoad();
   oMsg(T(d.gone === 1 ? "1 chat eliminata" : "{n} chat eliminate").replace("{n}", d.gone) + (d.kept ? ". " + T("In uso altrove, non eliminate: {n}").replace("{n}", d.kept) : ""));
 }
+$("#cLocal").onclick = () => !tl ? oMsg(tlErr || "un momento…", !!tlErr) : toolDo({act: tl.private_local ? "local_off" : "local_on"});
 $("#cScreen").onclick = () => !tl ? oMsg(tlErr || "un momento…", !!tlErr) : tl.screen ? toolDo({act: "screen_off"}) : !tl.screen_can ? oMsg("si accende dall'app aperta sul PC, se è un dispositivo principale ★, oppure da un terminale: ./vabs.sh --schermo on", true)
   : scArm ? (scArm = false, toolDo({act: "screen_on"})) : (scArm = true, oMsg("V.A.B.S potrà vedere lo schermo e usare mouse e tastiera, sempre col tuo Sì. Tocca ancora per accendere"), setTimeout(() => { scArm = false; }, 6000));   // due tocchi, solo dal PC e da un principale (lo decide il server)
 for (const q of TBOX) $(q).addEventListener("click", e => {
@@ -1812,6 +1840,9 @@ for (const q of TBOX) $(q).addEventListener("click", e => {
     if (!b.classList.contains("bad")) { tlArm = ""; return toolsPaint(); }   // toccare di nuovo la riga richiude: elimina solo il pulsante rosso
     tlArm = ""; return a === "forget" ? toolDo({act: "memory_forget"}) : wipeChats(a.slice(5));
   }
+  if (a === "selftest") { tlArm = tlArm === a ? "" : a; return toolsPaint(); }
+  if (a.startsWith("st_")) { tlArm = ""; toolsPaint(); return toolDo({act: "selftest", level: a.slice(3)}); }
+  if (a === "bg_stop") return toolDo({act: a, name: name.slice(3)});
   if (a === "job_remove" && tlArm !== name) { tlArm = name; return toolsPaint(); }
   tlArm = ""; toolDo(a === "claude" ? {act: a, on: !tl.claude} : {act: a, name});
 });
@@ -1980,7 +2011,7 @@ async function loop() {
       replay = firstLoad = false;
       seq = d.seq;
       if (d.state && roleChecked && !!d.state.guest !== !role.trusted) chooseMode();
-      if (d.state) { setBusy(d.state.busy); $("#sub").dataset.h = d.state.host; $("#gStat").title = T("stato e consumi") + " · " + d.state.host; paintSub(); }
+      if (d.state) { empty = !!d.state.empty; setBusy(d.state.busy); $("#sub").dataset.h = d.state.host; $("#gStat").title = T("stato e consumi") + " · " + d.state.host; paintSub(); }
     } catch (err) {
       const woke = poll && poll.woke; poll = null;
       if (woke) continue;   // interrotto apposta da wake(): si riparte subito

@@ -273,6 +273,8 @@ class Commands:
         miss = autotest.missing_private(home)
         if miss:   # copia pubblica senza i documenti del collaudo → messaggio onesto, nessun processo avviato
             return CmdResult([autotest.unavailable_message(miss)])
+        if autotest.running(self.data):   # prima diceva «partito» anche se il secondo si fermava subito
+            return CmdResult(["✗ un autocollaudo è già in corso"])
         log = autotest.launch_background(home, mode)
         return CmdResult([f"🧪 autocollaudo {mode} partito in sottofondo: backup, suite, prove con modelli veri"
                           + ("" if mode in ("rapido", "parallelo") else ", controllo teorico e correzioni in modalità auto")
@@ -598,7 +600,7 @@ class Commands:
         if rest == "apply":
             selfimprove.apply_order(self.router.home, new)
             self.router.reload()
-            lines.append("✓ ordine salvato in providers.json" + ("" if not self.free.violations else "\n" + self.free.report()))
+            lines.append("✓ ordine salvato in providers.local.json" + ("" if not self.free.violations else "\n" + self.free.report()))
         else:
             lines.append("Per applicare: /tune apply")
         return CmdResult(lines)

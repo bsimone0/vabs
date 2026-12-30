@@ -65,12 +65,14 @@ def test_riga_di_stato():
       const vedi = async (r, f) => { reset(CODE); quota = null; fresh = true; online = true; reply["/api/usage"] = r; f && f(); await homeLoad(); return [$("#gPr").textContent, $("#gQ").textContent, $("#gQ").className, calls.length, $("#gStat").disabled]; };
       out.v = await vedi(u(.21, .34)); out.alta = await vedi(u(.7, .1)); out.piena = await vedi(u(.955)); out.zero = await vedi(u(0));
       out.ignota = await vedi({claude_on: true, quota: {known: false, windows: [{used: .5}]}}); out.senza = await vedi({claude_on: false}); out.errore = await vedi("rete");
-      out.lavora = await vedi(u(.34), () => { busy = true; }); out.chat_piena = await vedi(u(.34), () => { fresh = false; }); out.altri = await vedi(u(.34), () => { quota = .5; role = {admin: false}; });""",
-             "let online = true, fresh = true;\n" + _cut("let quota = null;", "async function openUsage() {"))
+      out.lavora = await vedi(u(.34), () => { busy = true; }); out.chat_piena = await vedi(u(.34), () => { fresh = false; }); out.altri = await vedi(u(.34), () => { quota = .5; role = {admin: false}; });
+      out.vuota = await vedi({claude_on: false}, () => { empty = true; }); out.vuota_altri = await vedi({claude_on: false}, () => { role = {admin: false}; }); empty = false;""",
+             "let online = true, fresh = true, empty = false;\n" + _cut("let quota = null;", "async function openUsage() {"))
     if not o:
         return
     assert o["v"] == ["Pronto", "quota usata 34%", "", 1, False] and o["alta"][1:3] == ["quota usata 70%", "w"] and o["piena"][1:3] == ["quota usata 96%", "e"] and o["zero"][1] == "quota usata 0%", o
     assert o["ignota"][1] == o["senza"][1] == o["errore"][1] == "" and o["lavora"][0] == "Elaboro", o
+    assert o["vuota"][0] == "Collega un modello per cominciare" and o["vuota_altri"][0] == "Pronto", o   # fix296
     assert o["chat_piena"][3] == 0 and o["altri"][1:] == ["", "", 0, True], o
 
 

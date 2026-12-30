@@ -33,7 +33,7 @@ from .context import ContextManager
 from .escalate import TOOL_NAME as CLAUDE_TOOL, TOOL_SCHEMA as CLAUDE_SCHEMA, ClaudeBridge, is_hard, ASKED
 from .triage import hard_tier, is_code_change, is_security
 from .freeguard import FreeGuard, FreeGuardLocked
-from . import calc, i18n, kinds, lean_tools, netcheck, undo
+from . import calc, i18n, kinds, lean_tools, netcheck, redo, undo
 from .claude_models import CREDITS_RE
 from .orchestrator import Learner, classify, is_general, is_greeting
 
@@ -111,7 +111,7 @@ STOP_NOTE = "\n\n⛔ STOP: due cambi di strategia non hanno risolto il problema.
 
 # dopo questi strumenti (o comandi che toccano pacchetti/config) il FreeGuard viene rieseguito
 _AUDIT_TOOLS = {"write_file", "edit_file", "add_provider", "schedule_job"}
-_AUDIT_CMD = re.compile(r"\b(pip3?|pipx|apt(-get)?|dpkg|npm|yarn|cargo|snap|flatpak)\b|\.env|providers\.json|requirements|jobs\.json", re.I)
+_AUDIT_CMD = re.compile(r"\b(pip3?|pipx|apt(-get)?|dpkg|npm|yarn|cargo|snap|flatpak)\b|\.env|providers\.(local\.)?json|requirements|jobs\.json", re.I)
 
 REDTEAM_TIMEOUT = 180.0   # l'attaccante (sonnet) ragiona più di Haiku
 
@@ -162,12 +162,15 @@ FOLLOWS = re.compile(r"^\W*(?:(?:e|ma|però|invece|anche|allora|and|but|what abo
                      r"|warum|wann|was|wo|wer|wie|wie viel|porqu[eê]|quem|onde)\W*$)", re.I)
 
 # la richiesta parla di una chat precedente. I modelli piccoli non chiedono da soli di cercare: lo fa V.A.B.S prima di farli rispondere
-RECALL = re.compile(r"\b(?:altr[ae] (?:chat|conversazion\w+)|(?:chat|conversazion\w+) (?:precedent\w+|passat\w+|scors\w+|di (?:ieri|prima))|altra volta|(?:volta|settimana) scorsa"
-                    r"|other chats?|(?:previous|earlier|last) (?:chats?|conversations?)|last time|otros? chats?|otra vez que|autres? (?:chats?|conversations?)|derni[eè]re fois"
-                    r"|anderen? chats?|letztes mal|outros? chats?|[uú]ltima vez)\b", re.I)
-RECALL_FIRST = re.compile(r"\b(?:ti ricordi|(?:avevamo|abbiamo|avevi|mi hai) (?:gi[aà] )?(?:dett|parlat|decis|pensat|scelt|consigliat|discuss|vist)\w+|come dicev\w+"
-                          r"|do you remember|we (?:talked|discussed|decided|said|chose)|te acuerdas|hablamos de|tu te souviens|on avait (?:dit|d[eé]cid[eé]|parl[eé])"
-                          r"|erinnerst du|wir hatten|lembras|t[ií]nhamos)\b", re.I)   # in una chat già avviata parlano di quella
+RECALL = re.compile(r"\b(?:altr[ae] (?:chat|conversazion\w+)|(?:chat|conversazion\w+|discors[oi]) (?:precedent\w+|passat\w+|scors\w+|vecchi\w*|di (?:ieri|prima)|dell'altr\w+)|(?:mie|nostre|vecchie) chat|la (?:nostra )?chat (?:sul(?:l[aeo])?|sui|dove|in cui)|la chat sull'\w+|altra volta|(?:volta|settimana) scorsa"
+                    r"|other chats?|(?:previous|earlier|last|old|past|my|our) (?:chats?|conversations?)|last time|otros? chats?|otra vez que|autres? (?:chats?|conversations?)|derni[eè]re fois"
+                    r"|anderen? chats?|letztes mal|outros? chats?|[uú]ltima vez)\b"
+                    r"|上次|之前(?:的)?(?:聊|对话|说)|पिछली (?:चैट|बार|बातचीत)|المحادثة السابقة|المحادثات السابقة|المرة (?:الماضية|السابقة)", re.I)   # cinese, hindi e arabo (senza «\b»: il cinese non stacca le parole)
+RECALL_FIRST = re.compile(r"\b(?:ti ricordi|ricordi (?:quando|che|cosa|quell\w+|di)|(?:avevamo|abbiamo|avevi|mi hai|(?:ti|mi|vi|ci) (?:avevo|avevi|avevamo)|ti ho) (?:gi[aà] )?(?:dett|parlat|decis|pensat|scelt|consigliat|discuss|vist|chiest|dat|scritt|fatt|spiegat|raccontat|mostrat)\w+|come dicev\w+"
+                          r"|(?:parlavamo|stavamo (?:facendo|parlando|dicendo|guardando|scrivendo|lavorando))|riprendiamo (?:il discorso|da dove)"   # su venti frasi comuni ne prendeva sette
+                          r"|do you remember|we (?:talked|discussed|decided|said|chose|were (?:talking|doing|working))|(?:did )?(?:i|you) (?:tell|told|ask|asked|give|gave|showed) (?:you|me)|te acuerdas|hablamos de|te (?:dije|hab[ií]a dicho|pregunt[eé])|me (?:dijiste|diste|hab[ií]as (?:dado|dicho))"
+                          r"|tu te souviens|on avait (?:dit|d[eé]cid[eé]|parl[eé])|je t'avais (?:dit|demand[eé])|tu m'avais (?:dit|donn[eé])"
+                          r"|erinnerst du|wir hatten|ich hatte dir|du hattest mir|lembras|t[ií]nhamos|eu (?:disse-te|tinha-te dito)|tinhas-me (?:dito|dado))\b|还记得|我(?:之前)?(?:告诉|问)过你|याद है|هل تتذكر|تحدثنا", re.I)   # in una chat già avviata parlano di quella
 THINK_ROOM = {"low": 4096, "medium": 4096, "high": 8192, "xhigh": 12000}   # tetto della risposta, pensiero compreso
 MAX_CONTINUE = 3
 CONTINUE_NOTE = ("(La tua risposta si è interrotta per il limite di lunghezza. Continua ESATTAMENTE dal punto in cui ti sei "
@@ -271,6 +274,7 @@ class Agent:
         self.tools = toolbox
         self._bg_tasks: set[asyncio.Task[Any]] = set()   # riassunti di memoria in sottofondo (G6)
         self.ui = ui or UI()
+        toolbox.track = isinstance(getattr(self.ui, "backs", None), list)   # solo l'app ha «Rigenera»; altrove non si guarda che cosa tocca ogni comando
         self.cwd = Path(cwd or Path.cwd()).resolve()
         self.unattended = unattended
         self.claude = None if unattended else claude   # Claude Code per le richieste troppo difficili (mai senza presidio)
@@ -281,6 +285,7 @@ class Agent:
         self.private = False                           # chat in incognito: niente su disco, niente dalle chat di prima
         self._private_files: Path | None = None
         self.redo_turn = ""                            # quella risposta ha scritto dei file: la richiesta da disfare prima di rifarla (undo.redo_turn)
+        self.redo_made: list[dict[str, Any]] = []      # note e lavori programmati creati da quella risposta (redo.py)
         self.redo_ok = False                           # l'ultima risposta si può rigenerare: l'ha scritta un modello e non ha cambiato niente
         self._planned = False                          # l'ultimo messaggio a Claude era in «piano»
         self._redo = ""                                # turno rigenerato: la risposta scartata
@@ -324,7 +329,7 @@ class Agent:
         self.rules_on = not unattended and not guest
         self.replies = 0                               # risposte di questa chat (limite rules.TURN_LIMIT)
         self.verify_on = os.getenv("VABS_VERIFY", "on") != "off"   # verifica automatica dopo le modifiche
-        self._turn_began, self._turn_who = False, "free"
+        self._turn_began, self._turn_who, self._turn_id = False, "free", ""
         self._core_rules_sent = False
         self._core_mem_short = False                    # la chat di Claude è cominciata a voce senza password: i riassunti non li ha
         self._skills_sent = set()
@@ -449,7 +454,7 @@ class Agent:
                 text += "\n\n## Turno\n" + rules.turn_note(self.replies, project=not talk)
         if self.planning and not chat:
             text += "\n\n## Piano\n" + kinds.PLAN_TURN
-        if self.tools.web == "off" and not chat:
+        if self.tools.web_now == "off" and not chat:
             from .webtools import OFF_TURN
             text += "\n\n## Web\n" + OFF_TURN
         if chat:   # misurato, 9 saluti su 24 chiedevano «come posso aiutarti con il tuo progetto?»; con questa riga nessuno
@@ -488,7 +493,7 @@ class Agent:
         if self.store and self.session and self.ctx.messages and not self.private:
             try:
                 self.session.extra["redo"] = self.redo_ok   # ripresa la chat, il pulsante «Rigenera» c'è ancora
-                self.session.extra["redo_turn"] = self.redo_turn
+                self.session.extra["redo_turn"], self.session.extra["redo_made"] = self.redo_turn, self.redo_made
                 self.session.mode, self.session.task = self.tools.mode, self.task
                 self.session.extra["kind"] = self.kind
                 cid = getattr(self.core, "session_id", None)   # eliminando la chat va via anche la copia di Claude Code
@@ -506,7 +511,7 @@ class Agent:
             self.store.release(self.session.id)
         self._set_private(False)
         self.redo_ok = meta.extra.get("redo") is True
-        self.redo_turn = str(meta.extra.get("redo_turn") or "")
+        self.redo_turn, self.redo_made = str(meta.extra.get("redo_turn") or ""), list(meta.extra.get("redo_made") or [])
         self.ctx.clear()
         self.ctx.messages.extend(messages)
         self.ctx.summary = summary
@@ -573,7 +578,7 @@ class Agent:
         at = next((i for i in range(len(m) - 1, -1, -1) if m[i].get("role") == "user" and m[i].get("content") == t[-2][1]), None)
         if at is None:   # già finita nel riassunto
             return None
-        had = {"turn": self.redo_turn, "ask": t[-2][1], "said": t[-1][1], "messages": list(m), "transcript": list(t), "replies": self.replies, "seen": self._core_seen, "summary": self.ctx.summary}
+        had = {"turn": self.redo_turn, "made": self.redo_made, "ask": t[-2][1], "said": t[-1][1], "messages": list(m), "transcript": list(t), "replies": self.replies, "seen": self._core_seen, "summary": self.ctx.summary}
         self._cut(at, len(t) - 2)
         self._core_seen, self.replies, self._redo = min(self._core_seen, at), max(0, self.replies - 1), had["said"]
         return had
@@ -591,7 +596,7 @@ class Agent:
         self.ctx.summary, self.replies, self._core_seen = had["summary"], had["replies"], min(had["seen"], len(had["messages"]))
         for role, text in had["transcript"][-2:]:
             self.transcript_add(role, text)
-        self.last_reply, self.redo_ok, self.redo_turn = had["said"], True, had["turn"]
+        self.last_reply, self.redo_ok, self.redo_turn, self.redo_made = had["said"], True, had["turn"], had["made"]
         self._persist()
 
     def new_session(self, private: bool = False) -> None:
@@ -606,7 +611,9 @@ class Agent:
             self._private_files = self.cwd / chat_dir(self.session.id)
         elif self.store and self.session is not None:
             self.store.mark_live(self.session.id)
-        self.redo_ok, self._redo, self.redo_turn = False, "", ""
+        self.redo_ok, self._redo, self.redo_turn, self.redo_made = False, "", "", []
+        from . import rules
+        rules.again()
         self.ctx.clear()
         self.transcript = []
         self._mem_started = False   # la chat appena chiusa verrà riassunta alla prima richiesta della nuova
@@ -635,16 +642,18 @@ class Agent:
         watch = getattr(self.tools, "watch", None)
         if watch is not None and not self.unattended and not self.delegated:   # qui la richiesta è davvero dell'utente
             watch.begin(user_words(user_text), self.ctx.messages, getattr(self.session, "extra", None), self.ctx.summary)
-        self._turn_began, self._turn_who = False, "free"
+        self._turn_began, self._turn_who, self._turn_id = False, "free", ""
         self.redo_ok = False
         from .llm_router import EXCLUDE
         # ospiti dell'app web = altri utenti: Gemini solo coi servizi a pagamento nel SEE → mai per loro (provider_terms)
         from .provider_terms import guest_exclusions   # allowlist ospiti (solo provider verificati) + esclusioni fisse
         tok = EXCLUDE.set(EXCLUDE.get() | guest_exclusions(getattr(self.router, "_by_provider", {}))) if self.guest else None
+        only = kinds.LOCAL_ONLY.set(getattr(self, "private", False) and kinds.private_local(self._data()))
         try:
             try:
                 await self._run_turn(user_text)
             finally:
+                kinds.LOCAL_ONLY.reset(only)
                 self._redo = ""
                 if tok is not None:
                     EXCLUDE.reset(tok)
@@ -655,9 +664,29 @@ class Agent:
                     raise
                 except Exception as e:  # noqa: BLE001 - la verifica non deve mai rompere la chat
                     self.ui.notice(f"verifica automatica non riuscita ({type(e).__name__})")
+                if self.redo_ok:   # la correzione automatica può aver fatto altro
+                    self._judge_redo()
+                    self._persist()
         finally:   # anche se interrotta; dopo la correzione automatica, che è ancora lavoro di V.A.B.S
             if self._turn_began:
                 await asyncio.to_thread(undo.mark_after, self.tools.root)
+
+    async def _ask_rules(self) -> bool:
+        """CLAUDE.md (o un suo @import) cambiato da un comando vale solo dopo il sì dell'utente. True = regole nuove."""
+        if not self.rules_on or self.delegated or self.kind == kinds.CHAT:
+            return False
+        from . import rules
+        try:
+            await asyncio.to_thread(rules.settle, self.cwd)
+            yes, no = await rules.ask(self.cwd, self.tools.confirm)
+        except OSError as e:
+            self.ui.notice(f"regole in attesa non leggibili ({type(e).__name__})")
+            return False
+        if yes:
+            self._core_rules_sent = False   # a Claude vanno ridate
+        elif no:
+            self.ui.notice(f"valgono ancora le regole di prima ({', '.join(no)}): te lo richiedo in una chat nuova")
+        return bool(yes)
 
     async def _verify_turn(self, user_text: str) -> None:
         from . import verify
@@ -700,6 +729,7 @@ class Agent:
         self._free_check()                       # PRIMA di aggiungere il messaggio: un turno bloccato non sporca la cronologia
         self._memorize_bg()
         self._discover_bg()
+        await self._ask_rules()
         if self._rules_active():
             from .rules import TURN_LIMIT, turn_banner
             if self.replies >= TURN_LIMIT and not undo.is_undo_request(user_text):   # oltre il limite niente modelli
@@ -709,7 +739,7 @@ class Agent:
             self.replies += 1
             self.ui.notice(turn_banner(self.replies, project=self.kind == kinds.CODE))
         if not self.guest and not self.delegated and not undo.is_undo_request(user_text) and calc.answer(user_text) is None:
-            undo.begin_turn(self.tools.root, "" if self.private else user_text)   # «annulla» toglie tutte le modifiche di una richiesta
+            self._turn_id = undo.begin_turn(self.tools.root, "" if self.private else user_text)   # «annulla» toglie tutte le modifiche di una richiesta
             self._turn_began = True
         conto = calc.answer(user_text)   # «quanto fa 17 per 23?» lo calcola V.A.B.S (zero token, mai sbagliato)
         from .memory import remember_request
@@ -803,7 +833,7 @@ class Agent:
                 tools = [t for t in TOOL_SCHEMAS if t["function"]["name"] in GUEST_TOOLS]
             if self.planning:
                 tools = [t for t in tools if t["function"]["name"] in kinds.PLAN_TOOLS or t is CLAUDE_SCHEMA]
-            if self.tools.web == "off":   # chi non può usarli non li vede
+            if self.tools.web_now == "off":   # chi non può usarli non li vede
                 from .webtools import TOOLS as WEB_TOOLS
                 tools = [t for t in tools if t["function"]["name"] not in WEB_TOOLS]
             if self.is_chat(user_text):
@@ -867,7 +897,7 @@ class Agent:
                 except Exception as exc:  # noqa: BLE001
                     # I provider grandi sono in cooldown e quelli piccoli (es. Groq free, ~8K TPM) rifiutano il contesto con 413:
                     # ora che il router sa chi è disponibile, ricomprimo il contesto per loro e riprovo UNA volta.
-                    if type(exc).__name__ == "AllProvidersFailed" and retried_small and self._claude_on():
+                    if (type(exc).__name__ == "AllProvidersFailed" and retried_small or type(exc).__name__ == "NobodyToAsk") and self._claude_on():
                         await self._escalate(user_text, "nessun provider gratuito disponibile")
                         return
                     if type(exc).__name__ != "AllProvidersFailed" or retried_small:
@@ -979,13 +1009,21 @@ class Agent:
         finally:
             if self.last_reply.strip():
                 self.transcript_add("assistant", self.last_reply)
-            self.redo_ok = bool(self.last_reply.strip()) and not getattr(self.ui, "acted", True)   # rifare un'azione no
-            self.redo_turn = ""
-            if self.redo_ok and (wrote := getattr(self.ui, "wrote", [])):
-                turn = undo.redo_turn(self.tools.root, wrote)
-                self.redo_ok, self.redo_turn = turn is not None, turn or ""
+            self._judge_redo()
             self._persist()
             self.ui.turn_end()
+
+    def _judge_redo(self) -> None:
+        """l'ultima risposta si può rigenerare? Solo se non ha fatto niente, o niente che non si possa disfare: file, comandi
+        rimasti nella gabbia, note e lavori programmati. Un'azione di cui non si sa com'è finita (ui.open) vale come un no."""
+        ui = self.ui
+        self.redo_ok = bool(self.last_reply.strip()) and not getattr(ui, "acted", True) and not getattr(ui, "open", [])
+        wrote, backs = getattr(ui, "wrote", []), getattr(ui, "backs", [])
+        self.redo_turn, self.redo_made = "", [b for b in backs if redo.changed(b)] if self.redo_ok else []
+        commands = [b for b in backs if not redo.changed(b)]
+        if self.redo_ok and (wrote or commands):
+            turn = undo.redo_turn(self.tools.root, wrote, commands, self._turn_id)
+            self.redo_ok, self.redo_turn = turn is not None, turn or ""
 
     def _system_now(self, chat: bool) -> str:
         return self._system_text(chat=chat) + (f"\n\n{self._redo_note()}" if self._redo else "")
@@ -994,11 +1032,11 @@ class Agent:
         """Senza dirlo, a temperatura bassa, il modello riscrive quasi la stessa cosa."""
         return ("L'utente ha premuto «Rigenera»: la risposta qui sotto non lo convinceva e non la vede più. Rispondi di nuovo da capo alla sua richiesta, con un "
                 "altro taglio (struttura, esempi, grado di dettaglio) e correggendo ciò che era sbagliato o mancava. Se i fatti erano giusti restano quelli: non inventare "
-                "per essere diverso. Non nominare la risposta di prima. Se aveva scritto dei file, sono già tornati com'erano prima: rifai il lavoro.\nRISPOSTA SCARTATA:\n" + self._redo[:2000])
+                "per essere diverso. Non nominare la risposta di prima. Se aveva cambiato file, salvato note o programmato lavori, è già tornato tutto com'era prima: rifai il lavoro.\nRISPOSTA SCARTATA:\n" + self._redo[:2000])
 
     # ------------------------------------------------------------------ V.A.B.S 2: cervello Claude, gratuiti come ripiego
     def _core_on(self) -> bool:
-        return self.core is not None and not self.unattended and self.core.active and not getattr(self, "_offline", False)
+        return self.core is not None and not self.unattended and self.core.active and not getattr(self, "_offline", False) and not kinds.LOCAL_ONLY.get()
 
     async def _core_route(self, user_text: str, hard: str) -> tuple[str, str | None, str, str | None]:
         """(claude|free, effort, avviso, modello). Parole chiave prima (zero token), poi Haiku (triage.py, ~900 token).
@@ -1202,6 +1240,7 @@ class Agent:
         san = getattr(self.router, "san", None)
         self._show_claude(model, effort)
         out = await core.ask(prompt, self.ui, san.redact if san is not None else None, effort=effort, model=model)   # type: ignore[union-attr]
+        fresh = await self._ask_rules()   # i comandi di Claude girano in un altro processo: la domanda si fa qui
         if not out.ok and self.models is not None and model and CREDITS_RE.search(out.text or ""):
             # modello NON incluso nel piano (es. Fable su Pro: «requires usage credits»): escluso per sempre, si scende di livello
             tier = self.models.tier(model)   # prima di escluderlo: dopo non è più nell'elenco
@@ -1224,12 +1263,12 @@ class Agent:
         self.ctx.add({"role": "assistant", "content": out.text})
         self._core_seen = len(self.ctx.messages)
         self._core_mem_short = voice and (self._core_mem_short or not self._core_rules_sent)   # riassunti non dati: arrivano al primo turno con la password
-        self._core_rules_sent = True
+        self._core_rules_sent = not fresh
         return True
 
     # ------------------------------------------------------------------ Claude Code (richieste troppo difficili)
     def _claude_on(self) -> bool:
-        if getattr(self, "_offline", False):   # senza internet Claude non risponde: inutile provarci (G4)
+        if getattr(self, "_offline", False) or kinds.LOCAL_ONLY.get():   # senza internet Claude non risponde: inutile provarci (G4); solo sul PC
             return False
         if self.core is not None and self.core.enabled and self.core.paused:   # stesso abbonamento: inutile riprovare
             return False

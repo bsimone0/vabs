@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import filecmp
 import os
+import re
+import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,6 +32,7 @@ from typing import Any, Callable, Iterable
 IS_MAC = sys.platform == "darwin"
 IS_WIN = os.name == "nt"
 _state: dict[str, Any] = {}
+BOX_MARK = "/private/tmp/.vabs-gabbia-"   # mai creato, è solo un nome
 MAC_ESCAPES = ("/usr/bin/open", "/usr/bin/osascript", "/bin/launchctl")
 
 
@@ -111,10 +115,59 @@ def mac_wrap(argv: list[str], root: str | Path, guard: Any = None, net: bool = F
     home = Path.home()
     files, dirs = sandbox.masks(rootp, guard)
     prof = mac_profile(rootp, home, sandbox.home_tools(home), [*files, *dirs], net, git_rw, [tempfile.gettempdir()], ro, bool(_state.get("mac_extra")))
+    prof += f"(deny file-read-data (literal {_q(BOX_MARK + secrets.token_hex(8))}))\n"   # il segno di QUESTA gabbia (vedi mac_sweep)
     # sandbox-exec non ripulisce l'ambiente (bwrap riceve jail_env): un lanciatore FUORI dalla gabbia lo filtra
     launch = [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(sandbox._INSTALL_DIR)!r}); "
               "from vabs.sandbox_os import _mac_exec; _mac_exec(sys.argv[1:])"]
     return [*launch, "/usr/bin/sandbox-exec", "-p", prof, *argv]
+
+
+def _mac_inside(mark: str, root: str) -> Callable[[int], bool]:
+    """Dice se un processo è nella gabbia di `mark`: non può leggere il segno (che nessun altro vieta) ma può scrivere nel progetto
+    (un'altra app isolata da macOS non può). Lo chiede al sistema, senza aprire niente."""
+    import ctypes
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    lib.sandbox_check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]   # il percorso è un argomento variabile: su Apple Silicon va lasciato fuori
+    lib.sandbox_check.restype = ctypes.c_int
+    try:
+        kind = 1 | ctypes.c_int.in_dll(lib, "SANDBOX_CHECK_NO_REPORT").value   # 1 = percorso; senza riga nel registro di sistema
+    except ValueError:
+        kind = 1
+
+    def inside(pid: int) -> bool:
+        return lib.sandbox_check(pid, b"file-read-data", kind, ctypes.c_char_p(os.fsencode(mark))) == 1 \
+            and lib.sandbox_check(pid, b"file-write-data", kind, ctypes.c_char_p(os.fsencode(os.path.join(root, "vabs-prova")))) == 0
+    return inside
+
+
+def _my_pids() -> list[int]:
+    r = subprocess.run(["/bin/ps", "-x", "-o", "pid="], capture_output=True, text=True, timeout=10)
+    return [int(x) for x in r.stdout.split() if x.isdigit() and int(x) != os.getpid()]
+
+
+def mac_sweep(argv: list[str], root: str | Path, inside: Callable[[int], bool] | None = None) -> int:
+    """chi si stacca dal gruppo (setsid) sopravviveva al comando. Si chiudono tutti i processi rimasti in QUELLA gabbia, a giri finché
+    non ce ne sono più (uno può crearne altri mentre si chiude). Ritorna quanti. Mai eccezioni: se il sistema non risponde resta come prima."""
+    found = re.search(re.escape(BOX_MARK) + r"[0-9a-f]{16}", "\n".join(map(str, argv)))
+    if not found or not (IS_MAC or inside):
+        return 0
+    done = 0
+    try:
+        test = inside or _mac_inside(found[0], _real(root))
+        for _ in range(20):
+            left = [p for p in _my_pids() if test(p)]
+            if not left:
+                break
+            for p in left:
+                try:
+                    os.kill(p, signal.SIGKILL)
+                    done += 1
+                except OSError:
+                    pass
+            time.sleep(0.02)
+    except Exception:  # noqa: BLE001
+        pass
+    return done
 
 
 def _mac_exec(argv: list[str]) -> None:

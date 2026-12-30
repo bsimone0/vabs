@@ -79,13 +79,14 @@ def check_invariants(home: Path) -> list[Check]:
 
 def check_config(home: Path) -> list[Check]:
     out: list[Check] = []
-    pj = home / "providers.json"
-    if pj.is_file():
-        try:
-            json.loads(pj.read_text(encoding="utf-8"))
-            out.append(Check("config", OK, "providers.json valido"))
-        except (ValueError, OSError) as e:
-            out.append(Check("config", ERR, f"providers.json illeggibile: {e}"[:200], "correggilo o: git checkout -- providers.json"))
+    for pj, fix in ((home / "providers.json", "correggilo o: git checkout -- providers.json"),
+                    (home / "providers.local.json", "correggilo o cancellalo: tornano i modelli di serie")):   # le scelte dell'utente
+        if pj.is_file():
+            try:
+                json.loads(pj.read_text(encoding="utf-8"))
+                out.append(Check("config", OK, f"{pj.name} valido"))
+            except (ValueError, OSError) as e:
+                out.append(Check("config", ERR, f"{pj.name} illeggibile: {e}"[:200], fix))
     env = home / ".env"
     try:
         # su Windows i bit POSIX dicono sempre 666 (falso allarme a ogni avvio): lì valgono le ACL messe da install.ps1
@@ -171,8 +172,15 @@ async def run(router: Any, free: Any, data: Path, home: Path, workdir: Path) -> 
             checks += fn()
         except Exception as e:  # noqa: BLE001 — un controllo che crolla è esso stesso un errore d'integrità
             checks.append(Check("interno", ERR, f"{type(e).__name__}: {e}"[:200], "./vabs.sh --controlli"))
-    checks += await diagnostics.run_all(router, free, data, live=False)
-    return checks
+    return checks + _openable(await diagnostics.run_all(router, free, data, live=False), free)
+
+
+def _openable(checks: list[Check], free: Any) -> list[Check]:
+    """tutte le chiavi ancora da confermare = avviso e non blocco: si decide dall'app, che deve potersi aprire. Le richieste le ferma
+    comunque il router (FreeGuardLocked); un servizio a pagamento usato dal programma stesso (`locked`) ferma l'avvio come prima."""
+    if getattr(free, "locked", False) or not getattr(free, "stuck", False):
+        return checks
+    return [Check(c.area, WARN, c.msg, c.fix) if c.area == "solo-gratis" and c.level == ERR else c for c in checks]
 
 
 def blocking(checks: list[Check]) -> list[Check]:

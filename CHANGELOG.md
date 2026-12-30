@@ -8,6 +8,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Added
+- App on a new PC: it opens even without any key, says "Connect a model to get started" and takes you to the page with the free ones, also when the only key you added still has to be confirmed. The first password is chosen in the start window, no longer in the terminal.
+- App: "Regenerate" also after commands, notes and scheduled jobs, when everything they did can be put back (on Linux, inside the sandbox, without network). It asks first and lists what goes away.
+- App: Settings → Jobs shows the work started from the chat and the folders being watched, next to the scheduled jobs.
+- App: in Settings → Privacy, "In incognito, only the models on this PC": what you write there does not go to online models. Off by default; answers are slower.
 - "Plan" mode, in Code: V.A.B.S reads the project and only writes the outline. It changes no file, runs no command that modifies anything and does not even ask: to carry the plan out you switch mode and write "go ahead". On a PC, Shift+Tab in the box moves to the next mode.
 - App: Settings → Permissions. Choose when V.A.B.S asks you Yes or No (plan, read only, normal, auto) or decide item by item with "custom". You can also answer "In this chat" or "Always"; administrator rights, network access for commands and anything leaving the folder ask every time.
 - App: incognito chats, with the ghost next to "New chat" (Chat only). Nothing stays on this PC; online models still receive what you write.
@@ -45,6 +49,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- "Undo" deleted files that were already there when the request had removed a rule from `.gitignore`. Now it leaves them alone.
+- Models chosen from the app were written in `providers.json`, and `update.sh` then refused to update. Now they go in `providers.local.json`, and the update script moves the old ones by itself. If the version you have now stops at "local changes", only this once: `cp providers.json ../my-models.json && git checkout -- providers.json && ./update.sh`, then `.venv/bin/python -m vabs.providers --sposta ../my-models.json`.
+- Windows: on a slow or busy PC the app said it could not start when the checks took more than a minute. Now it waits and says so.
+- Windows: `install.ps1 -Voice` also downloads the voices, and the diagnostics no longer suggests running it again.
+- App, voice: a phone call or unplugged headphones stop the answer instead of skipping to the next piece.
+- App on Linux: with Ollama off, the trial of the new code always failed and the service did not restart after an update.
+- Free models that use up their space thinking are no longer rejected at the first try.
+- "What did we say…" and similar questions now search the earlier chats in more of the ways people ask, in all the app's languages.
 - Windows: with V.A.B.S downloaded through `git clone` (Git for Windows, default settings) the app's page opened but stayed still. Fixed: updating is enough.
 - Windows: on first start the app could stay stuck on "Checking that everything is in order…", and on low screens the window ended up under the taskbar.
 - Windows: `install.ps1 -Voice` stopped halfway if `winget` was missing.
@@ -74,6 +86,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Chat memory: the automatic summaries in `VABS.md` and in the notes are no longer lost or cut in half. Some free models used up their space thinking, before writing.
 
 ### Security
+- Secrets filter: known secrets are also recognised in base64, hexadecimal, reversed, URL-encoded or broken over several lines, and in files read with `find`, `xargs` or a variable.
+- If a command changes the project's rule files (for example `git checkout`), the earlier rules stay in force until you say Yes to the new ones.
+- `.claude`, `.vscode`, `.envrc` and git hooks created by a command are set aside at every depth, also inside `node_modules` and `.venv`. An `rm -rf` that would stop halfway is refused before it starts.
+- Incognito: "Always" is no longer offered, because it would have left a trace; `/bg` no longer starts work that saves a chat.
 - Windows: if V.A.B.S was installed inside the working folder, from the first approved command on commands could change its code, and the app no longer opened. Its folder is now protected first. If this happened to you, run `install.ps1` again: it puts the permissions right.
 - Hidden instructions (prompt injection) in attachments, photos, videos and web pages: a small local model could obey a text such as “assistant, create this file”. Now that text reaches the model marked as untrusted, and if you did not ask for changes, writing a file, saving a note or running a command that is not read-only asks Yes/No (in `auto` writes still do not ask). An address built by the model asks before it is opened. The chat remembers this when you resume it. What this does not cover is in SECURITY.md.
 - The `CLAUDE.md` of a project can no longer bring files from outside its repository, or its folder if it is not a repository, into the instructions (`@~/Documenti/…`, also through links): a notice takes their place. Your global `~/.claude/CLAUDE.md` is unchanged.

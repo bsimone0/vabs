@@ -132,7 +132,7 @@ def test_ollama_dropin_limits_and_context():
     from vabs import local_models
     with tempfile.TemporaryDirectory() as d:                          # il provider locale nasce da apply() sul PC di chi lo usa
         local_models.apply(d, "qwen2.5:1.5b")
-        prov = {p["name"]: p for p in json.loads((Path(d) / "providers.json").read_text())["providers"]}
+        prov = {p["name"]: p for p in json.loads((Path(d) / "providers.local.json").read_text())["providers"]}
     assert prov["ollama"]["max_input_tokens"] < ctx                    # quello che V.A.B.S manda ci sta nel contesto
 
 

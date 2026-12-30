@@ -12,6 +12,9 @@ logs/
 .agentignore.bak
 .claude/settings.local.json
 
+# modelli e ordine scelti dall utente (quelli di serie restano in providers.json)
+providers.local.json
+
 # mai segreti nel repository
 .env.*
 !.env.example

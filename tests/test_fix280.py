@@ -95,7 +95,7 @@ def test_riavvio_solo_da_fermo_e_se_parte():
 def test_controlli_veri_sul_codice_nuovo():
     """Il processo a parte: passa con uscita 0, non passa con un errore, e non resta appeso."""
     async def go():
-        with tempfile.TemporaryDirectory() as t:
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, XDG_DATA_HOME=t + "/dati"):   # fix293: la prova copia i dati, mai quelli veri
             h = _casa(t); ok = ("import os, sys\nassert os.environ['VABS_OLLAMA_AUTOSTART'] == 'off'\nif sys.argv[1:] == ['--controlli']: sys.exit(0)\n"
                                 "assert sys.argv[1:] == ['--web', '--web-port', '0'] and 'vabs-prova-' in os.environ['XDG_DATA_HOME']\n")
             serve = ok + ("from http.server import *\nclass H(BaseHTTPRequestHandler):\n    def do_GET(self):\n        self.send_response(CODICE); self.end_headers(); self.wfile.write(b'<script>')\n"

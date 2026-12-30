@@ -103,13 +103,13 @@ def test_link_cambiato_torna_com_era_e_non_si_cancella_attraverso():
 
 
 @salta_su_windows("repository POSIX")
-def test_cartelle_pesanti_controllate_solo_al_primo_livello():
+def test_cartelle_pesanti_controllate_a_ogni_livello():
     d = _tree()
     before = sandbox.protected_state(d)
     _sh(d, "mkdir -p node_modules/.claude node_modules/pkg/.vscode")
     sandbox.enforce_protected(d, before)
     assert not (d / "node_modules" / ".claude").exists()
-    assert (d / "node_modules" / "pkg" / ".vscode").exists()      # limite voluto: npm può crearne migliaia
+    assert not (d / "node_modules" / "pkg" / ".vscode").exists()      # fix295: prima era un limite voluto
 
 
 def test_oltre_il_limite_il_comando_non_parte():

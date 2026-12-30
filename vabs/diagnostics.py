@@ -316,6 +316,7 @@ def check_voice() -> list[Check]:
         broken = oscompat.module_available("onnxruntime") and not oscompat.native_loads("onnxruntime")
         out.append(Check("voce: sintesi", WARN, "la libreria della voce (onnxruntime) non si carica su questo PC", oscompat.VCREDIST) if broken
                    else Check("voce: sintesi", OK, "voce locale (Piper) disponibile") if tts.available()
+                   else Check("voce: sintesi", OK, "voce locale: si scarica da sola al primo avvio dell'app (serve internet una volta)") if tts.installed()   # dopo install.ps1 -Voice consigliava di rilanciarlo
                    else Check("voce: sintesi", WARN, "voce locale assente: si usa quella del browser/telefono", "facoltativo: ./setup_voice.sh (Piper)"))
     except Exception as e:  # noqa: BLE001
         out.append(Check("voce: sintesi", WARN, f"controllo non riuscito ({type(e).__name__})", ""))

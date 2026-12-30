@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from .kinds import LOCAL_ONLY
 from .orchestrator import _STOP, _WORD
 
 EFFORTS = ("low", "medium", "high")
@@ -127,7 +128,10 @@ class Triage:
     def team_sig(self) -> str:
         import hashlib
         try:
-            return hashlib.sha1(self.team_file.read_bytes(), usedforsecurity=False).hexdigest()[:12] if self.team_file else ""
+            if not self.team_file:
+                return ""
+            own = self.team_file.with_name("providers.local.json")   # i modelli aggiunti dall'app stanno qui
+            return hashlib.sha1(self.team_file.read_bytes() + (own.read_bytes() if own.is_file() else b""), usedforsecurity=False).hexdigest()[:12]
         except OSError:
             return ""
 
@@ -280,6 +284,8 @@ class Triage:
     async def _ask(self, kind: str, system: str, user: str, model: str | None = None,
                    timeout: float | None = None) -> dict[str, Any]:
         """model=None: il runner (Haiku). model="sonnet": revisione da attaccante del codice di sicurezza."""
+        if LOCAL_ONLY.get():   # in incognito l'utente vuole solo il PC: niente nemmeno a chi smista
+            return {}
         t0 = time.monotonic()
         try:
             real = getattr(self.runner, "__func__", None) is Triage._run_claude   # runner finto (test): lo si usa così com'è

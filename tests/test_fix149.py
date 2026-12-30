@@ -61,6 +61,7 @@ def test_non_admin_non_raggiunge_funzioni_di_amministrazione():
                   ("POST", "/api/kind", {"kind": "chat"}), ("GET", "/api/kind", None),   # fix264
                   ("POST", "/api/chats/clear", {"kind": "all"}), ("GET", "/api/tools", None), ("POST", "/api/tools", {"act": "search"}), ("POST", "/api/tools", {"act": "job_run", "name": "x"}),   # fix279
                   ("POST", "/api/tools", {"act": "perm_setup", "level": "auto"}), ("POST", "/api/tools", {"act": "perm_kind", "name": "elimina", "on": True}),   # fix288
+                  ("POST", "/api/tools", {"act": "selftest", "level": "completo"}), ("POST", "/api/tools", {"act": "watch_add"}), ("POST", "/api/tools", {"act": "bg_stop", "name": "1"}),   # fix292
                   ("GET", "/api/links", None), ("POST", "/api/links", {"act": "toggle", "name": "groq", "value": False}),   # fix278
                   ("GET", "/api/skills", None), ("POST", "/api/skills", {"name": "x", "on": False})]
 

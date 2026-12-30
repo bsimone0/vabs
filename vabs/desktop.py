@@ -40,6 +40,7 @@ DEFAULT_PORT = 8765
 CONFIG = "desktop.json"
 PAIR_TTL = 300                   # secondi: il codice serve solo per aprire la finestra
 READY_WAIT = 45.0
+START_WAIT = 240.0   # il servizio lo ha acceso l'app ed è vivo: su un PC occupato si aspetta (se muore si smette subito)
 MODES = ("local", "remote")   # «local» = vecchio valore di sull'host è implicito
 ENV_PORT = "VABS_DESKTOP_PORT"
 
@@ -271,6 +272,7 @@ class Session:
         self.root, self.data, self.workdir, self.port = Path(root), Path(data), Path(workdir), port
         self.proc: subprocess.Popen[bytes] | None = None
         self.lock = threading.Lock()
+        self.ask: Any = None   # chi sa chiedere la prima password (le finestre con la schermata d'avvio); None = la chiede il terminale
         self.stopped = False   # chiusura richiesta: nessun avvio (nuovo o in corso) deve sopravvivere
 
     def ensure_local(self, idle_min: float = 0) -> tuple[bool, str]:
@@ -290,11 +292,11 @@ class Session:
                 return False, (f"V.A.B.S non risponde ancora: se il PC è carico si sta avviando, premi «Riprova» tra poco. Se resta così, "
                                f"la porta {self.port} la usa un altro programma (cambia con {ENV_PORT}=PORTA)")
             if self.proc is not None and self.proc.poll() is None:   # «Riprova» dopo un timeout: stesso processo, mai un secondo sulla stessa porta
-                if wait_ready(self.port, self.proc):
+                if wait_ready(self.port, self.proc, START_WAIT):
                     return True, ""
                 return False, "il server di V.A.B.S è avviato ma non risponde: vedi logs/desktop-backend.log"
             self.proc = start_backend(self.root, self.port, self.workdir, idle_min)
-            if wait_ready(self.port, self.proc):
+            if wait_ready(self.port, self.proc, START_WAIT):
                 if self.stopped:   # la finestra è stata chiusa mentre il servizio partiva: lo spegniamo noi (l'abbiamo avviato noi)
                     self.stop()
                     return False, "chiuso"
@@ -453,6 +455,7 @@ class Starter:
         self.state: dict[str, Any] = {"phase": "check", "title": t["title"], "msg": t["check"], "lines": [], "note": "", "retry": False}
         self.lock = threading.Lock()
         self.retry_ev, self.quit_ev = threading.Event(), threading.Event()
+        self.ask = sess.ask = ds.Ask()
         owner = self
 
         class H(BaseHTTPRequestHandler):
@@ -484,9 +487,16 @@ class Starter:
                 if self.path == f"/{owner.token}/retry":
                     owner.retry_ev.set()
                     return self._send(200, b"{}")
+                if self.path == f"/{owner.token}/password":
+                    try:
+                        owner.ask.put(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096))))
+                    except ValueError:
+                        pass
+                    return self._send(200, b"{}")
                 if self.path == f"/{owner.token}/quit":
                     owner.quit_ev.set()
                     owner.retry_ev.set()
+                    owner.ask.close()
                     if owner.on_quit:
                         owner.on_quit()
                     return self._send(200, b"{}")
@@ -534,6 +544,7 @@ class Starter:
         non lascia il servizio acceso; poi si aspetta il worker (breve: ha finito o si ferma da solo alla prossima verifica)."""
         self.quit_ev.set()
         self.retry_ev.set()
+        self.ask.close()
         self.sess.stopped = True
         if self.thread.is_alive():
             self.httpd.shutdown()
@@ -710,6 +721,9 @@ class VoiceApi:
     def quit(self) -> None:
         self._base.quit()
 
+    def password(self, text: str = "") -> None:
+        self._base.password(text)
+
     def stop(self) -> None:
         self._stopped.set()
         ev, loop = self._stop
@@ -877,16 +891,24 @@ def bring_up(sess: Session, lang: str, report: Any, idle_min: float = 0) -> tupl
     from . import desktop_start as ds
     t = ds.texts(lang)
     report({"phase": "check", "title": t["title"], "msg": t["check"], "lines": [], "note": "", "retry": False})
-    check = ds.precheck(sess.root)
+    check = ds.precheck(sess.root, slow=lambda: report({"phase": "check", "title": t["title"], "msg": t["check"], "lines": [], "note": t["slow"], "retry": False}), stop=lambda: sess.stopped)
     st = ds.state_from(check, lang)
     if st["phase"] == "error":
         report(st)
         return False, st["lines"][0][1]
     report({**st, "msg": t["backend"]} if st["phase"] == "warn" else {"phase": "backend", "title": t["title"], "msg": t["backend"], "lines": st["lines"], "note": "", "retry": False})
-    ok, why = sess.ensure_local(idle_min=idle_min)
+    late = threading.Timer(ds.SLOW_AFTER, lambda: report({"phase": "backend", "title": t["title"], "msg": t["backend"], "lines": st["lines"], "note": t["slow"], "retry": False}))
+    late.daemon = True
+    late.start()
+    try:
+        ok, why = sess.ensure_local(idle_min=idle_min)
+    finally:
+        late.cancel()
     if not ok:
         report(ds.backend_error_state(why, sess.root, lang))
         return False, why
+    if sess.ask is not None and not ds.first_password(sess.data, sess.ask, lang, report):
+        return False, "chiuso"
     if st["phase"] == "warn":
         report({**st, "msg": t["open"]})
         time.sleep(WARN_PAUSE)
@@ -1087,6 +1109,7 @@ def run_webview(root: Path, data: Path, workdir: Path, lang: str, host: bool, st
     base_api = ds.Api()
     api = VoiceApi(base_api, lang, data, root)
     sess = Session(root, data, workdir, port)
+    sess.ask = base_api._ask
     origin = f"http://127.0.0.1:{port}" if host else (urlsplit(start_url).scheme + "://" + (urlsplit(start_url).netloc or ""))
     win = webview.create_window("V.A.B.S", **({"html": ds.splash_html(lang)} if host else {"url": start_url}), js_api=api,
                                 **_window_box(), min_size=MIN_SIZE, background_color="#0a101c", text_select=True)

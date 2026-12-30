@@ -106,7 +106,7 @@ def test_precheck_usa_main_py_controlli_e_il_suo_codice_di_uscita():
             if code == 1:
                 assert r["code"] == 99
         (root / "main.py").write_text("import time\ntime.sleep(30)\n")
-        assert ds.precheck(root, sys.executable, timeout=1)["code"] == 99          # controlli appesi → errore chiaro, non blocco infinito
+        assert ds.precheck(root, sys.executable, timeout=1)["code"] == 98          # controlli appesi → errore chiaro, non blocco infinito (fix296: «PC occupato», non un errore tecnico)
 
 
 def test_precheck_vero_sul_progetto():
@@ -615,7 +615,7 @@ def test_voce_locale_nella_finestra_nativa():
         voice.listen = old_listen
     assert "VabsNative" in desktop.SHIM_JS and "SpeechRecognition" in desktop.SHIM_JS and "messageHandlers.vabs" in desktop.SHIM_JS   # Linux: ponte WebKit (js_api di pywebview usa eval(), vietato dalla CSP)   # il ponte si crea solo se il motore non ha la voce
     pub = {n for n in dir(desktop.VoiceApi) if not n.startswith("_")}
-    assert pub == {"listen", "stop", "retry", "quit"}, pub     # solo questi comandi sono esposti alla pagina
+    assert pub == {"listen", "stop", "retry", "quit", "password"}, pub     # solo questi comandi (password: la prima, e solo mentre la chiede, fix296) sono esposti alla pagina
 
 
 def test_una_sola_app_aperta_e_biglietto_per_la_sveglia():

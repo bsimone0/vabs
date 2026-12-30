@@ -13,6 +13,7 @@ Sicurezza:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
 import hashlib
 import hmac
@@ -31,7 +32,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from vabs import attachments, background, devices, funnel, i18n, kinds, languages, oscompat, permits, power, push, roles, safety, usage, voiceconfirm, websession
+from vabs import attachments, background, devices, funnel, i18n, kinds, languages, oscompat, permits, power, push, redo, roles, safety, usage, voiceconfirm, websession
 from vabs.agent import UI
 from vabs.kinds import VOICE_NOTE
 from vabs.results import ToolResult
@@ -123,8 +124,8 @@ def web_rows() -> list[tuple[str, str]]:
 WEB_BUTTONS = {
     "Impostazioni → Modelli": ("/maintain", "/tune", "/quota", "/cervello", "/providers"),
     "Impostazioni → Collegamenti": ("/collegamenti", "/chiave", "/free"),
-    "Impostazioni → Lavori programmati": ("/jobs",),
-    "Impostazioni → Manutenzione": ("/diagnostica", "/ripara"),
+    "Impostazioni → Lavori": ("/jobs", "/watch"),
+    "Impostazioni → Manutenzione": ("/diagnostica", "/ripara", "/autocollaudo"),
     "Impostazioni → Telefono": ("/telefono", "/dispositivi", "/collega"),
     "Impostazioni → Notifiche": ("/notifiche",),
     "il pannello delle chat": ("/new", "/clear", "/history", "/resume", "/note", "/status", "/consumi", "/spegni", "/esci-admin"),
@@ -368,6 +369,8 @@ class Streamed:
 # strumenti (gratuiti, di Claude e del ponte) dopo i quali una risposta si può rigenerare: leggono e basta
 ONLY_READS = frozenset({"read_file", "view_image", "analyze_video", "list_dir", "find_files", "grep", "web_search", "web_fetch", "search_notes", "list_providers", "analyze_binary",
                         "Read", "Grep", "Glob", "LS", "WebSearch", "WebFetch", "cerca_web", "leggi_pagina", "cerca_note", "quota"})
+# questi dicono dopo se e come si disfa ciò che hanno fatto (ToolResult.back). Tutti gli altri: non si rifà
+MAY_UNDO = frozenset({"run_bash", "remember", "schedule_job", "Bash", "ricorda", "programma_lavoro"})
 
 
 class WebUI(UI):
@@ -381,6 +384,8 @@ class WebUI(UI):
         self.offers: dict[str, permits.Offer] = {}    # che cosa si può ricordare per ogni richiesta aperta: lo decide il server
         self.acted = False                   # in questo turno un modello ha fatto qualcosa che non si può disfare: rigenerare la rifarebbe
         self.wrote: list[str] = []           # file scritti in questo turno: «Rigenera» li può rimettere com'erano
+        self.open: list[str] = []            # strumenti di MAY_UNDO di cui non si sa ancora com'è andata
+        self.backs: list[dict[str, Any]] = []   # e come si disfa ciò che hanno fatto gli altri
         self.harmless: Any = None            # (comando) → è di sola lettura?
         self.voice_cids: set[str] = set()   # richieste che si possono confermare a voce (le decide il server)
         self.choices: dict[str, asyncio.Future[list[str]]] = {}   # scelte multiple in attesa (G9b)
@@ -421,8 +426,21 @@ class WebUI(UI):
         name, args = name.removeprefix("mcp__vabs__"), args or {}
         if name in ("write_file", "edit_file", "Write", "Edit") and (path := str(args.get("path") or args.get("file_path") or "")):
             self.wrote.append(path)
-        elif name not in ONLY_READS and not (name in ("run_bash", "Bash") and self.harmless is not None and self.harmless(str(args.get("command") or ""))):
+        elif name in ONLY_READS or (name in ("run_bash", "Bash") and self.harmless is not None and self.harmless(str(args.get("command") or ""))):
+            return
+        elif name in MAY_UNDO:
+            self.open.append(name)
+        else:
             self.acted = True
+
+    def did(self, name: str, back: dict[str, Any] | None) -> None:
+        """com'è finito uno strumento di MAY_UNDO. None = non si può disfare; {} = non ha fatto niente (rifiutato)."""
+        if name in self.open:
+            self.open.remove(name)
+        if back is None:
+            self.acted = True
+        elif back:
+            self.backs.append(back)
 
     def tool_start(self, name: str, args: dict[str, Any]) -> None:
         self.used(name, args)
@@ -430,6 +448,8 @@ class WebUI(UI):
 
     def tool_end(self, name: str, result: ToolResult) -> None:
         self.wants_code |= result.text == kinds.DENIED
+        if name in self.open:
+            self.did(name, {} if result.refused else result.back)
         self.hub.push("tool_end", name=name, ok=result.ok, refused=result.refused,
                       summary=self.redact(short(result.summary or (result.text.splitlines()[0] if result.text else ""), 200)))
 
@@ -466,7 +486,7 @@ class WebUI(UI):
         if offer is not None:
             self.offers[cid] = offer
             exact = offer.key.startswith("comando:")
-            more = {"more": {"what": "" if exact else offer.label, "scopes": ["chat", "always"] if offer.always else ["chat"]}}
+            more = {"more": {"what": "" if exact else offer.label, "scopes": self.permits.scopes(offer) if self.permits is not None else ["chat"]}}
         self.hub.push("confirm", id=cid, title=title, detail=safety.shown(self.redact(detail), 4000), voice_ok=vok, **more)
         push.notify_bg(self.push_data, "V.A.B.S chiede un Sì/No", self._in_push(title), tag="confirm", urgency="high")
         try:
@@ -1152,7 +1172,7 @@ class WebServer:
         """Le scelte sopra la casella, per tutte le pagine aperte."""
         mode, p = getattr(self.toolbox, "setup", ""), self.ui.permits
         return {"mode": "custom" if mode == "normal" and p is not None and p.custom else mode, "think": getattr(self.agent, "think", ""), "web": getattr(self.toolbox, "web", ""),
-                "private": bool(getattr(self.agent, "private", False))}
+                "private": bool(getattr(self.agent, "private", False)), "private_local": kinds.private_local(self.data)}
 
     def set_setup(self, name: str) -> None:
         """quando chiedere Sì/No. «Personalizzato» = decide l'utente voce per voce, e resta dopo un riavvio."""
@@ -1186,7 +1206,12 @@ class WebServer:
             if f is not None and f.is_file():
                 from .webtools import CHOICES
                 self.toolbox.web = w if (w := f.read_text(encoding="utf-8").strip()) in CHOICES else ""
-            was = (self.data / "web_kind").read_text(encoding="utf-8") if self.data is not None else ""
+            f = self.data / "web_kind" if self.data is not None else None
+            store = getattr(self.commands, "store", None)
+            if f is not None and f.is_file():
+                was = f.read_text(encoding="utf-8")
+            else:   # chi non ha mai scelto e non ha ancora nessuna conversazione parte da Chat; chi usava già V.A.B.S resta in Code
+                was = kinds.CHAT if f is not None and store is not None and not store.list(limit=1) else ""
         except (OSError, ValueError):
             return
         if was == kinds.CHAT:
@@ -1871,8 +1896,14 @@ class WebServer:
         a = self.agent
         return {"busy": self.busy(), "host": socket.gethostname(),
                 "cwd": str(getattr(a, "cwd", "")) if a else "", "kind": self._kind(),
-                **self._set_now(), "task": getattr(a, "task_label", "") if a else "",
+                **self._set_now(), "task": getattr(a, "task_label", "") if a else "", "empty": self._no_model(),
                 "confirm": [{"id": k} for k in self.ui.pending]}
+
+    def _no_model(self) -> bool:
+        """appena installato, senza chiavi (o tutte ancora da confermare), modelli sul PC né Claude: la pagina porta ai Collegamenti."""
+        core = getattr(self.agent, "core", None)
+        none = not getattr(self.router, "slots", True) or getattr(getattr(self.router, "guard", None), "stuck", False)
+        return self.router is not None and none and not (core is not None and getattr(core, "active", False))
 
     def guest_state(self, did: str) -> dict[str, Any]:
         return {"busy": self.guests.busy(did), "host": "", "cwd": "", "mode": "", "task": "", "confirm": [], "guest": True,
@@ -1887,26 +1918,48 @@ class WebServer:
 
     async def redo(self, files: bool = False) -> tuple[dict[str, Any], str]:
         """ «Rigenera»: la stessa richiesta da capo, al posto dell'ultima risposta. Se la nuova non arriva torna quella di prima.
-        Se la risposta aveva scritto dei file, prima si rimettono com'erano: solo dopo il Sì dell'utente (files)."""
+        Se la risposta aveva scritto dei file, prima si rimettono com'erano: solo dopo il Sì dell'utente (files). lo stesso per
+        i comandi rimasti nella gabbia, le note e i lavori programmati."""
         from . import undo
-        turn, pv = getattr(self.agent, "redo_turn", ""), None
-        if turn and getattr(self.agent, "redo_ok", False) and not self.busy():
+        turn, pv, made = getattr(self.agent, "redo_turn", ""), None, list(getattr(self.agent, "redo_made", ()))
+        if (turn or made) and getattr(self.agent, "redo_ok", False) and not self.busy():
             root = Path(self.agent.cwd)
-            try:
-                pv = await asyncio.to_thread(undo.last_turn, root, turn)
-            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
-                pv = None
-            if pv is None:
-                return {"error": "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa"}, "409 Conflict"
-            if not files and pv["changes"]:
-                return {"ask": [p for _, p in pv["changes"]][:6], "more": max(0, len(pv["changes"]) - 6)}, "200 OK"
-        if self.busy() or turn != getattr(self.agent, "redo_turn", ""):   # nel frattempo è partito altro, o la chat è cambiata
+            if turn:
+                try:
+                    pv = await asyncio.to_thread(undo.last_turn, root, turn)
+                except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+                    pv = None
+                if pv is None:
+                    return {"error": "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa"}, "409 Conflict"
+            if made and not await asyncio.to_thread(redo.same, self.toolbox.data, root, made):
+                return {"error": redo.GONE}, "409 Conflict"
+            changes = [p for _, p in pv["changes"]] if pv else []
+            if not files and (changes or made):
+                return {"ask": changes[:6], "more": max(0, len(changes) - 6), **redo.told(made)}, "200 OK"
+        if self.busy() or turn != getattr(self.agent, "redo_turn", "") or made != list(getattr(self.agent, "redo_made", ())):   # nel frattempo è partito altro, o la chat è cambiata
             return {"error": "sto già rispondendo: aspetta o premi Stop"}, "409 Conflict"
+        gone: list[dict[str, Any]] = []
+        if made and self.agent.redo_ok:   # nel ciclo principale, come i file qui sotto; prima di loro: se non riesce non si è toccato niente
+            with contextlib.suppress(*redo.BAD):
+                gone = redo.take(self.toolbox.data, self.agent.cwd, made) if redo.same(self.toolbox.data, self.agent.cwd, made) else []
+            if not gone:
+                return {"error": redo.GONE}, "409 Conflict"
         had = self.agent.take_back() if self.agent is not None else None
         if had is None:
+            if gone:
+                redo.put(self.toolbox.data, self.agent.cwd, gone)
             return {"error": "questa risposta non si può rigenerare: riscrivi la richiesta"}, "409 Conflict"
+        had["gone"] = gone
         if pv is not None:
-            undo.restore(self.agent.cwd, pv)   # nel ciclo principale: fra il controllo e il ripristino non deve passare nessun altro
+            try:
+                undo.restore(self.agent.cwd, pv)   # nel ciclo principale: fra il controllo e il ripristino non deve passare nessun altro
+                redo.unline(self.agent.cwd, made)   # VABS.md può essere tornato a un momento in cui la nota c'era già
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):   # a metà non si resta
+                self.agent.put_back(had)
+                with contextlib.suppress(OSError, RuntimeError, subprocess.SubprocessError):
+                    undo.bring_back(self.agent.cwd, pv)
+                redo.put(self.toolbox.data, self.agent.cwd, gone)
+                return {"error": "questa risposta non si può rigenerare: riscrivi la richiesta"}, "409 Conflict"
             had["files"] = pv
         last = max((e["seq"] for e in self.hub.events if e["type"] == "user" and "guest" not in e), default=0)
         self.hub.forget(lambda e: "guest" not in e and e["seq"] > last)
@@ -1925,7 +1978,7 @@ class WebServer:
                 self.hub.push("command", text=self.redact(self._bg_command(text[3:].strip())))
                 return {"ok": True}, "200 OK"
             task = None if text.startswith("/") else background.strip_request(text)
-            if (task or text.startswith("/bg ")) and getattr(self.agent, "private", False):   # un lavoro si salva
+            if task and getattr(self.agent, "private", False):   # un lavoro si salva
                 return {"error": "in incognito niente lavori in background: lasciano una chat salvata"}, "409 Conflict"
             if task:
                 self.hub.push("user", text=text, voice=False)
@@ -1954,6 +2007,8 @@ class WebServer:
             if j is None:
                 return "lavoro non trovato (/bg = elenco)"
             return j.line() + ("\n\n" + j.result if j.result else "") + (f"\n\n(chat salvata: /resume {j.session_id})" if j.session_id and j.state != "in corso" else "")
+        if getattr(self.agent, "private", False):   # valeva solo per «… e avvisami»
+            return "✗ in incognito niente lavori in background: lasciano una chat salvata"
         job, why = bg.start(rest)
         return f"⏳ lavoro {job.id} avviato in background: {job.task[:80]}" if job else "✗ " + why
 
@@ -1963,7 +2018,7 @@ class WebServer:
 
     async def _run(self, text: str, had: dict[str, Any] | None = None) -> None:
         t0, stopped = time.monotonic(), False
-        self.ui.acted, self.ui.wrote = False, []
+        self.ui.acted, self.ui.wrote, self.ui.open, self.ui.backs = False, [], [], []
         print(f"[turno] inizio ({len(text)} car.)", file=sys.stderr, flush=True)   # traccia nel journal (turno appeso = «elaboro» senza fine)
         self.ui.wants_code = False
         try:
@@ -1981,7 +2036,7 @@ class WebServer:
             name = type(e).__name__
             hint = " — tutti i provider hanno fallito: riprova tra un minuto" if name == "AllProvidersFailed" else ""
             hint = " — bloccato dal FreeGuard (vedi /free dal PC)" if name == "FreeGuardLocked" else hint
-            self.hub.push("error", text=f"{name}: {self.redact(str(e))}{hint}")
+            self.hub.push("error", text=self.redact(str(e)) if name == "NobodyToAsk" else f"{name}: {self.redact(str(e))}{hint}")   # lì il testo dice già che cosa fare
         finally:
             print(f"[turno] fine dopo {time.monotonic() - t0:.1f}s", file=sys.stderr, flush=True)
             self.ui.deny_confirms = False
@@ -1994,6 +2049,12 @@ class WebServer:
                         await asyncio.to_thread(undo.bring_back, self.agent.cwd, had["files"])
                     except (OSError, RuntimeError, subprocess.SubprocessError) as e:
                         self.hub.push("error", text=f"i file non sono tornati com'erano: {self.redact(str(e))[:200]}")
+                new = [b for b in self.ui.backs if redo.changed(b)]
+                if had.get("gone") or new:
+                    try:
+                        await asyncio.to_thread(redo.put, self.toolbox.data, self.agent.cwd, had.get("gone", []), new)
+                    except redo.BAD as e:
+                        self.hub.push("error", text=f"la nota o il lavoro programmato di prima non è tornato: {self.redact(str(e))[:200]}")
                 self._show_resumed()
                 for e in said:
                     self.hub.push(e["type"], text=e["text"])

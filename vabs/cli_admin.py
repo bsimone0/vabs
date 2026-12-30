@@ -224,7 +224,7 @@ async def run_admin(args: argparse.Namespace, router: Any, free: FreeGuard, san:
                 print(f"  {t}: {' > '.join(router.task_order[t])}  →  {' > '.join(new[t])}")
         if args.apply:
             selfimprove.apply_order(router.home, new)
-            print("✓ salvato in providers.json")
+            print("✓ salvato in providers.local.json")
         return 0
     if args.history_rows:
         rows = selfimprove.strategy_rows(home / "logs" / "agent_pivots.jsonl", router.log_path)

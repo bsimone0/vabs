@@ -13,7 +13,7 @@ Scelta esplicita dell'utente del 29/12/2026, col parere sul rischio in STATO.md.
   - «Personalizzato» = l'elenco KINDS dove l'utente decide, azione per azione, che cosa gli si chiede: può anche far chiedere ciò che di norma
     si fa da soli. Un «sempre» premuto nella domanda cambia la sua voce lì e seleziona «Personalizzato»; le altre voci partono da com'era
     prima, mai più larghe. I permessi della chat finiscono con la chat o cambiando impostazione; restano se il servizio si riavvia (per aggiornarsi o
-    perché fermo), tranne in una chat in incognito, che non lascia niente su disco.
+    perché fermo), tranne in una chat in incognito, che non lascia niente su disco: lì «sempre» non c'è.
 """
 from __future__ import annotations
 
@@ -171,13 +171,17 @@ class Permits:
                 return "always"
         return ""
 
+    def scopes(self, offer: Offer) -> list[str]:
+        """Che cosa si può ricordare adesso. In incognito al massimo la chat: «sempre» cambierebbe un'impostazione che resta."""
+        return ["chat", "always"] if offer.always and not self.where()[0].startswith(PRIVATE_ID) else ["chat"]
+
     def grant(self, offer: Offer, scope: str) -> bool:
         chat, root, mode = self.where()
         if scope == "chat" and chat:
             self._chat.add((chat, root, offer.key))
             self._save()
             return True
-        if scope != "always" or not offer.always or mode not in ("normal", "strict") or (mode == "strict" and self.relax is None):
+        if scope != "always" or "always" not in self.scopes(offer) or mode not in ("normal", "strict") or (mode == "strict" and self.relax is None):
             return False
         if not self.active:   # si parte da com'è adesso: da «sola lettura» le altre voci chiedono tutte, da «normale» le solite più quelle volute
             self.ask = {k: mode == "strict" or usual or self.ask.get(k, False) for k, (_, usual, _) in KINDS.items()}

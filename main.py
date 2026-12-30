@@ -325,7 +325,7 @@ async def amain(args: argparse.Namespace) -> int:
         from vabs import autotest, cli_admin
         return await autotest.cli(args.autocollaudo, HERE, data, lambda root: autotest_agent(root, router, free, data),
                                   cli_admin.notify)
-    if not router.has_providers:
+    if not router.has_providers and not args.web:   # l'app parte lo stesso, le chiavi si aggiungono da lì (Impostazioni → Collegamenti)
         console.print(Panel("Nessuna API key valida.\nCompila [bold]%s[/] (vedi README.it.md, sezione «Chiavi gratuite») e riprova." % (HERE / ".env"), border_style="red"))
         return 1
     try:

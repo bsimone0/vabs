@@ -33,7 +33,7 @@ from . import oscompat, verify
 __all__ = ["Item", "catalog", "suite_names", "scripted_ids", "backup_project", "restore_project", "parse_results",
            "parse_theory", "Run", "run"]
 
-SUITE_RX = re.compile(r"for t in ([^;]+);")
+SUITE_RX = re.compile(r"for t in ([^;]+);|for f in (tests/test_\*\.py);")   # da quando CLAUDE.md dice «tutti i file» l'autocollaudo rispondeva «non disponibile»
 RES_RX = re.compile(r"^\s*([A-Z]\d{1,2})\s+(OK|KO)\b[ :·-]*(.*)$", re.M)
 THEORY_RX = re.compile(r"^\W*([A-Z]\d{1,2})\W+(OK|DUBBIO|KO)\b\W*(.*)$", re.M | re.I)
 ROW_RX = re.compile(r'\["([A-Z]\d{1,2})",\d,"((?:[^"\\]|\\.)*)","((?:[^"\\]|\\.)*)","((?:[^"\\]|\\.)*)"\]')
@@ -104,6 +104,8 @@ def suite_names(root: Path | str) -> list[str]:
     if not f.is_file():
         raise CollaudoMissing(unavailable_message(["CLAUDE.md"]))
     m = SUITE_RX.search(f.read_text(encoding="utf-8"))
+    if m and m.group(2):
+        return sorted(p.stem for p in (Path(root) / "tests").glob("test_*.py"))
     return m.group(1).split() if m else []
 
 
@@ -420,6 +422,21 @@ def write_report(r: Run) -> Path:
     return out
 
 
+def running(data: Path | str) -> bool:
+    try:
+        return oscompat.pid_alive(int((Path(data) / "autocollaudo.lock").read_text() or 0))
+    except (ValueError, OSError):
+        return False
+
+
+def progress(home: Path | str, n: int = 12) -> list[str]:
+    """le ultime righe dell'ultimo giro partito dalla chat o dall'app: a che punto è, o com'è finito."""
+    try:
+        return [x for x in (Path(home) / "logs" / "autocollaudo-ultimo.out").read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()][-n:]
+    except OSError:
+        return []
+
+
 async def cli(arg: str, root: Path, data: Path, make_agent: Callable[[Path], Any] | None,
               notify: Callable[[str, str], None] | None = None) -> int:
     parts = (arg or "completo").split(maxsplit=1)
@@ -448,11 +465,7 @@ async def cli(arg: str, root: Path, data: Path, make_agent: Callable[[Path], Any
         os.write(fd, str(os.getpid()).encode())
         os.close(fd)
     except FileExistsError:
-        try:
-            running = oscompat.pid_alive(int(lock.read_text() or 0))
-        except (ValueError, OSError):
-            running = False
-        if running:
+        if running(data):
             print("un autocollaudo è già in corso")
             return 1
         lock.unlink(missing_ok=True)
@@ -474,7 +487,11 @@ def launch_background(home: Path, mode: str = "completo") -> str:
     """Per /autocollaudo in chat: parte come processo separato (sopravvive alla chat), avviso a fine lavoro."""
     log = home / "logs" / "autocollaudo-ultimo.out"
     log.parent.mkdir(exist_ok=True)
+    cmd = [str(home / "vabs.sh"), "--dir", str(home), "--autocollaudo", mode]
+    from . import sandbox
+    if os.environ.get("INVOCATION_ID") and sandbox.limits_available():   # partito dall'app moriva col servizio, che si spegne e si riavvia da solo
+        cmd = [shutil.which("systemd-run") or "systemd-run", "--user", "--scope", "--collect", "--quiet", *cmd]
     with open(log, "w") as fh:
-        subprocess.Popen([str(home / "vabs.sh"), "--dir", str(home), "--autocollaudo", mode], cwd=str(home),
+        subprocess.Popen(cmd, cwd=str(home),
                          stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
     return str(log)

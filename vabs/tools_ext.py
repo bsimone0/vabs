@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import esterni, attachments, binanalysis, permits, phone_actions, scheduler, screen, video, vision, watcher, webtools
+from . import esterni, attachments, binanalysis, permits, phone_actions, redo, scheduler, screen, video, vision, watcher, webtools
 from .config import remove_env_var, set_env_var
 from .context import truncate_text
 from .freeguard import is_paid_host
@@ -151,7 +151,7 @@ class ExtTools:
         return bool(san) and san.redact(text) != text
 
     async def _web_gate(self, what: str, url: str = "") -> ToolResult | None:
-        if getattr(self, "web", "") == "off":
+        if getattr(self, "web_now", getattr(self, "web", "")) == "off":
             return ToolResult(webtools.OFF_NOTE, False, refused=True, summary="web spento")
         if (self.mode != "strict" or self.plan) and url and self.watch.built_url(url):   # type: ignore[attr-defined]   # può portare fuori dati
             title = self.watch.title("aprire un indirizzo che può contenere dati della chat")   # type: ignore[attr-defined]
@@ -594,7 +594,7 @@ class ExtTools:
         if self._leaks(note):
             return ToolResult("RIFIUTATO: la nota sembra contenere dati sensibili.", False, summary="dati sensibili")
         p = self.guard.require(MEMORY_FILE, "write")                   # type: ignore[attr-defined]
-        old = p.read_text(encoding="utf-8") if p.exists() else "# Memoria di progetto (V.A.B.S)\n\n"
+        old, fresh = (p.read_text(encoding="utf-8"), False) if p.exists() else (redo.HEAD, True)
         full = len(old) + len(note) > MEMORY_MAX
         from . import notes
         if full and notes.vault_dir() is None:
@@ -606,10 +606,11 @@ class ExtTools:
         if full:
             if saved is None:
                 return ToolResult("ERRORE: nota non salvata (VABS.md pieno e vault non scrivibile).", False)
-            return ToolResult(f"OK: {MEMORY_FILE} è pieno, nota salvata solo nella memoria lunga ({saved.name}).", summary=note[:60])
+            return ToolResult(f"OK: {MEMORY_FILE} è pieno, nota salvata solo nella memoria lunga ({saved.name}).", summary=note[:60], back=redo.of_note(saved, note, False))
         from .memory import insert_note   # le note vanno prima dei riassunti automatici delle chat (G6)
         p.write_text(insert_note(old, note), encoding="utf-8")
-        return ToolResult(f"OK: nota salvata in {MEMORY_FILE}" + (" e nella memoria lunga." if saved else "."), summary=note[:60])
+        back = None if f"- {note}" in old.splitlines() else redo.of_note(saved, note, True, fresh)   # la stessa riga c'era già: non è di questa risposta
+        return ToolResult(f"OK: nota salvata in {MEMORY_FILE}" + (" e nella memoria lunga." if saved else "."), summary=note[:60], back=back)
 
     async def _t_search_notes(self, query: str, all_projects: bool = False) -> ToolResult:
         from . import esterni, memory, notes
@@ -668,6 +669,7 @@ class ExtTools:
         known = {i for i, _ in opts}
         job.notify = [i for i in picked if i in known] if picked is not None else pre
         store = scheduler.JobStore(self.data)
+        there, start = store.get(name) is not None, redo.started(self.data, name)
         try:
             store.add(job)
             if self.free:
@@ -685,4 +687,5 @@ class ExtTools:
                 + ("Il timer è GIÀ attivo: non serve nessun altro comando. " if active else "Attivazione non riuscita: l'utente deve eseguire il comando indicato sopra. ")
                 + f"Verifica: systemctl --user list-timers | grep vabs-job-{name}   ·   rimozione: /jobs remove {name}")
         where = devices.target_names(self.data, job.notify)
-        return ToolResult("OK: " + " · ".join(msgs) + f"\nAvvisi su: {where}." + tail, summary=f"{name}: {schedule} → {where}")
+        return ToolResult("OK: " + " · ".join(msgs) + f"\nAvvisi su: {where}." + tail, summary=f"{name}: {schedule} → {where}",
+                          back=None if there else redo.of_job(job, start))

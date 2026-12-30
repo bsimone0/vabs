@@ -411,8 +411,23 @@ def test_fix249_credenziali_di_sole_cifre():
         assert Sanitizer().redact(t) == t, t
 
 
+def _cresce_col_testo(fai, caso, orologio=time.process_time):
+    """fix293: il testo doppio costa circa il doppio? Conta il minimo di più misure, e solo il tempo del processore: chi usa il PC nel frattempo può solo
+    allungarle, un difetto vero cresce sempre e quindi anche nel minimo. Almeno due giri: una prima misura corta gonfiata per caso lo nasconderebbe."""
+    tempi, ok = [float("inf")] * 2, False
+    for giro in range(6):
+        for k, n in enumerate((8000, 16000)):
+            testo = caso(n)
+            t0 = orologio()
+            fai(testo)
+            tempi[k] = min(tempi[k], orologio() - t0)
+        ok = tempi[1] < 30 and tempi[1] < 3 * tempi[0] + 0.2   # lineare = 2 volte, un difetto = 4: col minimo il margine può essere più stretto di prima
+        if giro and (ok or tempi[1] > 5) or tempi[1] >= 30:    # misure così lunghe non le cambia un disturbo
+            break
+    return ok, tempi
+
+
 def test_testo_lungo_senza_spazi_non_blocca():
-    import time
     from vabs.sanitizer import Sanitizer
     san = Sanitizer()
     casi = (lambda n: "x" * (10 * n), lambda n: "token" * n, lambda n: "a." * (5 * n),
@@ -423,15 +438,7 @@ def test_testo_lungo_senza_spazi_non_blocca():
             lambda n: "://a:b@" * n, lambda n: "://a:" + "b@" * (4 * n) + " ", lambda n: "password=" + "a#" * (4 * n),
             lambda n: "password=" + "a." * (4 * n) + "#", lambda n: "password=#" * n, lambda n: " " * (10 * n) + "#")
     for i, caso in enumerate(casi):
-        for _ in range(3):   # una macchina che rallenta per un attimo (Mac di GitHub, 28/12) non è un difetto: uno vero cresce sempre
-            tempi = []
-            for n in (8000, 16000):
-                testo = caso(n)
-                t0 = time.monotonic()
-                san.redact(testo)
-                tempi.append(time.monotonic() - t0)
-            if ok := tempi[1] < 30 and tempi[1] < 3.5 * tempi[0] + 0.3:
-                break
+        ok, tempi = _cresce_col_testo(san.redact, caso)
         assert ok, (i, tempi)
     for nome in ("password", "x" * 300 + "_password", "db_" + "y" * 90 + "_secret_key"):
         out = san.redact(nome + " = Zq8rT2vLm9Kp4w")

@@ -108,7 +108,8 @@ def test_apply_mette_davanti_il_piu_capace():
         r = L.apply(d, "qwen3:4b-instruct")
     except Exception as e:  # noqa: BLE001
         raise AssertionError(f"apply fallita: {e}")
-    cfg = json.loads((d / "providers.json").read_text()) if (d / "providers.json").exists() else {}
+    from vabs.providers import load_config   # fix290: le scelte dell'utente stanno in providers.local.json
+    cfg = load_config(d)
     models = next(p for p in cfg["providers"] if p["name"] == "ollama")["models"]
     assert models == ["qwen3:4b-instruct", "qwen2.5:1.5b"], (models, r)
 

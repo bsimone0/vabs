@@ -17,6 +17,7 @@ classificazione, conferma dell'utente, ambiente senza chiavi, stdin chiuso e tim
 """
 from __future__ import annotations
 
+import glob
 import os
 import re
 import shlex
@@ -435,6 +436,7 @@ def _judge_git(args: list[str], risk: Risk) -> None:
                           or any(a.startswith(("+", "--force", ":")) for a in rest)):
         risk.escalate("blocked", "git push forzato o che cancella sul remoto: bloccato (fallo tu se serve)")
     elif sub in GIT_NET:   # servono rete e credenziali (ssh-agent, helper): fuori dalla gabbia, dopo il Sì
+        # submodule anche con un percorso locale: scrive .gitmodules, .git/config e .git/modules, che la gabbia protegge
         risk.escalate("confirm", f"git {sub} usa la rete e le tue credenziali", host=True, net=True)
     elif sub in GIT_RISKY:
         risk.escalate("confirm", f"git {sub} può perdere/pubblicare lavoro", host=sub in ("push", "fetch", "pull"))
@@ -731,6 +733,79 @@ def _unwrap(name: str, words: list[Word], risk: Risk, mode: str, root: Path,
         _nested(rest[0], risk, mode, root, guard, depth)
         return []
     return rest
+
+
+def _spelled(word: Word, here: Path, known: dict[str, str]) -> list[Path]:
+    """I percorsi di un argomento: variabili già viste, «{a,b}» e caratteri jolly. [] = si saprà solo a comando lanciato."""
+    texts, out = [str(word)], []
+    if word.dyn:
+        texts = [re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: known.get(m[1] or m[2], m[0]), texts[0])]
+        while m := next(filter(None, (re.search(r"\{([^{}$]*,[^{}$]*)\}", t) for t in texts)), None):
+            texts = [t[:m.start()] + x + t[m.end():] for t in texts for x in m[1].split(",")] if len(texts) == 1 else \
+                [y for t in texts for y in ([t.replace(m[0], x, 1) for x in m[1].split(",")] if m[0] in t else [t])]
+            if len(texts) > 200:
+                return []
+    for t in texts:
+        if word.dyn and ("$" in t or "`" in t):
+            continue
+        p = here / os.path.expanduser(t)
+        out += [Path(x) for x in glob.glob(str(p))] if word.dyn and re.search(r"[*?\[]", t) else [p]
+    return out
+
+
+def deletions(command: str, here: Path, _depth: int = 0) -> list[tuple[Path, bool]]:
+    """(cartella, solo i repository lì dentro) che il comando cancella con tutto il contenuto: rm -r, find -delete, git rm -r,
+    git clean -ff, mv fuori dalla cartella (altro disco: copia e poi cancella). Uno script che cancella non si può prevedere."""
+    root, known = here, {"HOME": str(Path.home()), "PWD": str(here)}
+    out: list[tuple[Path, bool]] = []
+    for seg in scan(split_heredocs(command, _read_by_shell)[0])[0]:
+        words = list(seg.words)
+        while words:
+            name = os.path.basename(words[0])
+            if words[0] in _RESERVED:
+                words = words[1:]
+            elif _ANY_ASSIGN_RE.match(words[0]):
+                var, value = words[0].split("=", 1)
+                known.update({} if words[0].dyn else {var: value})
+                words = words[1:]
+            elif name in _WRAP_OPTS:
+                words = _unwrap(name, words[1:], Risk(), "normal", root, None, 3)
+            else:
+                break
+        if not words:
+            continue
+        cmd, args = _norm_cmd(words[0]), words[1:]
+        end = args.index("--") if "--" in args else len(args)
+        flags, plain = [a for a in args[:end] if a.startswith("-")], [a for a in args[:end] if not a.startswith("-")] + args[end + 1:]
+        short = "".join(f[1:] for f in flags if not f.startswith("--"))
+        if cmd in ("cd", "pushd") and plain:
+            got = _spelled(plain[0], here, known)
+            here = got[0] if got and got[0].is_dir() else here
+            known["PWD"] = str(here)
+        elif cmd in SHELLS and "c" in short and plain and _depth < 3:
+            out += deletions(str(plain[0]), here, _depth + 1)
+        elif cmd == "rm" and ("r" in short or "R" in short or any("--recursive".startswith(f) and len(f) > 2 for f in flags)):
+            out += [(p, False) for a in plain for p in _spelled(a, here, known)]
+        elif cmd == "find":
+            n = next((i for i, a in enumerate(args) if a.startswith(("-", "(", "!"))), len(args))
+            rest = [str(a) for a in args[n:] if a not in ("-depth", "-xdev", "-mount")]   # con un filtro (-name…) non cancella tutto
+            rest = rest[2:] if rest[:2] == ["-mindepth", "1"] else rest
+            if rest == ["-delete"] or (len(rest) > 1 and rest[0] in ("-exec", "-execdir") and os.path.basename(rest[1]) == "rm"):
+                out += [(p, False) for a in (args[:n] or [Word(".")]) for p in _spelled(a, here, known)]
+        elif cmd == "git":
+            sub, tail, opts = _git_split(args)
+            base = here
+            for opt, val in opts:
+                base = base / os.path.expanduser(val) if opt == "-C" else base
+            letters = "".join(a[1:] for a in tail if a.startswith("-") and not a.startswith("--"))
+            files = [a if isinstance(a, Word) else Word(a) for a in tail if not a.startswith("-")]
+            if (sub == "rm" and "r" in letters and "--cached" not in tail) or (sub == "clean" and letters.count("f") + tail.count("--force") > 1 and "n" not in letters):
+                out += [(p, sub == "clean") for a in (files or [Word(".")]) for p in _spelled(a, base, known)]
+        elif cmd == "mv" and len(plain) > 1:
+            dest = _spelled(plain[-1], here, known)
+            if dest and not Path(os.path.realpath(dest[0])).is_relative_to(root):
+                out += [(p, False) for a in plain[:-1] for p in _spelled(a, here, known)]
+    return out
 
 
 _GIT_WORD = re.compile(r"(?:^|[;&|(`\n]|\$\()\s*(?:\w+=\S*\s+)*(?:\S*/)?git(?:\s|$)")
