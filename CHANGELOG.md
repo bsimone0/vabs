@@ -51,6 +51,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Free models: removed from the lists the ones that are retired, duplicated or currently not answering (Gemini 2.5 Flash, 3.5 Flash and 3.6 Flash; on OpenRouter Nemotron 3 Ultra and Gemma 4 31B). In their place Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning and Nemotron 3 Nano Omni. If you have your own `providers.json`, nothing changes.
 
 ### Fixed
+- Android app: "Listen" stayed silent in the languages the PC has no voice for (Chinese, Hindi). The phone now reads, only with voices installed on it: the text does not leave for an online voice.
+- Android app: with the keyboard open, the box stays right above it on recent Android versions too.
+- In a new chat, a request could be mistaken for one of the notes in memory and not be carried out.
+- App in Arabic: titles and text in Settings start from the right. In every language, reopening a chat no longer shows the turn counter line.
 - "Undo" deleted files that were already there when the request had removed a rule from `.gitignore`. Now it leaves them alone.
 - Models chosen from the app were written in `providers.json`, and `update.sh` then refused to update. Now they go in `providers.local.json`, and the update script moves the old ones by itself. If the version you have now stops at "local changes", only this once: `cp providers.json ../my-models.json && git checkout -- providers.json && ./update.sh`, then `.venv/bin/python -m vabs.providers --sposta ../my-models.json`.
 - Windows: on a slow or busy PC the app said it could not start when the checks took more than a minute. Now it waits and says so.

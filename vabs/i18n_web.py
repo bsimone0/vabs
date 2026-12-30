@@ -2,6 +2,7 @@
 Traduzione automatica con modelli gratuiti, controllata: non è una revisione di madrelingua."""
 
 ES = {
+    "Chiudi": "Cerrar",
     "Rimetto com'erano questi file e rifaccio la risposta?": "¿Dejo estos archivos como estaban y rehago la respuesta?",
     "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa": "los archivos han cambiado después de esta respuesta: no puedo rehacerla sin perder algo",
     "Prima di rifare la risposta tolgo ciò che aveva creato. Va bene?": "Antes de rehacer la respuesta quito lo que había creado. ¿De acuerdo?",
@@ -636,6 +637,7 @@ ES = {
 }
 
 FR = {
+    "Chiudi": "Fermer",
     "Rimetto com'erano questi file e rifaccio la risposta?": "Je remets ces fichiers comme avant et je refais la réponse ?",
     "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa": "les fichiers ont changé après cette réponse : je ne peux pas la refaire sans perdre quelque chose",
     "Prima di rifare la risposta tolgo ciò che aveva creato. Va bene?": "Avant de refaire la réponse, je retire ce qu'elle avait créé. D'accord ?",
@@ -1271,6 +1273,7 @@ FR = {
 }
 
 DE = {
+    "Chiudi": "Schließen",
     "Rimetto com'erano questi file e rifaccio la risposta?": "Soll ich diese Dateien zurücksetzen und neu antworten?",
     "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa": "die Dateien haben sich nach dieser Antwort geändert: neu antworten ginge nicht ohne Verlust",
     "Prima di rifare la risposta tolgo ciò che aveva creato. Va bene?": "Vor der neuen Antwort entferne ich, was die alte angelegt hat. In Ordnung?",
@@ -1905,6 +1908,7 @@ DE = {
 }
 
 PT = {
+    "Chiudi": "Fechar",
     "Rimetto com'erano questi file e rifaccio la risposta?": "Reponho estes ficheiros como estavam e refaço a resposta?",
     "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa": "os ficheiros mudaram depois desta resposta: não a posso refazer sem perder algo",
     "Prima di rifare la risposta tolgo ciò che aveva creato. Va bene?": "Antes de refazer a resposta, retiro o que ela tinha criado. Pode ser?",

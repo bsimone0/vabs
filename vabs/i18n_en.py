@@ -2388,6 +2388,7 @@ EN = {
 }
 
 WEB = {
+    "Chiudi": "Close",
     "Rimetto com'erano questi file e rifaccio la risposta?": "Shall I put these files back as they were and redo the answer?",
     "i file sono cambiati dopo questa risposta: non la posso rifare senza perdere qualcosa": "the files changed after this answer: I can't redo it without losing something",
     "Prima di rifare la risposta tolgo ciò che aveva creato. Va bene?": "Before redoing the answer I'll remove what it created. OK?",

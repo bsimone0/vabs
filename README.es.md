@@ -385,7 +385,7 @@ Solo en Linux: horarios `cal:<…>`, `--ollama-permission` (en los demás no hac
 - **La voz sigue el idioma de la interfaz**: en inglés, las voces Piper `en_US-ljspeech-medium` y
   `en_US-norman-medium` (dominio público), el modelo inglés de Vosk y la frase de activación «agent wake up»; con `/language it`
   las italianas (Paola, Riccardo, «agente svegliati»). Voces y modelos se descargan la primera vez, comprobando sus huellas
-  SHA-256. Las frases de activación de los demás idiomas se probaron solo con voces sintéticas; chino, hindi y árabe usan la inglesa, y en chino y hindi lee la voz del navegador. Los idiomas añadidos
+  SHA-256. Las frases de activación de los demás idiomas se probaron solo con voces sintéticas; chino, hindi y árabe usan la inglesa, y en chino y hindi lee la voz del navegador (en la app de Android, la voz instalada en el teléfono). Los idiomas añadidos
   los traducen los modelos gratuitos, no un hablante nativo. A Claude y a los modelos gratuitos se les pide responder en el idioma de la interfaz: es una
   instrucción que un modelo a veces puede ignorar.
 - Jaula completa para los comandos solo en Linux (ver la tabla de arriba); la voz en el PC requiere Python 3.11+.

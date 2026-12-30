@@ -128,6 +128,21 @@ public class MainActivity extends Activity {
         setContentView(l);
     }
 
+    /** La tastiera la toglie questo contenitore, una volta sola: a tutto schermo (Android 15+) la finestra resta alta intera e le WebView nuove la toglievano due volte. Se la finestra si è già accorciata qui arriva 0. */
+    private View framed(View v) {
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setBackgroundColor(Color.parseColor("#0a101c"));
+        box.addView(v);
+        if (android.os.Build.VERSION.SDK_INT >= 30) box.setOnApplyWindowInsetsListener((b, i) -> {
+            int ime = android.view.WindowInsets.Type.ime(), bars = android.view.WindowInsets.Type.systemBars(), kb = i.getInsets(ime).bottom;
+            b.setPadding(0, 0, 0, kb);
+            android.graphics.Insets s = i.getInsets(bars);
+            return new android.view.WindowInsets.Builder(i).setInsets(ime, android.graphics.Insets.NONE)
+                .setInsets(bars, kb > 0 ? android.graphics.Insets.of(s.left, s.top, s.right, 0) : s).build();   // la barra in basso è già sotto la tastiera
+        });
+        return box;
+    }
+
     private void openWeb(String url) {
         Uri u = validUrl(url);
         origin = originOf(u);
@@ -223,7 +238,7 @@ public class MainActivity extends Activity {
                 else req.deny();
             }
         });
-        setContentView(web);
+        setContentView(framed(web));
         web.loadUrl(pendingVoice ? url + "?voce=1" : url);
         pendingVoice = false;
     }
@@ -301,7 +316,7 @@ public class MainActivity extends Activity {
     /**
      * Ponte pagina ↔ app SENZA addJavascriptInterface (che sarebbe visibile a ogni frame): a pagina caricata l'app consegna una
      * MessagePort con postWebMessage, solo al frame principale e solo se l'origine è la nostra. Gli iframe non la ricevono.
-     * Pagina → app: JSON {a: listen|stop|sb|sc|se, ...}; le risposte dei salvataggi tornano sulla stessa porta come {id, ok}.
+     * Pagina → app: JSON {a: listen|stop|say|hush|sb|sc|se, ...}; le risposte dei salvataggi tornano sulla stessa porta come {id, ok}, quelle della voce come {say, e}.
      */
     private android.webkit.WebMessagePort nativePort;
     private final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -321,6 +336,8 @@ public class MainActivity extends Activity {
                 public void onMessage(android.webkit.WebMessagePort p, android.webkit.WebMessage m) { onPortMessage(m.getData()); }
             });
             web.postWebMessage(new android.webkit.WebMessage("vabs-port", new android.webkit.WebMessagePort[]{ch[1]}), Uri.parse(origin));
+            hush();   // pagina nuova: la voce di prima tace
+            post("{\"tts\":true}");
         } catch (Exception e) {
             dbg = "ponte: " + e;
         }
@@ -334,6 +351,8 @@ public class MainActivity extends Activity {
             switch (a) {
                 case "listen": startListening(o.optString("l", "")); break;
                 case "stop": if (rec != null) rec.stopListening(); break;
+                case "say": say(o.optInt("i", 0), o.optString("t", ""), java.util.Locale.forLanguageTag(o.optString("l", "")), 0, ++ttsTurn); break;
+                case "hush": hush(); break;
                 case "sb": case "sc": case "se":
                     final int id = o.optInt("id", 0);
                     io.execute(() -> {
@@ -347,11 +366,81 @@ public class MainActivity extends Activity {
         } catch (Exception e) { android.util.Log.w("VabsBridge", "messaggio non valido: " + e); }
     }
 
-    private void reply(int id, boolean ok) {
+    private void reply(int id, boolean ok) { post("{\"id\":" + id + ",\"ok\":" + ok + "}"); }
+
+    private void post(String json) {
         runOnUiThread(() -> {
-            try { if (nativePort != null) nativePort.postMessage(new android.webkit.WebMessage("{\"id\":" + id + ",\"ok\":" + ok + "}")); }
+            try { if (nativePort != null) nativePort.postMessage(new android.webkit.WebMessage(json)); }
             catch (Exception e) { /* porta chiusa */ }
         });
+    }
+
+    /** Voce del telefono, per le lingue che il PC non sa leggere (la WebView non ha speechSynthesis). SOLO voci installate: una voce di rete manderebbe il testo fuori. */
+    private static final String[] TTS_ENGINES = {null, "com.google.android.tts"};   // quello scelto dall'utente, poi Google (più lingue)
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady;
+    private int ttsTurn;   // cresce a ogni frase e a ogni stop: ciò che arriva in ritardo non parla
+    private android.media.AudioFocusRequest ttsFocus;
+
+    private void say(int id, String text, java.util.Locale loc, int engine, int turn) {
+        if (turn != ttsTurn) return;
+        if (ttsReady && installedVoice(loc)) { speakNow(id, text, turn); return; }
+        if (engine >= TTS_ENGINES.length) { said(id, "error"); return; }
+        closeTts();
+        tts = new android.speech.tts.TextToSpeech(this, st -> new android.os.Handler(getMainLooper()).post(() -> {
+            if (turn != ttsTurn || tts == null) return;
+            ttsReady = st == android.speech.tts.TextToSpeech.SUCCESS;
+            say(id, text, loc, engine + 1, turn);
+        }), TTS_ENGINES[engine]);
+    }
+
+    private boolean installedVoice(java.util.Locale loc) {
+        try {
+            if (tts.setLanguage(loc) < android.speech.tts.TextToSpeech.LANG_AVAILABLE) return false;
+            if (onPhone(tts.getVoice())) return true;
+            for (android.speech.tts.Voice v : tts.getVoices())
+                if (onPhone(v) && v.getLocale().getISO3Language().equals(loc.getISO3Language())) return tts.setVoice(v) == android.speech.tts.TextToSpeech.SUCCESS;
+            android.util.Log.i("VabsVoice", tts.getDefaultEngine() + ": nessuna voce installata per " + loc);
+        } catch (Exception e) { android.util.Log.w("VabsVoice", "voci non leggibili: " + e); }
+        return false;
+    }
+
+    private static boolean onPhone(android.speech.tts.Voice v) {
+        return v != null && !v.isNetworkConnectionRequired() && !v.getFeatures().contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+    }
+
+    private void speakNow(int id, String text, int turn) {
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        freeFocus();
+        ttsFocus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setOnAudioFocusChangeListener(c -> { if (c < 0 && turn == ttsTurn) { hush(); said(id, "stop"); } }).build();   // telefonata o altra app: si ferma
+        if (am.requestAudioFocus(ttsFocus) != android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { ttsFocus = null; said(id, "stop"); return; }   // telefonata già in corso
+        tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+            @Override public void onStart(String u) { said(id, "start"); }
+            @Override public void onDone(String u) { android.util.Log.i("VabsVoice", "finito"); over("end"); }
+            @Override public void onError(String u) { over("error"); }
+            private void over(String e) { runOnUiThread(() -> { if (turn == ttsTurn) { freeFocus(); said(id, e); } }); }
+        });
+        android.util.Log.i("VabsVoice", "legge " + (tts.getVoice() == null ? "?" : tts.getVoice().getName()));   // mai il testo
+        if (tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "v" + id) != android.speech.tts.TextToSpeech.SUCCESS) { freeFocus(); said(id, "error"); }
+    }
+
+    private void said(int id, String e) { post("{\"say\":" + id + ",\"e\":\"" + e + "\"}"); }
+
+    private void freeFocus() {
+        if (ttsFocus != null) ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocusRequest(ttsFocus);
+        ttsFocus = null;
+    }
+
+    private void hush() {
+        ttsTurn++;
+        if (tts != null && ttsReady) tts.stop();
+        freeFocus();
+    }
+
+    private void closeTts() {
+        if (tts != null) { try { tts.shutdown(); } catch (Exception e) { /* motore già chiuso */ } }
+        tts = null; ttsReady = false;
     }
 
     /** file scaricato dal PC → cartella Download del telefono, a pezzi (MediaStore: nessun permesso). Solo dalla nostra origine. */
@@ -489,6 +578,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         unregisterReceiver(screenOff);
+        hush(); closeTts();
         if (rec != null) { try { rec.destroy(); } catch (Exception e) { /* già distrutto */ } rec = null; }
         if (nativePort != null) {
             try { nativePort.setWebMessageCallback(null); nativePort.close(); } catch (Exception e) { /* già chiusa */ }

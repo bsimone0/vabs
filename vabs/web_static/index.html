@@ -39,7 +39,7 @@ button.ghost{background:none;border:none;padding:6px;font-size:18px}
 .ai code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#060b14;padding:1px 4px;border-radius:4px}
 .ai pre code{padding:0;background:none}
 html[data-theme=carta]::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#2b2520;z-index:99;pointer-events:none}   /* tema chiaro: le icone bianche della barra di stato restano leggibili */
-.sys.meta{text-align:left;align-self:flex-start;max-width:100%}
+.sys.meta{text-align:start;align-self:flex-start;max-width:100%}
 .sys.meta .mbtn{background:none;border:1px solid var(--line);color:var(--dim);border-radius:50%;width:22px;height:22px;padding:0;font-size:12px;line-height:1;cursor:pointer}
 .sys.meta .mdet{display:none;margin-top:4px;font-size:12px;color:var(--dim);overflow-wrap:anywhere}.sys.meta.open .mdet{display:block}
 .sys{align-self:center;font-size:12.5px;color:var(--dim);text-align:center;max-width:95%}
@@ -72,16 +72,16 @@ textarea:focus{border-color:var(--cy)}
 .screen.show{display:flex}
 .screen .reactor{width:70px;height:70px;border-width:6px}
 .screen input{width:min(340px,90vw);padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font:inherit;text-align:center}
-.steps{text-align:left;max-width:420px;display:flex;flex-direction:column;gap:10px}
+.steps{text-align:start;max-width:420px;display:flex;flex-direction:column;gap:10px}
 .step{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .step b{color:var(--cy)}
-#usage{justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6}
+#usage{justify-content:flex-start;align-items:stretch;text-align:start;overflow:auto;gap:10px;z-index:6}
 .screen .top{display:flex;gap:4px;align-items:center}.screen .top h2{flex:1;margin:0;font-size:20px}.screen .top button{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--soft)}.screen .top .ic{width:22px;height:22px}#uBody{display:flex;flex-direction:column;gap:10px}
 #usage section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 #usage h3{margin:0 0 8px;font-size:13px;color:var(--cy);letter-spacing:1px;text-transform:uppercase}
 #usage .bar{height:10px;background:#060b14;border-radius:6px;overflow:hidden;margin:3px 0 8px}
 #usage .bar i{display:block;height:100%;background:var(--ok)}#usage .bar i.w{background:var(--warn)}#usage .bar i.e{background:var(--err)}
-#usage .kv{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}#usage .kv span:last-child{color:var(--dim);text-align:right}
+#usage .kv{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}#usage .kv span:last-child{color:var(--dim);text-align:end}
 #usage .days{display:flex;gap:6px;align-items:flex-end;height:110px;margin-top:6px}
 #usage .day{flex:1;display:flex;flex-direction:column-reverse;align-items:stretch;height:100%;font-size:10px;color:var(--dim);text-align:center}
 #usage .day b{display:block;min-height:0}#usage .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px}
@@ -139,7 +139,7 @@ textarea{scrollbar-width:none}textarea::-webkit-scrollbar{display:none}
 .att .x{flex:none;width:24px;height:24px;border-radius:50%;padding:0;line-height:1;font-size:13px;background:rgba(255,255,255,.12);border:0}
 #attm{position:absolute;left:10px;bottom:calc(100% + 6px);background:#0f1a2e;border:1px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:2px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #attm[hidden]{display:none}
-#attm button{text-align:left;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
+#attm button{text-align:start;background:transparent;border:0;padding:10px 14px;border-radius:10px;white-space:nowrap}
 #attm button:hover{background:rgba(255,255,255,.08)}
 /* barra laterale delle chat (sotto le schermate .screen, che la coprono: accesso, home, pannelli) */
 #side{position:fixed;left:0;top:0;height:var(--ah,100dvh);z-index:3;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--line);transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
@@ -155,7 +155,7 @@ body.side #side{transform:none;visibility:visible;transition:transform .2s ease,
 #sList li{border-radius:10px}#sList li:hover{background:rgba(127,140,160,.12)}#sList li.now{background:rgba(127,140,160,.22)}
 #sList .row{display:flex;align-items:stretch}
 #sList .row button{background:none!important;border:0!important;box-shadow:none!important;border-radius:10px}
-#sList .ct{flex:1;min-width:0;min-height:44px;text-align:left;padding:6px 4px 6px 10px;display:flex;flex-direction:column;justify-content:center}
+#sList .ct{flex:1;min-width:0;min-height:44px;text-align:start;padding:6px 4px;padding-inline-start:10px;display:flex;flex-direction:column;justify-content:center}
 #sList .ct b{font-weight:500;font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sList .now .ct b{font-weight:650}
 #sList .ct small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sList .ct .hit{white-space:normal;overflow-wrap:anywhere}
 #sList mark{background:none;color:var(--txt);font-weight:700}
@@ -171,9 +171,9 @@ body.side #side{transform:none;visibility:visible;transition:transform .2s ease,
 body[data-mode=auto] #kMode b{color:var(--warn)}body[data-mode=plan] #kMode b{color:var(--cy)}
 #kpop{position:absolute;left:max(10px,calc((100% - var(--col))/2));right:10px;bottom:calc(100% + 6px);max-width:420px;max-height:min(56dvh,400px);overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:20}
 #kpop[hidden]{display:none}
-#kpop button{display:block;width:100%;min-height:44px;padding:7px 12px 7px 34px;position:relative;text-align:left;background:none!important;border:0!important;box-shadow:none!important}
+#kpop button{display:block;width:100%;min-height:44px;padding:7px 12px;padding-inline-start:34px;position:relative;text-align:start;background:none!important;border:0!important;box-shadow:none!important}
 #kpop button:hover,#kpop button:focus-visible{background:rgba(127,140,160,.16)!important}
-#kpop button[aria-checked=true]::before{content:"✓";position:absolute;left:12px;color:var(--cy);font-weight:700}
+#kpop button[aria-checked=true]::before{content:"✓";position:absolute;inset-inline-start:12px;color:var(--cy);font-weight:700}
 #kpop b{display:block;font-weight:550;font-size:14px;overflow-wrap:anywhere}#kpop small,#kpop p{font-size:12px;color:var(--dim);overflow-wrap:anywhere}#kpop p{margin:6px 12px 8px}
 .msg.ai.ko{opacity:.6;border-style:dashed}.msg.ai.ko::before{content:attr(data-t);display:block;margin-bottom:4px;font-size:12px;color:var(--warn)}
 .tocode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}.tocode small{font-size:13px;color:var(--dim)}
@@ -209,7 +209,7 @@ body[data-kind=old] #kChat,body[data-kind=guest]:not(.locked) #kCode{display:non
 #hero h1{flex:none;margin:16px 0 0;padding-left:9px;font-size:32px;line-height:1.2;letter-spacing:9px;background-image:linear-gradient(90deg,#22d3ee,#7c7ff5)}
 #gStat{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;margin-top:2px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:500}
 #gStat:disabled{cursor:default}#gStat .dot{width:8px;height:8px}#gStat .dot.on{background:var(--cy);box-shadow:none}
-#gQ{color:var(--violet)}#gQ:not(:empty)::before{content:"·";margin-right:8px;color:var(--soft)}#gQ.w{color:var(--warn)}#gQ.e{color:var(--err)}
+#gQ{color:var(--violet)}#gQ:not(:empty)::before{content:"·";margin-inline-end:8px;color:var(--soft)}#gQ.w{color:var(--warn)}#gQ.e{color:var(--err)}
 #log{gap:12px;padding:8px max(14px,calc((100% - var(--col))/2)) 16px}
 .msg{padding:10px 14px;border-radius:16px}.me{max-width:86%}.ract{align-self:flex-start;display:flex;gap:0;margin:-12px 0 -6px 2px}.ract svg[data-no]{transform:rotate(180deg)}.ract .ico{width:32px;height:36px;border-radius:10px;opacity:.65}.ract .ico:hover,.ract .ico:focus-visible{opacity:1}.ract svg.ic{width:17px!important;height:17px!important}
 .fresh #log{flex:0 1 auto;max-height:45%;padding-top:0;padding-bottom:12px}.fresh #log:empty{display:none}   /* gli avvisi stanno sotto il nome, senza mandare via la home */
@@ -285,7 +285,7 @@ body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex;flex:none;posi
 
 /* pannello delle chat: tutte insieme, e gli otto riquadri che hanno svuotato il vecchio menu ⋯ */
 #side{width:min(304px,86vw);padding:calc(12px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:var(--sheet)}
-#sNew{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;font-size:15px;font-weight:600;color:var(--txt)!important;text-align:left}#sNew svg.ic{width:22px;height:22px}
+#sNew{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;font-size:15px;font-weight:600;color:var(--txt)!important;text-align:start}#sNew svg.ic{width:22px;height:22px}
 @media (hover:hover){#sNew:hover{background:rgba(127,140,160,.14)!important}}
 #sClose svg.ic:last-child{display:none}
 .find{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.04);color:var(--faint)}.find:focus-within{border-color:var(--cy)}
@@ -301,11 +301,11 @@ body.adm:is([data-kind=code],[data-kind=chat]) #krow{display:flex;flex:none;posi
 html.xl #tiles span{overflow-wrap:anywhere;hyphens:auto}   /* lingue aggiunte: nessuno ha misurato i nomi, una parola lunga va a capo invece di sparire */
 /* lingue che si scrivono da destra a sinistra: il pannello si apre dal lato del suo pulsante, i testi in altre lingue e il codice tengono il loro verso */
 [dir=rtl] #side{left:auto;right:0;transform:translateX(102%);border-right:0;border-left:1px solid var(--line)}[dir=rtl] body.side #side{transform:none}
-[dir=rtl] #sList .ct{text-align:right}[dir=rtl] :is(.msg,#sList .ct b,#hme,#hans){unicode-bidi:plaintext;text-align:start}[dir=rtl] :is(pre,code){direction:ltr;text-align:left;unicode-bidi:isolate}
+[dir=rtl] :is(.msg,#sList .ct b,#hme,#hans){unicode-bidi:plaintext;text-align:start}[dir=rtl] :is(pre,code){direction:ltr;text-align:left;unicode-bidi:isolate}
 html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}html.short #tiles svg.ic{display:none}   /* telefono in orizzontale: solo i nomi, l'elenco delle chat deve restare visibile */
 /* i fogli cominciano tutti dall'alto; #opts = le voci di Voce, Telefono e Aspetto */
 .screen>.top{margin-top:0}
-#opts{justify-content:flex-start;align-items:stretch;text-align:left;gap:14px;z-index:6}
+#opts{justify-content:flex-start;align-items:stretch;text-align:start;gap:14px;z-index:6}
 #opts>*{width:100%;max-width:560px;margin-inline:auto}:is(#usage,#devs,#notes)>*{width:100%;max-width:760px;margin-inline:auto}   /* sul PC le schede stanno al centro, come i riquadri */
 #opts h3{margin:18px 0 10px;font-size:14px;font-weight:600;color:var(--soft)}
 #opts section{display:flex;flex-direction:column;gap:10px}#opts section[hidden],body:not(.adm) #opts .aa{display:none}
@@ -334,7 +334,7 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 #opts summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;color:var(--cy)}#opts summary::before{content:"›";margin-inline-end:8px;font-size:18px}#opts details[open]>summary::before{transform:rotate(90deg)}#opts details>div{display:flex;flex-direction:column;gap:10px}
 #lkBox,#skBox,#opts [data-o=privacy]{text-align:start}:is(#lkBox,#skBox,#jbBox,#meBox,#arBox,#opts [data-o=privacy],#opts [data-o=lingua])>.sys{align-self:stretch;max-width:none;margin:0;text-align:start;font-size:13.5px;line-height:1.5}#lkKey{text-align:start}
 .lk{border:1px solid var(--edge);border-radius:16px;background:var(--fill)}.lk+.lk,#lkBox h3+.lk{margin-top:0}#lkBox,#skBox{display:flex;flex-direction:column;gap:10px}
-.lkh{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 0}.lkn,.lkn:hover{flex:1;min-width:0;min-height:60px;padding:8px 0 8px 14px;text-align:left;color:var(--txt)!important;white-space:normal}
+.lkh{display:flex;align-items:center;gap:8px;padding:4px 0;padding-inline-end:14px}.lkn,.lkn:hover{flex:1;min-width:0;min-height:60px;padding:8px 0;padding-inline-start:14px;text-align:start;color:var(--txt)!important;white-space:normal}
 .lkn b{font-size:15px;font-weight:600;margin-inline-end:6px}.lkd p,.lkn small{overflow-wrap:anywhere}.lkn small,.lkd small,.lkd p{display:block;margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--soft);font-weight:400}
 .lkh .sw,.lkh .sw:hover{flex:none;min-height:44px;padding:8px 0;background:none!important;border:0!important;box-shadow:none!important}.lkh .sw .tog{display:block}
 .plan{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-style:normal;font-weight:600;color:var(--soft);background:rgba(127,140,160,.2);white-space:nowrap}
@@ -344,12 +344,12 @@ html.short #tiles button{min-height:40px;padding:0 1px;justify-content:center}ht
 .lkd input[type=checkbox]{flex:none;width:20px;height:20px;margin:2px 0 0}.lkd :is(select,input[type=number]),#lkWho{width:auto;max-width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:16px;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:12px}.lkd,#lkAsk{color-scheme:dark;accent-color:var(--cy)}html[data-theme=carta] :is(.lkd,#lkAsk){color-scheme:light}.lkd input[type=number]{width:110px}
 .lkd pre{margin:0;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 inherit;font-family:inherit;color:var(--soft)}.lkd .ask{display:flex;flex-direction:column;gap:12px;padding:12px;border:1px solid var(--warn);border-radius:12px}
 .lkrow{display:flex;gap:8px;flex-wrap:wrap}.lkrow input{flex:1 1 170px;width:auto;min-width:0;min-height:44px;font-size:16px;-webkit-text-security:disc}.lka{color:var(--cy);font-size:14px}
-#ptx{justify-content:flex-start;align-items:stretch;text-align:left;gap:12px;z-index:7}#ptx>*{width:100%;max-width:760px;margin-inline:auto}#ptx #pBack{width:auto;align-self:flex-start;margin-inline:max(0px,calc((100% - 760px)/2));min-height:44px}#pBody{margin-block:0;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--fill);white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,monospace}
+#ptx{justify-content:flex-start;align-items:stretch;text-align:start;gap:12px;z-index:7}#ptx>*{width:100%;max-width:760px;margin-inline:auto}#ptx #pBack{width:auto;align-self:flex-start;margin-inline:max(0px,calc((100% - 760px)/2));min-height:44px}#pBody{margin-block:0;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--fill);white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,monospace}
 .att .nm.open{cursor:pointer}
 #dlg{width:min(420px,calc(100vw - 32px));max-height:80dvh;padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--txt);box-shadow:0 18px 60px rgba(0,0,0,.5)}#dlg::backdrop{background:rgba(0,0,0,.55)}
 #dlg p{margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;text-align:start}#dlg :is(input,textarea){width:100%;margin:0 0 16px;padding:10px 12px;min-height:44px;border:1px solid var(--edge);border-radius:12px;background:var(--fill);color:var(--txt);font:inherit;font-size:16px}#dlg .bts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;padding:0 18px}#dlg .due{display:grid;grid-template-columns:1fr 1fr;gap:8px}#dlg .due button{grid-column:1/-1;margin:0}#dlg a.pri svg{width:20px;height:20px;flex:none}
 #dlg a.pri{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:4px 10px;border-radius:12px;background:var(--fill);border:1px solid var(--edge);color:var(--txt);text-decoration:none}#dlg a.pri:is(:hover,:focus-visible){border-color:var(--cy)}
-.orow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:var(--fill);text-align:left;color:var(--txt);cursor:pointer}
+.orow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--edge);border-radius:16px;background:var(--fill);text-align:start;color:var(--txt);cursor:pointer}
 .orow>svg.ic{flex:none;width:22px;height:22px;color:var(--soft)}.orow>span{flex:1;min-width:0}.orow b{display:block;font-size:15px;font-weight:600}.orow small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--soft)}
 a.orow{text-decoration:none}.orow input{position:absolute;opacity:0;width:1px!important;height:1px;margin:0;padding:0}
 .tog{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:rgba(127,140,160,.35);transition:background .15s}
@@ -482,18 +482,18 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
 </div>
 <div class="screen" id="usage"><div class="top"><h2>Stato e consumi</h2><button id="uRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="uClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="uBody">…</div>
   <button class="orow" data-cmd="/status"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span><b>Stato completo</b><small>modelli, limiti e chi è pronto: la risposta arriva in chat</small></span></button></div>
-<div class="screen" id="devs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:10px;z-index:6">
+<div class="screen" id="devs" style="justify-content:flex-start;align-items:stretch;text-align:start;overflow:auto;gap:10px;z-index:6">
   <div class="top"><h2>Dispositivi</h2><button id="dRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="dClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="dBody">…</div>
   <div class="dim" style="font-size:12px">Solo i dispositivi FIDATI accedono ai file di questo PC, ai modelli e ai comandi. Gli altri sono ospiti: chat e ricerche web.</div>
 </div>
-<div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:7">
+<div class="screen" id="notes" style="justify-content:flex-start;align-items:stretch;text-align:start;overflow:auto;gap:8px;z-index:7">
   <div class="top"><h2>Note</h2><button id="nRef" title="aggiorna"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="nClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div style="display:flex;gap:6px"><input id="nQ" placeholder="cerca nella memoria…" style="flex:1"><label class="dim" style="font-size:12px;align-self:center"><input type="checkbox" id="nAll"> tutti</label></div>
   <div style="display:flex;gap:6px"><textarea id="nNew" rows="2" placeholder="nuova nota (V.A.B.S la userà nelle prossime chat)" style="flex:1"></textarea><button id="nAdd">💾 salva</button></div>
   <div id="nBody">…</div>
 </div>
-<div class="screen" id="diffs" style="justify-content:flex-start;align-items:stretch;text-align:left;overflow:auto;gap:8px;z-index:6">
+<div class="screen" id="diffs" style="justify-content:flex-start;align-items:stretch;text-align:start;overflow:auto;gap:8px;z-index:6">
   <div class="top"><h2>Modifiche</h2><button id="fClose" title="chiudi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="fBody">…</div>
 </div>
@@ -577,7 +577,7 @@ html[data-theme=carta]{--soft:#665e54;--faint:#665e54;--violet:#9a4318}html[data
   <button id="send" title="Invia" aria-label="Invia"><svg class="ic s1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><svg class="ic s2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button>
 </div></footer>
 
-<div class="screen" id="pcb" style="z-index:30"><h1 style="font-size:18px">🖥 Dal PC</h1><div class="dim" id="pcp" style="font-size:12px"></div><div id="pcl" style="width:100%;max-width:520px;overflow:auto;max-height:60dvh;text-align:left"></div><button id="pcx">✖ Chiudi</button></div>
+<div class="screen" id="pcb" style="z-index:30"><h1 style="font-size:18px">🖥 Dal PC</h1><div class="dim" id="pcp" style="font-size:12px"></div><div id="pcl" style="width:100%;max-width:520px;overflow:auto;max-height:60dvh;text-align:start"></div><button id="pcx">✖ Chiudi</button></div>
 <div class="screen" id="login">
   <div class="reactor"></div><h1>V.A.B.S</h1>
   <div style="color:var(--dim);max-width:360px">Inserisci il token di accesso (sul PC: <code>~/.local/share/vabs/web_token</code>, oppure apri il link mostrato da <code>--web-setup</code>).</div>
@@ -610,7 +610,7 @@ if (/; wv\)/.test(navigator.userAgent) && !window.VabsNative) (() => {
   addEventListener("message", ev => {
     if (ev.data !== "vabs-port" || window !== window.top || !ev.ports || !ev.ports[0]) return;   // postWebMessage: source/origin vuoti (lo garantisce l'app: solo frame principale, solo la nostra origine)
     port = ev.ports[0];
-    port.onmessage = m => { try { const r = JSON.parse(m.data), f = wait[r.id]; if (f) { delete wait[r.id]; f(!!r.ok); } } catch (e) { /* ignorato */ } };
+    port.onmessage = m => { try { const r = JSON.parse(m.data), f = wait[r.id]; if (r.tts) voice(); if (r.say) heard(r.say, r.e); if (f) { delete wait[r.id]; f(!!r.ok); } } catch (e) { /* ignorato */ } };
   });
   const send = o => { if (!port) return false; port.postMessage(JSON.stringify(o)); return true; };
   const ask = o => new Promise(res => {
@@ -618,6 +618,18 @@ if (/; wv\)/.test(navigator.userAgent) && !window.VabsNative) (() => {
     const id = ++seq; wait[id] = res; o.id = id; port.postMessage(JSON.stringify(o));
     setTimeout(() => { if (wait[id]) { delete wait[id]; res(false); } }, 60000);
   });
+  let heard = () => {};
+  function voice() {   // la WebView non ha speechSynthesis: stessa forma, ma legge il telefono con le sue voci installate. Le app vecchie non lo annunciano
+    if ("speechSynthesis" in window) return;
+    let cur = null, n = 0;
+    const off = () => { const u = cur; cur = null; synth.speaking = false; return u; }, tell = (u, e) => { if (u && u["on" + e]) u["on" + e](); };
+    const synth = {speaking: false, cancel() { if (!cur) return; send({a: "hush"}); const u = off(); setTimeout(() => tell(u, "error")); },
+      speak(u) { if (!/[\p{L}\p{N}]/u.test(u.text)) return; synth.cancel(); cur = u; synth.speaking = true; send({a: "say", i: ++n, t: u.text, l: u.lang}); }};
+    heard = (i, e) => { if (i !== n || !cur) return; if (e === "start") return tell(cur, e);
+      const u = off(); if (e !== "stop") return tell(u, e);
+      stopTalk(); if (hudOn) hudState(); else tell(u, "error"); };   // telefonata: si ferma, e in Parla il microfono aspetta un tocco
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; this.lang = ""; }; window.speechSynthesis = synth;
+  }
   window.VabsNative = {listen: l => send({a: "listen", l}), stop: () => send({a: "stop"}),
     saveBegin: (n, m) => ask({a: "sb", n, m}), saveChunk: d => ask({a: "sc", d}), saveEnd: ok => ask({a: "se", ok})};
 })();
@@ -931,7 +943,7 @@ function stopTalk() { sayId++; readOff(); if (ttsAudio) ttsAudio.pause(); if (wi
 let lastVoice = false, dictated = false;   // l'ultima richiesta è arrivata a voce? (dictated = testo dal microfono)
 const voiceReply = () => hudOn || (ttsOn && lastVoice);   // scritto → risposta scritta; detto → risposta a voce
 async function sayHere(parts) {   // voce del browser, una frase alla volta (i testi lunghi si fermavano a metà). false = non c'è o è muta
-  const id = ++sayId; if (!("speechSynthesis" in window)) return false;   // app Android
+  const id = ++sayId; if (!("speechSynthesis" in window)) return false;   // app Android di prima di
   speechSynthesis.cancel();
   for (const p of parts) {
     const ok = await new Promise(ok => {
@@ -981,7 +993,7 @@ async function say(text, all) {   // prima la voce umana del PC (Piper), se manc
   let done = !hudOn, guard = 0;
   const finish = () => { clearTimeout(guard); if (!done) { done = true; sayDone(); } };
   if (hudOn) { wakeStop(); hudState("speak"); u.onend = u.onerror = finish; }   // non ascoltare sé stesso; poi il microfono si riapre per la replica
-  if (hudOn) { u.onstart = () => clearTimeout(guard); guard = setTimeout(() => { if (!done) { speechSynthesis.cancel(); finish(); } }, 2500); }   // motore muto (nessun evento): non restare su «Rispondo»
+  if (hudOn) { u.onstart = () => clearTimeout(guard); guard = setTimeout(() => { if (!done) { speechSynthesis.cancel(); finish(); } }, NATIVE ? 6000 : 2500); }   // motore muto (nessun evento): non restare su «Rispondo»
   speechSynthesis.speak(u);
 }
 
@@ -2074,8 +2086,8 @@ function handle(e) {
   if (s) log.scrollTop = log.scrollHeight;
 }
 // metadati di turno: provider, costo, tempi, ripieghi, comprimibili dietro un «ⓘ»; gli avvisi veri restano visibili
-const META_RX = /^(↪|\s*\[?turno|.{0,40}(\$\s?\d|€\s?\d|\d+([.,]\d+)?\s?(s|sec|ms)\b|\btoken\b|\bcosto\b|\bmodello\b))/i;
-const WARN_RX = /⚠|⊘|✗|errore|error\b|rifiutat|fallit|failed|non (riuscit|disponibil|valid|raggiungibil)|unavailable|denied|negat|esaurit|exhausted|scadut|expired|blocc|limite/i;   // un avviso non si nasconde mai sotto ⓘ
+const META_RX = /^(↪|\s*\[?turno|\s*\[turn \d|.{0,40}(\$\s?\d|€\s?\d|\d+([.,]\d+)?\s?(s|sec|ms)\b|\btoken\b|\bcosto\b|\bmodello\b))/i;
+const WARN_RX = /⚠|⊘|✗|errore|error\b|rifiutat|fallit|failed|non (riuscit|disponibil|valid|raggiungibil)|unavailable|denied|negat|esaurit|exhausted|scadut|expired|blocc|limit/i;   // un avviso non si nasconde mai sotto ⓘ
 function isMeta(t) { t = String(t || ""); return t.length < 400 && !/^(⚠|⊘|🔔|🔑|📱|✗)/.test(t) && !WARN_RX.test(t) && META_RX.test(t); }
 function addMeta(t) {
   let el = log.lastElementChild;
@@ -2280,7 +2292,7 @@ async function pcOpen(rel) {
   const box = $("#pcl"); box.textContent = "";
   if (!r.ok) { box.textContent = d.error || "errore"; return; }
   if (rel) { const up = document.createElement("button"); up.textContent = "⬆ indietro"; up.onclick = () => pcOpen(rel.split("/").slice(0, -1).join("/")); box.appendChild(up); }
-  for (const it of d.items) { const b = document.createElement("button"); b.style.cssText = "display:block;width:100%;text-align:left";
+  for (const it of d.items) { const b = document.createElement("button"); b.style.cssText = "display:block;width:100%;text-align:start";
     b.textContent = (it.dir ? "📁 " : "📄 ") + it.name + (it.dir ? "" : "  · " + Math.max(1, Math.round(it.size / 1024)) + " KB");
     b.onclick = () => { const path = rel ? rel + "/" + it.name : it.name;
       if (it.dir) return pcOpen(path);

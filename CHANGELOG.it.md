@@ -51,6 +51,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Modelli gratuiti: tolti dagli elenchi quelli ritirati, doppi o che ora non rispondono (Gemini 2.5 Flash, 3.5 Flash e 3.6 Flash; su OpenRouter Nemotron 3 Ultra e Gemma 4 31B). Al loro posto Gemini 3.5 Flash-Lite, Nemotron 3.5 Lightning e Nemotron 3 Nano Omni. Chi ha un proprio `providers.json` non cambia nulla.
 
 ### Corretto
+- App Android: «Ascolta» restava muto nelle lingue per cui il PC non ha una voce (cinese, hindi). Ora legge il telefono, solo con le voci installate: il testo non va a una voce in rete.
+- App Android: con la tastiera aperta la casella resta subito sopra, anche sulle versioni recenti di Android.
+- In una chat nuova la richiesta poteva essere scambiata per un appunto della memoria e non essere eseguita.
+- App in arabo: nelle Impostazioni titoli e testi partono da destra. In ogni lingua, riaprendo una chat non si vede più la riga del contatore.
 - «Annulla» cancellava file che c'erano già quando la richiesta aveva tolto una regola da `.gitignore`. Ora non li tocca.
 - I modelli scelti dall'app finivano in `providers.json`, e poi `update.sh` rifiutava di aggiornare. Ora stanno in `providers.local.json`, e lo script di aggiornamento sposta da solo quelli vecchi. Se la versione che hai adesso si ferma per «modifiche locali», solo questa volta: `cp providers.json ../my-models.json && git checkout -- providers.json && ./update.sh`, poi `.venv/bin/python -m vabs.providers --sposta ../my-models.json`.
 - Windows: su un PC lento o occupato l'app diceva di non poter partire se i controlli superavano il minuto. Ora aspetta e lo dice.

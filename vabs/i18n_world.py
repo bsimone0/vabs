@@ -2,6 +2,7 @@
 Stesse chiavi della pagina (i18n_en.WEB). Tradotte da un'IA e controllate dal programma (tests/test_fix289.py): non è una revisione di madrelingua."""
 
 ZH = {
+    "Chiudi": "关闭",
     "decidi tu, azione per azione, che cosa ti chiede": "由你逐项决定哪些操作要先问你",
     "✓ non te lo chiedo più. Ora sei su «personalizzato»: si cambia in Impostazioni → Permessi": "✓ 不会再问了。现在使用“自定义”:可在“设置 → 权限”中更改",
     "Quando V.A.B.S ti chiede Sì o No prima di fare qualcosa.": "V.A.B.S 在做某件事之前,什么时候先问你“是”或“否”。",
@@ -653,6 +654,7 @@ ZH = {
 }
 
 HI = {
+    "Chiudi": "बंद करें",
     "decidi tu, azione per azione, che cosa ti chiede": "हर काम के लिए आप तय करते हैं कि यह आपसे क्या पूछे",
     "✓ non te lo chiedo più. Ora sei su «personalizzato»: si cambia in Impostazioni → Permessi": "✓ अब दोबारा नहीं पूछूँगा। अब आप “कस्टम” पर हैं: इसे सेटिंग्स → अनुमतियाँ में बदलें",
     "Quando V.A.B.S ti chiede Sì o No prima di fare qualcosa.": "कुछ करने से पहले V.A.B.S आपसे कब हाँ या नहीं पूछे।",
@@ -1304,6 +1306,7 @@ HI = {
 }
 
 AR = {
+    "Chiudi": "إغلاق",
     "decidi tu, azione per azione, che cosa ti chiede": "أنت تقرر، إجراءً بعد إجراء، ما الذي يسألك عنه",
     "✓ non te lo chiedo più. Ora sei su «personalizzato»: si cambia in Impostazioni → Permessi": "✓ لن أسألك مجددًا. أنت الآن على «مخصص»: يمكن تغييره من الإعدادات ← الأذونات",
     "Quando V.A.B.S ti chiede Sì o No prima di fare qualcosa.": "متى يسألك V.A.B.S نعم أو لا قبل القيام بشيء.",

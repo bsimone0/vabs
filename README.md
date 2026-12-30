@@ -382,7 +382,7 @@ Only on Linux: `cal:<…>` schedules, `--ollama-permission` (they are not needed
 - **Voice follows the interface language**: in English the Piper voices `en_US-ljspeech-medium` and
   `en_US-norman-medium` (public domain), the Vosk English model and the wake phrase "agent wake up"; with `/language it`
   the Italian ones (Paola, Riccardo, «agente svegliati»). Voices and models are downloaded on first use, with SHA-256
-  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; Chinese, Hindi and Arabic use the English one, and in Chinese and Hindi the browser's voice reads. Added languages
+  fingerprints checked. The wake phrases of the other languages were tested only with synthetic voices; Chinese, Hindi and Arabic use the English one, and in Chinese and Hindi the browser's voice reads (in the Android app, the phone's own installed voice). Added languages
   are translated by the free models, not by a native speaker. Claude and the free models are instructed to reply in the interface language: it is an
   instruction to the model, which a model can occasionally ignore.
 - Full command sandbox only on Linux (see the table above); voice on the PC requires Python 3.11+.

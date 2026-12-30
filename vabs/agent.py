@@ -62,6 +62,7 @@ def os_facts(os_name: str | None = None) -> dict[str, str]:
         pass
     return {"os_name": name, "py": "python3", "venv_py": "./.venv/bin/python"}
 
+USER_SAYS = "MESSAGGIO DELL'UTENTE (scritto da lui adesso, è a questo che rispondi):"
 MEMORY_FILE = "VABS.md"
 
 SYSTEM_PROMPT = """Sei V.A.B.S, un agente di coding (stile Claude Code), usato da app, telefono, voce o terminale, che lavora su {os_name}.
@@ -1237,6 +1238,8 @@ class Agent:
         if self._skill_index is not None and self._skills_now:   # solo le skill scelte per questo messaggio
             prompt = self.skills.inject(self._skills_now, self._skills_sent) + prompt
             self._skills_last = (list(self._skills_now), user_text)
+        if prompt != user_text:   # in coda agli appunti la richiesta passava per una riga della memoria, e il modello non la eseguiva
+            prompt = prompt.removesuffix(user_text) + f"{USER_SAYS}\n{user_text}"
         san = getattr(self.router, "san", None)
         self._show_claude(model, effort)
         out = await core.ask(prompt, self.ui, san.redact if san is not None else None, effort=effort, model=model)   # type: ignore[union-attr]
