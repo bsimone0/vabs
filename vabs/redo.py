@@ -123,22 +123,31 @@ def put(data: Path, root: Path, gone: list[dict[str, Any]], instead: list[dict[s
     if instead:
         with suppress(*BAD):
             take(data, root, [b for b in instead if same(data, root, [b])])
-    store = scheduler.JobStore(data)
+    store, broken = scheduler.JobStore(data), None
     for b in gone:
-        if "job" in b:
-            job, now = scheduler.Job(**b["job"]), store.get(b["job"]["name"])
-            if now is None:
-                store.add(job)
-            if now is None or now == job:   # se intanto ce n'è un altro con lo stesso nome non si tocca
-                scheduler.install(job)
-            continue
-        v = notes.vault_dir()
-        if b["bytes"] is not None and v is not None and not (f := v / b["note"]).exists():
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(b["bytes"])
-            if f.parent != v:
-                with open(f.parent.parent / f"{f.parent.name}.md", "a", encoding="utf-8") as idx:
-                    idx.write(f"- [[{f.stem}]] (nota)\n")
-        if b["line"] and f"- {b['text']}" not in _lines(root):
-            p = Path(root) / memory.FILE
-            p.write_text(memory.insert_note(p.read_text(encoding="utf-8") if p.is_file() else HEAD, b["text"]), encoding="utf-8")
+        try:
+            _back(b, store, root)
+        except BAD as e:   # una che non torna non ferma le altre
+            broken = broken or e
+    if broken is not None:
+        raise broken
+
+
+def _back(b: dict[str, Any], store: scheduler.JobStore, root: Path) -> None:
+    if "job" in b:
+        job, now = scheduler.Job(**b["job"]), store.get(b["job"]["name"])
+        if now is None:
+            store.add(job)
+        if now is None or now == job:   # se intanto ce n'è un altro con lo stesso nome non si tocca
+            scheduler.install(job)
+        return
+    v = notes.vault_dir()
+    if b["bytes"] is not None and v is not None and not (f := v / b["note"]).exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b["bytes"])
+        if f.parent != v:
+            with open(f.parent.parent / f"{f.parent.name}.md", "a", encoding="utf-8") as idx:
+                idx.write(f"- [[{f.stem}]] (nota)\n")
+    if b["line"] and f"- {b['text']}" not in _lines(root):
+        p = Path(root) / memory.FILE
+        p.write_text(memory.insert_note(p.read_text(encoding="utf-8") if p.is_file() else HEAD, b["text"]), encoding="utf-8")

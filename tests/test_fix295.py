@@ -419,9 +419,10 @@ def test_cancellazione_a_meta_rifiutata_prima():
     prima = _tutto(d)
     for cmd in ("rm -rf sub", "rm -fR ./sub/", "rm --recursive sub", "rm -rf s*", "rm -rf {sub,libera}", "X=sub; rm -rf \"${X}\"", "cd libera && rm -rf ../sub",
                 "bash -c 'rm -rf sub'", "env A=1 timeout 5 rm -rf sub", "if true; then rm -rf sub; fi", "find sub -delete", "find . -mindepth 1 -delete",
+                "find -L sub -delete", "find sub -mindepth 0 -delete", "find sub -print -delete", "find sub -type f -delete", "find sub -mindepth 1 -type f -exec rm {} +",
                 "find sub -exec rm -rf {} +", "git clean -ffdx", "rm -rf *", f"mv sub {_CASA / 'altrove'}", "f(){ rm -rf sub; }; f"):
         assert "sub/.git" in sandbox.half_delete(cmd, d, AgentIgnore(d)), cmd
-    for cmd in ("rm -rf libera", "rm -f sub/a.txt", "rm -rf sub/src", "rm -rf collegamento", "mv sub vecchio", "find sub -name '*.pyc' -delete", "git clean -fdx",
+    for cmd in ("rm -rf libera", "rm -f sub/a.txt", "rm -rf sub/src", "rm -rf collegamento", "mv sub vecchio", "find sub -name '*.pyc' -delete", "find sub -type f -name '*.pyc' -delete", "git clean -fdx",
                 "git clean -nffdx", "echo 'rm -rf sub'", "rm -rf node_modules", "rm sub", "ls sub", "rm -rf nonesiste", "mv sub \x00", "cd " + "é" * 300 + "; rm -rf sub"):
         assert sandbox.half_delete(cmd, d, AgentIgnore(d)) == "", cmd
     u = Utente(True)

@@ -52,8 +52,9 @@ def number(text: str) -> str:
 def words(text: str) -> str:
     """Numeri, percentuali e sigle in caratteri cinesi. Ciò che resta in lettere latine non si sa leggere."""
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"(?<![\d-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d-])", lambda m: f"{m[1]}年{int(m[2])}月{int(m[3])}日", text)
     text = re.sub(r"(?<!\d)(\d{4})(?=年)", lambda m: "".join(DIGITS[int(c)] for c in m[1]), text)
-    text = re.sub(r"(?<![\d.])(\d{1,2}):(\d{2})(?!\d)", lambda m: f"{number(m[1])}点" + (f"{number(m[2]) if m[2][0] != '0' else '零' + number(m[2][1])}分" if m[2] != "00" else ""), text)
+    text = re.sub(r"(?<![\d.])(\d{1,2}):(\d{2})(?!\d)", lambda m: f"{_whole(int(m[1]))}点" + (f"{number(m[2]) if m[2][0] != '0' else '零' + number(m[2][1])}分" if m[2] != "00" else ""), text)
     text = re.sub(r"(-?\d+(?:\.\d+)?)\s*[%％]", lambda m: "百分之" + number(m[1]), text)
     text = re.sub(r"(?<![\dA-Za-z])-?\d+(?:\.\d+)?|\d+", lambda m: number(m[0]), text)
     text = re.sub(r"[A-Za-z]+", lambda m: NAMES.get(m[0].lower(), m[0]), text)

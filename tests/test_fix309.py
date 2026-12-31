@@ -65,11 +65,22 @@ def i18n_en(k):
     return EN[k]
 
 
+def test_cataloghi_della_pagina_senza_html():
+    """T() finisce anche dentro innerHTML: un testo tradotto non deve mai poter aprire un tag (avvisi CodeQL 22-34)."""
+    from vabs import i18n_en, i18n_web, languages
+    for c, cat in {"en": i18n_en.WEB, **{c: i18n_web.catalog(c) for c in ("es", "fr", "de", "pt", "zh", "hi", "ar")}}.items():
+        assert len(cat) > 500, (c, len(cat))
+        assert not [v for v in cat.values() if any(x in v for x in "<>`")], c
+    for bad in ("Zapisz<img src=x onerror=alert(1)>", "Zapisz&lt;b", "Zapisz`"):
+        assert languages.check("Salva", bad) == "", bad
+
+
 def test_numeri_cinesi():
     want = {"0": "零", "10": "十", "15": "十五", "110": "一百一十", "1005": "一千零五", "1050": "一千零五十", "10010": "一万零一十", "2026": "二千零二十六",
             "123456789": "一亿二千三百四十五万六千七百八十九", "-3.05": "负三点零五", "007": "零零七"}
     assert {k: mandarin.number(k) for k in want} == want
     assert mandarin.words("2026年 有 25% 在 14:05 和 1,250 个") == "二零二六年有百分之二十五在十四点零五分和一千二百五十个"
+    assert [mandarin.words(t) for t in ("08:05", "00:00", "00:05", "2026-01-05")] == ["八点零五分", "零点", "零点零五分", "二零二六年一月五日"]   # non «零八点»
     assert mandarin.words("9:00 开始") == "九点开始" and "维诶必艾丝" in mandarin.words("V.A.B.S 你好")
 
 

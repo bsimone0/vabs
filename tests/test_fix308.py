@@ -81,6 +81,11 @@ def test_scheda_a_claude_una_volta_e_quando_cambia():
             personal.save_card(e.data, "Rispondi in rima"); await w.say("Chiedi a Claude di ragionare una terza volta")
             personal.save_card(e.data, ""); await w.say("Chiedi a Claude di ragionare una quarta volta")
             assert "Rispondi in rima" in visti[2] and "vuota adesso" in visti[3] and "Rispondi in rima" not in visti[3]
+            personal.save_card(e.data, "Rispondi in due righe")            # la richiesta che la portava non è arrivata: la prossima la ridà
+            async def rotto(prompt, *_a, **_k):
+                visti.append(prompt); return core.Outcome(False, "rete assente")
+            w.fc.ask = rotto; await w.say("Chiedi a Claude di ragionare una quinta volta"); assert "due righe" in visti[4]
+            w.fc.ask = ask; await w.say("Chiedi a Claude di ragionare una sesta volta"); assert len(visti) == 6 and "due righe" in visti[5], visti[5][:200]
     run(go())
 
 
@@ -106,6 +111,7 @@ def test_secondo_parere_che_dice():
     async def go():
         from vabs.llm_router import EXCLUDE
         for testo, atteso in (('{"ok": false, "motivo": "la data è sbagliata"}', "la data è sbagliata"), ('```json\n{"ok":false}\n```', "risposta non affidabile"),
+                              ('Ecco {"ok": false, "motivo": "manca } qui"} (vedi {esempio})', "manca } qui"), ('{"nota": {}} {"ok": false, "motivo": "x"}', "x"),
                               ('{"ok": true}', ""), ("non saprei", ""), ("[1]", ""), ('{"ok": false', ""), ("", "")):
             fuori = []
             async def chat(messages, **k):
@@ -153,7 +159,9 @@ def test_anteprima_chiusa():
     """Il riquadro non ha nessun permesso, la sua regola viene PRIMA del codice del modello, e quella della pagina resta chiusa ai riquadri."""
     corpo = JS[JS.index("const PAGE_LIKE"):JS.index("async function dislike()")]
     assert 'f.setAttribute("sandbox", "")' in corpo and "allow-" not in corpo and "innerHTML = t" not in corpo
-    assert re.search(r"f\.srcdoc = `<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">` \+ t;", corpo)
+    # fix310: dns-prefetch e preconnect non passano dalle regole, si tolgono prima (provato in Chrome: nessuna connessione, nessun nome al DNS)
+    assert all(x in corpo.split("PV_OUT = ")[1].split(";")[0] for x in ("link", "base", "script", "template", "iframe", "object", "embed", "meta[http-equiv]")) and "srcdoc" in corpo
+    assert re.search(r"f\.srcdoc = `<!doctype html><meta http-equiv=\"x-dns-prefetch-control\" content=\"off\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">` \+ sealed\(t\);", corpo)
     from vabs import webui
     csp = webui.csp_for(HTML.encode()); assert "frame-src 'none'" in csp and "child-src 'none'" in csp
     si = ["<!DOCTYPE html><html></html>", "\n  <html lang=it>", "<svg xmlns='x'></svg>", "<?xml version='1.0'?>\n<svg>", "<!-- nota -->\n<!doctype html>"]

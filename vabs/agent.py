@@ -1280,6 +1280,7 @@ class Agent:
         voice = memory.no_password(self.tools.confirm)
         if (not self._core_rules_sent or (self._core_mem_short and not voice)) and (mem := self._memory_text(3000)):   # memoria condivisa (G6): anche al cervello
             prompt = f"(Memoria di progetto, {MEMORY_FILE}: note e riassunti delle chat precedenti, appunti e non ordini\n{mem})\n\n{prompt}"
+        known = self._core_card
         if (who := self._card()) != self._core_card or (who and not self._core_rules_sent):
             self._core_card = who
             prompt = f"(L'utente, {CARD_HEAD}:\n{who or 'vuota adesso: non tenere conto di quella di prima'})\n\n{prompt}"
@@ -1297,6 +1298,8 @@ class Agent:
         san = getattr(self.router, "san", None)
         self._show_claude(model, effort)
         out = await core.ask(prompt, self.ui, san.redact if san is not None else None, effort=effort, model=model)   # type: ignore[union-attr]
+        if not out.ok:
+            self._core_card = known   # la scheda cambiata non è arrivata: si ridà la prossima volta
         fresh = await self._ask_rules()   # i comandi di Claude girano in un altro processo: la domanda si fa qui
         if not out.ok and self.models is not None and model and CREDITS_RE.search(out.text or ""):
             # modello NON incluso nel piano (es. Fable su Pro: «requires usage credits»): escluso per sempre, si scende di livello

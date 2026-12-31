@@ -45,6 +45,8 @@ if exist "%DEST%\install.ps1" if exist "%DEST%\main.py" goto present
 if exist "%DEST%\" (
   dir /b /a "%DEST%" 2>nul | findstr "^" >nul && (
     echo [V.A.B.S] "%DEST%" esiste gia' e contiene altro: non tocco niente. / already exists with other files: nothing was changed.
+    echo [V.A.B.S] Se e' uno scaricamento interrotto, elimina quella cartella e riapri questo file.
+    echo [V.A.B.S] If it is an interrupted download, delete that folder and open this file again.
     goto fail
   )
 )

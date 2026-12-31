@@ -58,6 +58,18 @@ def set_second(data: Path | str, on: bool) -> None:
     f.write_text("on", encoding="utf-8") if on else f.unlink(missing_ok=True)
 
 
+def _verdict(text: str) -> dict[str, Any]:
+    """Il primo oggetto JSON con «ok»: attorno il modello può aver scritto altro, anche con graffe."""
+    for m in re.finditer(r"\{", text):
+        try:
+            d = json.JSONDecoder().raw_decode(text, m.start())[0]
+        except ValueError:
+            continue
+        if isinstance(d, dict) and "ok" in d:
+            return d
+    return {}
+
+
 async def second_opinion(router: Any, provider: str, question: str, answer: str) -> str:
     """Il motivo per cui un modello di un altro fornitore non è d'accordo; '' se è d'accordo o se nessuno può controllare (mai un errore)."""
     from .llm_router import EXCLUDE
@@ -68,12 +80,11 @@ async def second_opinion(router: Any, provider: str, question: str, answer: str)
         r = await asyncio.wait_for(router.chat(
             [{"role": "system", "content": REVIEW_PROMPT}, {"role": "user", "content": f"Domanda: {question[:1500]}\n\nRisposta: {answer[:3000]}"}],
             task="fast", temperature=0, max_tokens=400), SECOND_TIMEOUT)
-        m = re.search(r"\{.*\}", r.get("text") or "", re.S)
-        d = json.loads(m.group(0)) if m else {}
+        d = _verdict(r.get("text") or "")
     except Exception:  # noqa: BLE001 - nessun altro modello, quota finita, risposta storta: la risposta che c'è resta valida
         return ""
     finally:
         EXCLUDE.reset(tok)
-    if not isinstance(d, dict) or d.get("ok") is not False:
+    if d.get("ok") is not False:
         return ""
     return " ".join(str(d.get("motivo") or "risposta non affidabile").split())[:120]

@@ -23,9 +23,10 @@ if [[ "${1:-}" != "-y" ]]; then
   [[ "$a" =~ ^[sSyY] ]] || { say "Annullato: non ho cambiato niente. / Cancelled: nothing was changed."; exit 2; }
 fi
 
-if ! command -v git >/dev/null; then
+if ! git --version >/dev/null 2>&1; then   # sul Mac nuovo «git» c'è ma è un segnaposto: apre la finestra di Apple e fallisce
   if command -v apt-get >/dev/null; then sudo apt-get update && sudo apt-get install -y --no-install-recommends git
   elif command -v brew >/dev/null; then brew install git
+  elif [[ "$(uname)" == Darwin ]]; then die "Manca git. Se si è aperta una finestra di Apple premi Installa, aspetta la fine e rilancia; altrimenti: xcode-select --install / git is missing. If an Apple window opened, press Install, wait for it to finish and run this again; otherwise: xcode-select --install"
   else die "Manca git: installalo e rilancia. / git is missing: install it and run this again."; fi
 fi
 
@@ -34,7 +35,7 @@ if [[ -f "$dest/setup.sh" && -f "$dest/main.py" ]]; then
     cd "$dest"; exec ./update.sh
   fi
 elif [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null || echo file)" ]]; then
-  die "$dest esiste già e contiene altro: non tocco niente. / already exists with other files: nothing was changed."
+  die "$dest esiste già e contiene altro: non tocco niente. Se è uno scaricamento interrotto, elimina quella cartella e rilancia. / already exists with other files: nothing was changed. If it is an interrupted download, delete that folder and run this again."
 else
   say "Scarico V.A.B.S… / Downloading V.A.B.S…"
   git clone "$REPO" "$dest"

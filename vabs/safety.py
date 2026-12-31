@@ -787,9 +787,12 @@ def deletions(command: str, here: Path, _depth: int = 0) -> list[tuple[Path, boo
         elif cmd == "rm" and ("r" in short or "R" in short or any("--recursive".startswith(f) and len(f) > 2 for f in flags)):
             out += [(p, False) for a in plain for p in _spelled(a, here, known)]
         elif cmd == "find":
+            while args and re.match(r"-(?:[HLP]$|O\d)", args[0]):   # opzioni che stanno prima delle cartelle
+                args = args[1:]
             n = next((i for i, a in enumerate(args) if a.startswith(("-", "(", "!"))), len(args))
-            rest = [str(a) for a in args[n:] if a not in ("-depth", "-xdev", "-mount")]   # con un filtro (-name…) non cancella tutto
-            rest = rest[2:] if rest[:2] == ["-mindepth", "1"] else rest
+            rest = [str(a) for a in args[n:] if a not in ("-depth", "-xdev", "-mount", "-print", "-print0")]   # con un filtro (-name…) non cancella tutto
+            while rest[:2] in (["-mindepth", "0"], ["-mindepth", "1"], ["-type", "f"]):   # tutti i file: come cancellare tutto
+                rest = rest[2:]
             if rest == ["-delete"] or (len(rest) > 1 and rest[0] in ("-exec", "-execdir") and os.path.basename(rest[1]) == "rm"):
                 out += [(p, False) for a in (args[:n] or [Word(".")]) for p in _spelled(a, here, known)]
         elif cmd == "git":

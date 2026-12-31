@@ -314,6 +314,23 @@ def test_lavori_da_non_toccare():
         run(go())
 
 
+def test_una_nota_che_non_torna_non_ferma_le_altre():
+    """fix310: se rimettere una nota fallisce, le altre tornano lo stesso e l'errore si sa."""
+    import tempfile
+    from unittest import mock
+    from vabs import notes, redo
+    with tempfile.TemporaryDirectory() as t:
+        v = Path(t) / "vault"; v.mkdir()
+        (v / "occupata").write_text("un file dove servirebbe la cartella", encoding="utf-8")
+        gone = [{"note": n, "bytes": b"testo", "line": False, "text": ""} for n in ("occupata/a.md", "b.md", "c.md")]
+        with mock.patch.object(notes, "vault_dir", lambda *_a, **_k: v):
+            try:
+                redo.put(Path(t), Path(t), gone); raise SystemExit("doveva dirlo")
+            except redo.BAD:
+                pass
+        assert (v / "b.md").read_bytes() == (v / "c.md").read_bytes() == b"testo"
+
+
 def test_tutto_insieme():
     """File, comando, nota e lavoro nella stessa risposta; e se togliere qualcosa non riesce non si tocca niente."""
     if not GABBIA: return

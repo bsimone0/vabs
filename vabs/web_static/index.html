@@ -877,11 +877,24 @@ function previews(el) {
   el.querySelectorAll("pre > code").forEach(c => { const t = c.textContent; if (!PAGE_LIKE.test(t)) return;
     const b = document.createElement("button"); b.className = "pv"; b.textContent = T("Anteprima"); b.onclick = () => preview(t); c.parentNode.after(b); });
 }
+// ciò che le regole non fermano: dns-prefetch e preconnect aprono connessioni e chiedono nomi al DNS. Si tolgono, e si ricontrolla ciò che resta
+const PV_OUT = "link,base,script,template,iframe,frame,object,embed,portal,meta[http-equiv]";
+function sealed(t) {
+  for (let i = 0; i < 4; i++) {
+    const doc = new DOMParser().parseFromString(t, "text/html"), bad = [...doc.querySelectorAll(PV_OUT)];
+    bad.forEach(e => e.remove());
+    const far = [...doc.querySelectorAll("*")].flatMap(e => [...e.attributes].filter(a => /^(?:xlink:)?href$|^(?:ping|srcdoc)$/i.test(a.name) && !/^\s*(?:#|data:image\/)/i.test(a.value)).map(a => [e, a.name]));
+    far.forEach(([e, n]) => e.removeAttribute(n));
+    if (!bad.length && !far.length) return t;
+    t = "<!doctype html>" + doc.documentElement.outerHTML;
+  }
+  return "";
+}
 function preview(t) {
   const d = $("#dlg"), f = document.createElement("iframe"); if (d.open) d.close();
   d.innerHTML = `<p><b>${esc(T("Anteprima"))}</b>\n${esc(T("Senza script e senza rete: pulsanti e immagini da internet qui non funzionano."))}</p><div class="bts"><button>${esc(T("Chiudi"))}</button></div>`;
   f.setAttribute("sandbox", ""); f.referrerPolicy = "no-referrer"; f.title = T("Anteprima"); f.className = "pvf";
-  f.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">` + t;
+  f.srcdoc = `<!doctype html><meta http-equiv="x-dns-prefetch-control" content="off"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">` + sealed(t);
   d.querySelector("p").after(f); d.classList.add("wide"); d.onclose = () => { d.classList.remove("wide"); f.remove(); };
   d.querySelector("button").onclick = () => d.close(); d.showModal(); d.querySelector("button").focus();
 }
@@ -1881,11 +1894,11 @@ function toolsTake(d, quiet) {
   else if (was) { oMsg(d.done.state === "errore" ? "non ci sono riuscito: guarda i dettagli" : "finito", d.done.state === "errore"); if (was === "search") linksLoad(); }
   if (!waiting() && tlBusy() && oFull()) tlWait = setTimeout(() => toolsLoad(true), 5000);   // un lavoro o le prove in corso; si ridisegna solo se è cambiato qualcosa
 }
-async function toolDo(body) {
+async function toolDo(body, done) {
   oMsg("un momento…"); let d;
   try { d = await api("/api/tools", body, 60000); } catch (e) { d = {error: "il PC non risponde"}; }
   if (d.error) return oMsg(d.error, true);
-  oMsg(d.text || ""); toolsTake(d);
+  if (done) done(); oMsg(d.text || ""); toolsTake(d);
 }
 function toolDone(...acts) {   // com'è andata: prima in parole semplici, poi le righe intere
   const d = tl.done, li = (t, a) => a && a.length ? `<p>${t}</p><ul class="ct">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "", num = (t, n) => `<p>${T(t).replace("{n}", n)}</p>`;
@@ -1987,7 +2000,7 @@ for (const q of TBOX) $(q).addEventListener("click", e => {
   if (a === "job") return toolDo({act: b.getAttribute("aria-checked") === "true" ? "job_off" : "job_on", name});
   if (a === "no") { tlArm = ""; return toolsPaint(); }
   if (a === "see") return openNotes();
-  if (a === "card") { const text = $("#cardT").value; cardNew = null; return toolDo({act: a, text}); }
+  if (a === "card") { const text = cardNew = $("#cardT").value; return toolDo({act: a, text}, () => { if (cardNew === text) cardNew = null; }); }
   if (a === "second") return toolDo({act: tl.second ? "second_off" : "second_on"});
   if (a === "ready") { toChat(); inp.value = T(READY[+name][1]); grow(); inp.focus(); return; }
   if (a === "perm_setup") return toolDo({act: a, level: name});
@@ -2062,7 +2075,7 @@ function handle(e) {
     case "can_redo": redoOn(); break;
     case "can_learn": learnRow = [...log.querySelectorAll(".ract")].pop() || null; break;   // l'ha scritta un modello gratuito
     case "redo": redoCut(); break;
-    case "user": aiEl = null; redoOff(); chg.ask = e.text; $("#sub").dataset.s = $("#sub").dataset.p = ""; paintSub(); add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
+    case "user": aiEl = null; learnRow = null; redoOff(); chg.ask = e.text; $("#sub").dataset.s = $("#sub").dataset.p = ""; paintSub(); add("msg me", e.text.replace(/\[allegato: (?:[^\]\/]+\/)*([^\]]+)\]/g, "📎 $1"), true); break;
     case "old_reply": aiEl = null; copyRow(add("msg ai", md(e.text)), e.text); break;   // risposta di una chat ripresa (non si legge ad alta voce)
     case "cleared": wipe(); chg.key = chg.row = null; chg.ask = ""; if (!replay) sideLoad(); break;   // P1: /clear e /new
     case "reset": if (aiEl) { aiEl.remove(); aiEl = null; aiBuf = ""; } break;
