@@ -6,7 +6,7 @@
 
 格式：[Keep a Changelog]](https://keepachangelog.com/en/1.1.0/)。版本：[SemVer]](https://semver.org/)（1.0 之前，每个小版本都可能更改行为）。
 
-## [Unreleased]
+## [0.9.0] — 2026-12-31
 
 ### 新增
 - 用于安装和更新的单个文件：Windows 上为 `vabs-install.cmd`（双击），Linux 和 macOS 上为 `vabs-install.sh`。它会先进行询问，并且仅在缺失时才在 Windows 上安装 Git 和 Python。

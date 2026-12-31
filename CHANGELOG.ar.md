@@ -6,7 +6,7 @@
 
 التنسيق: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). الإصدارات: [SemVer](https://semver.org/) (قبل 1.0، قد يغير كل إصدار فرعي السلوك).
 
-## [Unreleased]
+## [0.9.0] — 2026-12-31
 
 ### تمت الإضافة
 - ملف واحد للتثبيت والتحديث: `vabs-install.cmd` على Windows (نقرتان) و `vabs-install.sh` على Linux و macOS. يسأل أولاً، ويقوم بتثبيت Git و Python على Windows فقط إذا كانت مفقودة.
